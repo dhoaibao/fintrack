@@ -1,0 +1,12 @@
+# Docs and the design snapshot are maintained by hand or synced from the canvas.
+docs/
+AGENTS.md
+CLAUDE.md
+
+pnpm-lock.yaml
+dist/
+coverage/
+.turbo/
+
+# Local workflow state; reformatting it would invalidate its hashes.
+.b-agentic/

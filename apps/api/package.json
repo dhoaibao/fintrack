@@ -1,0 +1,41 @@
+{
+  "name": "@fintrack/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "start": "node dist/main.js",
+    "start:worker": "node dist/worker.js",
+    "dev": "tsc -p tsconfig.build.json && pnpm run \"/^dev:/\"",
+    "dev:compile": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "dev:http": "node --env-file-if-exists=../../.env --watch dist/main.js",
+    "dev:worker": "node --env-file-if-exists=../../.env --watch dist/worker.js"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.6.0",
+    "@nestjs/core": "^12.6.0",
+    "@nestjs/platform-express": "^12.6.0",
+    "@thallesp/nestjs-better-auth": "2.8.0",
+    "better-auth": "1.7.28",
+    "pg-boss": "^12.39.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@fintrack/config": "workspace:*",
+    "@swc/core": "^1.16.22",
+    "@types/node": "catalog:",
+    "@types/supertest": "^7.2.1",
+    "eslint": "catalog:",
+    "supertest": "^7.3.2",
+    "typescript": "catalog:",
+    "unplugin-swc": "^2.0.0",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

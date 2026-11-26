@@ -1,0 +1,48 @@
+name: fintrack-dev
+
+# Local development only. The credentials are throwaway values and every port
+# binds to the loopback interface.
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: fintrack
+      POSTGRES_PASSWORD: fintrack
+      POSTGRES_DB: fintrack
+    ports:
+      # 5433 by default so a PostgreSQL already on 5432 is left alone.
+      - '127.0.0.1:${POSTGRES_PORT:-5433}:5432'
+    volumes:
+      # PostgreSQL 18 images keep versioned data directories under this path.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # -h forces TCP so the temporary server used during initialization does
+      # not count as ready.
+      test:
+        [
+          'CMD',
+          'pg_isready',
+          '-h',
+          '127.0.0.1',
+          '-U',
+          'fintrack',
+          '-d',
+          'fintrack',
+        ]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    ports:
+      - '127.0.0.1:1025:1025'
+      - '127.0.0.1:8025:8025'
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:

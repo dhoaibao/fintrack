@@ -1,0 +1,27 @@
+{
+  "name": "@fintrack/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && vite build",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "dev": "vite"
+  },
+  "dependencies": {
+    "react": "catalog:",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@fintrack/config": "workspace:*",
+    "@types/react": "catalog:",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

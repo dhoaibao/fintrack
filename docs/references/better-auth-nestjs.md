@@ -10,12 +10,30 @@
   - https://registry.npmjs.org/better-auth (and the other packages named below)
 - Retrieved: 2026-11-26
 - Version: `better-auth` 1.7.28 (2026-11-24); `@thallesp/nestjs-better-auth` 2.8.0 (2026-09-03); `@better-auth/drizzle-adapter` 1.7.28
+- Tested in this repo: 2026-11-26, [`better-auth-compat.e2e-spec.ts`](../../apps/api/test/better-auth-compat.e2e-spec.ts)
 
 ## Summary
 
-Better Auth integrates with NestJS through the community-maintained `@thallesp/nestjs-better-auth` package. Version 2.8.0 declares NestJS 12 support. It has open reports that affect authorization, database hooks, and test setup. Nothing here was installed or run, and the reports were not reproduced.
+Better Auth integrates with NestJS through the community-maintained `@thallesp/nestjs-better-auth` package. Version 2.8.0 declares NestJS 12 support. It has open reports that affect authorization, database hooks, and test setup. A trial in this repo passed on NestJS 12 and reproduced the authorization report (#182). The other reports were not reproduced. [Observed in this repo](#observed-in-this-repo) separates what was run from what was only read.
 
 ## Key facts
+
+### Observed in this repo
+
+Run on 2026-11-26 with Node.js 24.19.0, TypeScript 6.0.3, Vitest 5.1.1 with `unplugin-swc` 2.0.0, NestJS 12.6.0 on Express, `better-auth` 1.7.28, and `@thallesp/nestjs-better-auth` 2.8.0. The database was Better Auth's memory adapter, so Drizzle was not exercised.
+
+- The module boots on NestJS 12, and `pnpm peers check` reports no peer dependency issue.
+- With `setGlobalPrefix('api')` and `basePath: '/api/auth'`, `GET /api/auth/ok` returns 200 and `GET /api/api/auth/ok` returns 404. Calling `setGlobalPrefix` without options after module creation kept the auth routes working.
+- With `bodyParser: false`, JSON is parsed on other routes and email sign-up works. URL-encoded bodies were not tested.
+- The global guard also covers `/api/health`: anonymous requests get 401 until the route is marked public.
+- Vitest with `unplugin-swc` resolves constructor injection that relies on decorator metadata.
+- **#182 reproduced.** With `@OptionalAuth()` plus `@Roles`, `@OrgRoles`, or `@UserHasPermission`, an anonymous request gets 200 and a signed-in user without the role or permission gets 403. Without `@OptionalAuth()`, `@Roles` returns 401 and 403 as expected (`@OrgRoles` and `@UserHasPermission` were not tested alone).
+
+Read in `dist/index.mjs` of 2.8.0, not exercised by a test:
+
+- `AuthGuard` calls `getSession` before it checks for `@AllowAnonymous()`.
+- `@AllowAnonymous()` returns before the role and permission checks, even for signed-in users. Both it and `@OptionalAuth()` are read from the handler and the class, so a class-level decorator also disables the checks declared on that class's methods.
+- An array `trustedOrigins` calls `enableCors` for the whole app.
 
 ### Compatibility
 
@@ -42,7 +60,7 @@ Better Auth integrates with NestJS through the community-maintained `@thallesp/n
 
 ### Open reports
 
-These are reporters' claims, not reproduced. Only the 40 most recently updated issues and pull requests were reviewed; no open title among them was about NestJS 12.
+These are reporters' claims. Only #182 was reproduced here. Only the 40 most recently updated issues and pull requests were reviewed; no open title among them was about NestJS 12.
 
 | Issue | Report |
 | --- | --- |
@@ -60,10 +78,11 @@ The repository is not archived. The last commit was on 2026-11-03, with releases
 
 - Use the Express adapter for `apps/api` ([ADR-001](../decisions/ADR-001-tech-stack.md)).
 - Pin the package version and keep the integration thin, behind a dedicated service, so it can be replaced with Passport + JWT if maintenance stops. Mounting Better Auth's Node handler directly is another possible fallback that was not evaluated.
-- Enforce workspace authorization in this app's own guard, with tests that expect refusal. Do not combine `@OptionalAuth()` with role, organization, or permission decorators.
+- Enforce workspace authorization in this app's own guard, with tests that expect refusal.
+- **Rule:** never combine `@OptionalAuth()` with role, organization, or permission decorators. Do not combine `@AllowAnonymous()` with them either, and do not put either decorator on a class whose methods need those checks. The compatibility test asserts the #182 behavior, so a failure there after an upgrade means this rule needs another look.
+- When the real app adopts the module, mark `/api/health` public and decide whether the `getSession` call on public routes is acceptable (#159).
 - Do not rely on a database hook to abort a write while #184 is open.
 - Keep `basePath` as `/api/auth`.
 - [Architecture](../specs/architecture.md) requires rate limiting on sign-in and sign-up. Verify how those endpoints are limited, since Nest throttling may not reach them. Better Auth's own rate limiting was not researched.
-- Check what `/api/health` does to the database if it relies on `@AllowAnonymous()`.
-- Before building on the package, test it with NestJS 12 in a small trial: the `/api` prefix, the #182 case, CORS, and the test runner.
+- The trial covered the `/api` prefix, #182, the body parser, and the test runner. CORS was not tested.
 - Not checked: the `sendOnSignUp` and `sendOnSignIn` defaults, and Google account linking.

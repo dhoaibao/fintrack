@@ -3,7 +3,7 @@
 
 ## Repository Purpose
 
-FinTrack is a web app for Vietnamese users to track spending and plan their personal finances. It is multi-user and self-hosted on a VPS with Docker. The repository currently holds docs and design assets, with no application code or manifests yet.
+FinTrack is a web app for Vietnamese users to track spending and plan their personal finances. It is multi-user and self-hosted on a VPS with Docker. The repository holds a pnpm + Turborepo scaffold (a minimal web app, an API with a health check and an empty worker, and shared packages), docs, and design assets. No product features exist yet.
 
 ## Project Operating Guide
 
@@ -16,7 +16,9 @@ FinTrack is a web app for Vietnamese users to track spending and plan their pers
 
 ### Architecture and change map
 
-The planned `apps/`, `packages/`, and `infra/` directories do not exist yet. Place new code according to the [repository layout and module table](docs/specs/architecture.md#repository-layout). Modules call each other only through exported services and never access another module's tables.
+Code lives in `apps/web`, `apps/api` (HTTP entry `src/main.ts`, worker entry `src/worker.ts`), `packages/{shared,ui,config}`, and `infra/`. `packages/config` holds the shared TypeScript and ESLint settings, and dependency versions shared between packages are in the catalog in `pnpm-workspace.yaml`. Place new code according to the [repository layout and module table](docs/specs/architecture.md#repository-layout). Modules call each other only through exported services and never access another module's tables.
+
+Before wiring Better Auth into the API, read [Better Auth with NestJS](docs/references/better-auth-nestjs.md#implications-for-this-repo): it records a reproduced authorization bypass and the rule that avoids it.
 
 ### Sources of truth
 
@@ -29,7 +31,16 @@ See [`docs/README.md`](docs/README.md) before creating or updating project docs.
 
 ## Verification
 
-TODO: no lint, format, type-check, test, or CI configuration exists yet. [Phase 1](docs/specs/phase-1-foundation.md) plans these checks; add each command here once the repository defines it.
+Run from the repository root after `pnpm install --frozen-lockfile`:
+
+- `pnpm format:check`
+- `pnpm lint`
+- `pnpm typecheck`
+- `pnpm test` (Vitest; needs no database or Docker)
+- `pnpm build`
+- `docker compose -f infra/docker-compose.dev.yml up -d --wait && DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm test:integration` for the worker
+
+To run the app, follow [`docs/runbooks/run-local-dev.md`](docs/runbooks/run-local-dev.md). No CI configuration exists yet.
 <!-- b-init-managed:end -->
 
 ## Project Rules
