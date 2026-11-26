@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>FinTrack · F05 · Phản hồi & trạng thái</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2554E6}a:hover{color:#1D41CC}
+input,button{font:inherit}
+@keyframes c-pulse{50%{opacity:.5}}
+</style>
+</helmet>
+<div style="width: 1440px; box-sizing: border-box; padding: 56px; background: #EEF1F6; color: #0F172A; font-family: 'Be Vietnam Pro', system-ui, sans-serif; font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 500; display: flex; flex-direction: column; gap: 24px">
+  <header style="display: flex; flex-direction: column; gap: 8px; padding: 8px 4px 4px">
+    <span style="font-size: 13px; font-weight: 600; color: #2554E6; letter-spacing: 0.04em">FINTRACK · FOUNDATIONS · F05</span>
+    <h1 style="margin: 0; font-size: 48px; line-height: 56px; font-weight: 800; letter-spacing: -0.04em">Phản hồi & trạng thái</h1>
+    <p style="margin: 0; max-width: 760px; font-size: 16px; line-height: 24px; color: #475569">Toast nền tối, nổi ở cạnh dưới, báo kết quả của một hành động. Thông báo nền tint nằm cố định trong trang. Dialog và sheet là lớp nổi, bo 32px, nút to và rõ.</p>
+  </header>
+
+  <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px">
+    <section style="display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; padding: 0 4px; font-size: 24px; font-weight: 700; letter-spacing: -0.02em">Toast</h2>
+      <div style="flex: 1; background: #FFFFFF; border-radius: 28px; padding: 28px; display: flex; flex-direction: column; gap: 20px">
+        <div style="flex: 1; border-radius: 24px; background: #F8FAFC; padding: 24px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 10px">
+          <sc-for list="{{toasts}}" as="t" hint-placeholder-count="3">
+            <div style="position: relative; width: 420px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 12px 10px 12px 12px; border-radius: 24px; background: #0F172A; color: #FFFFFF; box-shadow: 0 24px 48px -12px rgba(15,23,42,0.35); overflow: hidden">
+              <span style="width: 36px; height: 36px; flex: none; border-radius: 999px; background: {{t.bg}}; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{t.fg}}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="{{t.icon}}"></path></svg></span>
+              <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+                <span style="font-size: 14px; font-weight: 600">{{t.title}}</span>
+                <span style="font-size: 13px; font-weight: 500; color: #64748B">{{t.body}}</span>
+              </div>
+              <sc-if value="{{t.action}}" hint-placeholder-val="{{false}}"><span style="height: 36px; padding: 0 12px; border-radius: 999px; background: #1E293B; color: #FFFFFF; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center">{{t.action}}</span></sc-if>
+              <span style="width: 32px; height: 32px; flex: none; border-radius: 999px; color: #64748B; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"></path></svg></span>
+              <sc-if value="{{t.progress}}" hint-placeholder-val="{{false}}"><span style="position: absolute; left: 0; bottom: 0; height: 3px; width: {{t.progress}}; background: #6193F7"></span></sc-if>
+            </div>
+          </sc-for>
+          <span style="height: 40px; padding: 0 16px; border-radius: 999px; background: #0F172A; color: #FFFFFF; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 24px 48px -12px rgba(15,23,42,0.35)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#17B26A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>Đã sao chép số tài khoản</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px">
+          <sc-for list="{{toastRules}}" as="r" hint-placeholder-count="4">
+            <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 700">{{r.k}}</span><span style="font-size: 13px; line-height: 19px; color: #64748B">{{r.v}}</span></div>
+          </sc-for>
+        </div>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; padding: 0 4px; font-size: 24px; font-weight: 700; letter-spacing: -0.02em">Thông báo trong trang</h2>
+      <sc-for list="{{alerts}}" as="a" hint-placeholder-count="4">
+        <div style="display: flex; align-items: flex-start; gap: 14px; padding: 18px 14px 18px 18px; border-radius: 24px; background: {{a.bg}}">
+          <span style="width: 40px; height: 40px; flex: none; border-radius: 999px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{a.fg}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="{{a.icon}}"></path></svg></span>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding-top: 1px">
+            <span style="font-size: 15px; line-height: 20px; font-weight: 700; color: #0F172A">{{a.title}}</span>
+            <span style="font-size: 14px; line-height: 20px; font-weight: 500; color: #334155">{{a.body}}</span>
+            <div style="display: flex; gap: 8px; padding-top: 10px">
+              <span style="height: 36px; padding: 0 16px; border-radius: 999px; background: {{a.btn}}; color: #FFFFFF; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center">{{a.action}}</span>
+              <span style="height: 36px; padding: 0 16px; border-radius: 999px; background: #FFFFFF; color: #0F172A; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center">{{a.second}}</span>
+            </div>
+          </div>
+          <span style="width: 32px; height: 32px; flex: none; border-radius: 999px; color: {{a.fg}}; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"></path></svg></span>
+        </div>
+      </sc-for>
+    </section>
+  </div>
+
+  <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px">
+    <section style="display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; padding: 0 4px; font-size: 24px; font-weight: 700; letter-spacing: -0.02em">Dialog xác nhận</h2>
+      <div style="height: 560px; border-radius: 28px; background: #64748B; display: flex; align-items: center; justify-content: center">
+        <div role="alertdialog" style="width: 400px; box-sizing: border-box; border-radius: 32px; background: #FFFFFF; padding: 32px 28px 24px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; box-shadow: 0 24px 48px -12px rgba(15,23,42,0.35)">
+          <span style="width: 64px; height: 64px; border-radius: 999px; background: #FEE4E2; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#B42318" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"></path></svg></span>
+          <span style="font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -0.02em">Xóa 2 giao dịch?</span>
+          <span style="font-size: 15px; line-height: 22px; color: #475569">157.000 ₫ sẽ được hoàn lại vào ngân sách tháng 11. Bạn có 8 giây để hoàn tác.</span>
+          <div style="width: 100%; display: flex; flex-direction: column; gap: 8px; padding-top: 10px">
+            <span style="height: 52px; border-radius: 999px; background: #D92D20; color: #FFFFFF; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center">Xóa giao dịch</span>
+            <span style="height: 52px; border-radius: 999px; background: #F1F5F9; color: #0F172A; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center">Hủy</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; padding: 0 4px; font-size: 24px; font-weight: 700; letter-spacing: -0.02em">Sheet sửa giao dịch · mobile</h2>
+      <div style="position: relative; height: 560px; border-radius: 28px; background: #64748B; overflow: hidden">
+        <div style="position: absolute; left: 50%; bottom: 0; width: 400px; margin-left: -200px; border-radius: 32px 32px 0 0; background: #FFFFFF; padding: 10px 24px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+          <span style="align-self: center; width: 40px; height: 5px; border-radius: 999px; background: #CBD5E1"></span>
+          <div style="display: flex; justify-content: space-between; align-items: center">
+            <span style="font-size: 18px; font-weight: 700">Sửa giao dịch</span>
+            <span style="width: 36px; height: 36px; border-radius: 999px; background: #F1F5F9; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"></path></svg></span>
+          </div>
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0">
+            <span style="width: 56px; height: 56px; border-radius: 999px; background: #DCE8FE; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1D41CC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"></path></svg></span>
+            <span style="font-size: 40px; line-height: 46px; font-weight: 800; letter-spacing: -0.04em">−105.000<span style="font-size: 24px; font-weight: 600; color: #64748B; margin-left: 6px; letter-spacing: 0">₫</span></span>
+            <span style="font-size: 14px; font-weight: 600; color: #64748B">Lẩu với team · phần của tôi</span>
+          </div>
+          <div style="border-radius: 24px; background: #F8FAFC; padding: 4px 16px">
+            <sc-for list="{{fields}}" as="f" hint-placeholder-count="3">
+              <div style="display: flex; align-items: center; justify-content: space-between; height: 48px; border-top: {{f.border}}">
+                <span style="font-size: 14px; color: #64748B">{{f.k}}</span>
+                <span style="display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600">{{f.v}}<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span>
+              </div>
+            </sc-for>
+          </div>
+          <span style="height: 52px; border-radius: 999px; background: #2554E6; color: #FFFFFF; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center">Lưu thay đổi</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section style="display: flex; flex-direction: column; gap: 14px">
+    <h2 style="margin: 0; padding: 0 4px; font-size: 24px; font-weight: 700; letter-spacing: -0.02em">Trạng thái của một vùng dữ liệu</h2>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+      <sc-for list="{{states}}" as="s" hint-placeholder-count="3">
+        <div style="min-height: 340px; box-sizing: border-box; border-radius: 28px; background: #FFFFFF; padding: 32px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px">
+          <span style="position: relative; width: 96px; height: 96px; border-radius: 999px; background: {{s.bg}}; display: flex; align-items: center; justify-content: center">
+            <span style="width: 56px; height: 56px; border-radius: 999px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="{{s.fg}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{s.icon}}"></path></svg></span>
+          </span>
+          <span style="font-size: 18px; font-weight: 700; letter-spacing: -0.02em">{{s.title}}</span>
+          <span style="font-size: 14px; line-height: 20px; color: #64748B">{{s.body}}</span>
+          <span style="height: 44px; padding: 0 20px; border-radius: 999px; background: {{s.btnBg}}; color: {{s.btnFg}}; font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; margin-top: 4px">{{s.btn}}</span>
+          <sc-if value="{{s.meta}}" hint-placeholder-val="{{false}}"><span style="font-size: 11px; font-weight: 600; color: #64748B">{{s.meta}}</span></sc-if>
+        </div>
+      </sc-for>
+      <div style="min-height: 340px; box-sizing: border-box; border-radius: 28px; background: #FFFFFF; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+        <span style="font-size: 12px; font-weight: 600; color: #64748B">Đang tải · skeleton</span>
+        <span style="height: 120px; border-radius: 24px; background: #E2E8F0; animation: c-pulse 1.6s ease-in-out infinite"></span>
+        <sc-for list="{{sk}}" as="k" hint-placeholder-count="3">
+          <div style="display: flex; align-items: center; gap: 12px">
+            <span style="width: 44px; height: 44px; flex: none; border-radius: 999px; background: #E2E8F0; animation: c-pulse 1.6s ease-in-out infinite"></span>
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 8px"><span style="{{k.a}}"></span><span style="{{k.b}}"></span></div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1969}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ok = 'M20 6 9 17l-5-5', err = 'M12 8v4M12 16h.01M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z', warn = 'm21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01';
+    const ai = 'M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z', info = 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01';
+    const bar = (w) => 'display: block; width: ' + w + '%; height: 12px; border-radius: 999px; background: #E2E8F0; animation: c-pulse 1.6s ease-in-out infinite';
+    return {
+      toasts: [
+        { title: 'Đã xóa 4 giao dịch', body: 'Ngân sách tháng 11 đã cập nhật', action: 'Hoàn tác', icon: ok, bg: '#2554E6', fg: '#FFFFFF', progress: '62%' },
+        { title: 'Đang phân tích bằng AI…', body: 'Thường mất 1–2 giây', action: '', icon: ai, bg: '#1E293B', fg: '#94B8FB', progress: '' },
+        { title: 'Không kết nối được Claude', body: 'Đã chuyển sang Gemini Flash', action: 'Thử lại', icon: err, bg: '#D92D20', fg: '#FFFFFF', progress: '' }
+      ],
+      toastRules: [
+        { k: 'Vị trí', v: 'Desktop: giữa cạnh dưới. Mobile: ngay trên thanh điều hướng.' },
+        { k: 'Số lượng', v: 'Tối đa 3, cái mới nằm dưới cùng.' },
+        { k: 'Thời gian', v: '4 giây. Có Hoàn tác thì 8 giây, kèm thanh đếm ngược.' },
+        { k: 'Lỗi', v: 'Không tự đóng, luôn có nút xử lý.' }
+      ],
+      alerts: [
+        { title: 'Mẹo nhập nhanh', body: 'Gõ “cf 35k, grab 52k momo” để thêm 2 giao dịch một lần.', action: 'Thử ngay', second: 'Để sau', bg: '#DCE8FE', fg: '#1D41CC', btn: '#2554E6', icon: ai },
+        { title: 'Quỹ Tết 2027 đã đủ', body: 'Chuyển phần góp hằng tháng sang quỹ khác?', action: 'Phân bổ lại', second: 'Giữ nguyên', bg: '#D1FADF', fg: '#067647', btn: '#067647', icon: ok },
+        { title: 'Thẻ VIB đến hạn 05/12', body: 'Dư nợ 6.420.000 ₫. Trả đủ để tránh lãi 28%/năm.', action: 'Đặt nhắc', second: 'Đã trả', bg: '#FEF0C7', fg: '#93370D', btn: '#93370D', icon: warn },
+        { title: 'API key không hợp lệ', body: 'OpenRouter trả về lỗi 401. Kiểm tra lại key trong Cài đặt.', action: 'Mở cài đặt', second: 'Bỏ qua', bg: '#FEE4E2', fg: '#B42318', btn: '#D92D20', icon: err }
+      ],
+      fields: [['Danh mục', 'Ăn uống › Nhà hàng'], ['Ví', 'Tiền mặt'], ['Ngày', 'Hôm nay, 19:05']].map(([k, v], i) => ({ k, v, border: i ? '2px solid #EEF1F6' : '0' })),
+      states: [
+        { title: 'Chưa có giao dịch', body: 'Gõ “cf 35k” hoặc nhập sao kê ngân hàng để bắt đầu.', btn: 'Thêm giao dịch đầu tiên', btnBg: '#2554E6', btnFg: '#FFFFFF', bg: '#DCE8FE', fg: '#1D41CC', meta: '', icon: 'M5 12h14M12 5v14' },
+        { title: 'Không tìm thấy', body: 'Không có kết quả cho “netflix tháng 9”. Thử bỏ bớt bộ lọc.', btn: 'Xóa bộ lọc', btnBg: '#F1F5F9', btnFg: '#0F172A', bg: '#E2E8F0', fg: '#334155', meta: '', icon: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3' },
+        { title: 'Không tải được dữ liệu', body: 'Máy chủ chưa phản hồi. Dữ liệu của bạn vẫn an toàn.', btn: 'Thử lại', btnBg: '#0F172A', btnFg: '#FFFFFF', bg: '#FEE4E2', fg: '#B42318', meta: 'Mã lỗi FT-503', icon: err }
+      ],
+      sk: [[70, 40], [55, 30], [62, 45]].map(([a, b]) => ({ a: bar(a), b: bar(b) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

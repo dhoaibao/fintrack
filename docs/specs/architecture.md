@@ -1,0 +1,126 @@
+# FinTrack target architecture
+
+Status: approved
+
+Original on claude.ai: https://claude.ai/artifact/S8yv33zCwxDohNC5tPxZjp. The reasons for each choice are in [ADR-001](../decisions/ADR-001-tech-stack.md), [ADR-002](../decisions/ADR-002-money-and-tenancy.md), and [ADR-003](../decisions/ADR-003-ai-providers.md).
+
+## Goal
+
+A TypeScript monorepo with a React SPA frontend and a separate NestJS backend, running on PostgreSQL. Everything is packaged with Docker Compose on one VPS. Data is partitioned by workspace from the start.
+
+## Requirements
+
+### Deployment
+
+```
+Browser (React + PWA)
+   │ HTTPS
+   ▼
+Caddy (TLS, static web files, /api → api)         ── inside the VPS · Docker Compose ──
+   ▼
+api · NestJS (REST, quick-add parsing) ──► AI provider (user's key, outside the VPS)
+   ▼
+PostgreSQL (data + pg-boss queue) ◄── worker · NestJS (scheduled jobs, due reminders, email)
+   ▼
+backup (nightly pg_dump, encrypted) ──► S3 storage: R2 or B2 (outside the VPS)
+```
+
+### Repository layout
+
+```
+fintrack/
+├─ apps/
+│  ├─ web/          React + Vite, screens S01–S08
+│  └─ api/          NestJS: HTTP API + worker (same image, different start command)
+├─ packages/
+│  ├─ shared/       Zod schemas, DTO types, money and date functions, "35k / 2tr5 / 3 củ" parser
+│  ├─ ui/           shadcn components customized per docs/DESIGN.md
+│  └─ config/       shared tsconfig, eslint, Tailwind preset
+├─ infra/           docker-compose.yml, Caddyfile, backup scripts
+└─ docs/
+```
+
+### NestJS modules (each has its own controller, service, and repository)
+
+| Module | Responsibility | Screens |
+| --- | --- | --- |
+| `auth` | Sign-up, sign-in, sessions, email verification | S08 |
+| `workspace` | Workspaces, members, currency, timezone | S07 |
+| `wallet` | Wallets, bank accounts, credit cards, balances | S01, S03 |
+| `transaction` | Transactions, wallet transfers, split expenses, recurring transactions, statement import | S03 |
+| `category` | Categories, auto-categorization rules | S03, S04 |
+| `budget` | 6 jars, 50/30/20, envelopes, zero-based; budget periods; pace calculation | S04 |
+| `goal` | Goals, emergency fund, auto-contribution | S05 |
+| `debt` | Debts, repayment schedules, Avalanche/Snowball simulation | S06 |
+| `ai` | Provider profiles, fallback chain, parsing, learning from corrections | S02, S07 |
+| `insight` | Suggestions, overview figures | S01 |
+| `notification` | Due reminders, over-budget jar alerts, email | all |
+
+Modules call each other only through exported services and never access another module's tables. Work that must happen after an event goes through an internal domain event, for example: new transaction → update jars, check alerts.
+
+### Data
+
+| Table | Main columns |
+| --- | --- |
+| `workspaces` | name, currency, timezone, month_start_day |
+| `workspace_members` | workspace_id, user_id, role |
+| `wallets` | type (cash, bank, ewallet, credit), name, opening_balance, credit_limit |
+| `categories` | parent_id, name, kind, icon, color_token |
+| `transactions` | kind, amount, wallet_id, to_wallet_id, category_id, occurred_at, note, source, ai_parse_id, deleted_at |
+| `transaction_splits` | transaction_id, total_amount, people_count, my_share |
+| `recurring_rules` | template (json), rrule, next_run_at |
+| `budget_plans` | method, period_start, period_end, income |
+| `budget_buckets` | plan_id, kind (jar, envelope, group), name, percent_bps, amount, parent_id |
+| `bucket_categories` | bucket_id, category_id |
+| `goals` | kind (emergency, sinking, long_term), target, deadline, auto_amount, auto_day |
+| `goal_contributions` | goal_id, amount, transaction_id |
+| `debts` | kind, principal, balance, apr_bps, min_payment, due_day |
+| `ai_providers` | protocol, name, base_url, model, api_key_enc, key_last4, key_version, priority, temperature, timeout_ms, enabled |
+| `ai_parses` | input_text, provider_id, latency_ms, status, result, corrections |
+| `merchant_rules` | pattern, category_id, wallet_id, hit_count |
+| `audit_logs` | actor, action, target, created_at |
+
+### Security, backup, monitoring
+
+- **Security:**
+  - Session cookie with `HttpOnly`, `Secure`, `SameSite=Lax`; web and api share one domain through Caddy.
+  - Rate limiting on sign-in, sign-up, and AI endpoints.
+  - Only ports 80 and 443 are open; PostgreSQL is reachable only on the internal Docker network.
+- **Backup:**
+  - Nightly `pg_dump`, encrypted, pushed to S3 storage outside the VPS.
+  - Keep 7 daily, 4 weekly, and 6 monthly copies.
+  - Run a test restore once a month.
+- **Monitoring:**
+  - JSON logs with pino; never log money amounts or quick-add input text.
+  - Error tracking with Sentry or GlitchTip.
+  - Uptime Kuma checks `/api/health`.
+  - Track latency and error rate per AI provider.
+
+### Roadmap
+
+| Phase | Spec | Done when |
+| --- | --- | --- |
+| 1. Foundation and bookkeeping | [phase-1-foundation.md](phase-1-foundation.md) | Used daily by its author on a local machine; tests and build pass |
+| 2. First deployment and AI quick add | [phase-2-ai-quick-add.md](phase-2-ai-quick-add.md) | Running on the VPS with backups; correct on the first try for at least 90% of 200 real inputs |
+| 3. Financial planning | [phase-3-financial-planning.md](phase-3-financial-planning.md) | One full budget period closed on real data |
+| 4. Open to others | [phase-4-public-launch.md](phase-4-public-launch.md) | 5 trial users for 1 month with no data loss |
+
+## Acceptance criteria
+
+- **AC-1:** From phase 2 on, each phase ends with a version that runs on the VPS via `docker compose up`.
+- **AC-2:** No business-data query skips `workspace_id`; a test checks that workspace A cannot read workspace B's data.
+- **AC-3:** The nightly backup runs and a restore has been tested successfully at least once before opening to others.
+
+## Out of scope
+
+- Native iOS/Android apps.
+- Automatic bank sync (open banking).
+- Dark mode.
+
+## Open decisions
+
+- Domain name and VPS provider (at least 2 vCPU and 4 GB RAM).
+- Statement import: which bank to start with.
+- Whether to supply a default AI key to users who have none.
+- Transactional email service.
+- Privacy policy and terms before opening public sign-up.

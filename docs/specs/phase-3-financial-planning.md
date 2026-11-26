@@ -1,0 +1,109 @@
+# Phase 3: Financial planning
+
+Status: draft
+
+## Goal
+
+Turn FinTrack from a ledger into a planning tool: allocate income by the method the user chooses, show whether spending is ahead of or behind plan, track goals and the emergency fund, and suggest the debt repayment order that costs the least interest.
+
+References:
+
+- Design: S01 (full), S04, S05, S06, S08 (method selection), F03, F06.
+- Architecture: [architecture.md](architecture.md).
+- Decisions: [ADR-002](../decisions/ADR-002-money-and-tenancy.md).
+- Start condition: phase 2 is `implemented`.
+
+## Requirements
+
+### 1. Budget periods and methods (module `budget`, screens S04, S08)
+
+- **Budget period:** runs from the workspace's `month_start_day` (payday by default) up to the day before that date in the following month.
+- **4 methods**, switchable at any time, with spending data unchanged:
+  - **6 jars:** 55 / 10 / 10 / 10 / 10 / 5: "thiết yếu" (essentials), "tiết kiệm" (savings), "giáo dục" (education), "hưởng thụ" (enjoyment), "tự do tài chính" (financial freedom), "cho đi" (giving). The percentages are editable and must total 100%.
+  - **50/30/20:** needs, wants, savings and debt repayment.
+  - **Envelopes:** one envelope with a limit for each category group.
+  - **Zero-based:** allocate until 0 ₫ is left unassigned; show the unallocated amount.
+- **Jars containing envelopes:** for example, the essentials jar contains "Tiền nhà" (housing), "Ăn uống" (food), "Hóa đơn" (bills), "Di chuyển" (transport), and "Khác" (other). Categories attach to jars through `bucket_categories`.
+- **First-time method selection screen (S08 desktop):** income is prefilled from the most recent salary transaction; the amount for each jar is previewed.
+
+### 2. Spending pace
+
+- **Formulas:**
+  - `pace = days elapsed in the period / total days in the period`.
+  - `expected spend = plan × pace`.
+- **Status of each jar or envelope:**
+  - On pace when spent ≤ expected spend.
+  - Ahead of pace when spent exceeds expected spend.
+  - Over plan when spent > plan.
+- **Saving jars** ("Tiết kiệm", savings; "Tự do tài chính", financial freedom) have no pace: they are only fully transferred or not.
+- **Explanation:** always show a line of text, for example "Còn dư 2,33 tr so với nhịp" (2.33 million under pace) or "Vượt nhịp 106.000 ₫" (106,000 ₫ over pace). The top of S04 has a "Nhịp là gì?" (what is pace?) box.
+- **Envelope over plan:** suggest covering it from the "Khác" (other) envelope in the same jar; the user clicks to confirm.
+- **Automation rules** (each can be turned on or off):
+  - On payday, split income into the jars automatically.
+  - Alert when a jar is more than 85% used.
+  - At the end of the period, move the leftover to the savings jar.
+
+### 3. Recurring transactions and background jobs
+
+- `recurring_rules` use RRULE syntax: salary, rent, electricity, Netflix, and so on.
+- The worker uses pg-boss to create transactions that are due, with source `recurring`; a transaction already created is not created again.
+- Jobs: create recurring transactions, close the budget period, auto-contribute to goals, send debt due reminders, send jar alerts.
+
+### 4. Goals and funds (module `goal`, screen S05)
+
+- **Emergency fund:**
+  - The target is 6 × the average spending of the last 3 periods (the number of months is editable).
+  - Displayed as months of runway, for example 3.6 / 6 months.
+- **Goals with a deadline** (Tết, laptop, travel):
+  - Calculate the "needed per month" amount to meet the deadline.
+  - Statuses: "Đúng hạn" (on schedule), "Cần góp thêm" (needs more contributions).
+- **Auto-contribution:** an amount and a day of the month; a contribution is a wallet transfer from the savings jar to the goal.
+- **Suggestions when a goal is behind:** increase the auto-contribution or push back the deadline.
+
+### 5. Debts (module `debt`, screen S06)
+
+- **Debt types:** credit card (limit, statement date, due date), installment loan, loan from an acquaintance.
+- **Interest:** stored in basis points. Credit card interest applies only when the balance is not paid in full before the due date.
+- **Simulation:** Avalanche (highest interest first) and Snowball (smallest debt first) with the same monthly payment (minimums plus extra).
+  - Results: debt-free date, total interest, repayment order, interest saved.
+- **Chart:** projected balance declining month by month until the debt-free date.
+- **Priority reason:** the top debt has a tag "Trả trước · lãi cao nhất" (pay first · highest interest), or "nhỏ nhất" (smallest) for Snowball.
+- **Repayment:** "Ghi nhận đã trả" (record as paid) creates a transaction and updates the balance. Send a reminder 3 days before the due date.
+
+### 6. Full overview and suggestions (module `insight`, screen S01)
+
+- **S01 desktop:**
+  - Hero with a 12-month total assets chart.
+  - This month's income/expenses, the 6 jars, recent transactions.
+  - Spending by category (segmented bar), suggestions, goals, upcoming payments.
+  - Two cards in the same row have the same height.
+  - A "Tùy chỉnh" (customize) button shows or hides each block.
+- **S01 mobile:**
+  - Balance, income/expenses, horizontally swipeable jars with page dots, one suggestion, today's transactions.
+  - Everything else collapses into summary rows.
+- **Rule-based suggestions**, showing only the most important one at a time. For example:
+  - A category up ≥30% from the average of the last 3 periods.
+  - A jar almost used up.
+  - A goal behind schedule.
+  - A card payment due soon.
+- **Charts** follow F06: fixed category colors, dark tooltip background, the key number before the graphic.
+
+### 7. Notifications (module `notification`)
+
+- In-app and email notifications; the user can turn each type on or off.
+
+## Acceptance criteria
+
+- **AC-1:** Unit tests for the pace formula with a period starting on the 25th, at the start, middle, and end of a period, and in February.
+- **AC-2:** Switching from 6 jars to 50/30/20 mid-period does not delete or change any transaction; amounts spent are recalculated under the new groups.
+- **AC-3:** On the S06 sample data, the debt simulation gives Avalanche less total interest than Snowball and a debt-free date no later than Snowball's (unit test with fixed figures).
+- **AC-4:** Running the recurring transaction job twice on the same day creates no duplicate transactions.
+- **AC-5:** The emergency fund correctly computes months of runway from the average spending of 3 periods (unit test).
+- **AC-6:** A full budget period can be closed on real data without manual edits in the database.
+- **AC-7:** S01, S04, S05, and S06 match the canvas artboards at 1440px and 390px.
+
+## Out of scope
+
+- Budgets shared by multiple members of a workspace.
+- Investments and asset price tracking.
+- AI cash flow forecasting.

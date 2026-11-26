@@ -1,0 +1,131 @@
+/*
+ * FinTrack · Foundations tokens (match F01–F07)
+ * For Tailwind CSS v4 (CSS-first) + shadcn/ui.
+ * Usage: import this file in the root CSS of apps/web, after `@import "tailwindcss";`
+ * No dark mode in the first version.
+ */
+
+@import url("https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&display=swap");
+
+/* ---------- 1. Semantic variables for shadcn/ui ---------- */
+:root {
+  --background: #eef1f6;            /* ink-bg: app background */
+  --foreground: #0f172a;            /* ink-900 */
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #2554e6;               /* brand-600 */
+  --primary-foreground: #ffffff;
+  --secondary: #e2e8f0;             /* ink-200: secondary button */
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;      /* ink-500: ONLY on a white background */
+  --accent: #dce8fe;                /* brand-100 */
+  --accent-foreground: #1d41cc;     /* brand-700 */
+  --destructive: #d92d20;
+  --destructive-foreground: #ffffff;
+  --border: #e2e8f0;                /* ink-200, 2px stroke */
+  --input: #e2e8f0;
+  --ring: #2554e6;
+  --radius: 1.75rem;                /* 28px: card */
+
+  /* Secondary text on a gray or tinted background: use ink-600 to meet AA (≥6:1) */
+  --muted-foreground-on-tint: #475569;
+
+  /* Total assets hero */
+  --hero: #2554e6;
+  --hero-foreground: #ffffff;
+  --hero-label: #dce8fe;
+  --hero-currency: #c0d5fd;
+
+  /* Overlay layers */
+  --shadow-overlay: 0 24px 48px -12px rgb(15 23 42 / 0.35);
+  --focus-ring: 0 0 0 4px rgb(37 84 230 / 0.16);
+}
+
+/* ---------- 2. Token scale for Tailwind v4 ---------- */
+@theme {
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+
+  /* Brand · blue */
+  --color-brand-50: #eef4ff;
+  --color-brand-100: #dce8fe;
+  --color-brand-200: #c0d5fd;
+  --color-brand-300: #94b8fb;
+  --color-brand-400: #6193f7;
+  --color-brand-500: #3c70f1;
+  --color-brand-600: #2554e6;
+  --color-brand-700: #1d41cc;
+  --color-brand-800: #1e37a5;
+  --color-brand-900: #1e3383;
+
+  /* Ink · slate */
+  --color-ink-bg: #eef1f6;
+  --color-ink-50: #f8fafc;    /* inset panel, table header row */
+  --color-ink-100: #f1f5f9;
+  --color-ink-200: #e2e8f0;
+  --color-ink-300: #cbd5e1;
+  --color-ink-400: #94a3b8;   /* icons/borders only, NOT for text on a light background */
+  --color-ink-500: #64748b;
+  --color-ink-600: #475569;
+  --color-ink-700: #334155;
+  --color-ink-800: #1e293b;   /* controls on dark surfaces, dark button hover */
+  --color-ink-900: #0f172a;
+
+  /* 8 tint pairs: background / text (for categories, jars, icons) */
+  --color-tint-blue-bg: #dce8fe;    --color-tint-blue-fg: #1d41cc;
+  --color-tint-mint-bg: #ccfbef;    --color-tint-mint-fg: #107569;
+  --color-tint-violet-bg: #ebe9fe;  --color-tint-violet-fg: #5925dc;
+  --color-tint-peach-bg: #ffe6d5;   --color-tint-peach-fg: #b93815;
+  --color-tint-pink-bg: #fce7f6;    --color-tint-pink-fg: #c11574;
+  --color-tint-sky-bg: #e0f2fe;     --color-tint-sky-fg: #026aa2;
+  --color-tint-green-bg: #d1fadf;   --color-tint-green-fg: #067647;
+  --color-tint-amber-bg: #fef0c7;   --color-tint-amber-fg: #93370d;
+
+  /* Status: background / text / border */
+  --color-success-bg: #d1fadf;  --color-success-fg: #067647;  --color-success-border: #17b26a;
+  --color-warning-bg: #fef0c7;  --color-warning-fg: #93370d;  --color-warning-border: #fec84b;
+  --color-danger-bg: #fee4e2;   --color-danger-fg: #b42318;   --color-danger-border: #fda29b;
+  --color-danger-solid: #d92d20;
+  --color-danger-bg-hover: #fecdca;   /* soft danger button hover */
+
+  /* Charts: fixed order, no cycling. Gray is only for "Khác" (other). */
+  --color-chart-1: #2554e6;
+  --color-chart-2: #0e9384;
+  --color-chart-3: #7a5af8;
+  --color-chart-4: #f79009;   /* < 3:1 on white: always add a text label */
+  --color-chart-5: #dd2590;
+  --color-chart-6: #0ba5ec;   /* < 3:1 on white: always add a text label */
+  --color-chart-7: #17b26a;   /* < 3:1 on white: always add a text label */
+  --color-chart-other: #cbd5e1;
+
+  /* Font sizes (size / line-height) */
+  --text-display: 3.375rem;  --text-display--line-height: 3.75rem;   /* 54/60 · 800 · large money amounts only */
+  --text-h1: 2rem;           --text-h1--line-height: 2.5rem;         /* 32/40 · 700 */
+  --text-h2: 1.5rem;         --text-h2--line-height: 2rem;           /* 24/32 · 700 */
+  --text-h3: 1.125rem;       --text-h3--line-height: 1.625rem;       /* 18/26 · 700 */
+  --text-body: 0.9375rem;    --text-body--line-height: 1.375rem;     /* 15/22 · 500 */
+  --text-body-sm: 0.875rem;  --text-body-sm--line-height: 1.25rem;   /* 14/20 · 500 */
+  --text-small: 0.8125rem;   --text-small--line-height: 1.125rem;    /* 13/18 · 500 */
+  --text-caption: 0.75rem;   --text-caption--line-height: 1rem;      /* 12/16 · 600 */
+
+  /* Corner radius */
+  --radius-xs: 6px;    /* checkbox, keyboard shortcut */
+  --radius-sm: 12px;   /* square icon box */
+  --radius-md: 16px;   /* input, date field */
+  --radius-lg: 24px;   /* jar, wallet, notice, toast */
+  --radius-xl: 28px;   /* card */
+  --radius-2xl: 32px;  /* hero, dialog, sheet */
+
+  /* Shadows: overlay layers only (dialog, popover, toast, mobile bottom bar) */
+  --shadow-overlay: 0 24px 48px -12px rgb(15 23 42 / 0.35);
+  --shadow-nav: 0 12px 32px -8px rgb(15 23 42 / 0.18);
+  --shadow-fab: 0 12px 24px -6px rgb(37 84 230 / 0.5);
+}
+
+/* ---------- 3. Global defaults ---------- */
+@layer base {
+  html { font-family: var(--font-sans); font-weight: 500; color: var(--foreground); background: var(--background); }
+  .tabular-nums, [data-money] { font-variant-numeric: tabular-nums; }
+}

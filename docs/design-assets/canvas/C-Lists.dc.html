@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>FinTrack · F04 · Danh sách, bảng & bộ lọc</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2554E6}a:hover{color:#1D41CC}
+input,button{font:inherit}
+</style>
+</helmet>
+<div style="width: 1440px; box-sizing: border-box; padding: 56px; background: #EEF1F6; color: #0F172A; font-family: 'Be Vietnam Pro', system-ui, sans-serif; font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 500; display: flex; flex-direction: column; gap: 24px">
+  <header style="display: flex; flex-direction: column; gap: 8px; padding: 8px 4px 4px">
+    <span style="font-size: 13px; font-weight: 600; color: #2554E6; letter-spacing: 0.04em">FINTRACK · FOUNDATIONS · F04</span>
+    <h1 style="margin: 0; font-size: 48px; line-height: 56px; font-weight: 800; letter-spacing: -0.04em">Danh sách, bảng & bộ lọc</h1>
+    <p style="margin: 0; max-width: 760px; font-size: 16px; line-height: 24px; color: #475569">Danh sách là dạng chính, dùng cho cả mobile và cột hẹp. Bảng chỉ dùng trên desktop khi cần so sánh nhiều cột. Bộ lọc luôn là chip, mục đang chọn nền tối.</p>
+  </header>
+
+  <div style="display: grid; grid-template-columns: 440px minmax(0, 1fr); gap: 24px; align-items: start">
+    <section style="display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; padding: 0 4px; font-size: 24px; font-weight: 700; letter-spacing: -0.02em">Danh sách giao dịch</h2>
+      <div style="background: #FFFFFF; border-radius: 28px; padding: 8px 20px 12px">
+        <sc-for list="{{days}}" as="d" hint-placeholder-count="2">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; padding: 16px 0 6px">
+            <span style="font-size: 16px; font-weight: 700; letter-spacing: -0.01em">{{d.label}}</span>
+            <span style="font-size: 13px; font-weight: 600; color: #64748B">{{d.total}}</span>
+          </div>
+          <sc-for list="{{d.rows}}" as="r" hint-placeholder-count="3">
+            <div style="display: flex; align-items: center; gap: 14px; height: 64px">
+              <span style="width: 44px; height: 44px; flex: none; border-radius: 999px; background: {{r.bg}}; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{r.fg}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{r.icon}}"></path></svg></span>
+              <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+                <span style="display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600">{{r.name}}<sc-if value="{{r.tag}}" hint-placeholder-val="{{false}}"><span style="height: 20px; padding: 0 7px; border-radius: 999px; background: {{r.tagBg}}; color: {{r.tagFg}}; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center">{{r.tag}}</span></sc-if></span>
+                <span style="font-size: 13px; color: #64748B">{{r.sub}}</span>
+              </div>
+              <span style="font-size: 15px; font-weight: 700; color: {{r.c}}; white-space: nowrap">{{r.amt}}<span style="font-size: 13px; font-weight: 600; color: #475569; margin-left: 3px">₫</span></span>
+            </div>
+          </sc-for>
+        </sc-for>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span style="padding: 0 4px; font-size: 13px; font-weight: 600; color: #475569">Vuốt trái trên mobile để sửa hoặc xóa</span>
+        <div style="position: relative; height: 72px; border-radius: 24px; background: #FEE4E2; overflow: hidden">
+          <div style="position: absolute; right: 0; top: 0; bottom: 0; display: flex; align-items: center; gap: 8px; padding-right: 14px">
+            <span style="width: 48px; height: 48px; border-radius: 999px; background: #0F172A; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"></path></svg></span>
+            <span style="width: 48px; height: 48px; border-radius: 999px; background: #D92D20; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></span>
+          </div>
+          <div style="position: absolute; left: 0; right: 124px; top: 0; bottom: 0; display: flex; align-items: center; gap: 14px; padding: 0 20px; background: #FFFFFF; border-radius: 24px">
+            <span style="width: 44px; height: 44px; flex: none; border-radius: 999px; background: #FCE7F6; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C11574" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h20v13H2zM17 2l-5 5-5-5"></path></svg></span>
+            <div style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">Netflix</span><span style="font-size: 13px; color: #64748B">Giải trí · Thẻ VIB</span></div>
+            <span style="font-size: 15px; font-weight: 700">−260.000<span style="font-size: 13px; font-weight: 600; color: #475569; margin-left: 3px">₫</span></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; padding: 0 4px; font-size: 24px; font-weight: 700; letter-spacing: -0.02em">Bảng giao dịch · desktop</h2>
+      <div style="position: relative; background: #FFFFFF; border-radius: 28px; padding: 20px 0 8px">
+        <div style="display: flex; align-items: center; gap: 10px; padding: 0 20px 16px">
+          <span style="flex: 0 1 280px; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border-radius: 999px; background: #F1F5F9; color: #64748B"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#475569" stroke-width="2.2" stroke-linecap="round"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3"></path></svg>Tìm giao dịch</span>
+          <sc-for list="{{chips}}" as="c" hint-placeholder-count="4"><span style="{{c.style}}">{{c.label}}</span></sc-for>
+          <span style="flex: 1"></span>
+          <span style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 999px; background: #F1F5F9; font-weight: 600"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"></path></svg>Tháng 11<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"></path></svg></span>
+        </div>
+        <div style="display: grid; grid-template-columns: 56px minmax(0, 1fr) 150px 140px 70px 140px; align-items: center; height: 40px; margin: 0 12px; padding: 0 8px; border-radius: 16px; background: #F8FAFC; font-size: 12px; font-weight: 600; color: #64748B">
+          <span style="padding-left: 6px"><span style="display: block; width: 20px; height: 20px; box-sizing: border-box; border-radius: 6px; background: #2554E6; padding: 8px 4px 0"><span style="display: block; height: 3px; border-radius: 2px; background: #FFFFFF"></span></span></span>
+          <span>Giao dịch</span><span>Danh mục</span><span>Ví</span><span>Giờ</span><span style="text-align: right; padding-right: 8px">Số tiền</span>
+        </div>
+        <sc-for list="{{table}}" as="t" hint-placeholder-count="7">
+          <div style="display: grid; grid-template-columns: 56px minmax(0, 1fr) 150px 140px 70px 140px; align-items: center; height: 60px; margin: 2px 12px 0; padding: 0 8px; border-radius: 16px; background: {{t.rowBg}}">
+            <span style="padding-left: 6px"><span style="{{t.box}}"><sc-if value="{{t.sel}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></sc-if></span></span>
+            <span style="display: flex; align-items: center; gap: 12px; min-width: 0">
+              <span style="width: 36px; height: 36px; flex: none; border-radius: 999px; background: {{t.bg}}; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="{{t.fg}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{t.icon}}"></path></svg></span>
+              <span style="display: flex; flex-direction: column; min-width: 0"><span style="font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.name}}</span><span style="font-size: 12px; color: #64748B">{{t.note}}</span></span>
+            </span>
+            <span style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #334155"><span style="width: 8px; height: 8px; border-radius: 999px; background: {{t.fg}}"></span>{{t.cat}}</span>
+            <span style="font-size: 13px; font-weight: 600; color: #475569">{{t.wallet}}</span>
+            <span style="font-size: 13px; color: #64748B">{{t.time}}</span>
+            <span style="text-align: right; padding-right: 8px; font-size: 15px; font-weight: 700; color: {{t.c}}">{{t.amt}}<span style="font-size: 13px; font-weight: 600; color: #475569; margin-left: 3px">₫</span></span>
+          </div>
+        </sc-for>
+        <div style="display: flex; justify-content: center; padding: 20px 0 12px">
+          <div style="display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 18px; border-radius: 999px; background: #0F172A; color: #FFFFFF; box-shadow: 0 24px 48px -12px rgba(15,23,42,0.35)">
+            <span style="font-size: 14px; font-weight: 700">2 đã chọn</span>
+            <span style="font-size: 13px; color: #94A3B8; margin: 0 10px 0 6px">−157.000 ₫</span>
+            <sc-for list="{{bulk}}" as="b" hint-placeholder-count="3"><span style="height: 40px; padding: 0 14px; border-radius: 999px; background: {{b.bg}}; color: {{b.fg}}; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center">{{b.label}}</span></sc-for>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div style="display: grid; grid-template-columns: 440px minmax(0, 1fr); gap: 24px; align-items: start">
+    <section style="display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; padding: 0 4px; font-size: 24px; font-weight: 700; letter-spacing: -0.02em">Bộ lọc · mobile</h2>
+      <div style="position: relative; height: 620px; border-radius: 36px; overflow: hidden; background: #475569">
+        <div style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 32px 32px 0 0; padding: 10px 24px 24px; display: flex; flex-direction: column; gap: 20px">
+          <span style="align-self: center; width: 40px; height: 5px; border-radius: 999px; background: #CBD5E1"></span>
+          <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 22px; font-weight: 700; letter-spacing: -0.02em">Bộ lọc</span><span style="font-size: 14px; font-weight: 600; color: #2554E6">Đặt lại</span></div>
+          <sc-for list="{{sheet}}" as="g" hint-placeholder-count="3">
+            <div style="display: flex; flex-direction: column; gap: 10px">
+              <span style="font-size: 14px; font-weight: 700">{{g.label}}</span>
+              <div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{g.items}}" as="i" hint-placeholder-count="4"><span style="{{i.style}}">{{i.label}}</span></sc-for></div>
+            </div>
+          </sc-for>
+          <span style="height: 56px; border-radius: 999px; background: #2554E6; color: #FFFFFF; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center">Xem 120 giao dịch</span>
+        </div>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; padding: 0 4px; font-size: 24px; font-weight: 700; letter-spacing: -0.02em">Chọn khoảng ngày</h2>
+      <div style="display: flex; gap: 24px; align-items: flex-start">
+        <div style="flex: none; width: 420px; background: #FFFFFF; border-radius: 28px; padding: 24px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 24px 48px -12px rgba(15,23,42,0.2)">
+          <div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{presets}}" as="p" hint-placeholder-count="5"><span style="{{p.style}}">{{p.label}}</span></sc-for></div>
+          <div style="display: flex; justify-content: space-between; align-items: center">
+            <span style="width: 40px; height: 40px; border-radius: 999px; background: #F1F5F9; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg></span>
+            <span style="font-size: 17px; font-weight: 700">Tháng 11, 2026</span>
+            <span style="width: 40px; height: 40px; border-radius: 999px; background: #F1F5F9; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 4px">
+            <sc-for list="{{wd}}" as="w" hint-placeholder-count="7"><span style="height: 28px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: #64748B">{{w}}</span></sc-for>
+            <sc-for list="{{cells}}" as="c" hint-placeholder-count="35"><div style="{{c.wrap}}"><span style="{{c.dot}}">{{c.d}}</span></div></sc-for>
+          </div>
+          <div style="display: flex; align-items: center; justify-content: space-between; padding-top: 12px; border-top: 2px solid #F1F5F9">
+            <span style="font-size: 14px; font-weight: 600">16 – 26/11 <span style="font-weight: 600; color: #64748B">· 11 ngày</span></span>
+            <span style="height: 44px; padding: 0 22px; border-radius: 999px; background: #2554E6; color: #FFFFFF; font-weight: 700; display: inline-flex; align-items: center">Áp dụng</span>
+          </div>
+        </div>
+        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+          <sc-for list="{{rules}}" as="r" hint-placeholder-count="5">
+            <div style="background: #FFFFFF; border-radius: 24px; padding: 16px 18px; display: flex; flex-direction: column; gap: 4px">
+              <span style="font-size: 14px; font-weight: 700">{{r.k}}</span>
+              <span style="font-size: 13px; line-height: 20px; color: #475569">{{r.v}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1614}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      coffee: 'M10 2v2M14 2v2M6 2v2M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1',
+      car: 'M5 17H3v-5l2-5h14l2 5v5h-2M5 17a2 2 0 1 0 4 0M15 17a2 2 0 1 0 4 0M9 17h6M3 12h18',
+      utensils: 'M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7',
+      zap: 'M13 2 3 14h9l-1 8 10-12h-9l1-8z', brief: 'M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16M4 6h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z',
+      xfer: 'M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4', tv: 'M2 7h20v13H2zM17 2l-5 5-5-5', basket: 'M5 11l4-7M19 11l-4-7M2 11h20M3.5 11l1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.6-7.4'
+    };
+    const T = { blue: ['#DCE8FE', '#1D41CC'], mint: ['#CCFBEF', '#107569'], amber: ['#FEF0C7', '#93370D'], green: ['#D1FADF', '#067647'], gray: ['#E2E8F0', '#334155'], pink: ['#FCE7F6', '#C11574'] };
+    const row = (name, sub, amt, tone, icon, tag, c) => ({ name, sub, amt, bg: T[tone][0], fg: T[tone][1], icon: P[icon], tag: tag || '', tagBg: tag === 'AI' ? '#DCE8FE' : '#EBE9FE', tagFg: tag === 'AI' ? '#1D41CC' : '#5925DC', c: c || '#0F172A' });
+    const chip = (on) => 'height: 44px; padding: 0 18px; border-radius: 999px; font-weight: 600; display: inline-flex; align-items: center; ' + (on ? 'background: #0F172A; color: #FFFFFF' : 'background: #F1F5F9; color: #334155');
+    const TB = [
+      ['Highlands Coffee', 'Cà phê sáng', 'Ăn uống', 'Tiền mặt', '08:15', '−35.000', 'blue', 'coffee', true],
+      ['Grab', 'Về nhà', 'Di chuyển', 'MoMo', '17:30', '−52.000', 'mint', 'car', false],
+      ['Lẩu Manwah', 'Phần của tôi · chia 4', 'Ăn uống', 'Tiền mặt', '19:05', '−105.000', 'blue', 'utensils', true],
+      ['EVN HCMC', 'Tiền điện tháng 11', 'Hóa đơn', 'Vietcombank', '19:42', '−1.250.000', 'amber', 'zap', false],
+      ['Lương tháng 11', 'Chuyển khoản từ công ty', 'Thu nhập', 'Vietcombank', '08:30', '+28.000.000', 'green', 'brief', false],
+      ['Chuyển sang Tiết kiệm', 'Lọ Tiết kiệm dài hạn', 'Chuyển ví', 'VCB → Tiết kiệm', '09:00', '3.200.000', 'gray', 'xfer', false]
+    ];
+    const pill = (on) => 'height: 36px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; ' + (on ? 'background: #0F172A; color: #FFFFFF' : 'background: #F1F5F9; color: #334155');
+    const big = (on) => 'height: 44px; padding: 0 16px; border-radius: 999px; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; ' + (on ? 'background: #0F172A; color: #FFFFFF' : 'background: #F1F5F9; color: #334155');
+    const cells = [];
+    const offset = 6, start = 16, end = 26;
+    for (let i = 0; i < offset; i++) cells.push({ d: '', wrap: 'height: 44px', dot: '' });
+    for (let d = 1; d <= 30; d++) {
+      const col = (offset + d - 1) % 7, inR = d > start && d < end, edge = d === start || d === end;
+      let wrap = 'height: 44px; display: flex; align-items: center; justify-content: center; ';
+      if (inR) wrap += 'background: #DCE8FE; ' + (col === 0 ? 'border-radius: 999px 0 0 999px; ' : col === 6 ? 'border-radius: 0 999px 999px 0; ' : '');
+      if (d === start) wrap += 'background: linear-gradient(90deg, transparent 50%, #DCE8FE 50%); ';
+      if (d === end) wrap += 'background: linear-gradient(90deg, #DCE8FE 50%, transparent 50%); ';
+      const dot = 'width: 40px; height: 40px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 14px; ' +
+        (edge ? 'background: #2554E6; color: #FFFFFF; font-weight: 700' : inR ? 'color: #1D41CC; font-weight: 600' : d > 26 ? 'color: #64748B; font-weight: 600' : 'color: #0F172A; font-weight: 600');
+      cells.push({ d: String(d), wrap, dot });
+    }
+    while (cells.length % 7) cells.push({ d: '', wrap: 'height: 44px', dot: '' });
+    return {
+      days: [
+        { label: 'Hôm nay', total: 'Chi 1.442.000 ₫', rows: [row('Highlands Coffee', 'Cà phê · Tiền mặt', '−35.000', 'blue', 'coffee', 'AI'), row('Grab', 'Di chuyển · MoMo', '−52.000', 'mint', 'car', 'AI'), row('EVN HCMC', 'Hóa đơn · Vietcombank', '−1.250.000', 'amber', 'zap')] },
+        { label: 'Hôm qua', total: 'Thu 28.000.000 ₫', rows: [row('Lương tháng 11', 'Thu nhập · Vietcombank', '+28.000.000', 'green', 'brief', 'Định kỳ', '#067647'), row('Chuyển sang Tiết kiệm', 'Chuyển ví · VCB → Tiết kiệm', '3.200.000', 'gray', 'xfer', '', '#94A3B8'), row('Bách Hóa Xanh', 'Đi chợ · MoMo', '−649.000', 'blue', 'basket')] }
+      ],
+      chips: [['Tất cả', true], ['Chi', false], ['Thu', false], ['AI', false]].map(([label, on]) => ({ label, style: chip(on) })),
+      table: TB.map(([name, note, cat, wallet, time, amt, tone, icon, sel]) => ({ name, note, cat, wallet, time, amt, sel, icon: P[icon], bg: T[tone][0], fg: T[tone][1],
+        c: amt.startsWith('+') ? '#067647' : tone === 'gray' ? '#94A3B8' : '#0F172A', rowBg: sel ? '#EEF4FF' : '#FFFFFF',
+        box: 'display: flex; width: 20px; height: 20px; box-sizing: border-box; border-radius: 6px; align-items: center; justify-content: center; ' + (sel ? 'background: #2554E6' : 'border: 2px solid #CBD5E1') })),
+      bulk: [['Đổi danh mục', '#1E293B', '#FFFFFF'], ['Xuất', '#1E293B', '#FFFFFF'], ['Xóa', '#D92D20', '#FFFFFF']].map(([label, bg, fg]) => ({ label, bg, fg })),
+      sheet: [
+        { label: 'Thời gian', items: [['7 ngày', false], ['Tháng này', true], ['Tháng trước', false], ['Tùy chọn', false]].map(([label, on]) => ({ label, style: big(on) })) },
+        { label: 'Loại', items: [['Chi', true], ['Thu', false], ['Chuyển ví', false]].map(([label, on]) => ({ label, style: big(on) })) },
+        { label: 'Danh mục', items: [['Ăn uống', true], ['Di chuyển', true], ['Hóa đơn', false], ['Giải trí', false], ['Mua sắm', false], ['Học tập', false]].map(([label, on]) => ({ label, style: big(on) })) }
+      ],
+      presets: [['7 ngày', false], ['Tháng này', false], ['Tháng trước', false], ['Tùy chọn', true]].map(([label, on]) => ({ label, style: pill(on) })),
+      wd: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'], cells,
+      rules: [
+        { k: 'Danh sách trước, bảng sau', v: 'Mặc định dùng danh sách nhóm theo ngày. Bảng chỉ bật trên màn hình rộng khi người dùng chọn “Xem dạng bảng”.' },
+        { k: 'Dòng 64px, icon 44px', v: 'Tên 15px đậm, phụ đề 13px xám. Số tiền canh phải, ₫ nhỏ và nhạt hơn số.' },
+        { k: 'Chọn = nền xanh rất nhạt', v: 'Dòng được chọn nền #EEF4FF, bo 16px. Thanh thao tác hàng loạt nền tối nổi ở giữa cạnh dưới.' },
+        { k: 'Bộ lọc là chip', v: 'Desktop: chip ngay trên thanh công cụ. Mobile: bottom sheet, nút xem kết quả to, cố định đáy.' },
+        { k: 'Lịch', v: 'Tuần bắt đầu thứ Hai. Ngày đầu, cuối là chấm tròn xanh; khoảng giữa là dải xanh nhạt bo tròn hai đầu.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

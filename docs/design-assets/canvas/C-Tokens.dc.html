@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>FinTrack · F01 · Token</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2554E6}a:hover{color:#1D41CC}
+</style>
+</helmet>
+<div style="width: 1440px; box-sizing: border-box; padding: 56px; background: #EEF1F6; color: #0F172A; font-family: 'Be Vietnam Pro', system-ui, sans-serif; font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 500; display: flex; flex-direction: column; gap: 24px">
+  <header style="position: relative; overflow: hidden; border-radius: 32px; background: #2554E6; color: #FFFFFF; padding: 40px 44px; display: flex; flex-direction: column; gap: 14px">
+    <span aria-hidden="true" style="position: absolute; right: -60px; top: -140px; width: 420px; height: 420px; border-radius: 50%; background: #3C70F1"></span>
+    <span aria-hidden="true" style="position: absolute; right: 120px; top: 60px; width: 160px; height: 160px; border-radius: 50%; background: #6193F7; opacity: 0.6"></span>
+    <span style="position: relative; font-size: 13px; font-weight: 600; color: #DCE8FE; letter-spacing: 0.04em">FINTRACK · FOUNDATIONS · F01</span>
+    <h1 style="position: relative; margin: 0; font-size: 54px; line-height: 60px; font-weight: 800; letter-spacing: -0.04em">Token</h1>
+    <p style="position: relative; margin: 0; max-width: 640px; font-size: 16px; line-height: 24px; color: #DCE8FE">Màu đậm có chủ đích, chữ đậm có thứ bậc (800 chỉ cho số tiền lớn), bo góc lớn, nút tròn. Mọi màn hình chỉ dùng các giá trị trong trang này.</p>
+    <div style="position: relative; display: flex; flex-wrap: wrap; gap: 8px; padding-top: 6px">
+      <sc-for list="{{chips}}" as="c" hint-placeholder-count="5"><span style="height: 32px; padding: 0 14px; border-radius: 999px; background: #1D41CC; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center">{{c}}</span></sc-for>
+    </div>
+  </header>
+
+  <section style="background: #FFFFFF; border-radius: 28px; padding: 28px; display: flex; flex-direction: column; gap: 22px">
+    <h2 style="margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.02em">Màu</h2>
+    <sc-for list="{{scales}}" as="s" hint-placeholder-count="2">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <span style="font-size: 13px; font-weight: 600; color: #475569">{{s.name}}</span>
+        <div style="display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 8px">
+          <sc-for list="{{s.steps}}" as="c" hint-placeholder-count="10">
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <div style="height: 64px; border-radius: 16px; background: {{c.hex}}; box-shadow: inset 0 0 0 1px rgba(15,23,42,0.05); display: flex; align-items: flex-end; padding: 8px 10px; box-sizing: border-box"><span style="font-size: 11px; font-weight: 700; color: {{c.fg}}">{{c.tag}}</span></div>
+              <span style="font-size: 12px; font-weight: 600">{{c.step}}</span>
+              <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #64748B">{{c.hex}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-for>
+    <div style="display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <span style="font-size: 13px; font-weight: 600; color: #475569">Tint · cho danh mục, lọ, icon (nền + chữ luôn đi theo cặp)</span>
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
+          <sc-for list="{{tints}}" as="t" hint-placeholder-count="10">
+            <div style="display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 24px; background: {{t.bg}}">
+              <span style="width: 36px; height: 36px; flex: none; border-radius: 999px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{t.fg}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{t.icon}}"></path></svg></span>
+              <div style="display: flex; flex-direction: column; min-width: 0">
+                <span style="font-size: 13px; font-weight: 700; color: {{t.fg}}">{{t.name}}</span>
+                <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: {{t.fg}}">{{t.bg}} · {{t.fg}}</span>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <span style="font-size: 13px; font-weight: 600; color: #475569">Trạng thái</span>
+        <sc-for list="{{status}}" as="s" hint-placeholder-count="3">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 52px; padding: 0 16px; border-radius: 16px; background: {{s.bg}}">
+            <span style="font-size: 14px; font-weight: 700; color: {{s.fg}}">{{s.name}}</span>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: {{s.fg}}">{{s.bg}} · {{s.fg}} · viền {{s.bd}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </section>
+
+  <div style="display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px">
+    <section style="background: #FFFFFF; border-radius: 28px; padding: 28px; display: flex; flex-direction: column; gap: 4px">
+      <h2 style="margin: 0 0 12px; font-size: 24px; font-weight: 700; letter-spacing: -0.02em">Chữ · Be Vietnam Pro</h2>
+      <sc-for list="{{type}}" as="t" hint-placeholder-count="8">
+        <div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 120px; align-items: center; gap: 16px; padding: 10px 0; border-top: {{t.border}}">
+          <span style="font-size: 12px; font-weight: 600; color: #64748B">{{t.name}}</span>
+          <span style="{{t.style}}">{{t.sample}}</span>
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #64748B; text-align: right">{{t.spec}}</span>
+        </div>
+      </sc-for>
+    </section>
+
+    <section style="background: #FFFFFF; border-radius: 28px; padding: 28px; display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0 0 4px; font-size: 24px; font-weight: 700; letter-spacing: -0.02em">Token ngữ nghĩa</h2>
+      <sc-for list="{{semantic}}" as="s" hint-placeholder-count="12">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <span style="width: 28px; height: 28px; flex: none; border-radius: 10px; background: {{s.hex}}; box-shadow: inset 0 0 0 1px rgba(15,23,42,0.08)"></span>
+          <code style="flex: 1; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #0F172A">{{s.name}}</code>
+          <span style="font-size: 12px; font-weight: 600; color: #64748B">{{s.ref}}</span>
+        </div>
+      </sc-for>
+    </section>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+    <section style="background: #FFFFFF; border-radius: 28px; padding: 28px; display: flex; flex-direction: column; gap: 16px">
+      <h2 style="margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.02em">Bo góc</h2>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+        <sc-for list="{{radius}}" as="r" hint-placeholder-count="7">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <span style="{{r.style}}"></span>
+            <span style="font-size: 13px; font-weight: 700">{{r.name}} <span style="font-weight: 600; color: #64748B">{{r.px}}</span></span>
+            <span style="font-size: 11px; color: #64748B">{{r.use}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+    <section style="background: #FFFFFF; border-radius: 28px; padding: 28px; display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0 0 4px; font-size: 24px; font-weight: 700; letter-spacing: -0.02em">Khoảng cách & chiều cao</h2>
+      <sc-for list="{{space}}" as="s" hint-placeholder-count="8">
+        <div style="display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 12px">
+          <span style="font-size: 12px; font-weight: 600; color: #64748B">{{s.px}}</span>
+          <span style="{{s.style}}"></span>
+        </div>
+      </sc-for>
+      <div style="display: flex; gap: 8px; padding-top: 8px; border-top: 2px solid #F1F5F9; align-items: flex-end">
+        <span style="height: 36px; padding: 0 14px; border-radius: 999px; background: #DCE8FE; color: #1D41CC; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center">sm 36</span>
+        <span style="height: 48px; padding: 0 18px; border-radius: 999px; background: #DCE8FE; color: #1D41CC; font-size: 14px; font-weight: 700; display: inline-flex; align-items: center">md 48</span>
+        <span style="height: 56px; padding: 0 22px; border-radius: 999px; background: #DCE8FE; color: #1D41CC; font-size: 15px; font-weight: 700; display: inline-flex; align-items: center">lg 56</span>
+      </div>
+    </section>
+    <section style="background: #FFFFFF; border-radius: 28px; padding: 28px; display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.02em">Lớp & độ nổi</h2>
+      <div style="padding: 16px; border-radius: 24px; background: #EEF1F6; display: flex; flex-direction: column; gap: 12px">
+        <div style="padding: 14px 16px; border-radius: 24px; background: #FFFFFF"><span style="font-size: 13px; font-weight: 700">Card · phẳng</span><br><span style="font-size: 12px; color: #64748B">Không viền, không bóng. Tách nền bằng màu.</span></div>
+        <div style="padding: 14px 16px; border-radius: 24px; background: #FFFFFF; box-shadow: 0 24px 48px -12px rgba(15,23,42,0.25)"><span style="font-size: 13px; font-weight: 700">Lớp nổi · popover, dialog</span><br><span style="font-size: 12px; color: #64748B">Bóng lớn, mềm. Chỉ cho lớp nằm trên.</span></div>
+        <div style="padding: 14px 16px; border-radius: 24px; background: #0F172A; color: #FFFFFF"><span style="font-size: 13px; font-weight: 700">Toast · nền tối</span><br><span style="font-size: 12px; color: #94A3B8">Nổi bật trên nền sáng, không cần bóng.</span></div>
+      </div>
+    </section>
+  </div>
+
+  <section style="background: #FFFFFF; border-radius: 28px; padding: 28px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline">
+      <h2 style="margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.02em">Icon · lucide-react, nét 2px</h2>
+      <span style="font-size: 13px; font-weight: 600; color: #64748B">Luôn đặt trong vòng tròn tint khi đứng riêng · 20px trong vòng 44px</span>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px">
+      <sc-for list="{{icons}}" as="i" hint-placeholder-count="12">
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+          <span style="width: 52px; height: 52px; border-radius: 999px; background: {{i.bg}}; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{i.fg}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{i.d}}"></path></svg></span>
+          <span style="font-size: 11px; font-weight: 600; color: #475569">{{i.name}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2314}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const sc = (pairs, darkFrom, tags) => pairs.map(([step, hex], i) => ({ step, hex, tag: tags[step] || '', fg: i >= darkFrom ? '#FFFFFF' : '#0F172A' }));
+    const P = {
+      home: 'M3 10l9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 22V12h6v10', car: 'M5 17H3v-5l2-5h14l2 5v5h-2M5 17a2 2 0 1 0 4 0M15 17a2 2 0 1 0 4 0M9 17h6M3 12h18',
+      book: 'M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z', party: 'M5.8 11.3 2 22l10.7-3.8M4 3h.01M22 8h.01M15 2h.01M22 20h.01M11 13l-3.5-3.5',
+      gift: 'M3 8h18v4H3zM12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5',
+      wifi: 'M12 20h.01M2 8.82a15 15 0 0 1 20 0M5 12.86a10 10 0 0 1 14 0M8.5 16.43a5 5 0 0 1 7 0', trend: 'M22 7l-8.5 8.5-5-5L2 17M16 7h6v6', zap: 'M13 2 3 14h9l-1 8 10-12h-9l1-8z',
+      utensils: 'M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7', coffee: 'M10 2v2M14 2v2M6 2v2M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1',
+      wallet: 'M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4',
+      plus: 'M5 12h14M12 5v14', xfer: 'M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4', scan: 'M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10',
+      ai: 'M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z', bell: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',
+      target: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3'
+    };
+    const TINT = [['Xanh', '#DCE8FE', '#1D41CC', P.home], ['Bạc hà', '#CCFBEF', '#107569', P.car], ['Tím', '#EBE9FE', '#5925DC', P.book], ['Đào', '#FFE6D5', '#B93815', P.party],
+      ['Hồng', '#FCE7F6', '#C11574', P.gift], ['Trời', '#E0F2FE', '#026AA2', P.wifi], ['Lá', '#D1FADF', '#067647', P.trend], ['Hổ phách', '#FEF0C7', '#93370D', P.zap]];
+    const T = (name, style, sample, spec) => ({ name, style: style + '; color: #0F172A', sample, spec });
+    const R = (name, px, use, r, w, h) => ({ name, px, use, style: 'display: block; height: ' + (h || 56) + 'px; border-radius: ' + r + '; background: #DCE8FE; box-shadow: inset 0 0 0 2px #2554E6' });
+    const icons = [['Thêm', P.plus, 0], ['Chuyển', P.xfer, 0], ['Quét HĐ', P.scan, 0], ['AI', P.ai, 0], ['Ăn uống', P.utensils, 0], ['Cà phê', P.coffee, 3], ['Di chuyển', P.car, 1], ['Hóa đơn', P.zap, 7], ['Ví', P.wallet, 4], ['Mục tiêu', P.target, 2], ['Thông báo', P.bell, 5], ['Tìm', P.search, 6]];
+    return {
+      chips: ['Be Vietnam Pro 500 · 600 · 700 · 800', 'Lucide nét 2px', 'Card bo 28px', 'Nút tròn (pill)', 'Card phẳng, không viền'],
+      scales: [
+        { name: 'Brand · xanh dương', steps: sc([['50', '#EEF4FF'], ['100', '#DCE8FE'], ['200', '#C0D5FD'], ['300', '#94B8FB'], ['400', '#6193F7'], ['500', '#3C70F1'], ['600', '#2554E6'], ['700', '#1D41CC'], ['800', '#1E37A5'], ['900', '#1E3383']], 5, { '100': 'ACCENT', '600': 'PRIMARY' }) },
+        { name: 'Ink · slate (chữ, nền, viền)', steps: sc([['0', '#FFFFFF'], ['bg', '#EEF1F6'], ['100', '#F1F5F9'], ['200', '#E2E8F0'], ['300', '#CBD5E1'], ['400', '#94A3B8'], ['500', '#64748B'], ['600', '#475569'], ['700', '#334155'], ['900', '#0F172A']], 6, { 'bg': 'NỀN APP', '0': 'CARD', '900': 'CHỮ' }) }
+      ],
+      tints: TINT.map(([name, bg, fg, icon]) => ({ name, bg, fg, icon })),
+      status: [{ name: 'Thành công', bg: '#D1FADF', fg: '#067647', bd: '#17B26A' }, { name: 'Cảnh báo', bg: '#FEF0C7', fg: '#93370D', bd: '#FEC84B' }, { name: 'Lỗi', bg: '#FEE4E2', fg: '#B42318', bd: '#FDA29B' }],
+      type: [
+        T('Display', 'font-size: 54px; line-height: 60px; font-weight: 800; letter-spacing: -0.04em', '186.400.000', '54/60 · 800 · chỉ số tiền lớn'),
+        T('H1', 'font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: -0.03em', 'Ngân sách tháng 11', '32/40 · 700'),
+        T('H2', 'font-size: 24px; line-height: 32px; font-weight: 700; letter-spacing: -0.02em', '6 Chiếc Lọ', '24/32 · 700'),
+        T('H3', 'font-size: 18px; line-height: 26px; font-weight: 700; letter-spacing: -0.02em', 'Giao dịch hôm nay', '18/26 · 700'),
+        T('Body', 'font-size: 15px; line-height: 22px; font-weight: 500', 'Lọ Hưởng thụ còn 310.000 ₫ cho 4 ngày.', '15/22 · 500'),
+        T('Body sm', 'font-size: 14px; line-height: 20px; font-weight: 500', 'Cà phê · Tiền mặt · 08:15', '14/20 · 500'),
+        T('Small', 'font-size: 13px; line-height: 18px; font-weight: 500; color: #64748B', 'Ăn uống · Tiền mặt · 08:15', '13/18 · 500'),
+        T('Label', 'font-size: 14px; line-height: 20px; font-weight: 600', 'Lưu giao dịch', '14/20 · 600'),
+        T('Caption', 'font-size: 12px; line-height: 16px; font-weight: 600; color: #64748B', 'Cập nhật 08:42', '12/16 · 600'),
+        T('Số tiền', 'font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -0.03em', '17.440.000', '56 · 40 · 30 · 24 · 20 · 15')
+      ].map((t, i) => ({ ...t, border: i ? '2px solid #F1F5F9' : '0' })),
+      semantic: [
+        { name: '--background', hex: '#EEF1F6', ref: 'ink-bg' }, { name: '--card', hex: '#FFFFFF', ref: 'ink-0' }, { name: '--foreground', hex: '#0F172A', ref: 'ink-900' },
+        { name: '--muted-foreground', hex: '#64748B', ref: 'ink-500 · chỉ trên nền trắng' }, { name: '--primary', hex: '#2554E6', ref: 'brand-600' }, { name: '--accent', hex: '#DCE8FE', ref: 'brand-100' },
+        { name: '--accent-foreground', hex: '#1D41CC', ref: 'brand-700' }, { name: '--secondary', hex: '#E2E8F0', ref: 'ink-200' }, { name: '--border · --input', hex: '#E2E8F0', ref: 'ink-200 · nét 2px' },
+        { name: '--ring', hex: '#2554E6', ref: 'brand-600 · quầng 4px' }, { name: '--destructive', hex: '#D92D20', ref: 'chữ trắng 4,8:1' }, { name: '--hero', hex: '#2554E6', ref: 'card tổng tài sản' }
+      ],
+      radius: [R('xs', '6px', 'Checkbox, phím', '6px'), R('sm', '12px', 'Ô icon vuông', '12px'), R('md', '16px', 'Ô nhập, ô ngày', '16px'), R('lg', '24px', 'Lọ, ví, thông báo, toast', '24px'), R('xl', '28px', 'Card', '28px'), R('2xl', '32px', 'Hero, dialog, sheet', '32px'), R('full', '999px', 'Nút, chip, tab', '999px')],
+      space: [4, 8, 12, 16, 20, 24, 32, 48].map((n) => ({ px: n + 'px', style: 'display: block; height: 12px; width: ' + (n * 5) + 'px; border-radius: 999px; background: #94B8FB' })),
+      icons: icons.map(([name, d, t]) => ({ name, d, bg: TINT[t][1], fg: TINT[t][2] }))
+    };
+  }
+}
+</script>
+</body>
+</html>
