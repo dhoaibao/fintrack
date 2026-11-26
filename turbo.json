@@ -19,6 +19,11 @@
       "cache": false,
       "env": ["DATABASE_URL"]
     },
+    "db:migrate": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "passThroughEnv": ["DATABASE_URL"]
+    },
     "dev": {
       "dependsOn": ["^build"],
       "cache": false,

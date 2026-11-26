@@ -1,3 +1,11 @@
+export {
+  apiErrorCodeSchema,
+  apiErrorDetailSchema,
+  apiErrorSchema,
+  type ApiError,
+  type ApiErrorCode,
+  type ApiErrorDetail,
+} from './errors.js';
 export { formatVnd, MAX_VND_AMOUNT, parseVnMoney } from './money.js';
 export { splitQuickInput } from './quick-input.js';
 export {

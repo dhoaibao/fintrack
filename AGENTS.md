@@ -3,7 +3,7 @@
 
 ## Repository Purpose
 
-FinTrack is a web app for Vietnamese users to track spending and plan their personal finances. It is multi-user and self-hosted on a VPS with Docker. The repository holds a pnpm + Turborepo scaffold (a minimal web app, an API with a health check and an empty worker, and shared packages), docs, and design assets. No product features exist yet.
+FinTrack is a web app for Vietnamese users to track spending and plan their personal finances. It is multi-user and self-hosted on a VPS with Docker. The repository holds a pnpm + Turborepo scaffold (a minimal web app, an API with a health check, the first database tables, and an empty worker, and shared packages), docs, and design assets. No product features exist yet.
 
 ## Project Operating Guide
 
@@ -12,7 +12,7 @@ FinTrack is a web app for Vietnamese users to track spending and plan their pers
 - [`docs/DESIGN.md`](docs/DESIGN.md): UI standard, the F01–F07 and S01–S08 code table, and non-negotiable rules. Canvas source and tokens are in `docs/design-assets/`.
 - [`docs/specs/architecture.md`](docs/specs/architecture.md): target architecture, modules, data, and roadmap.
 - [`docs/specs/phase-1-foundation.md`](docs/specs/phase-1-foundation.md): scope and acceptance criteria of the current phase.
-- [`docs/decisions/`](docs/decisions/README.md): [ADR-001](docs/decisions/ADR-001-tech-stack.md) (stack), [ADR-002](docs/decisions/ADR-002-money-and-tenancy.md) (money and workspaces), [ADR-003](docs/decisions/ADR-003-ai-providers.md) (AI providers), [ADR-004](docs/decisions/ADR-004-design-source-of-truth.md) (design source of truth), [ADR-005](docs/decisions/ADR-005-quick-input-and-split-rules.md) (quick input, money wire format, split expenses), [ADR-006](docs/decisions/ADR-006-design-system-foundation.md) (design system foundation), [ADR-007](docs/decisions/ADR-007-overlay-components.md) (overlay components).
+- [`docs/decisions/`](docs/decisions/README.md): [ADR-001](docs/decisions/ADR-001-tech-stack.md) (stack), [ADR-002](docs/decisions/ADR-002-money-and-tenancy.md) (money and workspaces), [ADR-003](docs/decisions/ADR-003-ai-providers.md) (AI providers), [ADR-004](docs/decisions/ADR-004-design-source-of-truth.md) (design source of truth), [ADR-005](docs/decisions/ADR-005-quick-input-and-split-rules.md) (quick input, money wire format, split expenses), [ADR-006](docs/decisions/ADR-006-design-system-foundation.md) (design system foundation), [ADR-007](docs/decisions/ADR-007-overlay-components.md) (overlay components), [ADR-008](docs/decisions/ADR-008-api-error-contract.md) (API error format).
 
 ### Architecture and change map
 
@@ -38,7 +38,7 @@ Run from the repository root after `pnpm install --frozen-lockfile`:
 - `pnpm typecheck`
 - `pnpm test` (Vitest; needs no database or Docker)
 - `pnpm build`
-- `docker compose -f infra/docker-compose.dev.yml up -d --wait && DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm test:integration` for the worker
+- `docker compose -f infra/docker-compose.dev.yml up -d --wait && DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm test:integration` for the worker, the migrations, the table constraints, and the workspace context
 
 To run the app, follow [`docs/runbooks/run-local-dev.md`](docs/runbooks/run-local-dev.md). No CI configuration exists yet.
 <!-- b-init-managed:end -->

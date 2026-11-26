@@ -1,0 +1,107 @@
+import { execFile } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { runMigrations } from '../../src/database/run-migrations.js';
+
+const apiRoot = fileURLToPath(new URL('../../', import.meta.url));
+
+describe('migrations', () => {
+  const client = new pg.Client({ connectionString: inject('testDatabaseUrl') });
+
+  beforeAll(() => client.connect());
+  afterAll(() => client.end());
+
+  /** Everything a migration can change in the tables of this app. */
+  async function describeSchema() {
+    const columns = await client.query(
+      `select table_name, column_name, udt_name, is_nullable, column_default
+       from information_schema.columns where table_schema = 'public'
+       order by table_name, column_name`,
+    );
+    const constraints = await client.query(
+      `select conname, pg_get_constraintdef(oid) as definition
+       from pg_constraint where connamespace = 'public'::regnamespace
+       order by conname, definition`,
+    );
+    const applied = await client.query(
+      'select hash, created_at from drizzle.__drizzle_migrations order by id',
+    );
+    return {
+      columns: columns.rows as Record<string, string>[],
+      constraints: constraints.rows,
+      applied: applied.rows,
+    };
+  }
+
+  it('creates the tables on an empty database', async () => {
+    const { columns } = await describeSchema();
+
+    expect([...new Set(columns.map((column) => column.table_name))]).toEqual([
+      'categories',
+      'wallets',
+      'workspaces',
+    ]);
+  });
+
+  it('stores money as int8', async () => {
+    const { columns } = await describeSchema();
+    const money = columns.filter((column) =>
+      ['opening_balance', 'credit_limit'].includes(column.column_name ?? ''),
+    );
+
+    expect(money.map((column) => column.udt_name)).toEqual(['int8', 'int8']);
+  });
+
+  // PostgreSQL cuts a longer name off, which lands in another database.
+  it('runs no DDL when the server picks another database', async () => {
+    const name = `${'b'.repeat(47)}${randomBytes(8).toString('hex')}`;
+    const url = new URL(inject('testDatabaseUrl'));
+    url.pathname = `/${name}`;
+    const quoted = pg.escapeIdentifier(name);
+
+    await client.query(`create database ${quoted}`);
+    try {
+      const longerUrl = new URL(url);
+      longerUrl.pathname = `/${name}-more`;
+
+      await expect(runMigrations(longerUrl.href)).rejects.toThrow(
+        'Connected to another database than the requested one',
+      );
+
+      const target = new pg.Client({ connectionString: url.href });
+      await target.connect();
+      try {
+        const schemas = await target.query(
+          `select 1 from information_schema.schemata
+           where schema_name = 'drizzle'`,
+        );
+        const tables = await target.query(
+          `select 1 from information_schema.tables
+           where table_schema = 'public'`,
+        );
+        expect([schemas.rowCount, tables.rowCount]).toEqual([0, 0]);
+      } finally {
+        await target.end();
+      }
+    } finally {
+      await client.query(`drop database ${quoted} with (force)`);
+    }
+  });
+
+  it('changes nothing when the migrate command runs again', async () => {
+    const before = await describeSchema();
+
+    // The built entry point that `pnpm db:migrate` runs.
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      ['dist/database/migrate.js'],
+      { cwd: apiRoot, env: process.env },
+    );
+
+    expect(stdout).toContain('Migrations are up to date');
+    expect(await describeSchema()).toEqual(before);
+  });
+});

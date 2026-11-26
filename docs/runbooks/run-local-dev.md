@@ -37,23 +37,30 @@ Run every command from the repository root.
    docker compose -f infra/docker-compose.dev.yml up -d --wait
    ```
 
-3. Give the worker its `DATABASE_URL`. Do one of the following:
+3. Give the API, the worker, and the migrator their `DATABASE_URL`. Do one of the following:
 
-   - Create `.env` once. Git ignores it, and `pnpm dev` reads it:
+   - Create `.env` once. Git ignores it, and `pnpm db:migrate` and `pnpm dev` read it:
 
      ```sh
      cp -n .env.example .env
      ```
 
-   - Or skip `.env` and put the variable in front of the command in step 4:
+   - Or skip `.env` and put the variable in front of the commands in steps 4 and 5:
 
      ```sh
+     DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm db:migrate
      DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm dev
      ```
 
    A variable set in the shell takes precedence over `.env`.
 
-4. Start the web app, the API, and the worker. This keeps running until you press Ctrl+C:
+4. Create or update the tables. Run it again whenever the repository gains a migration; the API does not migrate on startup:
+
+   ```sh
+   pnpm db:migrate
+   ```
+
+5. Start the web app, the API, and the worker. This keeps running until you press Ctrl+C:
 
    ```sh
    pnpm dev
@@ -70,6 +77,16 @@ To stop the services later, run the following command. The database volume is ke
 ```sh
 docker compose -f infra/docker-compose.dev.yml down
 ```
+
+## Change the database schema
+
+Each module describes its tables in `apps/api/src/<module>/<module>.schema.ts`. After changing one, generate a migration, then apply it with `pnpm db:migrate`:
+
+```sh
+pnpm build && pnpm --filter @fintrack/api db:generate
+```
+
+Commit the new files in `apps/api/drizzle/`, and do not edit them by hand. For SQL that Drizzle cannot generate, create an empty migration with `pnpm --filter @fintrack/api db:generate --custom` and write it there.
 
 ## Verify
 
@@ -101,7 +118,19 @@ Keep `pnpm dev` running and use a second terminal.
 
 5. In the `pnpm dev` output, the worker has logged `pg-boss started`.
 
-6. The worker integration tests pass. They need only the services from step 2, not `pnpm dev`. Stop `pnpm dev` first, because both write to the same build output.
+6. The tables exist. Expected output: `categories`, `wallets`, and `workspaces`, one per line.
+
+   ```sh
+   docker compose -f infra/docker-compose.dev.yml exec -T postgres psql -U fintrack -d fintrack -Atc "select table_name from information_schema.tables where table_schema = 'public' order by 1"
+   ```
+
+7. An unknown API route answers in the shared error format. Expected output: `{"code":"NOT_FOUND","message":"Not Found"}`.
+
+   ```sh
+   curl -sS http://localhost:3000/api/nope
+   ```
+
+8. The integration tests pass. They need only the services from step 2, not `pnpm dev`. Stop `pnpm dev` first, because both write to the same build output. Each run creates its own database, named `fintrack_it_` plus a random suffix, drops it at the end, and leaves the one in `DATABASE_URL` unchanged. The database user must be allowed to create databases. A run that is interrupted can leave its database behind.
 
    ```sh
    DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm test:integration
@@ -111,7 +140,10 @@ Keep `pnpm dev` running and use a second terminal.
 
 - **A PostgreSQL already uses port 5432.** That is expected: this project uses 5433 so the other server can stay as it is.
 - **Port 5433 is taken.** Start the services on another port with `POSTGRES_PORT=5434 docker compose -f infra/docker-compose.dev.yml up -d --wait`, and use the same port in `DATABASE_URL`. Compose does not read `POSTGRES_PORT` from the root `.env`.
-- **The worker stops with `DATABASE_URL is required to start the worker`.** Complete step 3.
+- **The API, the worker, or `pnpm db:migrate` stops with `Invalid environment: DATABASE_URL is required`.** Complete step 3.
+- **One of them stops with `DATABASE_URL must be a URL that ends with a database name of letters, digits, _ or -`.** Name the database in the path, as in `.env.example`: at most 63 characters, with no percent escapes and no spaces around the URL. Percent-encode special characters in the password.
+- **`pnpm db:migrate` stops with `Connected to another database than the requested one`.** The server, or a proxy in front of it, put the connection in a database with another name. Nothing was migrated. Point `DATABASE_URL` at the database's own name.
+- **A query fails because a relation does not exist.** Run `pnpm db:migrate` (step 4).
 - **The worker cannot connect.** Check `docker compose -f infra/docker-compose.dev.yml ps`; `postgres` must be `healthy`.
 - **Port 3000 or 5173 is taken.** Free the port. The web proxy expects the API on 3000, so changing `PORT` alone breaks `/api`, and the web server does not move to another port by itself.
 - **`pnpm install` reports `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION`.** `pnpm-workspace.yaml` rejects releases younger than one day. Choose an older version or wait; do not add an exemption.

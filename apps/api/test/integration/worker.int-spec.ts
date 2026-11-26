@@ -76,6 +76,25 @@ describe('worker', () => {
     },
   );
 
+  it('fails fast when DATABASE_URL names no database', async () => {
+    const url = new URL(process.env.DATABASE_URL ?? '');
+    url.pathname = '';
+    const worker = startWorkerProcess({
+      ...process.env,
+      DATABASE_URL: url.href,
+    });
+
+    try {
+      const [code] = await worker.exited;
+
+      expect(code).not.toBe(0);
+      expect(worker.output()).toContain('ends with a database name');
+      expect(worker.output()).not.toContain('pg-boss started');
+    } finally {
+      worker.child.kill('SIGKILL');
+    }
+  });
+
   it('fails fast without DATABASE_URL', async () => {
     const env = { ...process.env };
     delete env.DATABASE_URL;

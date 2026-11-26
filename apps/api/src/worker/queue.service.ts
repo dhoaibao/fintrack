@@ -5,6 +5,7 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import { PgBoss } from 'pg-boss';
+import { loadEnv } from '../config/env.js';
 
 @Injectable()
 export class QueueService implements OnModuleInit, OnApplicationShutdown {
@@ -12,11 +13,7 @@ export class QueueService implements OnModuleInit, OnApplicationShutdown {
   readonly boss: PgBoss;
 
   constructor() {
-    const connectionString = process.env.DATABASE_URL;
-    if (!connectionString) {
-      throw new Error('DATABASE_URL is required to start the worker');
-    }
-    this.boss = new PgBoss(connectionString);
+    this.boss = new PgBoss(loadEnv().DATABASE_URL);
     // An unhandled 'error' event would crash the process.
     this.boss.on('error', (error) => {
       this.logger.error(error.message, error.stack);
