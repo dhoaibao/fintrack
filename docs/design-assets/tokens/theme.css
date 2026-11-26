@@ -1,11 +1,11 @@
 /*
  * FinTrack · Foundations tokens (match F01–F07)
  * For Tailwind CSS v4 (CSS-first) + shadcn/ui.
- * Usage: import this file in the root CSS of apps/web, after `@import "tailwindcss";`
+ * Usage: packages/ui/src/styles.css imports this file; apps import that after
+ * `@import "tailwindcss";`. This file imports nothing: the app loads
+ * Be Vietnam Pro itself (docs/decisions/ADR-006-design-system-foundation.md).
  * No dark mode in the first version.
  */
-
-@import url("https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&display=swap");
 
 /* ---------- 1. Semantic variables for shadcn/ui ---------- */
 :root {

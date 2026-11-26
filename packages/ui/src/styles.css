@@ -1,0 +1,58 @@
+/*
+ * Tailwind entry for @fintrack/ui, served from source. Import it after
+ * `@import 'tailwindcss';`. theme.css stays the only file that holds values.
+ */
+@import '../../../docs/design-assets/tokens/theme.css';
+
+@source "./";
+@source not "./**/*.spec.tsx";
+@source not "./**/*.spec.ts";
+
+/* The shadcn variables of theme.css, exposed as utilities. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-hero: var(--hero);
+  --color-hero-foreground: var(--hero-foreground);
+  --color-hero-currency: var(--hero-currency);
+  --color-hero-label: var(--hero-label);
+
+  /* The soft halo of a focused field (C-Controls.dc.html:80). */
+  --shadow-focus-ring: var(--focus-ring);
+  /* Keyboard focus on a button: a gap, then a ring (C-Controls.dc.html:167). */
+  --shadow-button-ring: 0 0 0 3px var(--card), 0 0 0 6px var(--ring);
+}
+
+@theme {
+  /* C-Feedback.dc.html:16,132 */
+  --animate-skeleton: skeleton-pulse 1.6s ease-in-out infinite;
+  /* C-Controls.dc.html:37 */
+  --animate-button-spin: button-spin 0.9s linear infinite;
+
+  @keyframes skeleton-pulse {
+    50% {
+      opacity: 0.5;
+    }
+  }
+
+  @keyframes button-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}

@@ -8,18 +8,25 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
-    "dev": "vite"
+    "dev": "vite",
+    "gallery": "vite --port 5180"
   },
   "dependencies": {
+    "@fintrack/shared": "workspace:*",
+    "@fintrack/ui": "workspace:*",
+    "@fontsource/be-vietnam-pro": "^5.3.0",
+    "lucide-react": "catalog:",
     "react": "catalog:",
-    "react-dom": "^19.3.1"
+    "react-dom": "catalog:"
   },
   "devDependencies": {
     "@fintrack/config": "workspace:*",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/react": "catalog:",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
     "eslint": "catalog:",
+    "tailwindcss": "^4.3.5",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

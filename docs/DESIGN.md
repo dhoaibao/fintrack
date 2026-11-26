@@ -59,6 +59,7 @@ Screen files in `canvas/` come in `-Desktop` and `-Mobile` pairs. The product wi
 - **Dates:** `dd/mm/yyyy`; weeks start on Monday. The default timezone is Asia/Ho_Chi_Minh; the workspace timezone applies ([ADR-002](decisions/ADR-002-money-and-tenancy.md)).
 - **Cards:** flat, white on the `ink-bg` background, no border, no shadow, 28px radius. Shadows are only for overlay layers.
 - **Selected items:** tabs, chips, and select buttons use an `ink-900` background with white text.
+- **Secondary actions:** every secondary action, including neutral round icon buttons, uses `--secondary` (#E2E8F0), even where an artboard draws #F1F5F9 ([ADR-006](decisions/ADR-006-design-system-foundation.md)).
 - **Category and jar colors:** always use a tint pair (background and text of the same name). Do not mix pairs.
 - **Charts:** assign colors in order from `chart-1` to `chart-7`, bound to a fixed category; they do not change when filtering. Orange, sky, and green always come with a text label.
 - **Category proportions:** use a segmented bar (28px high, 4px gap, 6px radius), not a donut.
@@ -76,5 +77,4 @@ Screen files in `canvas/` come in `-Desktop` and `-Mobile` pairs. The product wi
 
 These are differences inside the canvas, or between the canvas and the rules above. Resolve each one before building the affected element.
 
-- **Secondary action fill:** the `secondary` button variant in F01 and F02 is `#E2E8F0`, but some secondary actions on other artboards use `#F1F5F9`, for example the cancel button in the F05 dialog.
 - **`ink-400` text:** F06 appears to use `#94A3B8` for non-highlighted month labels, while the rules above say never to use `ink-400` for text.

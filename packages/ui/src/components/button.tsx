@@ -1,0 +1,74 @@
+import { cva, type VariantProps } from 'class-variance-authority';
+import { LoaderCircle } from 'lucide-react';
+import type { ComponentProps } from 'react';
+import { cn } from '../lib/cn.js';
+
+// F02: sizes at C-Controls.dc.html:45-47 and 191-194, states at 166-181.
+export const buttonVariants = cva(
+  'inline-flex cursor-pointer items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap outline-hidden focus-visible:shadow-button-ring disabled:cursor-not-allowed disabled:opacity-40',
+  {
+    variants: {
+      variant: {
+        primary:
+          'bg-primary text-primary-foreground not-disabled:hover:bg-brand-700 not-disabled:active:bg-brand-800',
+        dark: 'bg-ink-900 text-card not-disabled:hover:bg-ink-800 not-disabled:active:bg-ink-700',
+        soft: 'bg-brand-100 text-brand-700 not-disabled:hover:bg-brand-200 not-disabled:active:bg-brand-300',
+        secondary:
+          'bg-secondary text-secondary-foreground not-disabled:hover:bg-ink-300 not-disabled:active:bg-ink-400',
+        ghost:
+          'bg-transparent text-ink-700 not-disabled:hover:bg-ink-100 not-disabled:active:bg-ink-200',
+        danger:
+          'bg-danger-bg text-danger-fg not-disabled:hover:bg-danger-bg-hover not-disabled:active:bg-danger-border',
+      },
+      size: {
+        sm: 'h-9 px-4 text-small',
+        // 22px side padding: C-Controls.dc.html:46.
+        md: 'h-12 px-[22px] text-body-sm',
+        lg: 'h-14 px-7 text-body',
+        'icon-sm': 'size-9 [&_svg]:size-4.5',
+        icon: 'size-12 [&_svg]:size-5',
+        'icon-lg': 'size-14 [&_svg]:size-6',
+      },
+    },
+    defaultVariants: { variant: 'primary', size: 'md' },
+  },
+);
+
+export type ButtonProps = ComponentProps<'button'> &
+  VariantProps<typeof buttonVariants> & {
+    /** Shows a spinner and blocks the button. */
+    loading?: boolean;
+  };
+
+export function Button({
+  variant,
+  size,
+  loading = false,
+  disabled,
+  className,
+  children,
+  type = 'button',
+  ...props
+}: ButtonProps) {
+  const iconOnly = size?.startsWith('icon') ?? false;
+
+  return (
+    <button
+      type={type}
+      className={cn(buttonVariants({ variant, size }), className)}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      {...props}
+    >
+      {loading ? (
+        <LoaderCircle
+          aria-hidden="true"
+          className="size-4 animate-button-spin"
+          strokeWidth={2.4}
+        />
+      ) : null}
+      {/* An icon button has no room for both the icon and the spinner. */}
+      {loading && iconOnly ? null : children}
+    </button>
+  );
+}

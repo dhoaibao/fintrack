@@ -59,6 +59,12 @@ Run every command from the repository root.
    pnpm dev
    ```
 
+To check UI components against the design canvas, start the component gallery and open `http://127.0.0.1:5180/gallery.html`. It needs neither Docker nor the API, and it is not part of the production build.
+
+```sh
+pnpm build && pnpm --filter @fintrack/web gallery
+```
+
 To stop the services later, run the following command. The database volume is kept.
 
 ```sh

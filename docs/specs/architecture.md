@@ -34,8 +34,8 @@ fintrack/
 │  └─ api/          NestJS: HTTP API + worker (same image, different start command)
 ├─ packages/
 │  ├─ shared/       Zod schemas, DTO types, money and date functions, "35k / 2tr5 / 3 củ" parser
-│  ├─ ui/           shadcn components customized per docs/DESIGN.md
-│  └─ config/       shared tsconfig, eslint, Tailwind preset
+│  ├─ ui/           shadcn components customized per docs/DESIGN.md, Tailwind entry CSS
+│  └─ config/       shared tsconfig, eslint
 ├─ infra/           docker-compose.yml, Caddyfile, backup scripts
 └─ docs/
 ```

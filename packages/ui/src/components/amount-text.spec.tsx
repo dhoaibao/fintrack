@@ -1,0 +1,104 @@
+import { render } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { AmountText, type AmountTextProps } from './amount-text.js';
+
+function draw(props: AmountTextProps) {
+  const root = render(<AmountText {...props} />).container.firstElementChild!;
+  const currency = root.querySelector('span')!;
+  return {
+    root,
+    currency,
+    text: root.textContent,
+    classes: root.className.split(' '),
+    currencyClasses: currency.className.split(' '),
+  };
+}
+
+describe('AmountText', () => {
+  it.each([
+    ['income', 32_000_000n, '+32.000.000₫'],
+    ['expense', 105_000n, '\u2212105.000₫'],
+    ['transfer', 3_200_000n, '3.200.000₫'],
+    ['balance', 186_400_000n, '186.400.000₫'],
+    ['balance', -420_000n, '\u2212420.000₫'],
+    ['expense', 35_000n, '\u221235.000₫'],
+    ['balance', 0n, '0₫'],
+    ['expense', 999_999_999_999_999n, '\u2212999.999.999.999.999₫'],
+  ] as const)('writes a %s of %o', (kind, amount, expected) => {
+    expect(draw({ kind, amount }).text).toBe(expected);
+  });
+
+  it.each([
+    ['income', 'text-success-fg'],
+    ['transfer', 'text-ink-500'],
+  ] as const)('colors a %s with %s', (kind, color) => {
+    expect(draw({ kind, amount: 1000n }).classes).toContain(color);
+  });
+
+  it.each(['expense', 'balance'] as const)(
+    'leaves the color of a %s to its surroundings',
+    (kind) => {
+      expect(draw({ kind, amount: 1000n }).root.className).not.toMatch(
+        /text-(ink|success|danger)/,
+      );
+    },
+  );
+
+  it.each([
+    [15, 'font-bold', 'text-body', 'text-small'],
+    [18, 'font-bold', 'text-h3', 'text-small'],
+    [20, 'font-bold', 'text-[20px]', 'text-body-sm'],
+    [24, 'font-bold', 'text-h2', 'text-[17px]'],
+    [30, 'font-bold', 'text-[30px]', 'text-[19px]'],
+    [36, 'font-extrabold', 'text-[36px]', 'text-[22px]'],
+    [40, 'font-extrabold', 'text-[40px]', 'text-h2'],
+    [52, 'font-extrabold', 'text-[52px]', 'text-[31px]'],
+    [56, 'font-extrabold', 'text-[56px]', 'text-[34px]'],
+  ] as const)(
+    'draws size %i in %s with a smaller currency sign',
+    (size, weight, numberText, currencyText) => {
+      const drawn = draw({ amount: 1000n, size, kind: 'income' });
+
+      expect(drawn.classes).toEqual(
+        expect.arrayContaining([weight, numberText, 'text-success-fg']),
+      );
+      expect(drawn.currencyClasses).toEqual(
+        expect.arrayContaining([
+          currencyText,
+          'font-semibold',
+          'tracking-normal',
+        ]),
+      );
+    },
+  );
+
+  it.each([
+    [undefined, 'text-ink-500'],
+    ['income', 'text-success-fg'],
+    ['hero', 'text-hero-currency'],
+  ] as const)('tones the currency sign %s as %s', (currencyTone, color) => {
+    expect(draw({ amount: 1000n, currencyTone }).currencyClasses).toContain(
+      color,
+    );
+  });
+
+  it('marks money for tabular figures on one line', () => {
+    const drawn = draw({ amount: 1000n });
+
+    expect(drawn.root.hasAttribute('data-money')).toBe(true);
+    expect(drawn.classes).toEqual(
+      expect.arrayContaining(['tabular-nums', 'whitespace-nowrap']),
+    );
+  });
+
+  it.each(['income', 'expense', 'transfer'] as const)(
+    'refuses a negative %s',
+    (kind) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      expect(() => draw({ kind, amount: -1n })).toThrow(RangeError);
+
+      vi.restoreAllMocks();
+    },
+  );
+});

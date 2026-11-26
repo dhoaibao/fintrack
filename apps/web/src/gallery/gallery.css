@@ -1,0 +1,3 @@
+/* Unlike the product stylesheet, this one scans the gallery sources. */
+@import 'tailwindcss';
+@import '@fintrack/ui/styles.css';
