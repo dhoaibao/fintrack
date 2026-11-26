@@ -12,7 +12,7 @@ FinTrack is a web app for Vietnamese users to track spending and plan their pers
 - [`docs/DESIGN.md`](docs/DESIGN.md): UI standard, the F01–F07 and S01–S08 code table, and non-negotiable rules. Canvas source and tokens are in `docs/design-assets/`.
 - [`docs/specs/architecture.md`](docs/specs/architecture.md): target architecture, modules, data, and roadmap.
 - [`docs/specs/phase-1-foundation.md`](docs/specs/phase-1-foundation.md): scope and acceptance criteria of the current phase.
-- [`docs/decisions/`](docs/decisions/README.md): [ADR-001](docs/decisions/ADR-001-tech-stack.md) (stack), [ADR-002](docs/decisions/ADR-002-money-and-tenancy.md) (money and workspaces), [ADR-003](docs/decisions/ADR-003-ai-providers.md) (AI providers), [ADR-004](docs/decisions/ADR-004-design-source-of-truth.md) (design source of truth), [ADR-005](docs/decisions/ADR-005-quick-input-and-split-rules.md) (quick input, money wire format, split expenses), [ADR-006](docs/decisions/ADR-006-design-system-foundation.md) (design system foundation).
+- [`docs/decisions/`](docs/decisions/README.md): [ADR-001](docs/decisions/ADR-001-tech-stack.md) (stack), [ADR-002](docs/decisions/ADR-002-money-and-tenancy.md) (money and workspaces), [ADR-003](docs/decisions/ADR-003-ai-providers.md) (AI providers), [ADR-004](docs/decisions/ADR-004-design-source-of-truth.md) (design source of truth), [ADR-005](docs/decisions/ADR-005-quick-input-and-split-rules.md) (quick input, money wire format, split expenses), [ADR-006](docs/decisions/ADR-006-design-system-foundation.md) (design system foundation), [ADR-007](docs/decisions/ADR-007-overlay-components.md) (overlay components).
 
 ### Architecture and change map
 

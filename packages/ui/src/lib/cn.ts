@@ -17,7 +17,7 @@ const merge = extendTailwindMerge({
         'caption',
       ],
       shadow: ['overlay', 'nav', 'fab', 'focus-ring', 'button-ring'],
-      animate: ['skeleton', 'button-spin'],
+      animate: ['skeleton', 'button-spin', 'toast-countdown'],
     },
   },
 });

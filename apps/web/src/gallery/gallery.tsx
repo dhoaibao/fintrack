@@ -1,5 +1,6 @@
 import { Controls } from './controls.js';
 import { Display } from './display.js';
+import { Overlays } from './overlays.js';
 
 export function Gallery() {
   return (
@@ -7,6 +8,7 @@ export function Gallery() {
       <h1 className="text-h1 font-bold">Trang xem thử component</h1>
       <Controls />
       <Display />
+      <Overlays />
     </main>
   );
 }

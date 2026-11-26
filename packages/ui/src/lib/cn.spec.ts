@@ -18,6 +18,7 @@ describe('cn', () => {
     ['shadow-overlay', 'shadow-nav'],
     ['shadow-button-ring', 'shadow-focus-ring'],
     ['animate-skeleton', 'animate-button-spin'],
+    ['animate-button-spin', 'animate-toast-countdown'],
     ['bg-secondary', 'bg-primary'],
     ['rounded-xl', 'rounded-full'],
   ])('lets the later class replace %s with %s', (first, second) => {

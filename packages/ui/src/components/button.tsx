@@ -19,6 +19,9 @@ export const buttonVariants = cva(
           'bg-transparent text-ink-700 not-disabled:hover:bg-ink-100 not-disabled:active:bg-ink-200',
         danger:
           'bg-danger-bg text-danger-fg not-disabled:hover:bg-danger-bg-hover not-disabled:active:bg-danger-border',
+        // The confirm button of the F05 dialog, C-Feedback.dc.html:81.
+        'danger-solid':
+          'bg-danger-solid text-card not-disabled:hover:bg-danger-fg not-disabled:active:bg-danger-fg',
       },
       size: {
         sm: 'h-9 px-4 text-small',

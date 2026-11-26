@@ -42,6 +42,7 @@
   /* Overlay layers */
   --shadow-overlay: 0 24px 48px -12px rgb(15 23 42 / 0.35);
   --focus-ring: 0 0 0 4px rgb(37 84 230 / 0.16);
+  --scrim: rgb(15 23 42 / 0.45);    /* page behind an overlay, S-QuickAdd-Mobile.dc.html:26 */
 }
 
 /* ---------- 2. Token scale for Tailwind v4 ---------- */

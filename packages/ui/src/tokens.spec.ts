@@ -11,21 +11,67 @@ const sources = import.meta.glob<string>(
   { query: '?raw', import: 'default', eager: true },
 );
 
-const PREFIXES =
-  'bg|text|border|ring|ring-offset|fill|stroke|outline|from|via|to|shadow|caret|accent|decoration|divide|placeholder';
 const PALETTE =
   'slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose';
+
+// White and black have no shade number, so they need the list of utilities
+// that take a color: "font-black" is a weight.
+const COLOR_UTILITIES =
+  'bg|text|text-shadow|border(?:-[trblxyse])?|ring|ring-offset|inset-ring|shadow|inset-shadow|drop-shadow|fill|stroke|outline|from|via|to|caret|accent|decoration|divide(?:-[xy])?|placeholder';
+
+// The named colors of CSS Color Module Level 4.
+const NAMED_COLORS = `
+  aliceblue antiquewhite aqua aquamarine azure beige bisque black
+  blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate
+  coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod
+  darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange
+  darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray
+  darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey
+  dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold
+  goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory
+  khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral
+  lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink
+  lightsalmon lightseagreen lightskyblue lightslategray lightslategrey
+  lightsteelblue lightyellow lime limegreen linen magenta maroon
+  mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen
+  mediumslateblue mediumspringgreen mediumturquoise mediumvioletred
+  midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive
+  olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise
+  palevioletred papayawhip peachpuff peru pink plum powderblue purple
+  rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen
+  seashell sienna silver skyblue slateblue slategray slategrey snow springgreen
+  steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke
+  yellow yellowgreen
+`
+  .trim()
+  .split(/\s+/)
+  .join('|');
+
+// A whole word inside brackets; "_" stands for a space there, and a hyphen
+// keeps token names such as var(--tint-green-bg) out.
+const NAMED = `(?<![a-z-])(?:${NAMED_COLORS})(?![a-z-])`;
+// No spaces or quotes, so that code such as ['red'] is not read as a class.
+const INSIDE = `[^\\]\\s'"\`]*`;
 
 const FORBIDDEN: [string, RegExp][] = [
   ['a hex color', /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])/i],
   ['a color function', /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/i],
   [
+    // No default palette name is a token name, so any utility prefix counts.
     'a default palette class',
-    new RegExp(`(?<![\\w-])(?:${PREFIXES})-(?:${PALETTE})-\\d{2,3}(?!\\d)`),
+    new RegExp(`(?<![\\w-])[a-z][a-z-]*-(?:${PALETTE})-\\d{2,3}(?!\\d)`),
   ],
   [
     'a default white or black class',
-    new RegExp(`(?<![\\w-])(?:${PREFIXES})-(?:white|black)(?![\\w-])`),
+    new RegExp(`(?<![\\w-])(?:${COLOR_UTILITIES})-(?:white|black)(?![\\w-])`),
+  ],
+  [
+    'a named color in an arbitrary value',
+    new RegExp(`(?<=[a-z0-9]-)\\[${INSIDE}?${NAMED}${INSIDE}\\]`, 'i'),
+  ],
+  [
+    'a named color in an arbitrary property',
+    new RegExp(`\\[[a-z-]+:${INSIDE}?${NAMED}${INSIDE}\\]`, 'i'),
   ],
 ];
 
@@ -51,6 +97,14 @@ describe('design tokens', () => {
     'box-shadow: 0 0 0 4px rgba(37, 84, 230, 0.16)',
     'className="bg-slate-100"',
     'className="hover:text-white"',
+    'className="border-t-red-500"',
+    'className="hover:border-x-slate-200"',
+    'className="inset-ring-sky-300/50"',
+    'className="border-b-white"',
+    'className="text-[red]"',
+    'className="bg-[color:tomato]"',
+    'className="[color:navy]"',
+    'className="shadow-[0_0_0_1px_Black]"',
   ])('catches %s', (text) => {
     expect(violations(text)).not.toEqual([]);
   });
@@ -60,6 +114,10 @@ describe('design tokens', () => {
     'bg-ink-100 text-success-fg bg-card text-primary-foreground',
     "getElementById('root')",
     'color: var(--hero-currency)',
+    'bg-tint-green-bg whitespace-nowrap font-black bg-scrim',
+    'text-[13px] text-[color:var(--hero-currency)] bg-[transparent]',
+    'grid-cols-[minmax(0,auto)] has-[[data-amount]:focus]:shadow-focus-ring',
+    "const tones = ['red', 'tan']; const byName: { [key:string]: string } = {};",
   ])('allows %s', (text) => {
     expect(violations(text)).toEqual([]);
   });

@@ -31,6 +31,7 @@
   --color-hero-foreground: var(--hero-foreground);
   --color-hero-currency: var(--hero-currency);
   --color-hero-label: var(--hero-label);
+  --color-scrim: var(--scrim);
 
   /* The soft halo of a focused field (C-Controls.dc.html:80). */
   --shadow-focus-ring: var(--focus-ring);
@@ -43,6 +44,14 @@
   --animate-skeleton: skeleton-pulse 1.6s ease-in-out infinite;
   /* C-Controls.dc.html:37 */
   --animate-button-spin: button-spin 0.9s linear infinite;
+  /* The toast sets the duration, so the bar and the timer share one value. */
+  --animate-toast-countdown: toast-countdown linear forwards;
+
+  @keyframes toast-countdown {
+    to {
+      transform: scaleX(0);
+    }
+  }
 
   @keyframes skeleton-pulse {
     50% {

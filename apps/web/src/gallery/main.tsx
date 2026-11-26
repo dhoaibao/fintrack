@@ -1,5 +1,6 @@
 // Dev-only page for checking components against the design canvas. Vite builds
 // index.html alone, so none of this reaches production.
+import { ToastProvider } from '@fintrack/ui';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../fonts.js';
@@ -11,6 +12,8 @@ if (!root) throw new Error('Missing #root element');
 
 createRoot(root).render(
   <StrictMode>
-    <Gallery />
+    <ToastProvider>
+      <Gallery />
+    </ToastProvider>
   </StrictMode>,
 );

@@ -24,6 +24,7 @@ describe('Button', () => {
     ['secondary', 'bg-secondary'],
     ['ghost', 'bg-transparent'],
     ['danger', 'bg-danger-bg'],
+    ['danger-solid', 'bg-danger-solid'],
   ] as const)('fills the %s variant with %s', (variant, fill) => {
     render(<Button variant={variant}>Lưu</Button>);
 

@@ -50,7 +50,7 @@ Screen files in `canvas/` come in `-Desktop` and `-Mobile` pairs. The product wi
 ## Non-negotiable rules
 
 - **Font weight:** 800 only for money amounts of 36px and above. 700 for headings, money amounts in cards and rows, and jar names. 600 for labels, buttons, chips, and tabs. 500 for body text and secondary lines.
-- **Secondary text:** use `ink-500` (#64748B) only on a white background. On a gray or tinted background use `ink-600` (#475569). Never use `ink-400` for text.
+- **Secondary text:** use `ink-500` (#64748B) only on a white background. On a gray or tinted background use `ink-600` (#475569). Never use `ink-400` for text on a light background. On the dark toast, the secondary line is `ink-400` ([ADR-007](decisions/ADR-007-overlay-components.md)).
 - **Money amounts:**
   - The ₫ symbol is a separate span, about 60% of the number's size, colored `ink-500` (`--hero-currency`, #C0D5FD, on the hero).
   - Use a true minus sign "−", a dot as the thousands separator, and `tabular-nums`.
@@ -77,4 +77,4 @@ Screen files in `canvas/` come in `-Desktop` and `-Mobile` pairs. The product wi
 
 These are differences inside the canvas, or between the canvas and the rules above. Resolve each one before building the affected element.
 
-- **`ink-400` text:** F06 appears to use `#94A3B8` for non-highlighted month labels, while the rules above say never to use `ink-400` for text.
+- **`ink-400` text:** F06 appears to use `#94A3B8` for non-highlighted month labels, while the rules above say never to use `ink-400` for text on a light background.
