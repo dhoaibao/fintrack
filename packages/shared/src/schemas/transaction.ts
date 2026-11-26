@@ -1,0 +1,117 @@
+import { z } from 'zod';
+import {
+  idSchema,
+  isoDateSchema,
+  isoDateTimeSchema,
+  vndAmountSchema,
+} from './common.js';
+
+export const transactionKindSchema = z.enum(['expense', 'income', 'transfer']);
+
+const noteSchema = z.string().trim().max(500);
+const peopleCountSchema = z.int().min(2).max(100);
+
+export const transactionSplitSchema = z.object({
+  totalAmount: vndAmountSchema,
+  peopleCount: peopleCountSchema,
+  myShare: vndAmountSchema,
+});
+
+export const transactionSchema = z.object({
+  id: idSchema,
+  kind: transactionKindSchema,
+  amount: vndAmountSchema,
+  walletId: idSchema,
+  toWalletId: idSchema.nullable(),
+  categoryId: idSchema.nullable(),
+  occurredAt: isoDateTimeSchema,
+  note: noteSchema.nullable(),
+  split: transactionSplitSchema.nullable(),
+});
+
+const commonInput = {
+  amount: vndAmountSchema,
+  walletId: idSchema,
+  occurredAt: isoDateTimeSchema,
+  note: noteSchema.optional(),
+};
+
+// The client never sends myShare: on a split expense the amount is the share.
+const expenseInputSchema = z
+  .strictObject({
+    kind: z.literal('expense'),
+    ...commonInput,
+    categoryId: idSchema,
+    split: z
+      .strictObject({
+        totalAmount: vndAmountSchema,
+        peopleCount: peopleCountSchema,
+      })
+      .optional(),
+  })
+  .refine(
+    ({ amount, split }) => split === undefined || split.totalAmount >= amount,
+    {
+      path: ['split', 'totalAmount'],
+      message: 'totalAmount must be at least the amount',
+    },
+  );
+
+const incomeInputSchema = z.strictObject({
+  kind: z.literal('income'),
+  ...commonInput,
+  categoryId: idSchema,
+});
+
+const transferInputSchema = z
+  .strictObject({
+    kind: z.literal('transfer'),
+    ...commonInput,
+    toWalletId: idSchema,
+  })
+  // The database compares uuids without regard to case.
+  .refine(
+    ({ walletId, toWalletId }) =>
+      walletId.toLowerCase() !== toWalletId.toLowerCase(),
+    { path: ['toWalletId'], message: 'toWalletId must differ from walletId' },
+  );
+
+export const createTransactionInputSchema = z.discriminatedUnion('kind', [
+  expenseInputSchema,
+  incomeInputSchema,
+  transferInputSchema,
+]);
+
+/** An edit replaces the whole transaction. */
+export const updateTransactionInputSchema = createTransactionInputSchema;
+
+export const transactionFilterSchema = z
+  .strictObject({
+    kind: transactionKindSchema.optional(),
+    walletId: idSchema.optional(),
+    categoryId: idSchema.optional(),
+    from: isoDateSchema.optional(),
+    to: isoDateSchema.optional(),
+  })
+  .refine(
+    ({ from, to }) => from === undefined || to === undefined || from <= to,
+    { path: ['to'], message: 'to must not be before from' },
+  );
+
+export type TransactionKind = z.output<typeof transactionKindSchema>;
+export type TransactionSplit = z.output<typeof transactionSplitSchema>;
+export type Transaction = z.output<typeof transactionSchema>;
+export type TransactionWire = z.input<typeof transactionSchema>;
+export type CreateTransactionInput = z.output<
+  typeof createTransactionInputSchema
+>;
+export type CreateTransactionInputWire = z.input<
+  typeof createTransactionInputSchema
+>;
+export type UpdateTransactionInput = z.output<
+  typeof updateTransactionInputSchema
+>;
+export type UpdateTransactionInputWire = z.input<
+  typeof updateTransactionInputSchema
+>;
+export type TransactionFilter = z.output<typeof transactionFilterSchema>;

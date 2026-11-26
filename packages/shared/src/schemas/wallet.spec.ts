@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { createWalletInputSchema, walletSchema } from './wallet.js';
+
+const input = { type: 'cash', name: 'Tiền mặt', openingBalance: '0' };
+
+describe('createWalletInputSchema', () => {
+  it('decodes money and trims the name', () => {
+    expect(
+      createWalletInputSchema.parse({
+        ...input,
+        name: '  Momo  ',
+        openingBalance: '500000',
+      }),
+    ).toEqual({ type: 'cash', name: 'Momo', openingBalance: 500_000n });
+  });
+
+  it('accepts a credit limit on a credit wallet', () => {
+    const wallet = createWalletInputSchema.parse({
+      ...input,
+      type: 'credit',
+      creditLimit: '20000000',
+    });
+
+    expect(wallet.creditLimit).toBe(20_000_000n);
+    expect(z.encode(createWalletInputSchema, wallet).creditLimit).toBe(
+      '20000000',
+    );
+  });
+
+  it.each(['cash', 'bank', 'ewallet'])(
+    'rejects a credit limit on a %s wallet',
+    (type) => {
+      const result = createWalletInputSchema.safeParse({
+        ...input,
+        type,
+        creditLimit: '1000',
+      });
+
+      expect(result.error?.issues[0]?.path).toEqual(['creditLimit']);
+    },
+  );
+
+  it.each(['workspaceId', 'id', 'balance', 'anything'])(
+    'rejects the key %s',
+    (key) => {
+      expect(
+        createWalletInputSchema.safeParse({ ...input, [key]: 'x' }).success,
+      ).toBe(false);
+    },
+  );
+
+  it.each([
+    { openingBalance: '-1' },
+    { openingBalance: 0 },
+    { type: 'crypto' },
+    { name: '   ' },
+    { name: 'a'.repeat(101) },
+    { type: 'credit', creditLimit: '0' },
+  ])('rejects %j', (override) => {
+    expect(
+      createWalletInputSchema.safeParse({ ...input, ...override }).success,
+    ).toBe(false);
+  });
+});
+
+describe('walletSchema', () => {
+  const wire = {
+    id: '3f0c8a52-6b1e-4d2a-9c77-0a1b2c3d4e5f',
+    type: 'credit',
+    name: 'Thẻ tín dụng',
+    openingBalance: '0',
+    creditLimit: '20000000',
+    balance: '-105000',
+  };
+
+  it('round-trips a wallet with a negative balance', () => {
+    const wallet = walletSchema.parse(wire);
+
+    expect(wallet.balance).toBe(-105_000n);
+    expect(z.encode(walletSchema, wallet)).toEqual(wire);
+  });
+
+  it('strips the workspace id', () => {
+    expect(
+      walletSchema.parse({ ...wire, workspaceId: wire.id }),
+    ).not.toHaveProperty('workspaceId');
+  });
+});
