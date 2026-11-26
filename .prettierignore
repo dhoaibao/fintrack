@@ -10,3 +10,6 @@ coverage/
 
 # Local workflow state; reformatting it would invalidate its hashes.
 .b-agentic/
+
+# Local harness settings, rewritten by the tool and never committed.
+.claude/
