@@ -1,0 +1,112 @@
+import {
+  createBrowserHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  type RouterHistory,
+} from '@tanstack/react-router';
+import { RequireSession } from './auth/require-session.js';
+import { SignInPage } from './auth/sign-in-page.js';
+import { SignUpPage } from './auth/sign-up-page.js';
+import { VerifyEmailPage } from './auth/verify-email-page.js';
+import { Redirect } from './lib/redirect.js';
+import { ComingSoonPage } from './pages/coming-soon-page.js';
+import { OverviewPage } from './pages/overview-page.js';
+import { TransactionsPage } from './pages/transactions-page.js';
+import { AppShell } from './shell/app-shell.js';
+
+const rootRoute = createRootRoute({
+  component: Outlet,
+  notFoundComponent: () => <Redirect to="/" />,
+});
+
+const signInRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/sign-in',
+  component: SignInPage,
+});
+
+const signUpRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/sign-up',
+  component: SignUpPage,
+});
+
+const verifyEmailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/verify-email',
+  component: VerifyEmailPage,
+});
+
+const authGuardRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: 'auth-guard',
+  component: RequireSession,
+});
+
+const appShellRoute = createRoute({
+  getParentRoute: () => authGuardRoute,
+  id: 'app-shell',
+  component: AppShell,
+});
+
+const overviewRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: '/',
+  component: OverviewPage,
+});
+
+const transactionsRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: '/transactions',
+  component: TransactionsPage,
+});
+
+const budgetRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: '/budget',
+  component: () => <ComingSoonPage kind="budget" />,
+});
+
+const goalsRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: '/goals',
+  component: () => <ComingSoonPage kind="goals" />,
+});
+
+const debtsRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: '/debts',
+  component: () => <ComingSoonPage kind="debts" />,
+});
+
+const routeTree = rootRoute.addChildren([
+  signInRoute,
+  signUpRoute,
+  verifyEmailRoute,
+  authGuardRoute.addChildren([
+    appShellRoute.addChildren([
+      overviewRoute,
+      transactionsRoute,
+      budgetRoute,
+      goalsRoute,
+      debtsRoute,
+    ]),
+  ]),
+]);
+
+export function createAppRouter(history?: RouterHistory) {
+  return createRouter({
+    routeTree,
+    history: history ?? createBrowserHistory(),
+  });
+}
+
+export type AppRouter = ReturnType<typeof createAppRouter>;
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: AppRouter;
+  }
+}

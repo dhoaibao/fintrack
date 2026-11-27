@@ -1,0 +1,185 @@
+import { cn } from '@fintrack/ui';
+import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
+import { Plus, TrendingUp } from 'lucide-react';
+import { useState } from 'react';
+import { authClient } from '../lib/auth-client.js';
+import { NAV_ITEMS } from './nav-items.js';
+import { usePendingAddToast } from './use-pending-add-toast.js';
+
+function getInitials(
+  name: string | undefined,
+  email: string | undefined,
+): string {
+  const source = (name ?? '').trim();
+  if (source.length > 0) {
+    const parts = source.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase();
+    }
+    return source.slice(0, 2).toUpperCase();
+  }
+  return (email ?? 'FT').slice(0, 2).toUpperCase();
+}
+
+export function AppShell() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { data: session } = authClient.useSession();
+  const showPendingAddToast = usePendingAddToast();
+  const [signingOut, setSigningOut] = useState(false);
+
+  const user = session?.user;
+  const initials = getInitials(user?.name, user?.email);
+  const displayName = user?.name?.trim() || user?.email || 'Bạn';
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    try {
+      await authClient.signOut();
+    } finally {
+      setSigningOut(false);
+      await navigate({ to: '/sign-in', replace: true });
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      {/* Desktop top bar (>= 1024px): C-Shell.dc.html:18-27 */}
+      <header className="hidden h-[76px] w-full lg:block">
+        <div className="mx-auto flex h-full w-full max-w-[1200px] items-center gap-5">
+          <div className="flex w-60 shrink-0 items-center gap-2.5">
+            <span className="flex size-9 items-center justify-center rounded-sm bg-ink-900 text-card">
+              <TrendingUp
+                aria-hidden="true"
+                className="size-4.5"
+                strokeWidth={2.6}
+              />
+            </span>
+            <span className="text-[19px] font-bold tracking-[-0.03em]">
+              FinTrack
+            </span>
+          </div>
+
+          <nav aria-label="Điều hướng" className="flex flex-1 justify-center">
+            <div className="flex gap-1 rounded-full bg-card p-[5px]">
+              {NAV_ITEMS.map((item) => {
+                const active = location.pathname === item.to;
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      'inline-flex h-10 items-center rounded-full px-[18px] text-body-sm font-semibold whitespace-nowrap outline-hidden focus-visible:shadow-button-ring',
+                      active
+                        ? 'bg-ink-900 text-card'
+                        : 'text-ink-600 hover:bg-ink-100 hover:text-ink-900',
+                    )}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+          </nav>
+
+          <div className="flex w-60 shrink-0 items-center justify-end gap-2">
+            <span
+              aria-label={`Tài khoản ${displayName}`}
+              title={displayName}
+              className="flex size-11 items-center justify-center rounded-full bg-tint-peach-bg text-body-sm font-bold text-tint-peach-fg"
+            >
+              {initials}
+            </span>
+            <button
+              type="button"
+              disabled={signingOut}
+              onClick={handleSignOut}
+              className="inline-flex h-11 cursor-pointer items-center justify-center rounded-full bg-secondary px-4 text-small font-semibold text-secondary-foreground whitespace-nowrap outline-hidden hover:bg-ink-300 focus-visible:shadow-button-ring disabled:opacity-40"
+            >
+              Đăng xuất
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile header (< 1024px): C-Shell.dc.html:72-75 */}
+      <header className="flex items-center justify-between px-5 pt-5 pb-3 lg:hidden">
+        <div className="flex items-center gap-2.5">
+          <span className="flex size-11 items-center justify-center rounded-full bg-tint-peach-bg text-small font-bold text-tint-peach-fg">
+            {initials}
+          </span>
+          <div className="flex flex-col">
+            <span className="text-caption font-semibold text-ink-600">
+              Xin chào
+            </span>
+            <span className="text-body font-bold">{displayName}</span>
+          </div>
+        </div>
+        <button
+          type="button"
+          disabled={signingOut}
+          onClick={handleSignOut}
+          className="inline-flex h-11 cursor-pointer items-center justify-center rounded-full bg-secondary px-4 text-small font-semibold text-secondary-foreground whitespace-nowrap outline-hidden hover:bg-ink-300 focus-visible:shadow-button-ring disabled:opacity-40"
+        >
+          Đăng xuất
+        </button>
+      </header>
+
+      <main className="mx-auto w-full max-w-[1200px] px-4 pt-2 pb-32 lg:px-0 lg:pt-4 lg:pb-14">
+        <Outlet />
+      </main>
+
+      {/* Mobile bottom fade & floating pill nav (< 1024px): C-Shell.dc.html:103-108 */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-32 bg-gradient-to-b from-transparent to-background lg:hidden"
+      />
+      <div className="fixed inset-x-4 bottom-6 z-40 flex items-center gap-2.5 lg:hidden">
+        <nav
+          aria-label="Điều hướng dưới"
+          className="flex h-16 flex-1 items-center gap-0.5 rounded-full bg-card p-1.5 shadow-nav"
+        >
+          {NAV_ITEMS.filter((item) => item.mobile).map((item) => {
+            const Icon = item.icon;
+            const active =
+              location.pathname === item.to ||
+              (item.to === '/goals' && location.pathname === '/debts');
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                aria-label={item.label}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'flex h-[52px] min-w-[44px] items-center justify-center gap-2 rounded-full outline-hidden focus-visible:shadow-button-ring',
+                  active
+                    ? 'flex-none bg-ink-900 pr-[18px] pl-4 text-card'
+                    : 'flex-1 text-ink-500 hover:text-ink-900',
+                )}
+              >
+                <Icon
+                  aria-hidden="true"
+                  className="size-[22px]"
+                  strokeWidth={2}
+                />
+                {active ? (
+                  <span className="text-body-sm font-bold">{item.label}</span>
+                ) : null}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <button
+          type="button"
+          aria-label="Thêm giao dịch"
+          onClick={showPendingAddToast}
+          className="flex size-16 flex-none cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground shadow-fab outline-hidden hover:bg-brand-700 focus-visible:shadow-button-ring active:bg-brand-800"
+        >
+          <Plus aria-hidden="true" className="size-6.5" strokeWidth={2.6} />
+        </button>
+      </div>
+    </div>
+  );
+}
