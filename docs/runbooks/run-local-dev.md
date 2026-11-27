@@ -39,7 +39,7 @@ Run every command from the repository root.
 
 3. Give the API, the worker, and the migrator their environment variables. Do one of the following:
 
-   - Create `.env` once and fill in `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `BREVO_API_KEY`, and `EMAIL_FROM`. Git ignores `.env`, and `pnpm db:migrate` and `pnpm dev` read it:
+   - Create `.env` once and fill in `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `BREVO_API_KEY`, and `EMAIL_FROM` (outside production `TRUSTED_ORIGINS` defaults to `http://localhost:5173,http://127.0.0.1:5173`, or set it explicitly). Git ignores `.env`, and `pnpm db:migrate` and `pnpm dev` read it:
 
      ```sh
      cp -n .env.example .env
@@ -60,7 +60,7 @@ Run every command from the repository root.
    pnpm db:migrate
    ```
 
-5. Start the web app, the API, and the worker. This keeps running until you press Ctrl+C:
+5. Start the web app, the API, and the worker. Open `http://localhost:5173` in your browser (using `localhost` so the cookie host matches `BETTER_AUTH_URL`). This keeps running until you press Ctrl+C:
 
    ```sh
    pnpm dev
@@ -124,7 +124,9 @@ Keep `pnpm dev` running and use a second terminal.
    curl -sS http://localhost:3000/api/nope
    ```
 
-7. The integration tests pass. They need only the services from step 2, not `pnpm dev`. Stop `pnpm dev` first, because both write to the same build output. Each run creates its own database, named `fintrack_it_` plus a random suffix, drops it at the end, and leaves the one in `DATABASE_URL` unchanged. The database user must be allowed to create databases. A run that is interrupted can leave its database behind.
+7. With a valid `BREVO_API_KEY` and `EMAIL_FROM` in `.env`, open `http://localhost:5173/sign-up`, create an account, open the verification link in your inbox, and confirm it returns to `/verify-email` and lands in the authenticated FinTrack shell.
+
+8. The integration tests pass. They need only the services from step 2, not `pnpm dev`. Stop `pnpm dev` first, because both write to the same build output. Each run creates its own database, named `fintrack_it_` plus a random suffix, drops it at the end, and leaves the one in `DATABASE_URL` unchanged. The database user must be allowed to create databases. A run that is interrupted can leave its database behind.
 
    ```sh
    DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm test:integration

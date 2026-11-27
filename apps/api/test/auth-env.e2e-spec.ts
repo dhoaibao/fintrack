@@ -9,8 +9,48 @@ const validAuthEnv = {
 };
 
 describe('loadAuthEnv', () => {
-  it('accepts valid auth and email environment variables', () => {
-    expect(loadAuthEnv(validAuthEnv)).toEqual(validAuthEnv);
+  it('accepts valid auth and email environment variables with dev trusted origins by default', () => {
+    expect(loadAuthEnv(validAuthEnv)).toEqual({
+      ...validAuthEnv,
+      TRUSTED_ORIGINS: ['http://localhost:5173', 'http://127.0.0.1:5173'],
+    });
+  });
+
+  it('defaults TRUSTED_ORIGINS to an empty list in production when unset', () => {
+    expect(loadAuthEnv({ ...validAuthEnv, NODE_ENV: 'production' })).toEqual({
+      ...validAuthEnv,
+      TRUSTED_ORIGINS: [],
+    });
+  });
+
+  it('parses comma-separated TRUSTED_ORIGINS entries', () => {
+    expect(
+      loadAuthEnv({
+        ...validAuthEnv,
+        NODE_ENV: 'production',
+        TRUSTED_ORIGINS: 'https://app.fintrack.vn, http://localhost:5173',
+      }).TRUSTED_ORIGINS,
+    ).toEqual(['https://app.fintrack.vn', 'http://localhost:5173']);
+
+    expect(
+      loadAuthEnv({ ...validAuthEnv, TRUSTED_ORIGINS: '   ' }).TRUSTED_ORIGINS,
+    ).toEqual([]);
+  });
+
+  it.each([
+    'ftp://localhost:5173',
+    'http://localhost:5173/app',
+    'https://app.example,ftp://x',
+    'https://user:hunter2@app.example',
+    'https://app.example,',
+  ])('rejects invalid TRUSTED_ORIGINS (%s) without quoting values', (value) => {
+    const load = () => loadAuthEnv({ ...validAuthEnv, TRUSTED_ORIGINS: value });
+
+    expect(load).toThrow(
+      'TRUSTED_ORIGINS must be a comma-separated list of http(s) origin URLs',
+    );
+    expect(load).not.toThrow('hunter2');
+    expect(load).not.toThrow(value);
   });
 
   it('requires every auth and email variable when missing', () => {

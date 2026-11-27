@@ -48,6 +48,25 @@ const envSchema = z.object({
     ),
 });
 
+const DEV_TRUSTED_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173'];
+
+function parseTrustedOrigins(
+  value: string | undefined,
+  nodeEnv: string | undefined,
+) {
+  if (value === undefined) {
+    return nodeEnv === 'production' ? [] : [...DEV_TRUSTED_ORIGINS];
+  }
+  if (value.trim() === '') {
+    return [];
+  }
+  const origins = value.split(',').map((entry) => entry.trim());
+  if (origins.some((origin) => !isHttpOrigin(origin))) {
+    return null;
+  }
+  return origins;
+}
+
 const authEnvSchema = z.object({
   // Messages must never quote values: they hold signing secrets and API keys.
   BETTER_AUTH_SECRET: z
@@ -65,10 +84,16 @@ const authEnvSchema = z.object({
   EMAIL_FROM: z
     .string({ error: 'is required' })
     .pipe(z.email('must be a valid email address')),
+  TRUSTED_ORIGINS: z.string().optional(),
 });
 
 export type Env = z.output<typeof envSchema>;
-export type AuthEnv = z.output<typeof authEnvSchema>;
+export type AuthEnv = Omit<
+  z.output<typeof authEnvSchema>,
+  'TRUSTED_ORIGINS'
+> & {
+  TRUSTED_ORIGINS: string[];
+};
 
 function parseEnv<Schema extends z.ZodType>(
   schema: Schema,
@@ -91,5 +116,34 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
 
 /** Reads and validates the auth and email environment of the HTTP API. */
 export function loadAuthEnv(source: NodeJS.ProcessEnv = process.env): AuthEnv {
-  return parseEnv(authEnvSchema, source);
+  const result = authEnvSchema.safeParse(source);
+  const parsedOrigins = parseTrustedOrigins(
+    typeof source.TRUSTED_ORIGINS === 'string'
+      ? source.TRUSTED_ORIGINS
+      : undefined,
+    source.NODE_ENV,
+  );
+
+  const problems: string[] = [];
+  if (!result.success) {
+    for (const issue of result.error.issues) {
+      problems.push(`${issue.path.join('.')} ${issue.message}`);
+    }
+  }
+  if (parsedOrigins === null) {
+    problems.push(
+      'TRUSTED_ORIGINS must be a comma-separated list of http(s) origin URLs',
+    );
+  }
+  if (problems.length > 0 || !result.success || parsedOrigins === null) {
+    throw new Error(`Invalid environment: ${problems.join('; ')}`);
+  }
+
+  return {
+    BETTER_AUTH_SECRET: result.data.BETTER_AUTH_SECRET,
+    BETTER_AUTH_URL: result.data.BETTER_AUTH_URL,
+    BREVO_API_KEY: result.data.BREVO_API_KEY,
+    EMAIL_FROM: result.data.EMAIL_FROM,
+    TRUSTED_ORIGINS: parsedOrigins,
+  };
 }

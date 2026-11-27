@@ -28,6 +28,7 @@ import { createAuth } from './auth.js';
           emailSender,
           workspaceService,
         }),
+        disableTrustedOriginsCors: true,
       }),
     }),
   ],

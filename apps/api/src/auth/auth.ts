@@ -30,10 +30,15 @@ export function createAuth({
 }: CreateAuthDependencies) {
   const logger = new Logger('Auth');
 
+  const trustedOrigins = Array.from(
+    new Set([env.BETTER_AUTH_URL, ...env.TRUSTED_ORIGINS]),
+  );
+
   return betterAuth({
     baseURL: env.BETTER_AUTH_URL,
     basePath: '/api/auth',
     secret: env.BETTER_AUTH_SECRET,
+    trustedOrigins,
     database: drizzleAdapter(db, {
       provider: 'pg',
       usePlural: true,
@@ -69,6 +74,7 @@ export function createAuth({
       },
     },
     advanced: {
+      disableOriginCheck: false,
       database: {
         generateId: 'uuid',
       },

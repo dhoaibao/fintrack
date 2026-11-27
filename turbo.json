@@ -34,6 +34,7 @@
         "HOST",
         "BETTER_AUTH_SECRET",
         "BETTER_AUTH_URL",
+        "TRUSTED_ORIGINS",
         "BREVO_API_KEY",
         "EMAIL_FROM"
       ]
