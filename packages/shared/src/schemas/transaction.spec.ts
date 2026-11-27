@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   createTransactionInputSchema,
   transactionFilterSchema,
+  transactionListSchema,
   transactionSchema,
   updateTransactionInputSchema,
 } from './transaction.js';
@@ -155,5 +156,49 @@ describe('transactionFilterSchema', () => {
     { anything: '1' },
   ])('rejects %j', (filter) => {
     expect(transactionFilterSchema.safeParse(filter).success).toBe(false);
+  });
+});
+
+describe('transactionListSchema', () => {
+  it('encodes day totals including zero totals to canonical digit strings', () => {
+    const encoded = z.encode(transactionListSchema, {
+      days: [
+        {
+          date: '2026-11-26',
+          income: 0n,
+          expense: 35_000n,
+          transactions: [
+            {
+              id: CATEGORY,
+              kind: 'expense',
+              amount: 35_000n,
+              walletId: WALLET,
+              toWalletId: null,
+              categoryId: CATEGORY,
+              occurredAt: '2026-11-26T08:15:00.000Z',
+              note: 'Cà phê',
+              split: null,
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(encoded.days[0]).toMatchObject({
+      date: '2026-11-26',
+      income: '0',
+      expense: '35000',
+    });
+    expect(encoded.days[0]!.transactions[0]!.amount).toBe('35000');
+  });
+
+  it('rejects numeric money fields on decode', () => {
+    expect(
+      transactionListSchema.safeParse({
+        days: [
+          { date: '2026-11-26', income: 0, expense: '0', transactions: [] },
+        ],
+      }).success,
+    ).toBe(false);
   });
 });

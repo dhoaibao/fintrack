@@ -17,5 +17,6 @@ export {
   vndSignedSchema,
 } from './schemas/common.js';
 export * from './schemas/category.js';
+export * from './schemas/overview.js';
 export * from './schemas/transaction.js';
 export * from './schemas/wallet.js';

@@ -4,6 +4,7 @@ import {
   isoDateSchema,
   isoDateTimeSchema,
   vndAmountSchema,
+  vndNonNegativeSchema,
 } from './common.js';
 
 export const transactionKindSchema = z.enum(['expense', 'income', 'transfer']);
@@ -98,10 +99,25 @@ export const transactionFilterSchema = z
     { path: ['to'], message: 'to must not be before from' },
   );
 
+export const transactionDaySchema = z.object({
+  date: isoDateSchema,
+  income: vndNonNegativeSchema,
+  expense: vndNonNegativeSchema,
+  transactions: z.array(transactionSchema),
+});
+
+export const transactionListSchema = z.object({
+  days: z.array(transactionDaySchema),
+});
+
 export type TransactionKind = z.output<typeof transactionKindSchema>;
 export type TransactionSplit = z.output<typeof transactionSplitSchema>;
 export type Transaction = z.output<typeof transactionSchema>;
 export type TransactionWire = z.input<typeof transactionSchema>;
+export type TransactionDay = z.output<typeof transactionDaySchema>;
+export type TransactionDayWire = z.input<typeof transactionDaySchema>;
+export type TransactionList = z.output<typeof transactionListSchema>;
+export type TransactionListWire = z.input<typeof transactionListSchema>;
 export type CreateTransactionInput = z.output<
   typeof createTransactionInputSchema
 >;
