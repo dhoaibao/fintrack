@@ -13,6 +13,7 @@ import {
   ServiceUnavailableException,
   type INestApplication,
 } from '@nestjs/common';
+import { AllowAnonymous } from '@thallesp/nestjs-better-auth';
 import request from 'supertest';
 import {
   afterAll,
@@ -36,6 +37,7 @@ const itemSchema = z.object({
 });
 
 @Controller('probe')
+@AllowAnonymous()
 class ProbeController {
   @Post('items')
   create(@Body({ schema: itemSchema }) body: z.output<typeof itemSchema>) {

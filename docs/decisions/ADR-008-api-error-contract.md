@@ -46,9 +46,15 @@ Every error response from a NestJS route has this body, defined as `apiErrorSche
 
 Paths outside `/api` are not part of the API and keep the Express default.
 
+### Better Auth error responses
+
+Better Auth handles `/api/auth/*` directly through `httpAdapter.use` outside NestJS exception filters:
+
+- Route errors (such as `403` `EMAIL_NOT_VERIFIED` or `401` `INVALID_EMAIL_OR_PASSWORD`) return `{ "code": "<BETTER_AUTH_CODE>", "message": "..." }` using Better Auth's own error codes rather than `apiErrorCodeSchema`.
+- Rate-limit `429` responses return `{ "message": "Too many requests. Please try again later." }` with an `X-Retry-After` header and no `code` field.
+
 ## Consequences
 
-- The web app can parse every NestJS error with one schema and map codes to Vietnamese text.
+- The web app can parse every NestJS error with one schema and map codes to Vietnamese text, while `/api/auth/*` handlers are handled separately for Better Auth error codes and 429 responses without `code`.
 - Logs of server errors are less informative: to see a message, reproduce the failure.
 - The `message` and `details` of a 4xx `AppError` reach the client, so they must hold no secrets and no echo of user input. The same applies to messages written in schema refinements.
-- When Better Auth is wired in, its error bodies must be checked against this format, and any difference recorded here.

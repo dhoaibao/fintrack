@@ -1,7 +1,7 @@
 /**
  * Compatibility check for @thallesp/nestjs-better-auth on NestJS 12.
- * Better Auth is wired only here, with an in-memory database; the real
- * AppModule does not use it yet. See docs/references/better-auth-nestjs.md.
+ * Uses an in-memory database independently from AppModule, which wires the
+ * real Drizzle-backed AuthModule. See docs/references/better-auth-nestjs.md.
  */
 import { randomBytes } from 'node:crypto';
 import {
@@ -26,8 +26,8 @@ import { betterAuth } from 'better-auth';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AppModule } from '../src/app.module.js';
 import { createApp } from '../src/bootstrap.js';
+import { ErrorsModule } from '../src/common/errors/errors.module.js';
 
 const auth = betterAuth({
   baseURL: 'http://localhost:3000',
@@ -99,9 +99,17 @@ class CompatController {
   }
 }
 
+@Controller('compat-unmarked')
+class UnmarkedController {
+  @Get()
+  check() {
+    return { status: 'ok' as const };
+  }
+}
+
 @Module({
-  imports: [AppModule, AuthModule.forRoot({ auth })],
-  controllers: [CompatController],
+  imports: [ErrorsModule, AuthModule.forRoot({ auth })],
+  controllers: [CompatController, UnmarkedController],
   providers: [Greeter],
 })
 class CompatModule {}
@@ -170,12 +178,12 @@ describe('Better Auth on NestJS 12', () => {
       });
     });
 
-    // The global guard covers /api/health too. It must be marked public when
-    // the real app adopts the module.
-    it('keeps /api/health routed behind the global guard', async () => {
-      expect((await anonymous.get('/api/health')).status).toBe(401);
+    // The global guard covers unmarked controllers by default; real public
+    // routes like /api/health must opt out with @AllowAnonymous().
+    it('routes unmarked controllers behind the global guard', async () => {
+      expect((await anonymous.get('/api/compat-unmarked')).status).toBe(401);
 
-      const response = await signedIn.get('/api/health');
+      const response = await signedIn.get('/api/compat-unmarked');
 
       expect(response.status).toBe(200);
       expect(response.body).toEqual({ status: 'ok' });

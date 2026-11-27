@@ -40,8 +40,14 @@ describe('migrations', () => {
     const { columns } = await describeSchema();
 
     expect([...new Set(columns.map((column) => column.table_name))]).toEqual([
+      'accounts',
       'categories',
+      'rate_limits',
+      'sessions',
+      'users',
+      'verifications',
       'wallets',
+      'workspace_members',
       'workspaces',
     ]);
   });

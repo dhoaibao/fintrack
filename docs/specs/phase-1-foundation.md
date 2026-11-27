@@ -19,7 +19,7 @@ References:
 - pnpm workspaces + Turborepo.
   - Apps and packages: `apps/web`, `apps/api`, `packages/shared`, `packages/ui`, `packages/config`.
   - Commands: lint, format, typecheck, test, build.
-- `infra/docker-compose.dev.yml` includes PostgreSQL and Mailpit; provide `.env.example`.
+- `infra/docker-compose.dev.yml` includes PostgreSQL ([ADR-009](../decisions/ADR-009-transactional-email-brevo.md)); provide `.env.example`.
 - Runbook `docs/runbooks/run-local-dev.md`, with a Verify step.
 - Check the latest version of each library when installing it. If Tailwind is not v4, convert `theme.css` to the matching syntax and record an ADR.
 
@@ -32,7 +32,7 @@ References:
 ### 3. Backend (`apps/api`)
 
 - **Modules:** `auth`, `workspace`, `wallet`, `category`, `transaction`.
-- **Auth:** Better Auth with email + password, with email verification through Mailpit in dev; sign-up automatically creates a personal workspace, 1 "Tiền mặt" (cash) wallet, and a default set of Vietnamese categories.
+- **Auth:** Better Auth with email + password, with email verification through Brevo ([ADR-009](../decisions/ADR-009-transactional-email-brevo.md)); sign-up automatically creates a personal workspace, 1 "Tiền mặt" (cash) wallet, and a default set of Vietnamese categories.
 - **Transactions:**
   - Add, edit, soft delete, undo.
   - Wallet transfer (`to_wallet_id`).
@@ -62,7 +62,7 @@ References:
 
 ## Acceptance criteria
 
-- **AC-1:** `pnpm install && pnpm dev` runs web + api with PostgreSQL and Mailpit, following the runbook.
+- **AC-1:** `pnpm install && pnpm dev` runs web + api with PostgreSQL and Brevo ([ADR-009](../decisions/ADR-009-transactional-email-brevo.md)), following the runbook.
 - **AC-2:** `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` all pass.
 - **AC-3:** `parseVnMoney` has unit tests for every format in section 4, including the cases that return `null`.
 - **AC-4:** Playwright e2e test: sign up → verify email → add the transaction "−35.000 ₫ Cà phê" → delete → "Hoàn tác" (undo) → the transaction is still intact.

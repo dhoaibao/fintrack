@@ -12,7 +12,10 @@ export async function createApp(
   rootModule: Type<unknown>,
   options: NestApplicationOptions = {},
 ) {
-  const app = await NestFactory.create(rootModule, options);
+  const app = await NestFactory.create(rootModule, {
+    bodyParser: false,
+    ...options,
+  });
   app.setGlobalPrefix(GLOBAL_PREFIX);
   return app;
 }

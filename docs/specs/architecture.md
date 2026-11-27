@@ -122,5 +122,4 @@ Modules call each other only through exported services and never access another 
 - Domain name and VPS provider (at least 2 vCPU and 4 GB RAM).
 - Statement import: which bank to start with.
 - Whether to supply a default AI key to users who have none.
-- Transactional email service.
 - Privacy policy and terms before opening public sign-up.

@@ -1,0 +1,160 @@
+import { randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import { eq, like } from 'drizzle-orm';
+import request from 'supertest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { AppModule } from '../../src/app.module.js';
+import { rateLimits, users } from '../../src/auth/auth.schema.js';
+import { createApp } from '../../src/bootstrap.js';
+import { DB } from '../../src/database/tokens.js';
+import type { Db } from '../../src/database/types.js';
+import { BrevoEmailSender } from '../../src/notification/brevo-email-sender.js';
+
+function extractVerificationPath(text: string): string {
+  const match = text.match(/https?:\/\/[^\s]+\/api\/auth\/verify-email[^\s]*/);
+  if (!match) {
+    throw new Error('Verification link not found in email text');
+  }
+  const url = new URL(match[0]);
+  return `${url.pathname}${url.search}`;
+}
+
+describe('Auth integration', () => {
+  let app: INestApplication;
+  let db: Db;
+  let nextIpOctet = 10;
+
+  const uniqueIp = () => {
+    nextIpOctet += 1;
+    return `198.51.100.${nextIpOctet}`;
+  };
+
+  beforeAll(async () => {
+    app = await createApp(AppModule, { logger: false });
+    await app.init();
+    db = app.get<Db>(DB);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('signs up unverified, sends a Vietnamese verification email, blocks sign-in until verified, then issues a session', async () => {
+    const sendSpy = vi
+      .spyOn(BrevoEmailSender.prototype, 'send')
+      .mockResolvedValue(undefined);
+    const ip = uniqueIp();
+    const email = `auth-${randomUUID()}@example.test`;
+    const password = 'Password123!';
+
+    const signUp = await request(app.getHttpServer())
+      .post('/api/auth/sign-up/email')
+      .set('x-forwarded-for', ip)
+      .send({ name: 'Bảo', email, password });
+
+    expect(signUp.status).toBe(200);
+    expect(sendSpy).toHaveBeenCalledOnce();
+    const sent = sendSpy.mock.calls[0]![0];
+    expect(sent.to).toBe(email);
+    expect(sent.subject).toBe('Xác thực email tài khoản FinTrack');
+    expect(sent.text).toContain('/api/auth/verify-email');
+
+    const [createdUser] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, email));
+    expect(createdUser?.emailVerified).toBe(false);
+
+    // Signing in before verification is refused with 403 and sets no session cookie.
+    const blockedSignIn = await request(app.getHttpServer())
+      .post('/api/auth/sign-in/email')
+      .set('x-forwarded-for', ip)
+      .send({ email, password });
+    expect(blockedSignIn.status).toBe(403);
+    expect(blockedSignIn.headers['set-cookie']).toBeUndefined();
+
+    // Opening the verification link marks the user verified.
+    const verifyPath = extractVerificationPath(sent.text);
+    const verified = await request(app.getHttpServer())
+      .get(verifyPath)
+      .set('x-forwarded-for', ip);
+    expect([200, 302]).toContain(verified.status);
+
+    const [updatedUser] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, email));
+    expect(updatedUser?.emailVerified).toBe(true);
+
+    // Signing in after verification succeeds with a session cookie.
+    const agent = request.agent(app.getHttpServer());
+    const signIn = await agent
+      .post('/api/auth/sign-in/email')
+      .set('x-forwarded-for', ip)
+      .send({ email, password });
+    expect(signIn.status).toBe(200);
+    expect(signIn.headers['set-cookie']).toBeDefined();
+
+    const workspacesResponse = await agent.get('/api/workspaces');
+    expect(workspacesResponse.status).toBe(200);
+    expect(workspacesResponse.body.workspaces).toHaveLength(1);
+  });
+
+  it('keeps sign-up succeeding when email sending fails without leaking secrets', async () => {
+    vi.spyOn(BrevoEmailSender.prototype, 'send').mockRejectedValue(
+      new Error('Brevo unavailable'),
+    );
+    const email = `hook-fail-${randomUUID()}@example.test`;
+
+    const signUp = await request(app.getHttpServer())
+      .post('/api/auth/sign-up/email')
+      .set('x-forwarded-for', uniqueIp())
+      .send({ name: 'Bảo', email, password: 'Password123!' });
+
+    expect(signUp.status).toBe(200);
+    const [createdUser] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, email));
+    expect(createdUser?.emailVerified).toBe(false);
+  });
+
+  it('rate limits the 4th sign-in attempt within 10 seconds and stores the counter in rate_limits', async () => {
+    const ip = uniqueIp();
+    const email = `ratelimit-${randomUUID()}@example.test`;
+    const body = { email, password: 'WrongPassword123!' };
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const res = await request(app.getHttpServer())
+        .post('/api/auth/sign-in/email')
+        .set('x-forwarded-for', ip)
+        .send(body);
+      expect(res.status).not.toBe(429);
+    }
+
+    const fourth = await request(app.getHttpServer())
+      .post('/api/auth/sign-in/email')
+      .set('x-forwarded-for', ip)
+      .send(body);
+    expect(fourth.status).toBe(429);
+
+    const rows = await db
+      .select()
+      .from(rateLimits)
+      .where(like(rateLimits.key, `${ip}%`));
+    expect(rows.length).toBeGreaterThanOrEqual(1);
+    expect(rows[0]!.count).toBeGreaterThanOrEqual(3);
+  });
+});

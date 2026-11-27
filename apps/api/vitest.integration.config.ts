@@ -11,5 +11,11 @@ export default defineConfig({
     fileParallelism: false,
     testTimeout: 30_000,
     hookTimeout: 30_000,
+    env: {
+      BETTER_AUTH_SECRET: 'integration-only-secret-at-least-32-chars',
+      BETTER_AUTH_URL: 'http://localhost:3000',
+      BREVO_API_KEY: 'integration-only-brevo-key',
+      EMAIL_FROM: 'noreply@fintrack.test',
+    },
   },
 });

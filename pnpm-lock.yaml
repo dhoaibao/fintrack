@@ -235,6 +235,9 @@ importers:
       '@fintrack/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@getbrevo/brevo':
+        specifier: 6.2.0
+        version: 6.2.0
       '@nestjs/common':
         specifier: ^12.6.0
         version: 12.6.0(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -1144,6 +1147,10 @@ packages:
 
   '@fontsource/be-vietnam-pro@5.3.0':
     resolution: {integrity: sha512-xhAQBGHDxP5BF8IJxedy5MoWUmc1DlPCcZbMLhvnPkf8TaYCbbUVs3LjpuJ4BYdTrdiCLaewNaY8z+owq/FqFw==}
+
+  '@getbrevo/brevo@6.2.0':
+    resolution: {integrity: sha512-k+7w3Desc+bVF+LpJ+1/4wfiopaJDl4ky7jJMQbtjT3loVpS8b1xuFBTfdzZnAyYSmL8Rov2n8GeRxGt2p0oRA==}
+    engines: {node: '>=18.0.0'}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -4086,6 +4093,8 @@ snapshots:
       '@noble/hashes': 2.4.0
 
   '@fontsource/be-vietnam-pro@5.3.0': {}
+
+  '@getbrevo/brevo@6.2.0': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

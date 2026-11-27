@@ -20,6 +20,20 @@ function namesDatabase(value: string) {
   }
 }
 
+function isHttpOrigin(value: string) {
+  try {
+    const url = new URL(value);
+    return (
+      (url.protocol === 'http:' || url.protocol === 'https:') &&
+      url.origin === value &&
+      url.username === '' &&
+      url.password === ''
+    );
+  } catch {
+    return false;
+  }
+}
+
 const envSchema = z.object({
   // The message must not quote the value: it holds the database password.
   DATABASE_URL: z
@@ -34,11 +48,33 @@ const envSchema = z.object({
     ),
 });
 
-export type Env = z.output<typeof envSchema>;
+const authEnvSchema = z.object({
+  // Messages must never quote values: they hold signing secrets and API keys.
+  BETTER_AUTH_SECRET: z
+    .string({ error: 'is required' })
+    .min(32, 'must be at least 32 characters'),
+  BETTER_AUTH_URL: z
+    .string({ error: 'is required' })
+    .refine(
+      isHttpOrigin,
+      'must be an http(s) origin URL without path, query, or hash',
+    ),
+  BREVO_API_KEY: z
+    .string({ error: 'is required' })
+    .refine((value) => value.trim().length > 0, 'must not be empty'),
+  EMAIL_FROM: z
+    .string({ error: 'is required' })
+    .pipe(z.email('must be a valid email address')),
+});
 
-/** Reads and validates the environment of the API, worker, and migrator. */
-export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const result = envSchema.safeParse(source);
+export type Env = z.output<typeof envSchema>;
+export type AuthEnv = z.output<typeof authEnvSchema>;
+
+function parseEnv<Schema extends z.ZodType>(
+  schema: Schema,
+  source: NodeJS.ProcessEnv,
+): z.output<Schema> {
+  const result = schema.safeParse(source);
   if (!result.success) {
     const problems = result.error.issues.map(
       (issue) => `${issue.path.join('.')} ${issue.message}`,
@@ -46,4 +82,14 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     throw new Error(`Invalid environment: ${problems.join('; ')}`);
   }
   return result.data;
+}
+
+/** Reads and validates the environment of the API, worker, and migrator. */
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  return parseEnv(envSchema, source);
+}
+
+/** Reads and validates the auth and email environment of the HTTP API. */
+export function loadAuthEnv(source: NodeJS.ProcessEnv = process.env): AuthEnv {
+  return parseEnv(authEnvSchema, source);
 }

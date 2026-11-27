@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Run the web app, the API, and the worker on a development machine, with PostgreSQL and Mailpit in Docker.
+Run the web app, the API, and the worker on a development machine, with PostgreSQL in Docker and transactional email through Brevo ([ADR-009](../decisions/ADR-009-transactional-email-brevo.md)).
 
 | Process | Address |
 | --- | --- |
@@ -10,7 +10,6 @@ Run the web app, the API, and the worker on a development machine, with PostgreS
 | API | `http://localhost:3000/api` |
 | Worker | no HTTP port; connects to PostgreSQL |
 | PostgreSQL | `127.0.0.1:5433` (user, password, and database are all `fintrack`) |
-| Mailpit | SMTP on `127.0.0.1:1025`, web UI on `http://localhost:8025` |
 
 The credentials are throwaway values for local use. Do not reuse them anywhere else.
 
@@ -19,7 +18,8 @@ The credentials are throwaway values for local use. Do not reuse them anywhere e
 - Node.js 24.15 or later.
 - pnpm 12.15.0, the version in `packageManager` in `package.json`.
 - Docker with Compose, with the daemon running.
-- Free ports: 3000, 5173, 5433, 1025, and 8025.
+- Free ports: 3000, 5173, and 5433.
+- A Brevo API key (`BREVO_API_KEY`) and verified sender email (`EMAIL_FROM`) for live email verification in `pnpm dev`.
 
 ## Steps
 
@@ -31,25 +31,25 @@ Run every command from the repository root.
    pnpm install --frozen-lockfile
    ```
 
-2. Start PostgreSQL and Mailpit, and wait until both are healthy:
+2. Start PostgreSQL and wait until it is healthy:
 
    ```sh
    docker compose -f infra/docker-compose.dev.yml up -d --wait
    ```
 
-3. Give the API, the worker, and the migrator their `DATABASE_URL`. Do one of the following:
+3. Give the API, the worker, and the migrator their environment variables. Do one of the following:
 
-   - Create `.env` once. Git ignores it, and `pnpm db:migrate` and `pnpm dev` read it:
+   - Create `.env` once and fill in `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `BREVO_API_KEY`, and `EMAIL_FROM`. Git ignores `.env`, and `pnpm db:migrate` and `pnpm dev` read it:
 
      ```sh
      cp -n .env.example .env
      ```
 
-   - Or skip `.env` and put the variable in front of the commands in steps 4 and 5:
+   - Or skip `.env` and put the variables in front of the commands in steps 4 and 5 (`pnpm db:migrate` and the worker need only `DATABASE_URL`):
 
      ```sh
      DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm db:migrate
-     DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm dev
+     DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack BETTER_AUTH_SECRET=replace-with-a-random-32-plus-character-secret BETTER_AUTH_URL=http://localhost:3000 BREVO_API_KEY=your-key EMAIL_FROM=noreply@example.com pnpm dev
      ```
 
    A variable set in the shell takes precedence over `.env`.
@@ -110,27 +110,21 @@ Keep `pnpm dev` running and use a second terminal.
    curl -fsS http://localhost:5173/ | grep '<title>FinTrack</title>'
    ```
 
-4. The Mailpit UI is up. Expected output: `200`.
+4. In the `pnpm dev` output, the worker has logged `pg-boss started`.
 
-   ```sh
-   curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8025/
-   ```
-
-5. In the `pnpm dev` output, the worker has logged `pg-boss started`.
-
-6. The tables exist. Expected output: `categories`, `wallets`, and `workspaces`, one per line.
+5. The tables exist. Expected output: `accounts`, `categories`, `rate_limits`, `sessions`, `users`, `verifications`, `wallets`, `workspace_members`, and `workspaces`, one per line.
 
    ```sh
    docker compose -f infra/docker-compose.dev.yml exec -T postgres psql -U fintrack -d fintrack -Atc "select table_name from information_schema.tables where table_schema = 'public' order by 1"
    ```
 
-7. An unknown API route answers in the shared error format. Expected output: `{"code":"NOT_FOUND","message":"Not Found"}`.
+6. An unknown API route answers in the shared error format. Expected output: `{"code":"NOT_FOUND","message":"Not Found"}`.
 
    ```sh
    curl -sS http://localhost:3000/api/nope
    ```
 
-8. The integration tests pass. They need only the services from step 2, not `pnpm dev`. Stop `pnpm dev` first, because both write to the same build output. Each run creates its own database, named `fintrack_it_` plus a random suffix, drops it at the end, and leaves the one in `DATABASE_URL` unchanged. The database user must be allowed to create databases. A run that is interrupted can leave its database behind.
+7. The integration tests pass. They need only the services from step 2, not `pnpm dev`. Stop `pnpm dev` first, because both write to the same build output. Each run creates its own database, named `fintrack_it_` plus a random suffix, drops it at the end, and leaves the one in `DATABASE_URL` unchanged. The database user must be allowed to create databases. A run that is interrupted can leave its database behind.
 
    ```sh
    DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm test:integration
