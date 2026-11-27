@@ -228,8 +228,27 @@ function ToastItem({
   // Radix closes one. Focus would vanish with it and leave the others paused,
   // so it goes to the list first, as Radix does.
   const element = useRef<HTMLLIElement>(null);
+  // Radix suppresses the click after a swipe via a once-only listener on the
+  // toast li, so props.onClick still runs while Radix skips onClose; a touch
+  // drag can also leave that listener behind for the next activation.
+  const swiped = useRef(false);
+  const swipeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const clearSwipe = useCallback(() => {
+    clearTimeout(swipeTimer.current);
+    swiped.current = false;
+  }, []);
+  const markSwiped = () => {
+    clearTimeout(swipeTimer.current);
+    swiped.current = true;
+    // Only a pointer click from the same release belongs to the swipe; later
+    // assistive-tech clicks without pointerdown must still run.
+    swipeTimer.current = setTimeout(() => {
+      swiped.current = false;
+    }, 0);
+  };
   useLayoutEffect(
     () => () => {
+      clearTimeout(swipeTimer.current);
       const toast = element.current;
       if (toast?.contains(document.activeElement)) toast.parentElement?.focus();
     },
@@ -246,8 +265,13 @@ function ToastItem({
     // A modal overlay opened after the toast turns its pointer input off, and
     // a click then goes through to the button under it. This overrides Radix.
     style: { pointerEvents: 'auto' as const },
-    onSwipeEnd: (event: { currentTarget: EventTarget & Element }) =>
-      releaseFocus(event.currentTarget),
+    onPointerDown: clearSwipe,
+    onKeyDown: clearSwipe,
+    onSwipeCancel: markSwiped,
+    onSwipeEnd: (event: { currentTarget: EventTarget & Element }) => {
+      markSwiped();
+      releaseFocus(event.currentTarget);
+    },
   };
 
   if (item.tone === 'compact') {
@@ -310,7 +334,13 @@ function ToastItem({
           altText={action.label}
           onClick={(event) => {
             releaseAfterClick(event);
+            if (swiped.current && event.detail > 0) {
+              clearSwipe();
+              return;
+            }
+            clearSwipe();
             action.onClick();
+            if (event.defaultPrevented) onClose();
           }}
           // 44px on mobile: S-QuickAdd-Mobile.dc.html:90.
           className="inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full bg-ink-800 px-3.5 text-small font-bold outline-hidden focus-visible:shadow-button-ring sm:h-9 sm:px-3"
@@ -321,7 +351,15 @@ function ToastItem({
       {/* On mobile only an error needs it: the others close by themselves. */}
       <ToastPrimitive.Close
         aria-label="Đóng"
-        onClick={releaseAfterClick}
+        onClick={(event) => {
+          releaseAfterClick(event);
+          if (swiped.current && event.detail > 0) {
+            clearSwipe();
+            return;
+          }
+          clearSwipe();
+          if (event.defaultPrevented) onClose();
+        }}
         className={cn(
           'shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-500 outline-hidden focus-visible:shadow-button-ring',
           error

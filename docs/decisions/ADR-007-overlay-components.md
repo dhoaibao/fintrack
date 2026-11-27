@@ -47,7 +47,7 @@ Added to those rules:
 
 - The solid danger button turns `danger-fg` when hovered or pressed.
 - A fourth toast closes the oldest one.
-- A swipe to the right dismisses a toast.
+- A swipe to the right dismisses a toast; a swipe never presses the button it starts on, and a called-off swipe that falls short leaves the toast open.
 - Toasts, dialogs, and sheets have no enter or exit animation.
 - The countdown bar still runs when the user prefers reduced motion, because it shows the time left.
 - Desktop toasts sit 24px above the bottom edge.

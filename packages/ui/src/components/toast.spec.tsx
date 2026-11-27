@@ -555,6 +555,282 @@ describe('Toast outside act()', () => {
   });
 });
 
+describe('Toast swipe', () => {
+  const saved = new Map<string, PropertyDescriptor | undefined>();
+
+  beforeEach(() => {
+    for (const method of [
+      'setPointerCapture',
+      'hasPointerCapture',
+      'releasePointerCapture',
+    ] as const) {
+      saved.set(
+        method,
+        Object.getOwnPropertyDescriptor(HTMLElement.prototype, method),
+      );
+    }
+    const captured = new Set<number>();
+    Object.defineProperties(HTMLElement.prototype, {
+      setPointerCapture: {
+        configurable: true,
+        value: (id: number) => captured.add(id),
+      },
+      hasPointerCapture: {
+        configurable: true,
+        value: (id: number) => captured.has(id),
+      },
+      releasePointerCapture: {
+        configurable: true,
+        value: (id: number) => captured.delete(id),
+      },
+    });
+  });
+
+  afterEach(() => {
+    for (const [method, descriptor] of saved) {
+      if (descriptor) {
+        Object.defineProperty(HTMLElement.prototype, method, descriptor);
+      } else {
+        delete (HTMLElement.prototype as unknown as Record<string, unknown>)[
+          method
+        ];
+      }
+    }
+    saved.clear();
+  });
+
+  const swipe = (
+    target: HTMLElement,
+    distance: number,
+    pointerType: 'mouse' | 'touch',
+    clickFollows: boolean,
+  ) => {
+    act(() => {
+      fireEvent.pointerDown(target, {
+        button: 0,
+        clientX: 0,
+        clientY: 0,
+        pointerId: 1,
+        pointerType,
+      });
+      fireEvent.pointerMove(target, {
+        clientX: 15,
+        clientY: 0,
+        pointerId: 1,
+        pointerType,
+      });
+      fireEvent.pointerMove(target, {
+        clientX: distance,
+        clientY: 0,
+        pointerId: 1,
+        pointerType,
+      });
+      fireEvent.pointerUp(target, {
+        clientX: distance,
+        clientY: 0,
+        pointerId: 1,
+        pointerType,
+      });
+      if (clickFollows) {
+        fireEvent.click(target, { detail: 1 });
+      }
+    });
+  };
+
+  const tap = (target: HTMLElement) => {
+    act(() => {
+      fireEvent.pointerDown(target, {
+        button: 0,
+        pointerId: 2,
+        pointerType: 'touch',
+      });
+      fireEvent.pointerUp(target, {
+        button: 0,
+        pointerId: 2,
+        pointerType: 'touch',
+      });
+      fireEvent.click(target, { detail: 1 });
+    });
+  };
+
+  it('ignores the click of a called-off mouse swipe on Hoàn tác, then allows a plain click', () => {
+    const undo = undoToast();
+
+    swipe(button('Hoàn tác'), 30, 'mouse', true);
+    expect(undo).not.toHaveBeenCalled();
+    expect(toasts()).toHaveLength(1);
+
+    tap(button('Hoàn tác'));
+    expect(undo).toHaveBeenCalledOnce();
+    expect(toasts()).toHaveLength(0);
+  });
+
+  it('ignores the click of a called-off mouse swipe on an error action, then allows a plain click', () => {
+    const retry = vi.fn();
+    show({
+      tone: 'error',
+      title: 'Không kết nối được Claude',
+      action: { label: 'Thử lại', onClick: retry },
+    });
+
+    swipe(button('Thử lại'), 30, 'mouse', true);
+    expect(retry).not.toHaveBeenCalled();
+    expect(toasts()).toHaveLength(1);
+
+    tap(button('Thử lại'));
+    expect(retry).toHaveBeenCalledOnce();
+    expect(toasts()).toHaveLength(0);
+  });
+
+  it('dismisses without running undo when a mouse swipe passes the threshold on Hoàn tác', () => {
+    const undo = undoToast();
+
+    swipe(button('Hoàn tác'), 60, 'mouse', true);
+
+    expect(undo).not.toHaveBeenCalled();
+    expect(toasts()).toHaveLength(0);
+  });
+
+  it('runs undo once and closes on a real tap after a called-off touch swipe with no click', () => {
+    const undo = undoToast();
+
+    swipe(button('Hoàn tác'), 30, 'touch', false);
+    expect(undo).not.toHaveBeenCalled();
+    expect(toasts()).toHaveLength(1);
+
+    tap(button('Hoàn tác'));
+    expect(undo).toHaveBeenCalledOnce();
+    expect(toasts()).toHaveLength(0);
+  });
+
+  it('closes on a real tap on Đóng after a called-off touch swipe with no click', () => {
+    undoToast();
+
+    swipe(button('Đóng'), 30, 'touch', false);
+    expect(toasts()).toHaveLength(1);
+
+    tap(button('Đóng'));
+    expect(toasts()).toHaveLength(0);
+  });
+
+  it('runs undo once, closes, and keeps focus in the list on Enter after a called-off touch swipe', () => {
+    const undo = undoToast();
+
+    swipe(button('Hoàn tác'), 30, 'touch', false);
+    const action = button('Hoàn tác');
+    act(() => {
+      action.focus();
+      fireEvent.keyDown(action, { key: 'Enter' });
+      fireEvent.click(action, { detail: 0 });
+    });
+
+    expect(undo).toHaveBeenCalledOnce();
+    expect(toasts()).toHaveLength(0);
+    expect(document.activeElement).toBe(region().querySelector('ol'));
+  });
+
+  it('closes and keeps focus in the list on Enter on Đóng after a called-off touch swipe', () => {
+    undoToast();
+
+    swipe(button('Đóng'), 30, 'touch', false);
+    const close = button('Đóng');
+    act(() => {
+      close.focus();
+      fireEvent.keyDown(close, { key: 'Enter' });
+      fireEvent.click(close, { detail: 0 });
+    });
+
+    expect(toasts()).toHaveLength(0);
+    expect(document.activeElement).toBe(region().querySelector('ol'));
+  });
+
+  it('runs Hoàn tác once, closes, and keeps focus in the list on a non-pointer .click() after a called-off touch swipe', () => {
+    const undo = undoToast();
+
+    swipe(button('Hoàn tác'), 30, 'touch', false);
+    const action = button('Hoàn tác');
+    act(() => {
+      action.focus();
+      action.click();
+    });
+
+    expect(undo).toHaveBeenCalledOnce();
+    expect(toasts()).toHaveLength(0);
+    expect(document.activeElement).toBe(region().querySelector('ol'));
+  });
+
+  it('runs Thử lại once and closes on a non-pointer .click() after a called-off touch swipe', () => {
+    const retry = vi.fn();
+    show({
+      tone: 'error',
+      title: 'Không kết nối được Claude',
+      action: { label: 'Thử lại', onClick: retry },
+    });
+
+    swipe(button('Thử lại'), 30, 'touch', false);
+    act(() => button('Thử lại').click());
+
+    expect(retry).toHaveBeenCalledOnce();
+    expect(toasts()).toHaveLength(0);
+  });
+
+  it('closes and keeps focus in the list on a non-pointer .click() on Đóng after a called-off touch swipe', () => {
+    undoToast();
+
+    swipe(button('Đóng'), 30, 'touch', false);
+    const close = button('Đóng');
+    act(() => {
+      close.focus();
+      close.click();
+    });
+
+    expect(toasts()).toHaveLength(0);
+    expect(document.activeElement).toBe(region().querySelector('ol'));
+  });
+
+  it('allows a later click with detail 1 and no pointerdown after a called-off touch swipe', () => {
+    const undo = undoToast();
+
+    swipe(button('Hoàn tác'), 30, 'touch', false);
+    wait(0);
+    act(() => void fireEvent.click(button('Hoàn tác'), { detail: 1 }));
+
+    expect(undo).toHaveBeenCalledOnce();
+    expect(toasts()).toHaveLength(0);
+  });
+
+  it.each(['Hoàn tác', 'Thử lại', 'Đóng'] as const)(
+    'releases pointer focus on %s after a called-off mouse swipe so another toast resumes',
+    (label) => {
+      const action = vi.fn();
+      if (label === 'Thử lại') {
+        show({
+          tone: 'error',
+          title: 'Lỗi',
+          action: { label: 'Thử lại', onClick: action },
+        });
+        undoToast();
+      } else {
+        undoToast(action);
+        show({ title: 'Thông báo thứ hai', undo: vi.fn() });
+      }
+
+      const target = within(toasts()[0]!).getByRole('button', { name: label });
+      act(() => target.focus());
+      swipe(target, 30, 'mouse', true);
+      expect(action).not.toHaveBeenCalled();
+      expect(toasts()).toHaveLength(2);
+      expect(toasts()[0]!.contains(document.activeElement)).toBe(false);
+
+      unhover();
+      wait(0);
+      expect(bar()?.style.animationPlayState).toBe('running');
+      wait(8000);
+      expect(titles()).toEqual(label === 'Thử lại' ? ['Lỗi'] : []);
+    },
+  );
+});
+
 describe('useToast', () => {
   it('needs a ToastProvider', () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
