@@ -112,7 +112,7 @@ Keep `pnpm dev` running and use a second terminal.
 
 4. In the `pnpm dev` output, the worker has logged `pg-boss started`.
 
-5. The tables exist. Expected output: `accounts`, `categories`, `rate_limits`, `sessions`, `users`, `verifications`, `wallets`, `workspace_members`, and `workspaces`, one per line.
+5. The tables exist. Expected output: `accounts`, `categories`, `rate_limits`, `sessions`, `transaction_splits`, `transactions`, `users`, `verifications`, `wallets`, `workspace_members`, and `workspaces`, one per line.
 
    ```sh
    docker compose -f infra/docker-compose.dev.yml exec -T postgres psql -U fintrack -d fintrack -Atc "select table_name from information_schema.tables where table_schema = 'public' order by 1"

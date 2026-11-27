@@ -1,12 +1,25 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from './auth/auth.module.js';
+import { CategoryModule } from './category/category.module.js';
 import { ErrorsModule } from './common/errors/errors.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health/health.controller.js';
+import { InsightModule } from './insight/insight.module.js';
+import { TransactionModule } from './transaction/transaction.module.js';
+import { WalletModule } from './wallet/wallet.module.js';
 import { WorkspaceModule } from './workspace/workspace.module.js';
 
 @Module({
-  imports: [ErrorsModule, DatabaseModule, AuthModule, WorkspaceModule],
+  imports: [
+    ErrorsModule,
+    DatabaseModule,
+    AuthModule,
+    WorkspaceModule,
+    WalletModule,
+    CategoryModule,
+    TransactionModule,
+    InsightModule,
+  ],
   controllers: [HealthController],
 })
 export class AppModule {}

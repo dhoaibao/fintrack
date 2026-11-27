@@ -44,6 +44,8 @@ describe('migrations', () => {
       'categories',
       'rate_limits',
       'sessions',
+      'transaction_splits',
+      'transactions',
       'users',
       'verifications',
       'wallets',
@@ -55,10 +57,22 @@ describe('migrations', () => {
   it('stores money as int8', async () => {
     const { columns } = await describeSchema();
     const money = columns.filter((column) =>
-      ['opening_balance', 'credit_limit'].includes(column.column_name ?? ''),
+      [
+        'amount',
+        'credit_limit',
+        'my_share',
+        'opening_balance',
+        'total_amount',
+      ].includes(column.column_name ?? ''),
     );
 
-    expect(money.map((column) => column.udt_name)).toEqual(['int8', 'int8']);
+    expect(money.map((column) => column.udt_name)).toEqual([
+      'int8',
+      'int8',
+      'int8',
+      'int8',
+      'int8',
+    ]);
   });
 
   // PostgreSQL cuts a longer name off, which lands in another database.

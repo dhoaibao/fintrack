@@ -6,6 +6,10 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { categories } from '../../src/category/category.schema.js';
 import type { Db } from '../../src/database/types.js';
+import {
+  transactionSplits,
+  transactions,
+} from '../../src/transaction/transaction.schema.js';
 import { wallets } from '../../src/wallet/wallet.schema.js';
 import { workspaces } from '../../src/workspace/workspace.schema.js';
 
@@ -14,6 +18,8 @@ const FOREIGN_KEY_VIOLATION = '23503';
 
 type Wallet = typeof wallets.$inferInsert;
 type Category = typeof categories.$inferInsert;
+type TransactionInsert = typeof transactions.$inferInsert;
+type SplitInsert = typeof transactionSplits.$inferInsert;
 
 describe('table constraints', () => {
   let pool: pg.Pool;
@@ -176,5 +182,122 @@ describe('table constraints', () => {
       FOREIGN_KEY_VIOLATION,
       'wallets_workspace_id_workspaces_id_fk',
     );
+  });
+
+  it('enforces transaction and split checks and composite workspace foreign keys', async () => {
+    const [w1] = await db.insert(wallets).values(wallet()).returning();
+    const [w2] = await db
+      .insert(wallets)
+      .values(wallet({ name: 'MoMo', type: 'ewallet' }))
+      .returning();
+    const [c1] = await db.insert(categories).values(category()).returning();
+    const [otherWallet] = await db
+      .insert(wallets)
+      .values(wallet({ workspaceId: otherWorkspaceId }))
+      .returning();
+    const [otherCategory] = await db
+      .insert(categories)
+      .values(category({ workspaceId: otherWorkspaceId }))
+      .returning();
+
+    const baseTx: TransactionInsert = {
+      workspaceId,
+      kind: 'expense',
+      amount: 35_000n,
+      walletId: w1!.id,
+      toWalletId: null,
+      categoryId: c1!.id,
+      occurredAt: new Date('2026-11-26T08:00:00Z'),
+    };
+
+    await expectViolation(
+      db.insert(transactions).values({ ...baseTx, amount: 0n }),
+      CHECK_VIOLATION,
+      'transactions_amount_check',
+    );
+    await expectViolation(
+      db
+        .insert(transactions)
+        .values({ ...baseTx, kind: 'refund' as TransactionInsert['kind'] }),
+      CHECK_VIOLATION,
+      'transactions_kind_check',
+    );
+    await expectViolation(
+      db.insert(transactions).values({ ...baseTx, categoryId: null }),
+      CHECK_VIOLATION,
+      'transactions_kind_shape_check',
+    );
+    await expectViolation(
+      db.insert(transactions).values({
+        ...baseTx,
+        kind: 'transfer',
+        categoryId: null,
+        toWalletId: w1!.id,
+      }),
+      CHECK_VIOLATION,
+      'transactions_kind_shape_check',
+    );
+
+    await expectViolation(
+      db.insert(transactions).values({ ...baseTx, walletId: otherWallet!.id }),
+      FOREIGN_KEY_VIOLATION,
+      'transactions_wallet_fk',
+    );
+    await expectViolation(
+      db.insert(transactions).values({
+        ...baseTx,
+        kind: 'transfer',
+        categoryId: null,
+        toWalletId: otherWallet!.id,
+      }),
+      FOREIGN_KEY_VIOLATION,
+      'transactions_to_wallet_fk',
+    );
+    await expectViolation(
+      db
+        .insert(transactions)
+        .values({ ...baseTx, categoryId: otherCategory!.id }),
+      FOREIGN_KEY_VIOLATION,
+      'transactions_category_fk',
+    );
+
+    // Valid transfer and valid split expense succeed.
+    await db.insert(transactions).values({
+      ...baseTx,
+      kind: 'transfer',
+      categoryId: null,
+      toWalletId: w2!.id,
+    });
+    const [tx] = await db.insert(transactions).values(baseTx).returning();
+
+    const baseSplit: SplitInsert = {
+      transactionId: tx!.id,
+      workspaceId,
+      totalAmount: 140_000n,
+      peopleCount: 4,
+      myShare: 35_000n,
+    };
+
+    await expectViolation(
+      db.insert(transactionSplits).values({ ...baseSplit, peopleCount: 1 }),
+      CHECK_VIOLATION,
+      'transaction_splits_people_count_check',
+    );
+    await expectViolation(
+      db
+        .insert(transactionSplits)
+        .values({ ...baseSplit, totalAmount: 34_999n }),
+      CHECK_VIOLATION,
+      'transaction_splits_amounts_check',
+    );
+    await expectViolation(
+      db
+        .insert(transactionSplits)
+        .values({ ...baseSplit, workspaceId: otherWorkspaceId }),
+      FOREIGN_KEY_VIOLATION,
+      'transaction_splits_transaction_fk',
+    );
+
+    await db.insert(transactionSplits).values(baseSplit);
   });
 });

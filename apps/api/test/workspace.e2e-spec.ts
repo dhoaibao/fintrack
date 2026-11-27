@@ -52,4 +52,68 @@ describe('Auth and Workspace HTTP boundary (no database)', () => {
     const body = apiErrorSchema.strict().parse(response.body);
     expect(body.code).toBe('UNAUTHORIZED');
   });
+
+  it.each<[string, 'get' | 'post' | 'put' | 'delete', string]>([
+    [
+      'GET wallets',
+      'get',
+      '/api/workspaces/00000000-0000-4000-8000-000000000001/wallets',
+    ],
+    [
+      'POST wallets',
+      'post',
+      '/api/workspaces/00000000-0000-4000-8000-000000000001/wallets',
+    ],
+    [
+      'GET categories',
+      'get',
+      '/api/workspaces/00000000-0000-4000-8000-000000000001/categories',
+    ],
+    [
+      'GET transactions',
+      'get',
+      '/api/workspaces/00000000-0000-4000-8000-000000000001/transactions',
+    ],
+    [
+      'POST transactions',
+      'post',
+      '/api/workspaces/00000000-0000-4000-8000-000000000001/transactions',
+    ],
+    [
+      'GET transaction',
+      'get',
+      '/api/workspaces/00000000-0000-4000-8000-000000000001/transactions/00000000-0000-4000-8000-000000000002',
+    ],
+    [
+      'PUT transaction',
+      'put',
+      '/api/workspaces/00000000-0000-4000-8000-000000000001/transactions/00000000-0000-4000-8000-000000000002',
+    ],
+    [
+      'DELETE transaction',
+      'delete',
+      '/api/workspaces/00000000-0000-4000-8000-000000000001/transactions/00000000-0000-4000-8000-000000000002',
+    ],
+    [
+      'POST transaction undo',
+      'post',
+      '/api/workspaces/00000000-0000-4000-8000-000000000001/transactions/00000000-0000-4000-8000-000000000002/undo',
+    ],
+    [
+      'GET overview',
+      'get',
+      '/api/workspaces/00000000-0000-4000-8000-000000000001/overview',
+    ],
+  ])(
+    'rejects anonymous %s with 401 UNAUTHORIZED and no DB connection',
+    async (_label, method, path) => {
+      const pool = app.get<Pool>(PG_POOL);
+      const response = await request(app.getHttpServer())[method](path);
+
+      expect(response.status).toBe(401);
+      const body = apiErrorSchema.strict().parse(response.body);
+      expect(body.code).toBe('UNAUTHORIZED');
+      expect(pool.totalCount).toBe(0);
+    },
+  );
 });

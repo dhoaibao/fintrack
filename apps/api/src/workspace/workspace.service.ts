@@ -100,25 +100,6 @@ export class WorkspaceService {
     return this.listForUser(userId);
   }
 
-  async isMember(userId: string, workspaceId: string): Promise<boolean> {
-    const parsedUser = idSchema.safeParse(userId);
-    const parsedWorkspace = idSchema.safeParse(workspaceId);
-    if (!parsedUser.success || !parsedWorkspace.success) {
-      return false;
-    }
-    const [row] = await this.db
-      .select({ workspaceId: workspaceMembers.workspaceId })
-      .from(workspaceMembers)
-      .where(
-        and(
-          eq(workspaceMembers.workspaceId, parsedWorkspace.data),
-          eq(workspaceMembers.userId, parsedUser.data),
-        ),
-      )
-      .limit(1);
-    return Boolean(row);
-  }
-
   async getForMember(
     userId: string,
     workspaceId: string,

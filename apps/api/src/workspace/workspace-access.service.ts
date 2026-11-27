@@ -1,0 +1,43 @@
+import { idSchema } from '@fintrack/shared';
+import { Inject, Injectable } from '@nestjs/common';
+import { and, eq } from 'drizzle-orm';
+import { DB } from '../database/tokens.js';
+import type { Db } from '../database/types.js';
+import { workspaceMembers, workspaces } from './workspace.schema.js';
+
+@Injectable()
+export class WorkspaceAccessService {
+  constructor(@Inject(DB) private readonly db: Db) {}
+
+  async isMember(userId: string, workspaceId: string): Promise<boolean> {
+    const parsedUser = idSchema.safeParse(userId);
+    const parsedWorkspace = idSchema.safeParse(workspaceId);
+    if (!parsedUser.success || !parsedWorkspace.success) {
+      return false;
+    }
+    const [row] = await this.db
+      .select({ workspaceId: workspaceMembers.workspaceId })
+      .from(workspaceMembers)
+      .where(
+        and(
+          eq(workspaceMembers.workspaceId, parsedWorkspace.data),
+          eq(workspaceMembers.userId, parsedUser.data),
+        ),
+      )
+      .limit(1);
+    return Boolean(row);
+  }
+
+  async getTimezone(workspaceId: string): Promise<string> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const [row] = await this.db
+      .select({ timezone: workspaces.timezone })
+      .from(workspaces)
+      .where(eq(workspaces.id, validWorkspaceId))
+      .limit(1);
+    if (!row) {
+      throw new Error(`Workspace not found: ${validWorkspaceId}`);
+    }
+    return row.timezone;
+  }
+}

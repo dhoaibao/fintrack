@@ -5,7 +5,7 @@ import {
   type CanActivate,
   type ExecutionContext,
 } from '@nestjs/common';
-import { WorkspaceService } from './workspace.service.js';
+import { WorkspaceAccessService } from './workspace-access.service.js';
 
 interface AuthenticatedRequest {
   params?: Record<string, string | string[] | undefined>;
@@ -15,7 +15,7 @@ interface AuthenticatedRequest {
 
 @Injectable()
 export class WorkspaceGuard implements CanActivate {
-  constructor(private readonly workspaceService: WorkspaceService) {}
+  constructor(private readonly workspaceAccess: WorkspaceAccessService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
@@ -30,7 +30,7 @@ export class WorkspaceGuard implements CanActivate {
       : rawWorkspaceId;
     if (
       !workspaceId ||
-      !(await this.workspaceService.isMember(userId, workspaceId))
+      !(await this.workspaceAccess.isMember(userId, workspaceId))
     ) {
       throw new ForbiddenException();
     }

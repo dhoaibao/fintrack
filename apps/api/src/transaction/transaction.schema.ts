@@ -1,0 +1,104 @@
+import { transactionKindSchema, type TransactionKind } from '@fintrack/shared';
+import { sql } from 'drizzle-orm';
+import {
+  bigint,
+  check,
+  foreignKey,
+  index,
+  pgTable,
+  smallint,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { categories } from '../category/category.schema.js';
+import { isOneOf, timestamps } from '../database/columns.js';
+import { wallets } from '../wallet/wallet.schema.js';
+import { workspaces } from '../workspace/workspace.schema.js';
+
+export const transactions = pgTable(
+  'transactions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    kind: text('kind').$type<TransactionKind>().notNull(),
+    amount: bigint('amount', { mode: 'bigint' }).notNull(),
+    walletId: uuid('wallet_id').notNull(),
+    toWalletId: uuid('to_wallet_id'),
+    categoryId: uuid('category_id'),
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull(),
+    note: text('note'),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    ...timestamps(),
+  },
+  (table) => [
+    unique('transactions_workspace_id_id_unique').on(
+      table.workspaceId,
+      table.id,
+    ),
+    // Composite foreign keys keep wallet, target wallet, and category in the same workspace.
+    foreignKey({
+      name: 'transactions_wallet_fk',
+      columns: [table.workspaceId, table.walletId],
+      foreignColumns: [wallets.workspaceId, wallets.id],
+    }),
+    foreignKey({
+      name: 'transactions_to_wallet_fk',
+      columns: [table.workspaceId, table.toWalletId],
+      foreignColumns: [wallets.workspaceId, wallets.id],
+    }),
+    foreignKey({
+      name: 'transactions_category_fk',
+      columns: [table.workspaceId, table.categoryId],
+      foreignColumns: [categories.workspaceId, categories.id],
+    }),
+    index('transactions_workspace_wallet_occurred_idx').on(
+      table.workspaceId,
+      table.walletId,
+      table.occurredAt,
+    ),
+    index('transactions_workspace_occurred_idx').on(
+      table.workspaceId,
+      table.occurredAt,
+    ),
+    check(
+      'transactions_kind_check',
+      isOneOf(table.kind, transactionKindSchema.options),
+    ),
+    check('transactions_amount_check', sql`${table.amount} > 0`),
+    check(
+      'transactions_kind_shape_check',
+      sql`((${table.kind} = 'transfer' and ${table.toWalletId} is not null and ${table.toWalletId} <> ${table.walletId} and ${table.categoryId} is null) or (${table.kind} in ('expense', 'income') and ${table.toWalletId} is null and ${table.categoryId} is not null))`,
+    ),
+  ],
+);
+
+export const transactionSplits = pgTable(
+  'transaction_splits',
+  {
+    transactionId: uuid('transaction_id').primaryKey(),
+    workspaceId: uuid('workspace_id').notNull(),
+    totalAmount: bigint('total_amount', { mode: 'bigint' }).notNull(),
+    peopleCount: smallint('people_count').notNull(),
+    myShare: bigint('my_share', { mode: 'bigint' }).notNull(),
+    ...timestamps(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'transaction_splits_transaction_fk',
+      columns: [table.workspaceId, table.transactionId],
+      foreignColumns: [transactions.workspaceId, transactions.id],
+    }).onDelete('cascade'),
+    check(
+      'transaction_splits_people_count_check',
+      sql`${table.peopleCount} between 2 and 100`,
+    ),
+    check(
+      'transaction_splits_amounts_check',
+      sql`${table.myShare} > 0 and ${table.totalAmount} >= ${table.myShare}`,
+    ),
+  ],
+);

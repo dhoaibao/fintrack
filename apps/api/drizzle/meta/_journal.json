@@ -15,6 +15,13 @@
       "when": 1795767234350,
       "tag": "0001_fantastic_dragon_man",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795771848167,
+      "tag": "0002_soft_scalphunter",
+      "breakpoints": true
     }
   ]
 }

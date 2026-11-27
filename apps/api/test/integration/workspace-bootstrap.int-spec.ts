@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { apiErrorSchema } from '@fintrack/shared';
 import type { INestApplication } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import request from 'supertest';
 import {
   afterAll,
   afterEach,
@@ -18,69 +17,22 @@ import { createApp } from '../../src/bootstrap.js';
 import { categories } from '../../src/category/category.schema.js';
 import { DB } from '../../src/database/tokens.js';
 import type { Db } from '../../src/database/types.js';
-import { BrevoEmailSender } from '../../src/notification/brevo-email-sender.js';
 import { wallets } from '../../src/wallet/wallet.schema.js';
 import {
   workspaceMembers,
   workspaces,
 } from '../../src/workspace/workspace.schema.js';
 import { WorkspaceService } from '../../src/workspace/workspace.service.js';
-
-function extractVerificationPath(text: string): string {
-  const match = text.match(/https?:\/\/[^\s]+\/api\/auth\/verify-email[^\s]*/);
-  if (!match) {
-    throw new Error('Verification link not found in email text');
-  }
-  const url = new URL(match[0]);
-  return `${url.pathname}${url.search}`;
-}
+import { createIpAllocator, signUpAndSignIn } from './support/auth-session.js';
 
 describe('Workspace bootstrap and guard integration', () => {
   let app: INestApplication;
   let db: Db;
   let workspaceService: WorkspaceService;
-  let nextIpOctet = 100;
+  const uniqueIp = createIpAllocator('198.51.100', 100);
 
-  const uniqueIp = () => {
-    nextIpOctet += 1;
-    return `198.51.100.${nextIpOctet}`;
-  };
-
-  async function signUpAndSignIn(name: string) {
-    const sendSpy = vi
-      .spyOn(BrevoEmailSender.prototype, 'send')
-      .mockResolvedValue(undefined);
-    sendSpy.mockClear();
-    const ip = uniqueIp();
-    const email = `ws-${randomUUID()}@example.test`;
-    const password = 'Password123!';
-
-    const signUp = await request(app.getHttpServer())
-      .post('/api/auth/sign-up/email')
-      .set('x-forwarded-for', ip)
-      .send({ name, email, password });
-    expect(signUp.status).toBe(200);
-
-    const sent = sendSpy.mock.calls.at(-1)?.[0];
-    if (!sent) {
-      throw new Error('Expected verification email to be sent');
-    }
-    const verifyPath = extractVerificationPath(sent.text);
-    const verified = await request(app.getHttpServer())
-      .get(verifyPath)
-      .set('x-forwarded-for', ip);
-    expect([200, 302]).toContain(verified.status);
-
-    const agent = request.agent(app.getHttpServer());
-    await agent
-      .post('/api/auth/sign-in/email')
-      .set('x-forwarded-for', ip)
-      .send({ email, password })
-      .expect(200);
-
-    const [user] = await db.select().from(users).where(eq(users.email, email));
-    return { user: user!, agent };
-  }
+  const createSignedInUser = (name: string) =>
+    signUpAndSignIn({ app, db, name, ip: uniqueIp() });
 
   beforeAll(async () => {
     app = await createApp(AppModule, { logger: false });
@@ -98,7 +50,7 @@ describe('Workspace bootstrap and guard integration', () => {
   });
 
   it('bootstraps personal workspace, owner membership, Tiền mặt wallet, and 12 default categories on sign-up', async () => {
-    const { user } = await signUpAndSignIn('An');
+    const { user } = await createSignedInUser('An');
 
     const userWorkspaces = await db
       .select()
@@ -192,7 +144,7 @@ describe('Workspace bootstrap and guard integration', () => {
       .spyOn(workspaceService, 'ensurePersonalWorkspace')
       .mockRejectedValueOnce(new Error('transient hook failure'));
 
-    const { user, agent } = await signUpAndSignIn('Hook Fail');
+    const { user, agent } = await createSignedInUser('Hook Fail');
     expect(spy).toHaveBeenCalledOnce();
     spy.mockRestore();
 
@@ -221,8 +173,8 @@ describe('Workspace bootstrap and guard integration', () => {
   });
 
   it('allows members and uniformly refuses foreign, unknown, and malformed workspace ids with 403 FORBIDDEN', async () => {
-    const userA = await signUpAndSignIn('User A');
-    const userB = await signUpAndSignIn('User B');
+    const userA = await createSignedInUser('User A');
+    const userB = await createSignedInUser('User B');
 
     const listA = await userA.agent.get('/api/workspaces').expect(200);
     const workspaceAId = listA.body.workspaces[0].id as string;
