@@ -12,7 +12,7 @@
 
 ### RLS is deferred, with a deadline
 
-On 2026-11-28, RLS was deferred. **It must be implemented, with its isolation test passing, before the first VPS deployment** ([Phase 2](../specs/phase-2-ai-quick-add.md), "First deployment").
+On 2026-11-28, RLS was deferred. **It must be implemented, with its isolation test passing, before the first VPS deployment** ([Phase 2: First deployment](../specs/phase-2-first-deployment.md)).
 
 RLS here means all of:
 

@@ -2,7 +2,7 @@
 
 Status: approved
 
-Original on claude.ai: https://claude.ai/artifact/S8yv33zCwxDohNC5tPxZjp. The reasons for each choice are in [ADR-001](../decisions/ADR-001-tech-stack.md), [ADR-002](../decisions/ADR-002-money-and-tenancy.md), and [ADR-003](../decisions/ADR-003-ai-providers.md).
+Original on claude.ai: https://claude.ai/artifact/S8yv33zCwxDohNC5tPxZjp. The reasons for each choice are in [ADR-001](../decisions/ADR-001-tech-stack.md), [ADR-002](../decisions/ADR-002-money-and-tenancy.md), [ADR-003](../decisions/ADR-003-ai-providers.md), and [ADR-014](../decisions/ADR-014-production-deployment.md).
 
 ## Goal
 
@@ -16,7 +16,12 @@ A TypeScript monorepo with a React SPA frontend and a separate NestJS backend, r
 Browser (React + PWA)
    │ HTTPS
    ▼
-Caddy (TLS, static web files, /api → api)         ── inside the VPS · Docker Compose ──
+Cloudflare proxy (TLS)
+   │ HTTPS
+   ▼
+host nginx (TLS; shared VPS, outside Compose)
+   ▼
+web · nginx (static web files, /api → api)        ── inside the VPS · Docker Compose ──
    ▼
 api · NestJS (REST, quick-add parsing) ──► AI provider (user's key, outside the VPS)
    ▼
@@ -37,7 +42,7 @@ fintrack/
 │  ├─ shared/       Zod schemas, DTO types, money and date functions, "35k / 2tr5 / 3 củ" parser
 │  ├─ ui/           shadcn components customized per docs/DESIGN.md, Tailwind entry CSS
 │  └─ config/       shared tsconfig, eslint
-├─ infra/           docker-compose.yml, Caddyfile, backup scripts
+├─ infra/           docker-compose.yml, nginx configs, backup scripts
 └─ docs/
 ```
 
@@ -86,7 +91,7 @@ Modules call each other only through exported services and never access another 
 ### Security, backup, monitoring
 
 - **Security:**
-  - Session cookie with `HttpOnly`, `Secure`, `SameSite=Lax`; web and api share one domain through Caddy.
+  - Session cookie with `HttpOnly`, `Secure`, `SameSite=Lax`; web and api share one domain through the `web` container ([ADR-014](../decisions/ADR-014-production-deployment.md)).
   - Rate limiting on sign-in, sign-up, and AI endpoints.
   - Only ports 80 and 443 are open; PostgreSQL is reachable only on the internal Docker network.
 - **Backup:**
@@ -104,7 +109,7 @@ Modules call each other only through exported services and never access another 
 | Phase | Spec | Done when |
 | --- | --- | --- |
 | 1. Foundation and bookkeeping | [phase-1-foundation.md](phase-1-foundation.md) | Used daily by its author on a local machine; tests and build pass |
-| 2. First deployment and AI quick add | [phase-2-ai-quick-add.md](phase-2-ai-quick-add.md) | Running on the VPS with backups; correct on the first try for at least 90% of 200 real inputs |
+| 2. First deployment and AI quick add | [phase-2-first-deployment.md](phase-2-first-deployment.md), then [phase-2-ai-quick-add.md](phase-2-ai-quick-add.md) | Running on the VPS with backups; correct on the first try for at least 90% of 200 real inputs |
 | 3. Financial planning | [phase-3-financial-planning.md](phase-3-financial-planning.md) | One full budget period closed on real data |
 | 4. Open to others | [phase-4-public-launch.md](phase-4-public-launch.md) | 5 trial users for 1 month with no data loss |
 
@@ -125,4 +130,4 @@ Modules call each other only through exported services and never access another 
 - Domain name and VPS provider (at least 2 vCPU and 4 GB RAM).
 - Statement import: which bank to start with.
 - Whether to supply a default AI key to users who have none.
-- Privacy policy and terms before opening public sign-up.
+- Privacy policy and terms: public sign-up is open from the first deployment without them ([ADR-014](../decisions/ADR-014-production-deployment.md)); phase 4 adds them.

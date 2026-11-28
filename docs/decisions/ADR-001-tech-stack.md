@@ -20,7 +20,7 @@ FinTrack serves multiple registered users and is self-hosted on one VPS. The bac
 - **Data:** PostgreSQL + Drizzle ORM, SQL migrations.
 - **Auth:** Better Auth, sessions stored in the database, integrated through `@thallesp/nestjs-better-auth`.
 - **Background jobs:** pg-boss, running on the same PostgreSQL.
-- **Infrastructure:** Docker Compose on the VPS; Caddy as reverse proxy and for TLS.
+- **Infrastructure:** Docker Compose on the VPS; Caddy as reverse proxy and for TLS (superseded by [ADR-014](ADR-014-production-deployment.md)).
 - **CI/CD:** GitHub Actions → GHCR → deploy over SSH.
 - **Testing:** Vitest (unit), Playwright (e2e).
 
