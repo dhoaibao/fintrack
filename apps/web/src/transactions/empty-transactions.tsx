@@ -1,6 +1,6 @@
 import { Button } from '@fintrack/ui';
 import { Plus, ScanLine, Sparkles } from 'lucide-react';
-import { usePendingAddToast } from '../shell/use-pending-add-toast.js';
+import { useTransactionModal } from './add-transaction-context.js';
 
 const SAMPLE_PROMPTS = [
   'lương 28tr vcb',
@@ -9,7 +9,7 @@ const SAMPLE_PROMPTS = [
 ] as const;
 
 export function EmptyTransactions() {
-  const showPendingAddToast = usePendingAddToast();
+  const { openAddTransaction } = useTransactionModal();
 
   return (
     <div className="mx-auto flex w-full max-w-[460px] flex-col items-center px-2 pt-4 pb-2 text-center lg:pt-8">
@@ -32,7 +32,7 @@ export function EmptyTransactions() {
         <Button
           variant="primary"
           size="md"
-          onClick={showPendingAddToast}
+          onClick={() => openAddTransaction()}
           className="w-full font-bold"
         >
           <Plus aria-hidden="true" className="size-4.5" strokeWidth={2.6} />

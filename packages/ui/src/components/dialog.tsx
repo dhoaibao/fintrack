@@ -76,7 +76,7 @@ export function DialogCloseButton({ className }: { className?: string }) {
         variant="secondary"
         size="icon-sm"
         aria-label="Đóng"
-        className={cn('shrink-0 [&_svg]:size-4', className)}
+        className={cn('shrink-0 max-lg:size-11 [&_svg]:size-4', className)}
       >
         <X aria-hidden="true" strokeWidth={2.4} />
       </Button>

@@ -1,0 +1,169 @@
+import type {
+  Category,
+  CategoryColorToken,
+  Transaction,
+  Wallet,
+} from '@fintrack/shared';
+import {
+  ArrowLeftRight,
+  Briefcase,
+  Car,
+  Clapperboard,
+  Coffee,
+  Coins,
+  Ellipsis,
+  Gift,
+  GraduationCap,
+  HeartPulse,
+  ShoppingBag,
+  Tag,
+  Utensils,
+  Zap,
+  type LucideIcon,
+} from 'lucide-react';
+
+const ICON_MAP: Record<string, LucideIcon> = {
+  utensils: Utensils,
+  coffee: Coffee,
+  car: Car,
+  zap: Zap,
+  'shopping-bag': ShoppingBag,
+  clapperboard: Clapperboard,
+  'heart-pulse': HeartPulse,
+  'graduation-cap': GraduationCap,
+  ellipsis: Ellipsis,
+  briefcase: Briefcase,
+  gift: Gift,
+  coins: Coins,
+};
+
+export interface TintClasses {
+  readonly bg: string;
+  readonly fg: string;
+  readonly dot: string;
+}
+
+const TINT_MAP: Record<CategoryColorToken, TintClasses> = {
+  blue: {
+    bg: 'bg-tint-blue-bg',
+    fg: 'text-tint-blue-fg',
+    dot: 'bg-brand-600',
+  },
+  mint: {
+    bg: 'bg-tint-mint-bg',
+    fg: 'text-tint-mint-fg',
+    dot: 'bg-chart-2',
+  },
+  violet: {
+    bg: 'bg-tint-violet-bg',
+    fg: 'text-tint-violet-fg',
+    dot: 'bg-chart-3',
+  },
+  amber: {
+    bg: 'bg-tint-amber-bg',
+    fg: 'text-tint-amber-fg',
+    dot: 'bg-chart-4',
+  },
+  pink: {
+    bg: 'bg-tint-pink-bg',
+    fg: 'text-tint-pink-fg',
+    dot: 'bg-chart-5',
+  },
+  sky: {
+    bg: 'bg-tint-sky-bg',
+    fg: 'text-tint-sky-fg',
+    dot: 'bg-chart-6',
+  },
+  green: {
+    bg: 'bg-tint-green-bg',
+    fg: 'text-tint-green-fg',
+    dot: 'bg-chart-7',
+  },
+  peach: {
+    bg: 'bg-tint-peach-bg',
+    fg: 'text-tint-peach-fg',
+    dot: 'bg-tint-peach-fg',
+  },
+};
+
+const TRANSFER_TINT: TintClasses = {
+  bg: 'bg-ink-100',
+  fg: 'text-ink-700',
+  dot: 'bg-ink-400',
+};
+
+const FALLBACK_TINT: TintClasses = TINT_MAP.blue;
+
+export function getTransactionVisual(
+  tx: Transaction,
+  categoryById: ReadonlyMap<string, Category>,
+): { Icon: LucideIcon; tint: TintClasses } {
+  if (tx.kind === 'transfer') {
+    return { Icon: ArrowLeftRight, tint: TRANSFER_TINT };
+  }
+  const category = tx.categoryId ? categoryById.get(tx.categoryId) : undefined;
+  if (!category) {
+    return { Icon: Tag, tint: FALLBACK_TINT };
+  }
+  return {
+    Icon: ICON_MAP[category.icon] ?? Tag,
+    tint: TINT_MAP[category.colorToken] ?? FALLBACK_TINT,
+  };
+}
+
+export function getCategoryIcon(iconName: string): LucideIcon {
+  return ICON_MAP[iconName] ?? Tag;
+}
+
+export function getCategoryTint(colorToken: CategoryColorToken): TintClasses {
+  return TINT_MAP[colorToken] ?? FALLBACK_TINT;
+}
+
+export function getTransactionDisplayTitle(
+  tx: Transaction,
+  categoryById: ReadonlyMap<string, Category>,
+): string {
+  if (tx.title && tx.title.trim().length > 0) {
+    return tx.title;
+  }
+  if (tx.kind === 'transfer') {
+    return 'Chuyển ví';
+  }
+  const category = tx.categoryId ? categoryById.get(tx.categoryId) : undefined;
+  return category?.name ?? 'Giao dịch';
+}
+
+export function getTransactionCategoryLabel(
+  tx: Transaction,
+  categoryById: ReadonlyMap<string, Category>,
+  options: { includeParent?: boolean } = {},
+): string {
+  if (tx.kind === 'transfer') {
+    return 'Chuyển ví';
+  }
+  const category = tx.categoryId ? categoryById.get(tx.categoryId) : undefined;
+  if (!category) {
+    return 'Khác';
+  }
+  if (options.includeParent && category.parentId) {
+    const parent = categoryById.get(category.parentId);
+    if (parent) {
+      return `${parent.name} › ${category.name}`;
+    }
+  }
+  return category.name;
+}
+
+export function getTransactionWalletLabel(
+  tx: Transaction,
+  walletById: ReadonlyMap<string, Wallet>,
+): string {
+  const fromName = walletById.get(tx.walletId)?.name ?? 'Ví';
+  if (tx.kind === 'transfer') {
+    const toName = tx.toWalletId
+      ? (walletById.get(tx.toWalletId)?.name ?? 'Ví đích')
+      : 'Ví đích';
+    return `${fromName} → ${toName}`;
+  }
+  return fromName;
+}

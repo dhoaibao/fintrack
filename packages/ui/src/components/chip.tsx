@@ -20,7 +20,7 @@ export function Chip({
       type={type}
       aria-pressed={selected}
       className={cn(
-        'inline-flex h-10 cursor-pointer items-center gap-2 rounded-full text-body-sm font-semibold whitespace-nowrap outline-hidden focus-visible:shadow-button-ring disabled:cursor-not-allowed disabled:opacity-40',
+        'inline-flex h-11 cursor-pointer items-center gap-2 rounded-full text-body-sm font-semibold whitespace-nowrap outline-hidden focus-visible:shadow-button-ring disabled:cursor-not-allowed disabled:opacity-40 lg:h-10',
         count === undefined ? 'px-4' : 'pr-2 pl-4',
         selected ? 'bg-ink-900 text-card' : 'bg-ink-100 text-ink-700',
         className,

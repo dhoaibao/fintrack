@@ -37,4 +37,12 @@ describe('Chip', () => {
 
     expect(onClick).toHaveBeenCalledOnce();
   });
+
+  it('uses a 44px touch target on mobile', () => {
+    render(<Chip>Ăn uống</Chip>);
+
+    expect(screen.getByRole('button').className.split(' ')).toEqual(
+      expect.arrayContaining(['h-11', 'lg:h-10']),
+    );
+  });
 });

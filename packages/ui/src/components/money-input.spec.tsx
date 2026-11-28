@@ -300,12 +300,33 @@ describe('MoneyInput', () => {
   it.each([
     ['expense', '\u2212', 'text-ink-900'],
     ['income', '+', 'text-success-fg'],
+    ['transfer', '', 'text-ink-600'],
   ] as const)('signs an %s with %s in %s', (kind, sign, color) => {
     const { field } = setup({ kind });
     const amount = field.parentElement!.parentElement!;
 
     expect(amount.firstElementChild!.textContent).toBe(sign);
     expect(amount.className.split(' ')).toContain(color);
+  });
+
+  it('focuses the amount input when tapping the amount row and keeps min 44px hit box', async () => {
+    const { user, field } = setup();
+    const row = field.closest('[data-amount-row]')!;
+
+    expect(field.parentElement!.className.split(' ')).toContain('min-w-11');
+    expect(field.className.split(' ')).toContain('min-h-11');
+
+    await user.click(row);
+
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('keeps quick-add chips at 44px on mobile', () => {
+    const { button } = setup();
+
+    expect(button('+10k').className.split(' ')).toEqual(
+      expect.arrayContaining(['h-11', 'lg:h-9']),
+    );
   });
 
   it('places extra content beside the label', () => {

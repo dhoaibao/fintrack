@@ -429,18 +429,18 @@ describe('Toast', () => {
     );
   });
 
-  it('hides the close button below sm on a toast that closes itself', () => {
+  it('hides the close button below lg on a toast that closes itself', () => {
     undoToast();
 
     expect(classes(button('Đóng'))).toEqual(
-      expect.arrayContaining(['hidden', 'sm:inline-flex', 'size-8']),
+      expect.arrayContaining(['hidden', 'lg:inline-flex', 'size-8']),
     );
     expect(classes(button('Hoàn tác'))).toEqual(
-      expect.arrayContaining(['h-11', 'sm:h-9']),
+      expect.arrayContaining(['h-11', 'lg:h-9']),
     );
   });
 
-  it('keeps a 44px close button on an error below sm', () => {
+  it('keeps a 44px close button on an error below lg', () => {
     show({
       tone: 'error',
       title: 'Lỗi',
@@ -448,7 +448,7 @@ describe('Toast', () => {
     });
 
     expect(classes(button('Đóng'))).toEqual(
-      expect.arrayContaining(['inline-flex', 'size-11', 'sm:size-8']),
+      expect.arrayContaining(['inline-flex', 'size-11', 'lg:size-8']),
     );
     expect(classes(button('Đóng'))).not.toContain('hidden');
     expect(classes(toasts()[0]!.querySelector('[data-toast-icon]')!)).toContain(

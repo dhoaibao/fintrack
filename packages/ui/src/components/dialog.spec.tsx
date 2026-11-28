@@ -173,4 +173,13 @@ describe('Dialog', () => {
     );
     expect(screen.getByTestId('icon').getAttribute('aria-hidden')).toBe('true');
   });
+
+  it('has a 44px touch target for the close button on mobile', async () => {
+    render(<Example />);
+    await userEvent.click(trigger());
+
+    expect(
+      screen.getByRole('button', { name: 'Đóng' }).className.split(' '),
+    ).toContain('max-lg:size-11');
+  });
 });

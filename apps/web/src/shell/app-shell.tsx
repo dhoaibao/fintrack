@@ -1,10 +1,14 @@
 import { cn } from '@fintrack/ui';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { Plus, TrendingUp } from 'lucide-react';
 import { useState } from 'react';
 import { authClient } from '../lib/auth-client.js';
+import {
+  AddTransactionProvider,
+  useTransactionModal,
+} from '../transactions/add-transaction-context.js';
 import { NAV_ITEMS } from './nav-items.js';
-import { usePendingAddToast } from './use-pending-add-toast.js';
 
 function getInitials(
   name: string | undefined,
@@ -22,10 +26,19 @@ function getInitials(
 }
 
 export function AppShell() {
+  return (
+    <AddTransactionProvider>
+      <AppShellContent />
+    </AddTransactionProvider>
+  );
+}
+
+function AppShellContent() {
   const location = useLocation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { data: session } = authClient.useSession();
-  const showPendingAddToast = usePendingAddToast();
+  const { openAddTransaction } = useTransactionModal();
   const [signingOut, setSigningOut] = useState(false);
 
   const user = session?.user;
@@ -35,6 +48,8 @@ export function AppShell() {
   async function handleSignOut() {
     setSigningOut(true);
     try {
+      await queryClient.cancelQueries();
+      queryClient.clear();
       await authClient.signOut();
     } finally {
       setSigningOut(false);
@@ -174,7 +189,7 @@ export function AppShell() {
         <button
           type="button"
           aria-label="Thêm giao dịch"
-          onClick={showPendingAddToast}
+          onClick={() => openAddTransaction()}
           className="flex size-16 flex-none cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground shadow-fab outline-hidden hover:bg-brand-700 focus-visible:shadow-button-ring active:bg-brand-800"
         >
           <Plus aria-hidden="true" className="size-6.5" strokeWidth={2.6} />

@@ -51,6 +51,7 @@ const SIZES = {
 
 const CURRENCY_TONES = {
   muted: 'text-ink-500',
+  'muted-on-tint': 'text-ink-600',
   income: 'text-success-fg',
   hero: 'text-hero-currency',
 } as const;

@@ -2,6 +2,7 @@ import { Skeleton } from '@fintrack/ui';
 import { Outlet } from '@tanstack/react-router';
 import { authClient } from '../lib/auth-client.js';
 import { Redirect } from '../lib/redirect.js';
+import { AuthenticatedSessionBoundary } from '../lib/session-query.js';
 
 export function RequireSession() {
   const { data: session, isPending } = authClient.useSession();
@@ -22,5 +23,12 @@ export function RequireSession() {
     return <Redirect to="/sign-in" />;
   }
 
-  return <Outlet />;
+  return (
+    <AuthenticatedSessionBoundary
+      key={session.user.id}
+      userId={session.user.id}
+    >
+      <Outlet />
+    </AuthenticatedSessionBoundary>
+  );
 }

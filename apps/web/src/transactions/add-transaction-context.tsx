@@ -1,0 +1,148 @@
+import type { Transaction, TransactionKind } from '@fintrack/shared';
+import { useToast } from '@fintrack/ui';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { ApiRequestError } from '../lib/api.js';
+import {
+  isRowBusy,
+  isRowDeleted,
+  resolveAuthoritativeTransaction,
+  useActiveWorkspace,
+  useCategoriesQuery,
+  useWalletsQuery,
+} from '../lib/workspace.js';
+import { TransactionFormSheet } from './transaction-form-sheet.js';
+
+interface TransactionModalApi {
+  openAddTransaction: (defaultKind?: TransactionKind) => void;
+  openEditTransaction: (transaction: Transaction) => void;
+}
+
+const TransactionModalContext = createContext<TransactionModalApi | null>(null);
+
+export function useTransactionModal(): TransactionModalApi {
+  const ctx = useContext(TransactionModalContext);
+  if (!ctx) {
+    throw new Error(
+      'useTransactionModal must be used inside AddTransactionProvider',
+    );
+  }
+  return ctx;
+}
+
+export function AddTransactionProvider({ children }: { children: ReactNode }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const workspaceQuery = useActiveWorkspace();
+  const { workspaceId, timezone } = workspaceQuery;
+  const walletsQuery = useWalletsQuery(workspaceId);
+  const categoriesQuery = useCategoriesQuery(workspaceId);
+
+  const [open, setOpen] = useState(false);
+  const [openingId, setOpeningId] = useState(0);
+  const openingIdRef = useRef(0);
+  const [initialKind, setInitialKind] = useState<TransactionKind>('expense');
+  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
+  const [editBusy, setEditBusy] = useState(false);
+
+  const openAddTransaction = useCallback(
+    (defaultKind: TransactionKind = 'expense') => {
+      const nextId = openingIdRef.current + 1;
+      openingIdRef.current = nextId;
+      setOpeningId(nextId);
+      setEditingTx(null);
+      setEditBusy(false);
+      setInitialKind(defaultKind);
+      setOpen(true);
+    },
+    [],
+  );
+
+  const openEditTransaction = useCallback(
+    (transaction: Transaction) => {
+      const nextId = openingIdRef.current + 1;
+      openingIdRef.current = nextId;
+      setOpeningId(nextId);
+      const authoritativeTx = resolveAuthoritativeTransaction(
+        queryClient,
+        workspaceId,
+        transaction,
+      );
+      const busy =
+        isRowBusy(queryClient, workspaceId, transaction.id) ||
+        isRowDeleted(queryClient, workspaceId, transaction.id);
+      setEditingTx(authoritativeTx);
+      setEditBusy(busy);
+      setInitialKind(authoritativeTx.kind);
+      setOpen(true);
+    },
+    [queryClient, workspaceId],
+  );
+
+  const handleCloseOpening = useCallback((targetOpeningId: number) => {
+    if (openingIdRef.current === targetOpeningId) {
+      setOpen(false);
+    }
+  }, []);
+
+  const api = useMemo(
+    () => ({
+      openAddTransaction,
+      openEditTransaction,
+    }),
+    [openAddTransaction, openEditTransaction],
+  );
+
+  const prepError =
+    workspaceQuery.error ?? walletsQuery.error ?? categoriesQuery.error;
+  const prepErrorMessage =
+    prepError instanceof ApiRequestError
+      ? prepError.userMessage
+      : prepError
+        ? 'Không thể tải dữ liệu không gian làm việc.'
+        : !workspaceQuery.isLoading && workspaceId === null
+          ? 'Không tìm thấy không gian làm việc.'
+          : null;
+
+  const isPreparing =
+    workspaceQuery.isLoading ||
+    (workspaceId !== null &&
+      (walletsQuery.isLoading || categoriesQuery.isLoading));
+
+  return (
+    <TransactionModalContext value={api}>
+      {children}
+      <TransactionFormSheet
+        open={open}
+        openingId={openingId}
+        onOpenChange={setOpen}
+        onCloseOpening={handleCloseOpening}
+        workspaceId={workspaceId}
+        timezone={timezone}
+        wallets={walletsQuery.data ?? []}
+        categories={categoriesQuery.data ?? []}
+        initialKind={initialKind}
+        editingTransaction={editingTx}
+        editBusy={editBusy}
+        isPreparing={isPreparing}
+        prepareError={prepErrorMessage}
+        onRetryPrepare={() => {
+          void workspaceQuery.refetch();
+          if (workspaceId !== null) {
+            void walletsQuery.refetch();
+            void categoriesQuery.refetch();
+          }
+        }}
+        onSuccess={(message) => toast({ tone: 'compact', title: message })}
+      />
+    </TransactionModalContext>
+  );
+}

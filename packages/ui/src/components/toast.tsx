@@ -342,8 +342,8 @@ function ToastItem({
             action.onClick();
             if (event.defaultPrevented) onClose();
           }}
-          // 44px on mobile: S-QuickAdd-Mobile.dc.html:90.
-          className="inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full bg-ink-800 px-3.5 text-small font-bold outline-hidden focus-visible:shadow-button-ring sm:h-9 sm:px-3"
+          // 44px below lg (mobile nav layout): S-QuickAdd-Mobile.dc.html:90.
+          className="inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full bg-ink-800 px-3.5 text-small font-bold outline-hidden focus-visible:shadow-button-ring lg:h-9 lg:px-3"
         >
           {action.label}
         </ToastPrimitive.Action>
@@ -363,8 +363,8 @@ function ToastItem({
         className={cn(
           'shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-500 outline-hidden focus-visible:shadow-button-ring',
           error
-            ? 'inline-flex size-11 sm:size-8'
-            : 'hidden size-8 sm:inline-flex',
+            ? 'inline-flex size-11 lg:size-8'
+            : 'hidden size-8 lg:inline-flex',
         )}
       >
         <X aria-hidden="true" className="size-4" strokeWidth={2.4} />

@@ -1,0 +1,155 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  ApiRequestError,
+  createTransaction,
+  fetchOverview,
+  fetchTransactions,
+  fetchWorkspaces,
+} from './api.js';
+
+const WS_ID = '11111111-1111-4111-8111-111111111111';
+const WALLET_ID = '22222222-2222-4222-8222-222222222222';
+const CAT_ID = '33333333-3333-4333-8333-333333333333';
+const TX_ID = '44444444-4444-4444-8444-444444444444';
+
+describe('api client', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('decodes workspace list, transaction list, and overview money strings to bigint', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            workspaces: [
+              {
+                id: WS_ID,
+                name: 'Cá nhân',
+                currency: 'VND',
+                timezone: 'Asia/Ho_Chi_Minh',
+                monthStartDay: 1,
+                role: 'owner',
+              },
+            ],
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            days: [
+              {
+                date: '2026-11-26',
+                income: '0',
+                expense: '35000',
+                transactions: [
+                  {
+                    id: TX_ID,
+                    kind: 'expense',
+                    amount: '35000',
+                    walletId: WALLET_ID,
+                    toWalletId: null,
+                    categoryId: CAT_ID,
+                    occurredAt: '2026-11-26T08:15:00+07:00',
+                    title: 'Highlands Coffee',
+                    note: null,
+                    split: null,
+                  },
+                ],
+              },
+            ],
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            totalAssets: '-50000',
+            monthIncome: '0',
+            monthExpense: '50000',
+            todayTransactions: [],
+          }),
+          { status: 200 },
+        ),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const workspaces = await fetchWorkspaces();
+    expect(workspaces[0]?.id).toBe(WS_ID);
+
+    const list = await fetchTransactions(WS_ID, {
+      from: '2026-11-01',
+      to: '2026-11-30',
+    });
+    expect(list.days[0]?.expense).toBe(35_000n);
+    expect(list.days[0]?.transactions[0]?.title).toBe('Highlands Coffee');
+    expect(fetchMock.mock.calls[1]?.[0]).toBe(
+      `/api/workspaces/${WS_ID}/transactions?from=2026-11-01&to=2026-11-30`,
+    );
+
+    const overview = await fetchOverview(WS_ID);
+    expect(overview.totalAssets).toBe(-50_000n);
+    expect(overview.monthExpense).toBe(50_000n);
+  });
+
+  it('encodes bigint money to canonical digit strings on POST', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          id: TX_ID,
+          kind: 'expense',
+          amount: '35000',
+          walletId: WALLET_ID,
+          toWalletId: null,
+          categoryId: CAT_ID,
+          occurredAt: '2026-11-26T08:15:00+07:00',
+          title: 'Cà phê',
+          note: null,
+          split: null,
+        }),
+        { status: 201 },
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const created = await createTransaction(WS_ID, {
+      kind: 'expense',
+      amount: 35_000n,
+      walletId: WALLET_ID,
+      categoryId: CAT_ID,
+      occurredAt: '2026-11-26T08:15:00+07:00',
+      title: 'Cà phê',
+    });
+
+    expect(created.amount).toBe(35_000n);
+    const body = JSON.parse(fetchMock.mock.calls[0]?.[1]?.body as string);
+    expect(body.amount).toBe('35000');
+    expect(body.title).toBe('Cà phê');
+  });
+
+  it('maps API error codes to Vietnamese messages and preserves validation details', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          code: 'VALIDATION_FAILED',
+          message: 'Request validation failed',
+          details: [{ path: ['title'], message: 'Too big' }],
+        }),
+        { status: 400 },
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(fetchWorkspaces()).rejects.toMatchObject({
+      name: 'ApiRequestError',
+      status: 400,
+      code: 'VALIDATION_FAILED',
+      userMessage: 'Vui lòng kiểm tra lại thông tin vừa nhập.',
+      details: [{ path: ['title'], message: 'Too big' }],
+    } satisfies Partial<ApiRequestError>);
+  });
+});

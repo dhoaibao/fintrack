@@ -1,5 +1,5 @@
 import { formatVnd, MAX_VND_AMOUNT, parseVnMoney } from '@fintrack/shared';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { cn } from '../lib/cn.js';
 import { FieldError } from './field-error.js';
 
@@ -15,9 +15,11 @@ const QUICK_ADDS = [
 const UNREADABLE = 'Không đọc được số tiền. Thử “35k”.';
 
 // C-Controls.dc.html:200: the sign and the amount share one color.
+// On bg-ink-100, neutral text uses ink-600 rather than ink-500 (DESIGN.md).
 const KINDS = {
   expense: { sign: '\u2212', color: 'text-ink-900' },
   income: { sign: '+', color: 'text-success-fg' },
+  transfer: { sign: '', color: 'text-ink-600' },
 } as const;
 
 export type MoneyInputStatus = 'empty' | 'valid' | 'invalid';
@@ -46,6 +48,7 @@ export type MoneyInputProps = {
   id?: string;
   placeholder?: string;
   autoFocus?: boolean;
+  disabled?: boolean;
   className?: string;
 };
 
@@ -63,11 +66,13 @@ export function MoneyInput({
   id,
   placeholder = '0',
   autoFocus,
+  disabled = false,
   className,
 }: MoneyInputProps) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const errorId = `${inputId}-error`;
+  const inputRef = useRef<HTMLInputElement>(null);
 
   // `amount` is what the text stands for. It is kept beside the text because
   // not every formatted amount can be read back: "500" is below the bare
@@ -131,7 +136,16 @@ export function MoneyInput({
         </label>
         {headerEnd}
       </div>
-      <div className="flex items-baseline gap-2">
+      <div
+        data-amount-row=""
+        onClick={() => {
+          if (!disabled) inputRef.current?.focus();
+        }}
+        className={cn(
+          'flex min-h-11 items-baseline gap-2',
+          disabled ? 'cursor-not-allowed opacity-60' : 'cursor-text',
+        )}
+      >
         <span
           className={cn(
             // 44/52: C-Controls.dc.html:109.
@@ -140,8 +154,8 @@ export function MoneyInput({
           )}
         >
           <span>{sign}</span>
-          {/* The hidden copy of the text gives the field its width. */}
-          <span className="inline-grid min-w-0 grid-cols-[minmax(0,auto)]">
+          {/* The hidden copy of the text gives the field its width (min 44px hit width). */}
+          <span className="inline-grid min-w-11 grid-cols-[minmax(0,auto)]">
             <span
               aria-hidden="true"
               className="invisible col-start-1 row-start-1 overflow-hidden pr-0.5 whitespace-pre tabular-nums"
@@ -149,6 +163,7 @@ export function MoneyInput({
               {draft.text || placeholder}
             </span>
             <input
+              ref={inputRef}
               data-amount=""
               id={inputId}
               type="text"
@@ -157,6 +172,7 @@ export function MoneyInput({
               spellCheck={false}
               enterKeyHint="done"
               autoFocus={autoFocus}
+              disabled={disabled}
               size={1}
               placeholder={placeholder}
               value={draft.text}
@@ -164,7 +180,7 @@ export function MoneyInput({
               aria-describedby={invalid ? errorId : undefined}
               // Zero width keeps the browser's own input width out of the
               // grid column, so the hidden copy alone sizes it.
-              className="col-start-1 row-start-1 w-0 min-w-full bg-transparent tabular-nums caret-brand-600 outline-hidden placeholder:text-ink-500"
+              className="col-start-1 row-start-1 min-h-11 w-0 min-w-full bg-transparent tabular-nums caret-brand-600 outline-hidden placeholder:text-ink-600"
               onChange={(event) => {
                 const text = event.target.value;
                 change(text, parseVnMoney(text));
@@ -179,8 +195,8 @@ export function MoneyInput({
             />
           </span>
         </span>
-        {/* 29px: C-Controls.dc.html:110. */}
-        <span className="text-[29px] font-semibold text-ink-500">₫</span>
+        {/* 29px: C-Controls.dc.html:110. ink-600 on bg-ink-100. */}
+        <span className="text-[29px] font-semibold text-ink-600">₫</span>
       </div>
       <div className="flex flex-wrap gap-2">
         {QUICK_ADDS.map((chip) => {
@@ -189,8 +205,8 @@ export function MoneyInput({
             <button
               key={chip.label}
               type="button"
-              disabled={!unreadable && sum > MAX_VND_AMOUNT}
-              className="inline-flex h-9 cursor-pointer items-center rounded-full bg-card px-3.5 text-small font-semibold outline-hidden focus-visible:shadow-button-ring disabled:cursor-not-allowed disabled:opacity-40"
+              disabled={disabled || (!unreadable && sum > MAX_VND_AMOUNT)}
+              className="inline-flex h-11 cursor-pointer items-center rounded-full bg-card px-3.5 text-small font-semibold outline-hidden focus-visible:shadow-button-ring disabled:cursor-not-allowed disabled:opacity-40 lg:h-9"
               onClick={() => {
                 // Adding to text that cannot be read would throw it away.
                 if (!unreadable) change(formatVnd(sum), sum);

@@ -57,9 +57,19 @@ const overviewRoute = createRoute({
   component: OverviewPage,
 });
 
+export interface TransactionsSearch {
+  tx?: string;
+}
+
 const transactionsRoute = createRoute({
   getParentRoute: () => appShellRoute,
   path: '/transactions',
+  validateSearch: (search: Record<string, unknown>): TransactionsSearch => ({
+    tx:
+      typeof search.tx === 'string' && search.tx.length > 0
+        ? search.tx
+        : undefined,
+  }),
   component: TransactionsPage,
 });
 

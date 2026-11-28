@@ -1,0 +1,1361 @@
+import type {
+  CreateTransactionInput,
+  Transaction,
+  TransactionList,
+  UpdateTransactionInput,
+} from '@fintrack/shared';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
+import { useSyncExternalStore } from 'react';
+import {
+  createTransaction,
+  fetchCategories,
+  fetchOverview,
+  fetchTransactions,
+  fetchWallets,
+  fetchWorkspaces,
+  replaceTransaction,
+  softDeleteTransaction,
+  undoTransaction,
+} from './api.js';
+import { authClient } from './auth-client.js';
+import {
+  getMonthBounds,
+  getTodayIsoDate,
+  toFormDateTimeParts,
+} from './date.js';
+
+export const DEFAULT_TIMEZONE = 'Asia/Ho_Chi_Minh';
+
+export const queryKeys = {
+  workspaces: (userId: string) => ['user', userId, 'workspaces'] as const,
+  wallets: (userId: string, workspaceId: string) =>
+    ['user', userId, 'workspaces', workspaceId, 'wallets'] as const,
+  categories: (userId: string, workspaceId: string) =>
+    ['user', userId, 'workspaces', workspaceId, 'categories'] as const,
+  transactionsRoot: (userId: string, workspaceId: string) =>
+    ['user', userId, 'workspaces', workspaceId, 'transactions'] as const,
+  transactionsMonth: (userId: string, workspaceId: string, monthKey: string) =>
+    [
+      'user',
+      userId,
+      'workspaces',
+      workspaceId,
+      'transactions',
+      monthKey,
+    ] as const,
+  overview: (userId: string, workspaceId: string) =>
+    ['user', userId, 'workspaces', workspaceId, 'overview'] as const,
+};
+
+interface WorkspaceWriteLedger {
+  seq: number;
+  readSeq: number;
+  changedReadSeq: number;
+  epochSeq: number;
+  lastWriteSeqById: Map<string, number>;
+  rowEpochById: Map<string, number>;
+  lastAcceptedChangedReadSeqById: Map<string, number>;
+  lastAcceptedPresentChangeSeqById: Map<string, number>;
+  deletedAtSeq: Map<string, number>;
+  updatedAtSeq: Map<string, { tx: Transaction; seq: number }>;
+  latestObservedById: Map<
+    string,
+    { tx: Transaction; writeSeq: number; readSeq: number }
+  >;
+  supersededByAbsenceSeq: Map<string, number>;
+  pendingDeleteReconcileById: Map<string, number>;
+  hiddenPendingDeleteIds: ReadonlySet<string>;
+  inFlightEditIds: Set<string>;
+  inFlightDeleteIds: Set<string>;
+  inFlightUndoIds: Set<string>;
+  listeners: Set<() => void>;
+}
+
+const ledgersByClient = new WeakMap<
+  QueryClient,
+  Map<string, WorkspaceWriteLedger>
+>();
+
+function getWriteLedger(
+  queryClient: QueryClient,
+  workspaceId: string,
+): WorkspaceWriteLedger {
+  let byWorkspace = ledgersByClient.get(queryClient);
+  if (!byWorkspace) {
+    byWorkspace = new Map();
+    ledgersByClient.set(queryClient, byWorkspace);
+  }
+  let ledger = byWorkspace.get(workspaceId);
+  if (!ledger) {
+    ledger = {
+      seq: 0,
+      readSeq: 0,
+      changedReadSeq: 0,
+      epochSeq: 0,
+      lastWriteSeqById: new Map(),
+      rowEpochById: new Map(),
+      lastAcceptedChangedReadSeqById: new Map(),
+      lastAcceptedPresentChangeSeqById: new Map(),
+      deletedAtSeq: new Map(),
+      updatedAtSeq: new Map(),
+      latestObservedById: new Map(),
+      supersededByAbsenceSeq: new Map(),
+      pendingDeleteReconcileById: new Map(),
+      hiddenPendingDeleteIds: new Set(),
+      inFlightEditIds: new Set(),
+      inFlightDeleteIds: new Set(),
+      inFlightUndoIds: new Set(),
+      listeners: new Set(),
+    };
+    byWorkspace.set(workspaceId, ledger);
+  }
+  return ledger;
+}
+
+function bumpRowEpoch(ledger: WorkspaceWriteLedger, txId: string): number {
+  ledger.epochSeq += 1;
+  ledger.rowEpochById.set(txId, ledger.epochSeq);
+  return ledger.epochSeq;
+}
+
+function setPendingDeleteReconcile(
+  ledger: WorkspaceWriteLedger,
+  txId: string,
+  conflictReadSeq: number,
+) {
+  ledger.pendingDeleteReconcileById.set(txId, conflictReadSeq);
+  ledger.hiddenPendingDeleteIds = new Set(
+    ledger.pendingDeleteReconcileById.keys(),
+  );
+}
+
+function clearPendingDeleteReconcile(
+  ledger: WorkspaceWriteLedger,
+  txId: string,
+): boolean {
+  if (!ledger.pendingDeleteReconcileById.delete(txId)) return false;
+  ledger.hiddenPendingDeleteIds = new Set(
+    ledger.pendingDeleteReconcileById.keys(),
+  );
+  return true;
+}
+
+const EMPTY_STRING_SET: ReadonlySet<string> = new Set();
+
+export function useHiddenPendingDeleteIds(
+  workspaceId: string | null,
+): ReadonlySet<string> {
+  const queryClient = useQueryClient();
+  const ledger = workspaceId ? getWriteLedger(queryClient, workspaceId) : null;
+
+  return useSyncExternalStore(
+    (onStoreChange) => {
+      if (!ledger) return () => {};
+      ledger.listeners.add(onStoreChange);
+      return () => {
+        ledger.listeners.delete(onStoreChange);
+      };
+    },
+    () => (ledger ? ledger.hiddenPendingDeleteIds : EMPTY_STRING_SET),
+  );
+}
+
+function notifyLedger(ledger: WorkspaceWriteLedger) {
+  for (const listener of ledger.listeners) {
+    listener();
+  }
+}
+
+export function areTransactionsEqual(a: Transaction, b: Transaction): boolean {
+  if (a === b) return true;
+  if (
+    a.id !== b.id ||
+    a.kind !== b.kind ||
+    a.amount !== b.amount ||
+    a.walletId !== b.walletId ||
+    a.toWalletId !== b.toWalletId ||
+    a.categoryId !== b.categoryId ||
+    a.occurredAt !== b.occurredAt ||
+    a.title !== b.title ||
+    a.note !== b.note
+  ) {
+    return false;
+  }
+  if (!a.split && !b.split) return true;
+  if (!a.split || !b.split) return false;
+  return (
+    a.split.totalAmount === b.split.totalAmount &&
+    a.split.peopleCount === b.split.peopleCount &&
+    a.split.myShare === b.split.myShare
+  );
+}
+
+export function isRowEditPending(
+  queryClient: QueryClient,
+  workspaceId: string | null,
+  transactionId: string,
+): boolean {
+  if (!workspaceId) return false;
+  return getWriteLedger(queryClient, workspaceId).inFlightEditIds.has(
+    transactionId,
+  );
+}
+
+export function isRowDeletePending(
+  queryClient: QueryClient,
+  workspaceId: string | null,
+  transactionId: string,
+): boolean {
+  if (!workspaceId) return false;
+  return getWriteLedger(queryClient, workspaceId).inFlightDeleteIds.has(
+    transactionId,
+  );
+}
+
+export function isRowUndoPending(
+  queryClient: QueryClient,
+  workspaceId: string | null,
+  transactionId: string,
+): boolean {
+  if (!workspaceId) return false;
+  return getWriteLedger(queryClient, workspaceId).inFlightUndoIds.has(
+    transactionId,
+  );
+}
+
+export function isRowBusy(
+  queryClient: QueryClient,
+  workspaceId: string | null,
+  transactionId: string,
+): boolean {
+  if (!workspaceId) return false;
+  const ledger = getWriteLedger(queryClient, workspaceId);
+  return (
+    ledger.inFlightEditIds.has(transactionId) ||
+    ledger.inFlightDeleteIds.has(transactionId) ||
+    ledger.inFlightUndoIds.has(transactionId)
+  );
+}
+
+export function isRowDeleted(
+  queryClient: QueryClient,
+  workspaceId: string | null,
+  transactionId: string,
+): boolean {
+  if (!workspaceId) return false;
+  return getWriteLedger(queryClient, workspaceId).deletedAtSeq.has(
+    transactionId,
+  );
+}
+
+export function getRowWriteSeq(
+  queryClient: QueryClient,
+  workspaceId: string | null,
+  transactionId: string,
+): number {
+  if (!workspaceId) return 0;
+  return (
+    getWriteLedger(queryClient, workspaceId).lastWriteSeqById.get(
+      transactionId,
+    ) ?? 0
+  );
+}
+
+export function getRowEpoch(
+  queryClient: QueryClient,
+  workspaceId: string | null,
+  transactionId: string,
+): number {
+  if (!workspaceId) return 0;
+  return (
+    getWriteLedger(queryClient, workspaceId).rowEpochById.get(transactionId) ??
+    0
+  );
+}
+
+export function resolveAuthoritativeTransaction(
+  queryClient: QueryClient,
+  workspaceId: string | null,
+  fallbackTx: Transaction,
+): Transaction {
+  if (!workspaceId) return fallbackTx;
+  const ledger = getWriteLedger(queryClient, workspaceId);
+  return (
+    ledger.updatedAtSeq.get(fallbackTx.id)?.tx ??
+    ledger.latestObservedById.get(fallbackTx.id)?.tx ??
+    fallbackTx
+  );
+}
+
+export function isRowSnapshotSuperseded(
+  queryClient: QueryClient,
+  workspaceId: string | null,
+  snapshot: Transaction,
+): boolean {
+  if (!workspaceId) return false;
+  const ledger = getWriteLedger(queryClient, workspaceId);
+  if (ledger.supersededByAbsenceSeq.has(snapshot.id)) {
+    return true;
+  }
+  const latest =
+    ledger.updatedAtSeq.get(snapshot.id)?.tx ??
+    ledger.latestObservedById.get(snapshot.id)?.tx;
+  if (!latest) return false;
+  return !areTransactionsEqual(latest, snapshot);
+}
+
+export function useRowMutationPending(
+  workspaceId: string | null,
+  transactionId: string | null,
+): {
+  isEditPending: boolean;
+  isDeletePending: boolean;
+  isUndoPending: boolean;
+} {
+  const queryClient = useQueryClient();
+  const ledger = workspaceId ? getWriteLedger(queryClient, workspaceId) : null;
+
+  const isEditPending = useSyncExternalStore(
+    (onStoreChange) => {
+      if (!ledger) return () => {};
+      ledger.listeners.add(onStoreChange);
+      return () => {
+        ledger.listeners.delete(onStoreChange);
+      };
+    },
+    () =>
+      Boolean(
+        ledger && transactionId && ledger.inFlightEditIds.has(transactionId),
+      ),
+  );
+
+  const isDeletePending = useSyncExternalStore(
+    (onStoreChange) => {
+      if (!ledger) return () => {};
+      ledger.listeners.add(onStoreChange);
+      return () => {
+        ledger.listeners.delete(onStoreChange);
+      };
+    },
+    () =>
+      Boolean(
+        ledger && transactionId && ledger.inFlightDeleteIds.has(transactionId),
+      ),
+  );
+
+  const isUndoPending = useSyncExternalStore(
+    (onStoreChange) => {
+      if (!ledger) return () => {};
+      ledger.listeners.add(onStoreChange);
+      return () => {
+        ledger.listeners.delete(onStoreChange);
+      };
+    },
+    () =>
+      Boolean(
+        ledger && transactionId && ledger.inFlightUndoIds.has(transactionId),
+      ),
+  );
+
+  return { isEditPending, isDeletePending, isUndoPending };
+}
+
+export function useRowDraftStatus(
+  workspaceId: string | null,
+  snapshot: Transaction | null,
+  ignoreActiveEdit: boolean = false,
+): {
+  isExternalBusy: boolean;
+  isDeleted: boolean;
+  isSuperseded: boolean;
+} {
+  const queryClient = useQueryClient();
+  const ledger = workspaceId ? getWriteLedger(queryClient, workspaceId) : null;
+  const txId = snapshot?.id ?? null;
+
+  const isExternalBusy = useSyncExternalStore(
+    (onStoreChange) => {
+      if (!ledger) return () => {};
+      ledger.listeners.add(onStoreChange);
+      return () => {
+        ledger.listeners.delete(onStoreChange);
+      };
+    },
+    () =>
+      Boolean(
+        ledger &&
+        txId &&
+        (ledger.inFlightDeleteIds.has(txId) ||
+          ledger.inFlightUndoIds.has(txId) ||
+          (!ignoreActiveEdit && ledger.inFlightEditIds.has(txId))),
+      ),
+  );
+
+  const isDeleted = useSyncExternalStore(
+    (onStoreChange) => {
+      if (!ledger) return () => {};
+      ledger.listeners.add(onStoreChange);
+      return () => {
+        ledger.listeners.delete(onStoreChange);
+      };
+    },
+    () => Boolean(ledger && txId && ledger.deletedAtSeq.has(txId)),
+  );
+
+  const isSuperseded = useSyncExternalStore(
+    (onStoreChange) => {
+      if (!ledger) return () => {};
+      ledger.listeners.add(onStoreChange);
+      return () => {
+        ledger.listeners.delete(onStoreChange);
+      };
+    },
+    () => {
+      if (!snapshot || !workspaceId || ignoreActiveEdit) return false;
+      return isRowSnapshotSuperseded(queryClient, workspaceId, snapshot);
+    },
+  );
+
+  return { isExternalBusy, isDeleted, isSuperseded };
+}
+
+function useSessionUserId(): string | null {
+  const { data: session } = authClient.useSession();
+  return session?.user?.id ?? null;
+}
+
+export function useActiveWorkspace() {
+  const userId = useSessionUserId();
+  const query = useQuery({
+    queryKey: userId
+      ? queryKeys.workspaces(userId)
+      : ['workspaces', 'unauthenticated'],
+    queryFn: ({ signal }) => fetchWorkspaces({ signal }),
+    enabled: userId !== null,
+    staleTime: 5 * 60_000,
+  });
+
+  const workspace = query.data?.[0] ?? null;
+
+  return {
+    ...query,
+    userId,
+    workspace,
+    workspaceId: workspace?.id ?? null,
+    timezone: workspace?.timezone ?? DEFAULT_TIMEZONE,
+  };
+}
+
+export function useWalletsQuery(workspaceId: string | null) {
+  const userId = useSessionUserId();
+  return useQuery({
+    queryKey:
+      userId && workspaceId
+        ? queryKeys.wallets(userId, workspaceId)
+        : ['wallets', 'idle'],
+    queryFn: ({ signal }) => fetchWallets(workspaceId!, { signal }),
+    enabled: userId !== null && workspaceId !== null,
+  });
+}
+
+export function useCategoriesQuery(workspaceId: string | null) {
+  const userId = useSessionUserId();
+  return useQuery({
+    queryKey:
+      userId && workspaceId
+        ? queryKeys.categories(userId, workspaceId)
+        : ['categories', 'idle'],
+    queryFn: ({ signal }) => fetchCategories(workspaceId!, { signal }),
+    enabled: userId !== null && workspaceId !== null,
+    staleTime: 5 * 60_000,
+  });
+}
+
+function removeTransactionFromList(
+  existing: TransactionList | undefined,
+  transactionId: string,
+): TransactionList | undefined {
+  if (!existing) return existing;
+  const nextDays = existing.days
+    .map((day) => {
+      const kept = day.transactions.filter((tx) => tx.id !== transactionId);
+      if (kept.length === day.transactions.length) return day;
+      let income = 0n;
+      let expense = 0n;
+      for (const tx of kept) {
+        if (tx.kind === 'income') income += tx.amount;
+        else if (tx.kind === 'expense') expense += tx.amount;
+      }
+      return { ...day, income, expense, transactions: kept };
+    })
+    .filter((day) => day.transactions.length > 0);
+  return { days: nextDays };
+}
+
+function patchTransactionInList(
+  existing: TransactionList | undefined,
+  updatedTx: Transaction,
+  timezone: string,
+  monthKey?: string,
+): TransactionList | undefined {
+  if (!existing) return existing;
+  const targetDay = toFormDateTimeParts(updatedTx.occurredAt, timezone).date;
+  const inMonth = !monthKey || targetDay.startsWith(`${monthKey}-`);
+
+  let inserted = false;
+  const nextDays = existing.days
+    .map((day) => {
+      const withoutOld = day.transactions.filter(
+        (tx) => tx.id !== updatedTx.id,
+      );
+      if (day.date === targetDay && inMonth) {
+        inserted = true;
+        const nextTransactions = [...withoutOld, updatedTx].sort(
+          (a, b) =>
+            new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime(),
+        );
+        let income = 0n;
+        let expense = 0n;
+        for (const tx of nextTransactions) {
+          if (tx.kind === 'income') income += tx.amount;
+          else if (tx.kind === 'expense') expense += tx.amount;
+        }
+        return { ...day, income, expense, transactions: nextTransactions };
+      }
+
+      if (withoutOld.length === day.transactions.length) return day;
+      let income = 0n;
+      let expense = 0n;
+      for (const tx of withoutOld) {
+        if (tx.kind === 'income') income += tx.amount;
+        else if (tx.kind === 'expense') expense += tx.amount;
+      }
+      return { ...day, income, expense, transactions: withoutOld };
+    })
+    .filter((day) => day.transactions.length > 0);
+
+  if (!inserted && inMonth) {
+    nextDays.push({
+      date: targetDay,
+      income: updatedTx.kind === 'income' ? updatedTx.amount : 0n,
+      expense: updatedTx.kind === 'expense' ? updatedTx.amount : 0n,
+      transactions: [updatedTx],
+    });
+    nextDays.sort((a, b) => b.date.localeCompare(a.date));
+  }
+
+  return { days: nextDays };
+}
+
+function reconcileSiblingMonths(
+  queryClient: QueryClient,
+  userId: string | null,
+  workspaceId: string,
+  currentMonthKey: string,
+  tx: Transaction,
+  timezone: string,
+) {
+  if (!userId) return;
+  const cachedMonths = queryClient.getQueriesData<TransactionList>({
+    queryKey: queryKeys.transactionsRoot(userId, workspaceId),
+  });
+  for (const [key, data] of cachedMonths) {
+    const otherMonthKey = typeof key[5] === 'string' ? key[5] : undefined;
+    if (!otherMonthKey || otherMonthKey === currentMonthKey) continue;
+    queryClient.setQueryData<TransactionList>(
+      key,
+      patchTransactionInList(data, tx, timezone, otherMonthKey),
+    );
+  }
+}
+
+export function useMonthTransactionsQuery(
+  workspaceId: string | null,
+  monthKey: string,
+  timezone: string = DEFAULT_TIMEZONE,
+) {
+  const userId = useSessionUserId();
+  const queryClient = useQueryClient();
+  const bounds = getMonthBounds(monthKey);
+  return useQuery({
+    queryKey:
+      userId && workspaceId
+        ? queryKeys.transactionsMonth(userId, workspaceId, monthKey)
+        : ['transactions', 'idle', monthKey],
+    queryFn: async ({ signal }) => {
+      const ledger = getWriteLedger(queryClient, workspaceId!);
+      const fetchStartSeq = ledger.seq;
+      ledger.readSeq += 1;
+      const myReadSeq = ledger.readSeq;
+
+      let list = await fetchTransactions(
+        workspaceId!,
+        { from: bounds.from, to: bounds.to },
+        { signal },
+      );
+
+      const returnedRows = new Map<string, Transaction>();
+      for (const day of list.days) {
+        for (const tx of day.transactions) {
+          returnedRows.set(tx.id, tx);
+        }
+      }
+
+      for (const [txId, tx] of returnedRows.entries()) {
+        const delSeq = ledger.deletedAtSeq.get(txId);
+        const updSeq = ledger.updatedAtSeq.get(txId)?.seq;
+        const writeSeq = ledger.lastWriteSeqById.get(txId) ?? 0;
+        const hasNewerLocalWrite =
+          (delSeq !== undefined && delSeq > fetchStartSeq) ||
+          (updSeq !== undefined && updSeq > fetchStartSeq) ||
+          writeSeq > fetchStartSeq;
+        if (hasNewerLocalWrite) continue;
+
+        const absenceSeq = ledger.supersededByAbsenceSeq.get(txId);
+        if (absenceSeq !== undefined && myReadSeq < absenceSeq) {
+          continue;
+        }
+
+        ledger.deletedAtSeq.delete(txId);
+        ledger.updatedAtSeq.delete(txId);
+        ledger.supersededByAbsenceSeq.delete(txId);
+
+        const pendingDelConflictSeq =
+          ledger.pendingDeleteReconcileById.get(txId);
+        if (
+          pendingDelConflictSeq !== undefined &&
+          myReadSeq > pendingDelConflictSeq
+        ) {
+          clearPendingDeleteReconcile(ledger, txId);
+          bumpRowEpoch(ledger, txId);
+        }
+
+        const existingObs = ledger.latestObservedById.get(txId);
+        if (existingObs && existingObs.readSeq > myReadSeq) {
+          list =
+            patchTransactionInList(list, existingObs.tx, timezone, monthKey) ??
+            list;
+        } else {
+          if (!existingObs || !areTransactionsEqual(existingObs.tx, tx)) {
+            ledger.changedReadSeq += 1;
+            ledger.lastAcceptedChangedReadSeqById.set(
+              txId,
+              ledger.changedReadSeq,
+            );
+            ledger.lastAcceptedPresentChangeSeqById.set(
+              txId,
+              ledger.changedReadSeq,
+            );
+            bumpRowEpoch(ledger, txId);
+          }
+          ledger.latestObservedById.set(txId, {
+            tx,
+            writeSeq: fetchStartSeq,
+            readSeq: myReadSeq,
+          });
+          reconcileSiblingMonths(
+            queryClient,
+            userId,
+            workspaceId!,
+            monthKey,
+            tx,
+            timezone,
+          );
+        }
+      }
+
+      for (const [txId, obs] of [...ledger.latestObservedById.entries()]) {
+        if (returnedRows.has(txId)) continue;
+        const writeSeq = ledger.lastWriteSeqById.get(txId) ?? 0;
+        if (writeSeq > fetchStartSeq || obs.readSeq > myReadSeq) continue;
+        const obsDay = toFormDateTimeParts(obs.tx.occurredAt, timezone).date;
+        if (obsDay.startsWith(`${monthKey}-`)) {
+          ledger.latestObservedById.delete(txId);
+          const pendingDelConflictSeq =
+            ledger.pendingDeleteReconcileById.get(txId);
+          if (
+            pendingDelConflictSeq !== undefined &&
+            myReadSeq > pendingDelConflictSeq
+          ) {
+            if (userId) {
+              queryClient.setQueriesData<TransactionList>(
+                { queryKey: queryKeys.transactionsRoot(userId, workspaceId!) },
+                (existing) => removeTransactionFromList(existing, txId),
+              );
+            }
+            clearPendingDeleteReconcile(ledger, txId);
+            ledger.supersededByAbsenceSeq.delete(txId);
+            ledger.deletedAtSeq.set(txId, ledger.seq);
+          } else {
+            ledger.supersededByAbsenceSeq.set(txId, myReadSeq);
+            ledger.changedReadSeq += 1;
+            ledger.lastAcceptedChangedReadSeqById.set(
+              txId,
+              ledger.changedReadSeq,
+            );
+            bumpRowEpoch(ledger, txId);
+          }
+        }
+      }
+
+      for (const [txId, delSeq] of [...ledger.deletedAtSeq.entries()]) {
+        if (delSeq > fetchStartSeq) {
+          list = removeTransactionFromList(list, txId) ?? list;
+        }
+      }
+
+      for (const [txId, entry] of [...ledger.updatedAtSeq.entries()]) {
+        if (entry.seq > fetchStartSeq) {
+          list =
+            patchTransactionInList(list, entry.tx, timezone, monthKey) ?? list;
+        } else {
+          const entryDay = toFormDateTimeParts(
+            entry.tx.occurredAt,
+            timezone,
+          ).date;
+          if (entryDay.startsWith(`${monthKey}-`) && !returnedRows.has(txId)) {
+            ledger.updatedAtSeq.delete(txId);
+          }
+        }
+      }
+
+      notifyLedger(ledger);
+      return list;
+    },
+    enabled: userId !== null && workspaceId !== null,
+  });
+}
+
+export function useOverviewQuery(
+  workspaceId: string | null,
+  timezone: string = DEFAULT_TIMEZONE,
+) {
+  const userId = useSessionUserId();
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey:
+      userId && workspaceId
+        ? queryKeys.overview(userId, workspaceId)
+        : ['overview', 'idle'],
+    queryFn: async ({ signal }) => {
+      const ledger = getWriteLedger(queryClient, workspaceId!);
+      const fetchStartSeq = ledger.seq;
+      ledger.readSeq += 1;
+      const myReadSeq = ledger.readSeq;
+      const todayAtStart = getTodayIsoDate(timezone);
+
+      const overview = await fetchOverview(workspaceId!, { signal });
+      const todayAtEnd = getTodayIsoDate(timezone);
+      const returnedIds = new Set<string>();
+
+      for (const tx of overview.todayTransactions) {
+        returnedIds.add(tx.id);
+        const delSeq = ledger.deletedAtSeq.get(tx.id);
+        const updSeq = ledger.updatedAtSeq.get(tx.id)?.seq;
+        const writeSeq = ledger.lastWriteSeqById.get(tx.id) ?? 0;
+        const hasNewerLocalWrite =
+          (delSeq !== undefined && delSeq > fetchStartSeq) ||
+          (updSeq !== undefined && updSeq > fetchStartSeq) ||
+          writeSeq > fetchStartSeq;
+        if (hasNewerLocalWrite) continue;
+
+        const absenceSeq = ledger.supersededByAbsenceSeq.get(tx.id);
+        if (absenceSeq !== undefined && myReadSeq < absenceSeq) {
+          continue;
+        }
+
+        ledger.deletedAtSeq.delete(tx.id);
+        ledger.updatedAtSeq.delete(tx.id);
+        ledger.supersededByAbsenceSeq.delete(tx.id);
+
+        const pendingDelConflictSeq = ledger.pendingDeleteReconcileById.get(
+          tx.id,
+        );
+        if (
+          pendingDelConflictSeq !== undefined &&
+          myReadSeq > pendingDelConflictSeq
+        ) {
+          clearPendingDeleteReconcile(ledger, tx.id);
+          bumpRowEpoch(ledger, tx.id);
+        }
+
+        const existingObs = ledger.latestObservedById.get(tx.id);
+        if (!existingObs || myReadSeq >= existingObs.readSeq) {
+          if (!existingObs || !areTransactionsEqual(existingObs.tx, tx)) {
+            ledger.changedReadSeq += 1;
+            ledger.lastAcceptedChangedReadSeqById.set(
+              tx.id,
+              ledger.changedReadSeq,
+            );
+            ledger.lastAcceptedPresentChangeSeqById.set(
+              tx.id,
+              ledger.changedReadSeq,
+            );
+            bumpRowEpoch(ledger, tx.id);
+          }
+          ledger.latestObservedById.set(tx.id, {
+            tx,
+            writeSeq: fetchStartSeq,
+            readSeq: myReadSeq,
+          });
+          reconcileSiblingMonths(
+            queryClient,
+            userId,
+            workspaceId!,
+            '',
+            tx,
+            timezone,
+          );
+        }
+      }
+
+      if (todayAtStart === todayAtEnd) {
+        for (const [txId, obs] of [...ledger.latestObservedById.entries()]) {
+          if (returnedIds.has(txId)) continue;
+          const writeSeq = ledger.lastWriteSeqById.get(txId) ?? 0;
+          if (writeSeq > fetchStartSeq || obs.readSeq > myReadSeq) continue;
+          const obsDay = toFormDateTimeParts(obs.tx.occurredAt, timezone).date;
+          if (obsDay === todayAtStart) {
+            ledger.latestObservedById.delete(txId);
+            const pendingDelConflictSeq =
+              ledger.pendingDeleteReconcileById.get(txId);
+            if (
+              pendingDelConflictSeq !== undefined &&
+              myReadSeq > pendingDelConflictSeq
+            ) {
+              if (userId) {
+                queryClient.setQueriesData<TransactionList>(
+                  {
+                    queryKey: queryKeys.transactionsRoot(userId, workspaceId!),
+                  },
+                  (existing) => removeTransactionFromList(existing, txId),
+                );
+              }
+              clearPendingDeleteReconcile(ledger, txId);
+              ledger.supersededByAbsenceSeq.delete(txId);
+              ledger.deletedAtSeq.set(txId, ledger.seq);
+            } else {
+              ledger.supersededByAbsenceSeq.set(txId, myReadSeq);
+              ledger.changedReadSeq += 1;
+              ledger.lastAcceptedChangedReadSeqById.set(
+                txId,
+                ledger.changedReadSeq,
+              );
+              bumpRowEpoch(ledger, txId);
+            }
+          }
+        }
+      }
+
+      notifyLedger(ledger);
+      return overview;
+    },
+    enabled: userId !== null && workspaceId !== null,
+  });
+}
+
+function useBookkeepingSync(workspaceId: string) {
+  const userId = useSessionUserId();
+  const queryClient = useQueryClient();
+
+  const cancelReads = async () => {
+    if (!userId) return;
+    await Promise.all([
+      queryClient.cancelQueries({
+        queryKey: queryKeys.transactionsRoot(userId, workspaceId),
+      }),
+      queryClient.cancelQueries({
+        queryKey: queryKeys.overview(userId, workspaceId),
+      }),
+      queryClient.cancelQueries({
+        queryKey: queryKeys.wallets(userId, workspaceId),
+      }),
+    ]);
+  };
+
+  const invalidate = () => {
+    if (!userId) return Promise.resolve();
+    return Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.transactionsRoot(userId, workspaceId),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.overview(userId, workspaceId),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.wallets(userId, workspaceId),
+      }),
+    ]);
+  };
+
+  return { userId, queryClient, cancelReads, invalidate };
+}
+
+export function applyReplaceAcknowledgment(
+  queryClient: QueryClient,
+  userId: string | null,
+  workspaceId: string,
+  updated: Transaction,
+  startSeq: number,
+  timezone: string = DEFAULT_TIMEZONE,
+  startChangedReadSeq?: number,
+): {
+  transaction: Transaction;
+  superseded: boolean;
+  writeSeq: number;
+  rowEpoch: number;
+} {
+  const ledger = getWriteLedger(queryClient, workspaceId);
+  const delSeq = ledger.deletedAtSeq.get(updated.id);
+  const lastWriteSeq = ledger.lastWriteSeqById.get(updated.id) ?? 0;
+  if ((delSeq !== undefined && delSeq > startSeq) || lastWriteSeq > startSeq) {
+    return {
+      transaction: updated,
+      superseded: true,
+      writeSeq: Math.max(delSeq ?? 0, lastWriteSeq),
+      rowEpoch: ledger.rowEpochById.get(updated.id) ?? 0,
+    };
+  }
+
+  const changedReadSeq =
+    ledger.lastAcceptedChangedReadSeqById.get(updated.id) ?? 0;
+  if (
+    startChangedReadSeq !== undefined &&
+    changedReadSeq > startChangedReadSeq
+  ) {
+    const observed = ledger.latestObservedById.get(updated.id)?.tx;
+    if (!observed || !areTransactionsEqual(observed, updated)) {
+      ledger.supersededByAbsenceSeq.set(updated.id, ledger.readSeq);
+      const rowEpoch = bumpRowEpoch(ledger, updated.id);
+      notifyLedger(ledger);
+      return {
+        transaction: updated,
+        superseded: true,
+        writeSeq: lastWriteSeq,
+        rowEpoch,
+      };
+    }
+  }
+
+  ledger.seq += 1;
+  const writeSeq = ledger.seq;
+  const rowEpoch = bumpRowEpoch(ledger, updated.id);
+  ledger.lastWriteSeqById.set(updated.id, writeSeq);
+  ledger.supersededByAbsenceSeq.delete(updated.id);
+  clearPendingDeleteReconcile(ledger, updated.id);
+  ledger.updatedAtSeq.set(updated.id, { tx: updated, seq: writeSeq });
+  ledger.latestObservedById.set(updated.id, {
+    tx: updated,
+    writeSeq,
+    readSeq: ledger.readSeq,
+  });
+
+  if (userId) {
+    const cachedMonths = queryClient.getQueriesData<TransactionList>({
+      queryKey: queryKeys.transactionsRoot(userId, workspaceId),
+    });
+    for (const [key, data] of cachedMonths) {
+      const monthKey = typeof key[5] === 'string' ? key[5] : undefined;
+      queryClient.setQueryData<TransactionList>(
+        key,
+        patchTransactionInList(data, updated, timezone, monthKey),
+      );
+    }
+  }
+
+  return { transaction: updated, superseded: false, writeSeq, rowEpoch };
+}
+
+export function applyUndoAcknowledgment(
+  queryClient: QueryClient,
+  userId: string | null,
+  workspaceId: string,
+  restoredTx: Transaction,
+  startSeq: number,
+  timezone: string = DEFAULT_TIMEZONE,
+  startChangedReadSeq?: number,
+): {
+  transaction: Transaction;
+  superseded: boolean;
+  writeSeq: number;
+  rowEpoch: number;
+} {
+  const ledger = getWriteLedger(queryClient, workspaceId);
+  const latestWriteSeq = ledger.lastWriteSeqById.get(restoredTx.id) ?? 0;
+  if (latestWriteSeq > startSeq) {
+    return {
+      transaction: restoredTx,
+      superseded: true,
+      writeSeq: latestWriteSeq,
+      rowEpoch: ledger.rowEpochById.get(restoredTx.id) ?? 0,
+    };
+  }
+
+  const changedReadSeq =
+    ledger.lastAcceptedChangedReadSeqById.get(restoredTx.id) ?? 0;
+  if (
+    startChangedReadSeq !== undefined &&
+    changedReadSeq > startChangedReadSeq
+  ) {
+    const observed = ledger.latestObservedById.get(restoredTx.id)?.tx;
+    if (!observed || !areTransactionsEqual(observed, restoredTx)) {
+      ledger.supersededByAbsenceSeq.set(restoredTx.id, ledger.readSeq);
+      const rowEpoch = bumpRowEpoch(ledger, restoredTx.id);
+      notifyLedger(ledger);
+      return {
+        transaction: restoredTx,
+        superseded: true,
+        writeSeq: latestWriteSeq,
+        rowEpoch,
+      };
+    }
+  }
+
+  ledger.seq += 1;
+  const writeSeq = ledger.seq;
+  const rowEpoch = bumpRowEpoch(ledger, restoredTx.id);
+  ledger.lastWriteSeqById.set(restoredTx.id, writeSeq);
+  ledger.deletedAtSeq.delete(restoredTx.id);
+  ledger.supersededByAbsenceSeq.delete(restoredTx.id);
+  clearPendingDeleteReconcile(ledger, restoredTx.id);
+  ledger.updatedAtSeq.set(restoredTx.id, { tx: restoredTx, seq: writeSeq });
+  ledger.latestObservedById.set(restoredTx.id, {
+    tx: restoredTx,
+    writeSeq,
+    readSeq: ledger.readSeq,
+  });
+
+  if (userId) {
+    const cachedMonths = queryClient.getQueriesData<TransactionList>({
+      queryKey: queryKeys.transactionsRoot(userId, workspaceId),
+    });
+    for (const [key, data] of cachedMonths) {
+      const monthKey = typeof key[5] === 'string' ? key[5] : undefined;
+      queryClient.setQueryData<TransactionList>(
+        key,
+        patchTransactionInList(data, restoredTx, timezone, monthKey),
+      );
+    }
+  }
+
+  return { transaction: restoredTx, superseded: false, writeSeq, rowEpoch };
+}
+
+export function useCreateTransactionMutation(workspaceId: string) {
+  const { cancelReads, invalidate } = useBookkeepingSync(workspaceId);
+  return useMutation({
+    mutationFn: (input: CreateTransactionInput) =>
+      createTransaction(workspaceId, input),
+    onSuccess: async () => {
+      await cancelReads();
+      return invalidate();
+    },
+  });
+}
+
+export function useReplaceTransactionMutation(
+  workspaceId: string,
+  timezone: string = DEFAULT_TIMEZONE,
+) {
+  const { userId, queryClient, cancelReads, invalidate } =
+    useBookkeepingSync(workspaceId);
+  const ledger = workspaceId ? getWriteLedger(queryClient, workspaceId) : null;
+
+  return useMutation({
+    mutationFn: async ({
+      transactionId,
+      input,
+      expectedSnapshot,
+    }: {
+      transactionId: string;
+      input: UpdateTransactionInput;
+      expectedSnapshot?: Transaction;
+    }) => {
+      if (ledger) {
+        if (
+          ledger.inFlightEditIds.has(transactionId) ||
+          ledger.inFlightDeleteIds.has(transactionId) ||
+          ledger.inFlightUndoIds.has(transactionId)
+        ) {
+          throw new Error('Giao dịch đang được xử lý, vui lòng đợi.');
+        }
+        if (ledger.deletedAtSeq.has(transactionId)) {
+          throw new Error('Giao dịch này đã bị xóa.');
+        }
+        if (
+          expectedSnapshot &&
+          isRowSnapshotSuperseded(queryClient, workspaceId, expectedSnapshot)
+        ) {
+          throw new Error(
+            'Giao dịch đã thay đổi từ một phiên khác. Vui lòng đóng biểu mẫu và mở lại để sửa.',
+          );
+        }
+      }
+
+      const startSeq = ledger ? ledger.seq : 0;
+      const startChangedReadSeq = ledger
+        ? (ledger.lastAcceptedChangedReadSeqById.get(transactionId) ?? 0)
+        : 0;
+      if (ledger) {
+        ledger.inFlightEditIds.add(transactionId);
+        notifyLedger(ledger);
+      }
+      try {
+        const updated = await replaceTransaction(
+          workspaceId,
+          transactionId,
+          input,
+        );
+        if (!ledger) {
+          return {
+            transaction: updated,
+            superseded: false,
+            writeSeq: 0,
+            rowEpoch: 0,
+          };
+        }
+        await cancelReads();
+        const ack = applyReplaceAcknowledgment(
+          queryClient,
+          userId,
+          workspaceId,
+          updated,
+          startSeq,
+          timezone,
+          startChangedReadSeq,
+        );
+        if (ack.superseded) {
+          void invalidate();
+        } else {
+          await invalidate();
+        }
+        return ack;
+      } finally {
+        if (ledger) {
+          ledger.inFlightEditIds.delete(transactionId);
+          notifyLedger(ledger);
+        }
+      }
+    },
+  });
+}
+
+export type DeleteMutationInput =
+  | string
+  | {
+      transactionId: string;
+      expectedRowEpoch?: number;
+      expectedSnapshot?: Transaction;
+    };
+
+export function useSoftDeleteTransactionMutation(workspaceId: string) {
+  const { userId, queryClient, cancelReads, invalidate } =
+    useBookkeepingSync(workspaceId);
+  const ledger = workspaceId ? getWriteLedger(queryClient, workspaceId) : null;
+
+  return useMutation({
+    mutationFn: async (arg: DeleteMutationInput) => {
+      const transactionId = typeof arg === 'string' ? arg : arg.transactionId;
+      const expectedRowEpoch =
+        typeof arg === 'string' ? undefined : arg.expectedRowEpoch;
+      const expectedSnapshot =
+        typeof arg === 'string' ? undefined : arg.expectedSnapshot;
+
+      if (ledger) {
+        if (
+          ledger.inFlightEditIds.has(transactionId) ||
+          ledger.inFlightDeleteIds.has(transactionId) ||
+          ledger.inFlightUndoIds.has(transactionId)
+        ) {
+          throw new Error('Giao dịch đang được cập nhật, vui lòng đợi.');
+        }
+
+        const currentRowEpoch = ledger.rowEpochById.get(transactionId) ?? 0;
+        if (
+          (expectedRowEpoch !== undefined &&
+            currentRowEpoch > expectedRowEpoch) ||
+          (expectedSnapshot &&
+            isRowSnapshotSuperseded(queryClient, workspaceId, expectedSnapshot))
+        ) {
+          return {
+            transactionId,
+            superseded: true as const,
+            undoAllowed: false as const,
+            dispatched: false as const,
+            writeSeq: ledger.lastWriteSeqById.get(transactionId) ?? 0,
+            rowEpoch: currentRowEpoch,
+          };
+        }
+      }
+
+      const startSeq = ledger ? ledger.seq : 0;
+      const startPresentChangeSeq = ledger
+        ? (ledger.lastAcceptedPresentChangeSeqById.get(transactionId) ?? 0)
+        : 0;
+      if (ledger) {
+        ledger.inFlightDeleteIds.add(transactionId);
+        notifyLedger(ledger);
+      }
+
+      try {
+        await softDeleteTransaction(workspaceId, transactionId);
+        await cancelReads();
+
+        const latestWriteSeq = ledger?.lastWriteSeqById.get(transactionId) ?? 0;
+        const presentChangeSeq =
+          ledger?.lastAcceptedPresentChangeSeqById.get(transactionId) ?? 0;
+        if (
+          ledger &&
+          (latestWriteSeq > startSeq ||
+            presentChangeSeq > startPresentChangeSeq)
+        ) {
+          if (latestWriteSeq > startSeq) {
+            return {
+              transactionId,
+              superseded: true as const,
+              undoAllowed: false as const,
+              dispatched: true as const,
+              writeSeq: latestWriteSeq,
+              rowEpoch: ledger.rowEpochById.get(transactionId) ?? 0,
+            };
+          }
+          const conflictReadSeq = ledger.readSeq;
+          ledger.supersededByAbsenceSeq.set(transactionId, conflictReadSeq + 1);
+          setPendingDeleteReconcile(ledger, transactionId, conflictReadSeq);
+          const postConflictEpoch = bumpRowEpoch(ledger, transactionId);
+          notifyLedger(ledger);
+          return {
+            transactionId,
+            superseded: true as const,
+            undoAllowed: true as const,
+            dispatched: true as const,
+            writeSeq: latestWriteSeq,
+            rowEpoch: postConflictEpoch,
+          };
+        }
+
+        let writeSeq = 0;
+        let rowEpoch = 0;
+        if (ledger) {
+          ledger.seq += 1;
+          writeSeq = ledger.seq;
+          rowEpoch = bumpRowEpoch(ledger, transactionId);
+          ledger.lastWriteSeqById.set(transactionId, writeSeq);
+          ledger.deletedAtSeq.set(transactionId, writeSeq);
+          ledger.updatedAtSeq.delete(transactionId);
+          ledger.latestObservedById.delete(transactionId);
+          ledger.supersededByAbsenceSeq.delete(transactionId);
+          clearPendingDeleteReconcile(ledger, transactionId);
+        }
+
+        if (userId) {
+          queryClient.setQueriesData<TransactionList>(
+            { queryKey: queryKeys.transactionsRoot(userId, workspaceId) },
+            (existing) => removeTransactionFromList(existing, transactionId),
+          );
+        }
+        return {
+          transactionId,
+          superseded: false as const,
+          undoAllowed: true as const,
+          dispatched: true as const,
+          writeSeq,
+          rowEpoch,
+        };
+      } finally {
+        if (ledger) {
+          ledger.inFlightDeleteIds.delete(transactionId);
+          notifyLedger(ledger);
+        }
+      }
+    },
+    onSuccess: (result) => {
+      if (result.dispatched) {
+        void invalidate();
+      }
+    },
+  });
+}
+
+export type UndoMutationInput =
+  string | { transactionId: string; expectedRowEpoch?: number };
+
+export function useUndoTransactionMutation(
+  workspaceId: string,
+  timezone: string = DEFAULT_TIMEZONE,
+) {
+  const { userId, queryClient, cancelReads, invalidate } =
+    useBookkeepingSync(workspaceId);
+  const ledger = workspaceId ? getWriteLedger(queryClient, workspaceId) : null;
+
+  return useMutation({
+    mutationFn: async (arg: UndoMutationInput) => {
+      const transactionId = typeof arg === 'string' ? arg : arg.transactionId;
+      const expectedRowEpoch =
+        typeof arg === 'string' ? undefined : arg.expectedRowEpoch;
+
+      if (ledger) {
+        if (
+          ledger.inFlightEditIds.has(transactionId) ||
+          ledger.inFlightDeleteIds.has(transactionId) ||
+          ledger.inFlightUndoIds.has(transactionId)
+        ) {
+          throw new Error('Giao dịch đang được cập nhật, vui lòng đợi.');
+        }
+
+        const currentRowEpoch = ledger.rowEpochById.get(transactionId) ?? 0;
+        if (
+          expectedRowEpoch !== undefined &&
+          currentRowEpoch > expectedRowEpoch
+        ) {
+          return {
+            transaction: null,
+            superseded: true as const,
+            dispatched: false as const,
+            writeSeq: ledger.lastWriteSeqById.get(transactionId) ?? 0,
+            rowEpoch: currentRowEpoch,
+          };
+        }
+      }
+
+      const startSeq = ledger ? ledger.seq : 0;
+      const startChangedReadSeq = ledger
+        ? (ledger.lastAcceptedChangedReadSeqById.get(transactionId) ?? 0)
+        : 0;
+      if (ledger) {
+        ledger.inFlightUndoIds.add(transactionId);
+        notifyLedger(ledger);
+      }
+
+      try {
+        const restoredTx = await undoTransaction(workspaceId, transactionId);
+        await cancelReads();
+        const ack = applyUndoAcknowledgment(
+          queryClient,
+          userId,
+          workspaceId,
+          restoredTx,
+          startSeq,
+          timezone,
+          startChangedReadSeq,
+        );
+        return { ...ack, dispatched: true as const };
+      } finally {
+        if (ledger) {
+          ledger.inFlightUndoIds.delete(transactionId);
+          notifyLedger(ledger);
+        }
+      }
+    },
+    onSuccess: (result) => {
+      if (result.dispatched) {
+        void invalidate();
+      }
+    },
+  });
+}

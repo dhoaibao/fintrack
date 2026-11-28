@@ -1,0 +1,274 @@
+import {
+  apiErrorSchema,
+  categorySchema,
+  createTransactionInputSchema,
+  idSchema,
+  overviewSchema,
+  transactionListSchema,
+  transactionSchema,
+  updateTransactionInputSchema,
+  walletSchema,
+  type ApiErrorCode,
+  type ApiErrorDetail,
+  type Category,
+  type CreateTransactionInput,
+  type Overview,
+  type Transaction,
+  type TransactionFilter,
+  type TransactionList,
+  type UpdateTransactionInput,
+  type Wallet,
+} from '@fintrack/shared';
+import { z } from 'zod';
+
+export const workspaceSummarySchema = z.object({
+  id: idSchema,
+  name: z.string(),
+  currency: z.string(),
+  timezone: z.string(),
+  monthStartDay: z.number(),
+  role: z.string(),
+});
+
+export type WorkspaceSummary = z.output<typeof workspaceSummarySchema>;
+
+const workspacesResponseSchema = z.object({
+  workspaces: z.array(workspaceSummarySchema),
+});
+
+const walletsResponseSchema = z.object({
+  wallets: z.array(walletSchema),
+});
+
+const categoriesResponseSchema = z.object({
+  categories: z.array(categorySchema),
+});
+
+const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
+  VALIDATION_FAILED: 'Vui lòng kiểm tra lại thông tin vừa nhập.',
+  BAD_REQUEST: 'Yêu cầu không hợp lệ. Vui lòng thử lại.',
+  UNAUTHORIZED: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
+  NOT_FOUND: 'Không tìm thấy dữ liệu yêu cầu.',
+  CONFLICT: 'Dữ liệu đã thay đổi. Vui lòng tải lại trang.',
+  RATE_LIMITED: 'Bạn thao tác quá nhanh. Vui lòng đợi một lát rồi thử lại.',
+  INTERNAL_ERROR: 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.',
+};
+
+export function mapApiErrorMessage(code: ApiErrorCode): string {
+  return API_ERROR_MESSAGES[code] ?? API_ERROR_MESSAGES.INTERNAL_ERROR;
+}
+
+export class ApiRequestError extends Error {
+  readonly status: number;
+  readonly code: ApiErrorCode;
+  readonly details: ApiErrorDetail[];
+  readonly userMessage: string;
+
+  constructor(
+    status: number,
+    code: ApiErrorCode,
+    details: ApiErrorDetail[] = [],
+  ) {
+    const userMessage = mapApiErrorMessage(code);
+    super(userMessage);
+    this.name = 'ApiRequestError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
+    this.userMessage = userMessage;
+  }
+}
+
+async function parseErrorResponse(
+  response: Response,
+): Promise<ApiRequestError> {
+  let raw: unknown;
+  try {
+    raw = await response.json();
+  } catch {
+    raw = null;
+  }
+
+  const parsed = apiErrorSchema.safeParse(raw);
+  if (parsed.success) {
+    return new ApiRequestError(
+      response.status,
+      parsed.data.code,
+      parsed.data.details ?? [],
+    );
+  }
+
+  const fallbackCode: ApiErrorCode =
+    response.status === 401
+      ? 'UNAUTHORIZED'
+      : response.status === 403
+        ? 'FORBIDDEN'
+        : response.status === 404
+          ? 'NOT_FOUND'
+          : response.status === 429
+            ? 'RATE_LIMITED'
+            : response.status >= 500
+              ? 'INTERNAL_ERROR'
+              : 'BAD_REQUEST';
+
+  return new ApiRequestError(response.status, fallbackCode);
+}
+
+async function requestJson<T>(
+  path: string,
+  options: {
+    method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+    body?: unknown;
+    schema?: z.ZodType<T>;
+    signal?: AbortSignal;
+  } = {},
+): Promise<T> {
+  const { method = 'GET', body, schema, signal } = options;
+  const response = await fetch(path, {
+    method,
+    credentials: 'include',
+    signal,
+    headers:
+      body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+  if (!response.ok) {
+    throw await parseErrorResponse(response);
+  }
+
+  if (!schema || response.status === 204) {
+    return undefined as T;
+  }
+
+  const json: unknown = await response.json();
+  return schema.parse(json);
+}
+
+export async function fetchWorkspaces(
+  options: { signal?: AbortSignal } = {},
+): Promise<WorkspaceSummary[]> {
+  const data = await requestJson('/api/workspaces', {
+    schema: workspacesResponseSchema,
+    signal: options.signal,
+  });
+  return data.workspaces;
+}
+
+export async function fetchWallets(
+  workspaceId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<Wallet[]> {
+  const data = await requestJson(`/api/workspaces/${workspaceId}/wallets`, {
+    schema: walletsResponseSchema,
+    signal: options.signal,
+  });
+  return data.wallets;
+}
+
+export async function fetchCategories(
+  workspaceId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<Category[]> {
+  const data = await requestJson(`/api/workspaces/${workspaceId}/categories`, {
+    schema: categoriesResponseSchema,
+    signal: options.signal,
+  });
+  return data.categories;
+}
+
+export async function fetchTransactions(
+  workspaceId: string,
+  filter: TransactionFilter = {},
+  options: { signal?: AbortSignal } = {},
+): Promise<TransactionList> {
+  const params = new URLSearchParams();
+  if (filter.kind) params.set('kind', filter.kind);
+  if (filter.walletId) params.set('walletId', filter.walletId);
+  if (filter.categoryId) params.set('categoryId', filter.categoryId);
+  if (filter.from) params.set('from', filter.from);
+  if (filter.to) params.set('to', filter.to);
+
+  const query = params.toString();
+  const path = query
+    ? `/api/workspaces/${workspaceId}/transactions?${query}`
+    : `/api/workspaces/${workspaceId}/transactions`;
+
+  return requestJson(path, {
+    schema: transactionListSchema,
+    signal: options.signal,
+  });
+}
+
+export async function fetchTransaction(
+  workspaceId: string,
+  transactionId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<Transaction> {
+  return requestJson(
+    `/api/workspaces/${workspaceId}/transactions/${transactionId}`,
+    { schema: transactionSchema, signal: options.signal },
+  );
+}
+
+export async function createTransaction(
+  workspaceId: string,
+  input: CreateTransactionInput,
+): Promise<Transaction> {
+  const wire = z.encode(createTransactionInputSchema, input);
+  return requestJson(`/api/workspaces/${workspaceId}/transactions`, {
+    method: 'POST',
+    body: wire,
+    schema: transactionSchema,
+  });
+}
+
+export async function replaceTransaction(
+  workspaceId: string,
+  transactionId: string,
+  input: UpdateTransactionInput,
+): Promise<Transaction> {
+  const wire = z.encode(updateTransactionInputSchema, input);
+  return requestJson(
+    `/api/workspaces/${workspaceId}/transactions/${transactionId}`,
+    {
+      method: 'PUT',
+      body: wire,
+      schema: transactionSchema,
+    },
+  );
+}
+
+export async function softDeleteTransaction(
+  workspaceId: string,
+  transactionId: string,
+): Promise<void> {
+  await requestJson(
+    `/api/workspaces/${workspaceId}/transactions/${transactionId}`,
+    { method: 'DELETE' },
+  );
+}
+
+export async function undoTransaction(
+  workspaceId: string,
+  transactionId: string,
+): Promise<Transaction> {
+  return requestJson(
+    `/api/workspaces/${workspaceId}/transactions/${transactionId}/undo`,
+    {
+      method: 'POST',
+      schema: transactionSchema,
+    },
+  );
+}
+
+export async function fetchOverview(
+  workspaceId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<Overview> {
+  return requestJson(`/api/workspaces/${workspaceId}/overview`, {
+    schema: overviewSchema,
+    signal: options.signal,
+  });
+}
