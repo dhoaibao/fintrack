@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getTodayIsoDate } from './date.js';
 import {
   applyReplaceAcknowledgment,
   applyUndoAcknowledgment,
@@ -825,7 +826,7 @@ describe('workspace write ledger & query cancellation', () => {
   });
 
   it('marks today row superseded on fresh S01 absence without deleting cached month and locks row during in-flight Undo (R9-1, R9-2)', async () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getTodayIsoDate('Asia/Ho_Chi_Minh');
     const monthKey = today.slice(0, 7);
     const row35kToday = {
       id: TX_1,
@@ -1176,7 +1177,7 @@ describe('workspace write ledger & query cancellation', () => {
   });
 
   it('does not let empty month or overview reconciliation GET during in-flight Undo suppress Undo restoration (R12-1)', async () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getTodayIsoDate('Asia/Ho_Chi_Minh');
     const monthKey = today.slice(0, 7);
     const row35k = {
       id: TX_1,
