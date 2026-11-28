@@ -1,0 +1,55 @@
+import { defineConfig, devices } from '@playwright/test';
+
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) {
+  throw new Error('Set DATABASE_URL to run the e2e test');
+}
+
+export default defineConfig({
+  testDir: './tests',
+  outputDir: './test-results',
+  workers: 1,
+  retries: 0,
+  forbidOnly: true,
+  reporter: 'list',
+  timeout: 60_000,
+  use: {
+    baseURL: 'http://localhost:5173',
+    locale: 'vi-VN',
+    timezoneId: 'Asia/Ho_Chi_Minh',
+    trace: 'retain-on-failure',
+  },
+  projects: [
+    {
+      name: 'desktop-chrome',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The installed Google Chrome; no browser is downloaded.
+        channel: 'chrome',
+        viewport: { width: 1440, height: 900 },
+      },
+    },
+  ],
+  // Never reuse a server: a running `pnpm dev` sends real email and writes the
+  // development database.
+  webServer: [
+    {
+      name: 'api',
+      // exec: the shutdown signal and the wait must reach Node, not a shell.
+      command: 'exec node src/api-server.ts',
+      url: 'http://127.0.0.1:3000/api/health',
+      // The entry sets the auth and email settings itself.
+      env: { NODE_ENV: 'test', DATABASE_URL: databaseUrl },
+      reuseExistingServer: false,
+      // The default is SIGKILL, which would leave the e2e database behind.
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
+    },
+    {
+      name: 'web',
+      command: 'pnpm --filter @fintrack/web dev',
+      url: 'http://127.0.0.1:5173/',
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+  ],
+});

@@ -31,7 +31,8 @@ backup (nightly pg_dump, encrypted) ──► S3 storage: R2 or B2 (outside the 
 fintrack/
 ├─ apps/
 │  ├─ web/          React + Vite, screens S01–S08
-│  └─ api/          NestJS: HTTP API + worker (same image, different start command)
+│  ├─ api/          NestJS: HTTP API + worker (same image, different start command)
+│  └─ e2e/          Playwright browser tests (pnpm test:e2e) and their test-only API entry (ADR-011)
 ├─ packages/
 │  ├─ shared/       Zod schemas, DTO types, money and date functions, "35k / 2tr5 / 3 củ" parser
 │  ├─ ui/           shadcn components customized per docs/DESIGN.md, Tailwind entry CSS
@@ -39,6 +40,8 @@ fintrack/
 ├─ infra/           docker-compose.yml, Caddyfile, backup scripts
 └─ docs/
 ```
+
+The browser tests start the API through their own entry, never through production code ([ADR-011](../decisions/ADR-011-e2e-email-capture.md)).
 
 ### NestJS modules (each has its own controller, service, and repository)
 

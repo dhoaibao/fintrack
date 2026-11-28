@@ -20,6 +20,7 @@ The credentials are throwaway values for local use. Do not reuse them anywhere e
 - Docker with Compose, with the daemon running.
 - Free ports: 3000, 5173, and 5433.
 - A Brevo API key (`BREVO_API_KEY`) and verified sender email (`EMAIL_FROM`) for live email verification in `pnpm dev`.
+- Google Chrome, only for the [browser end-to-end test](#run-the-browser-end-to-end-test).
 
 ## Steps
 
@@ -132,8 +133,34 @@ Keep `pnpm dev` running and use a second terminal.
    DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm test:integration
    ```
 
+## Run the browser end-to-end test
+
+The test signs up, verifies the email, adds a transaction, deletes it, undoes the deletion, and checks that the transaction is intact. It needs PostgreSQL from step 2, Google Chrome, and no `.env`. It starts its own API and web server, keeps email in memory instead of sending it, and needs no Brevo key ([ADR-011](../decisions/ADR-011-e2e-email-capture.md)).
+
+Stop `pnpm dev` first: the test uses ports 3000 and 5173 and writes the same build output.
+
+```sh
+DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm test:e2e
+```
+
+Each run creates its own database, named `fintrack_e2e_` plus a random suffix, drops it at the end, and leaves the one in `DATABASE_URL` unchanged. `DATABASE_URL` must point to a loopback host, and the database user must be allowed to create databases. A failed run keeps a trace in `apps/e2e/test-results/`.
+
+During a run Vite warns that port 5173 `is in use on a wildcard address`. That is expected: the test itself holds `[::1]:5173` ([ADR-011](../decisions/ADR-011-e2e-email-capture.md)).
+
+Verify:
+
+1. The command exits 0 and reports `1 passed`.
+2. No test database is left. Expected output: `0`.
+
+   ```sh
+   docker compose -f infra/docker-compose.dev.yml exec -T postgres psql -U fintrack -d fintrack -Atc "select count(*) from pg_database where datname like 'fintrack_e2e_%'"
+   ```
+
 ## Troubleshooting
 
+- **`pnpm test:e2e` stops with `... is already used, make sure that nothing is running on the port/url`.** Stop `pnpm dev`, or whatever else uses port 3000 or 5173. The test never reuses a running server. The same applies to `EADDRINUSE` on `::1`: a program that listens only on the IPv6 loopback also has to stop (`ss -ltnp` shows it).
+- **`pnpm test:e2e` cannot find Chrome.** Install Google Chrome. The test does not use a browser downloaded by Playwright.
+- **An interrupted `pnpm test:e2e` left a database behind.** List the names with `docker compose -f infra/docker-compose.dev.yml exec -T postgres psql -U fintrack -d fintrack -Atc "select datname from pg_database where datname like 'fintrack_e2e_%'"`, and drop each one with `drop database "<name>" with (force)`.
 - **A PostgreSQL already uses port 5432.** That is expected: this project uses 5433 so the other server can stay as it is.
 - **Port 5433 is taken.** Start the services on another port with `POSTGRES_PORT=5434 docker compose -f infra/docker-compose.dev.yml up -d --wait`, and use the same port in `DATABASE_URL`. Compose does not read `POSTGRES_PORT` from the root `.env`.
 - **The API, the worker, or `pnpm db:migrate` stops with `Invalid environment: DATABASE_URL is required`.** Complete step 3.

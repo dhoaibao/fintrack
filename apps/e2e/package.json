@@ -1,0 +1,22 @@
+{
+  "name": "@fintrack/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "e2e": "playwright test",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@fintrack/api": "workspace:*",
+    "@fintrack/config": "workspace:*",
+    "@fintrack/web": "workspace:*",
+    "@playwright/test": "1.65.1",
+    "@types/node": "catalog:",
+    "@types/pg": "^8.23.1",
+    "eslint": "catalog:",
+    "pg": "^8.23.1",
+    "typescript": "catalog:"
+  }
+}

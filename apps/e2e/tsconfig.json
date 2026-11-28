@@ -1,0 +1,10 @@
+{
+  "extends": "@fintrack/config/tsconfig.node.json",
+  "compilerOptions": {
+    "noEmit": true,
+    // Node runs api-server.ts by stripping types, so only erasable syntax works.
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true
+  },
+  "include": ["src", "tests", "playwright.config.ts"]
+}

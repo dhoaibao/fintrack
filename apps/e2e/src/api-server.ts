@@ -1,0 +1,209 @@
+// Test-only HTTP entry for the browser e2e (ADR-011). It runs the built API on
+// its own throwaway database and keeps outgoing email in memory. It lives
+// outside apps/api, so no production build contains it.
+import { randomBytes } from 'node:crypto';
+import { connect, createServer } from 'node:net';
+import type {
+  EmailMessage,
+  EmailSender,
+} from '@fintrack/api/dist/notification/email-sender.js';
+import pg from 'pg';
+
+const HOST = '127.0.0.1';
+// The Vite dev server proxies /api to this port.
+const PORT = 3000;
+const WEB_PORT = 5173;
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
+
+/** The one Express method this file uses, so it needs no Express types. */
+interface ExpressRoutes {
+  get(
+    path: string,
+    handler: (
+      request: { query: Record<string, unknown> },
+      response: { json(body: unknown): void },
+    ) => void,
+  ): void;
+}
+
+function refuse(reason: string): never {
+  console.error(`Refusing to start the e2e API: ${reason}`);
+  process.exit(1);
+}
+
+if (process.env.NODE_ENV === 'production') {
+  refuse('NODE_ENV is production');
+}
+const serverUrl = process.env.DATABASE_URL;
+if (!serverUrl) {
+  refuse('DATABASE_URL is not set');
+}
+
+// Both parsers quote the whole value, password included, in their errors, so
+// neither error may reach the log. Ask pg for the host: a query parameter can
+// override the one in the URL.
+function parseServerUrl(value: string) {
+  try {
+    const { host } = new pg.Client({ connectionString: value });
+    return { url: new URL(value), host };
+  } catch {
+    refuse('DATABASE_URL is not a valid URL');
+  }
+}
+const databaseServer = parseServerUrl(serverUrl);
+if (!LOOPBACK_HOSTS.has(databaseServer.host)) {
+  refuse('DATABASE_URL must point to a loopback host');
+}
+
+// This process makes all of its auth and email settings. Better Auth also reads
+// variables of its own, some of which override what the API passes
+// (BETTER_AUTH_SECRETS replaces the signing key), so drop every inherited one.
+for (const name of Object.keys(process.env)) {
+  if (/^(BETTER_AUTH|AUTH)_/.test(name)) {
+    delete process.env[name];
+  }
+}
+Object.assign(process.env, {
+  BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
+  BETTER_AUTH_URL: 'http://localhost:3000',
+  TRUSTED_ORIGINS: 'http://localhost:5173',
+  // No email leaves this process, so these only have to pass validation.
+  BREVO_API_KEY: 'e2e-unused-key',
+  EMAIL_FROM: 'e2e@example.test',
+});
+
+// Nothing in this process may reach the network, Brevo included. Installed
+// before the API is imported so that no module can keep the real fetch.
+globalThis.fetch = () =>
+  Promise.reject(new Error('Outbound requests are blocked in the e2e API'));
+
+const { AppModule } = await import('@fintrack/api/dist/app.module.js');
+const { createApp } = await import('@fintrack/api/dist/bootstrap.js');
+const { runMigrations } =
+  await import('@fintrack/api/dist/database/run-migrations.js');
+const { EMAIL_SENDER } =
+  await import('@fintrack/api/dist/notification/email-sender.js');
+
+async function runOn(connectionString: string, statement: string) {
+  const client = new pg.Client({ connectionString });
+  await client.connect();
+  try {
+    const result = await client.query<{ name?: string }>(statement);
+    return result.rows;
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * Takes [::1]:port and passes each connection on to 127.0.0.1:port. The browser
+ * and the web proxy use `localhost`, which can mean either address, and the
+ * servers listen on 127.0.0.1 only. Without this, another program on [::1]
+ * would receive their traffic. Fails when something else already listens there.
+ */
+function claimIpv6Loopback(port: number) {
+  const forwarder = createServer((incoming) => {
+    const outgoing = connect(port, HOST);
+    incoming.on('error', () => outgoing.destroy());
+    outgoing.on('error', () => incoming.destroy());
+    incoming.pipe(outgoing).pipe(incoming);
+  });
+  return new Promise<void>((resolve, reject) => {
+    forwarder.once('error', (error: NodeJS.ErrnoException) => {
+      // Without an IPv6 loopback, nothing else can listen there either.
+      if (error.code === 'EADDRNOTAVAIL' || error.code === 'EAFNOSUPPORT') {
+        resolve();
+      } else {
+        reject(error);
+      }
+    });
+    forwarder.listen(port, '::1', () => resolve());
+  });
+}
+
+// DATABASE_URL is only used to connect: nothing in that database is changed.
+const databaseName = `fintrack_e2e_${randomBytes(8).toString('hex')}`;
+const databaseUrl = new URL(databaseServer.url);
+databaseUrl.pathname = `/${databaseName}`;
+const quotedName = pg.escapeIdentifier(databaseName);
+
+// This fails if the name is taken, so the drop below can only ever remove a
+// database that this process created.
+const created = runOn(serverUrl, `create database ${quotedName}`);
+
+let app: Awaited<ReturnType<typeof createApp>> | undefined;
+let stopping: Promise<void> | undefined;
+
+function stop(exitCode: number) {
+  stopping ??= (async () => {
+    let code = exitCode;
+    // Dropping the database under a running startup would cut its connections
+    // and crash the process, so let the startup finish first.
+    await started;
+    try {
+      await app?.close();
+    } catch (error) {
+      console.error(error);
+      code = 1;
+    }
+    try {
+      // A failed create leaves nothing of ours to drop.
+      await created.then(() =>
+        runOn(serverUrl!, `drop database ${quotedName} with (force)`),
+      );
+    } catch (error) {
+      console.error(`Could not drop ${databaseName}`, error);
+      code = 1;
+    }
+    process.exit(code);
+  })();
+}
+
+async function start() {
+  await created;
+  // Connection options can override the path, so check before any DDL.
+  const [row] = await runOn(
+    databaseUrl.href,
+    'select current_database() as name',
+  );
+  if (row?.name !== databaseName) {
+    throw new Error('DATABASE_URL does not lead to the new e2e database');
+  }
+  await runMigrations(databaseUrl.href);
+  process.env.DATABASE_URL = databaseUrl.href;
+
+  // abortOnError would exit at once and leave the database behind.
+  app = await createApp(AppModule, {
+    abortOnError: false,
+    forceCloseConnections: true,
+  });
+
+  // Better Auth calls send() on this same instance for every email.
+  const emails: EmailMessage[] = [];
+  app.get<EmailSender>(EMAIL_SENDER).send = (message) => {
+    emails.push(message);
+    return Promise.resolve();
+  };
+
+  // Outside the /api prefix, so the web dev proxy never forwards it.
+  const server = app.getHttpAdapter().getInstance() as ExpressRoutes;
+  server.get('/__e2e/emails', (request, response) => {
+    response.json(emails.filter((email) => email.to === request.query.to));
+  });
+
+  // Before listening: the health check on HOST tells Playwright to go on.
+  await claimIpv6Loopback(WEB_PORT);
+  await claimIpv6Loopback(PORT);
+  await app.listen(PORT, HOST);
+}
+
+const started = start().catch((error: unknown) => {
+  console.error(error);
+  stop(1);
+});
+
+// Registered in the same turn that starts the create, so that no signal can
+// leave the database behind.
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+  process.on(signal, () => stop(0));
+}

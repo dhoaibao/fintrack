@@ -14,6 +14,7 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:integration": "turbo run test:integration",
+    "test:e2e": "turbo run build --filter=@fintrack/e2e^... && pnpm --filter @fintrack/e2e e2e",
     "format": "turbo run //#format:write",
     "format:check": "turbo run //#format:verify",
     "format:write": "prettier --write .",
