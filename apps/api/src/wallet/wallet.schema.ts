@@ -8,7 +8,7 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { isOneOf, timestamps } from '../database/columns.js';
+import { isOneOf, isWithinMaxAmount, timestamps } from '../database/columns.js';
 import { workspaces } from '../workspace/workspace.schema.js';
 
 export const wallets = pgTable(
@@ -32,6 +32,15 @@ export const wallets = pgTable(
     check(
       'wallets_credit_limit_check',
       sql`${table.creditLimit} is null or (${table.type} = 'credit' and ${table.creditLimit} > 0)`,
+    ),
+    check(
+      'wallets_opening_balance_max_check',
+      isWithinMaxAmount(table.openingBalance),
+    ),
+    // A null limit passes, as a check does on null.
+    check(
+      'wallets_credit_limit_max_check',
+      isWithinMaxAmount(table.creditLimit),
     ),
   ],
 );

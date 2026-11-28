@@ -13,7 +13,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { categories } from '../category/category.schema.js';
-import { isOneOf, timestamps } from '../database/columns.js';
+import { isOneOf, isWithinMaxAmount, timestamps } from '../database/columns.js';
 import { wallets } from '../wallet/wallet.schema.js';
 import { workspaces } from '../workspace/workspace.schema.js';
 
@@ -70,6 +70,7 @@ export const transactions = pgTable(
       isOneOf(table.kind, transactionKindSchema.options),
     ),
     check('transactions_amount_check', sql`${table.amount} > 0`),
+    check('transactions_amount_max_check', isWithinMaxAmount(table.amount)),
     check(
       'transactions_kind_shape_check',
       sql`((${table.kind} = 'transfer' and ${table.toWalletId} is not null and ${table.toWalletId} <> ${table.walletId} and ${table.categoryId} is null) or (${table.kind} in ('expense', 'income') and ${table.toWalletId} is null and ${table.categoryId} is not null))`,
@@ -100,6 +101,11 @@ export const transactionSplits = pgTable(
     check(
       'transaction_splits_amounts_check',
       sql`${table.myShare} > 0 and ${table.totalAmount} >= ${table.myShare}`,
+    ),
+    // Also caps my_share, which the check above keeps at or below the total.
+    check(
+      'transaction_splits_total_amount_max_check',
+      isWithinMaxAmount(table.totalAmount),
     ),
   ],
 );

@@ -127,6 +127,16 @@ describe('table constraints', () => {
       { type: 'crypto' as Wallet['type'] },
       'wallets_type_check',
     ],
+    [
+      'an opening balance above the largest amount',
+      { openingBalance: MAX_VND_AMOUNT + 1n },
+      'wallets_opening_balance_max_check',
+    ],
+    [
+      'a credit limit above the largest amount',
+      { type: 'credit', creditLimit: MAX_VND_AMOUNT + 1n },
+      'wallets_credit_limit_max_check',
+    ],
   ])('rejects %s', async (_case, values, constraint) => {
     await expectViolation(
       db.insert(wallets).values(wallet(values)),
@@ -299,5 +309,65 @@ describe('table constraints', () => {
     );
 
     await db.insert(transactionSplits).values(baseSplit);
+  });
+
+  it('caps transaction and split amounts at the largest amount', async () => {
+    const [source] = await db.insert(wallets).values(wallet()).returning();
+    const [expense] = await db
+      .insert(categories)
+      .values(category())
+      .returning();
+    const largestTx: TransactionInsert = {
+      workspaceId,
+      kind: 'expense',
+      amount: MAX_VND_AMOUNT,
+      walletId: source!.id,
+      categoryId: expense!.id,
+      occurredAt: new Date('2026-11-26T08:00:00Z'),
+    };
+
+    await expectViolation(
+      db
+        .insert(transactions)
+        .values({ ...largestTx, amount: MAX_VND_AMOUNT + 1n }),
+      CHECK_VIOLATION,
+      'transactions_amount_max_check',
+    );
+    const [tx] = await db.insert(transactions).values(largestTx).returning();
+    expect(tx).toMatchObject({ amount: MAX_VND_AMOUNT });
+
+    const largestSplit: SplitInsert = {
+      transactionId: tx!.id,
+      workspaceId,
+      totalAmount: MAX_VND_AMOUNT,
+      peopleCount: 2,
+      myShare: MAX_VND_AMOUNT,
+    };
+
+    await expectViolation(
+      db.insert(transactionSplits).values({
+        ...largestSplit,
+        totalAmount: MAX_VND_AMOUNT + 1n,
+        myShare: 35_000n,
+      }),
+      CHECK_VIOLATION,
+      'transaction_splits_total_amount_max_check',
+    );
+    // A share above the cap with a total within it breaks share <= total.
+    await expectViolation(
+      db
+        .insert(transactionSplits)
+        .values({ ...largestSplit, myShare: MAX_VND_AMOUNT + 1n }),
+      CHECK_VIOLATION,
+      'transaction_splits_amounts_check',
+    );
+    const [split] = await db
+      .insert(transactionSplits)
+      .values(largestSplit)
+      .returning();
+    expect(split).toMatchObject({
+      totalAmount: MAX_VND_AMOUNT,
+      myShare: MAX_VND_AMOUNT,
+    });
   });
 });

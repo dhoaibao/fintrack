@@ -1,0 +1,4 @@
+ALTER TABLE "transaction_splits" ADD CONSTRAINT "transaction_splits_total_amount_max_check" CHECK ("transaction_splits"."total_amount" <= 999999999999999);--> statement-breakpoint
+ALTER TABLE "transactions" ADD CONSTRAINT "transactions_amount_max_check" CHECK ("transactions"."amount" <= 999999999999999);--> statement-breakpoint
+ALTER TABLE "wallets" ADD CONSTRAINT "wallets_opening_balance_max_check" CHECK ("wallets"."opening_balance" <= 999999999999999);--> statement-breakpoint
+ALTER TABLE "wallets" ADD CONSTRAINT "wallets_credit_limit_max_check" CHECK ("wallets"."credit_limit" <= 999999999999999);

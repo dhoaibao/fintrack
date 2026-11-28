@@ -29,6 +29,13 @@
       "when": 1795789153804,
       "tag": "0003_illegal_sunset_bain",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795846095785,
+      "tag": "0004_money_upper_bound",
+      "breakpoints": true
     }
   ]
 }

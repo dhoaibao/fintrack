@@ -48,3 +48,4 @@ The amount of a split expense is **the user's share**. The split also stores `to
 - Two bare amounts joined by a comma without a space are not split.
 - `JSON.stringify` throws on `bigint`, so an API response must be encoded with its schema (`z.encode`) before it is serialized.
 - A change to the grammar or to `MAX_VND_AMOUNT` changes behavior that the web app and the API share.
+- The database enforces `MAX_VND_AMOUNT` as the upper bound of all five stored money columns, so changing the bound also needs a migration.
