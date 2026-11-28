@@ -1,6 +1,6 @@
 # Phase 1: Foundation and bookkeeping
 
-Status: approved
+Status: implemented
 
 ## Goal
 
