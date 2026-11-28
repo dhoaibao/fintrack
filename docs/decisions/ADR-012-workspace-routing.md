@@ -1,0 +1,65 @@
+# ADR-012: Workspace routing and membership guard
+
+- Status: Accepted
+- Date: 2026-11-28
+- Supersedes: —
+
+## Context
+
+Business data belongs to a workspace ([ADR-002](ADR-002-money-and-tenancy.md)), so a request for it has to name a workspace, and the API has to check that the caller may use it. On 2026-11-26 the workspace was chosen to be part of the path, behind a membership guard, with `GET /api/workspaces` to discover it. Phase 1 built this without an ADR. This ADR records it as built and changes no code.
+
+## Decision
+
+### Routes
+
+All routes are under the global `api` prefix (`GLOBAL_PREFIX` in `apps/api/src/bootstrap.ts`).
+
+| Route under `/api` | Methods | Access |
+| --- | --- | --- |
+| `/workspaces` | GET | Session |
+| `/workspaces/:workspaceId` | GET | Session and `WorkspaceGuard` |
+| `/workspaces/:workspaceId/wallets` | GET, POST | Session and `WorkspaceGuard` |
+| `/workspaces/:workspaceId/categories` | GET | Session and `WorkspaceGuard` |
+| `/workspaces/:workspaceId/transactions` | GET, POST | Session and `WorkspaceGuard` |
+| `/workspaces/:workspaceId/transactions/:transactionId` | GET, PUT, DELETE | Session and `WorkspaceGuard` |
+| `/workspaces/:workspaceId/transactions/:transactionId/undo` | POST | Session and `WorkspaceGuard` |
+| `/workspaces/:workspaceId/overview` | GET | Session and `WorkspaceGuard` |
+
+- **Discovery:** `GET /api/workspaces` returns `{ workspaces }`: the workspaces the caller is a member of, each with the caller's `role`, oldest workspace first (`WorkspaceService.listForUser`). If there are none, it first creates the personal workspace (`WorkspaceService.listForUserWithEnsure`), which also covers a failed sign-up hook ([ADR-009](ADR-009-transactional-email-brevo.md)).
+- **Guard:** the wallet, category, transaction, and overview controllers put `@UseGuards(WorkspaceGuard)` on the class. `WorkspaceController` puts it on `getOne` only. The guard takes the user from the session and `workspaceId` from the path, and asks `WorkspaceAccessService.isMember`.
+- **Web client:** `apps/web/src/lib/api.ts` calls `GET /api/workspaces` and builds the routes below `/api/workspaces/:workspaceId/`.
+
+### Error outcomes
+
+Bodies follow [ADR-008](ADR-008-api-error-contract.md).
+
+The checks on a matched route run in this order, and the first failure answers: the session, `WorkspaceGuard`, the schemas of the query and body (the global validation pipe in `ErrorsModule`; 400 `VALIDATION_FAILED`), then the service. So a transaction id or a reference is only looked at once the request passes its schema: for example, a `PUT` with an invalid body gets 400 whatever the transaction id. `PUT` looks up the transaction before the references, so a bad transaction id gets 404 even with a bad reference. That guards run before pipes comes from the NestJS request lifecycle; the tests listed below do not check what a non-member with an invalid body gets. A body that is not valid JSON is expected to be refused earlier, while it is parsed (inference, not tested here).
+
+| Case | Status and `code` |
+| --- | --- |
+| No session | 401 `UNAUTHORIZED` |
+| A workspace id that is missing, malformed, unknown, or of a workspace the caller is not a member of. This is the guard's answer: no route above with `:workspaceId` matches a path without an id | 403 `FORBIDDEN`, the same for all, so the answer does not show whether a workspace exists |
+| A transaction id in the path that is malformed, unknown, or of another workspace. A deleted transaction gets the same on GET, PUT, and DELETE | 404 `NOT_FOUND` |
+| A `walletId`, `toWalletId`, or `categoryId` in a transaction body that is unknown or of another workspace | 400 `VALIDATION_FAILED`, with a `details` path that names the field (`TransactionService.validateReferences`) |
+
+For a request without a session, the 401 is expected to come from the global auth guard of `@thallesp/nestjs-better-auth`: `AuthModule` does not turn it off, and `HealthController` opts out with `@AllowAnonymous()`. That the library registers this guard by default is an inference; its source was not read. `WorkspaceGuard` also answers 401 when it finds no user id.
+
+### Tests
+
+- `apps/api/test/workspace.e2e-spec.ts`: requests without a session get 401 on the routes above, with no database.
+- `apps/api/test/integration/workspace-bootstrap.int-spec.ts`: a member can read the workspace; foreign, unknown, and malformed ids get 403; a missing personal workspace is created on `GET /api/workspaces`.
+- `apps/api/test/integration/transaction-isolation.int-spec.ts`: another user gets 403 under `/api/workspaces/:workspaceId/` for wallets, categories, transactions, and overview, and 404 when using the first user's transaction id under their own workspace (GET, PUT, DELETE, undo).
+- `apps/api/test/integration/bookkeeping.int-spec.ts`: unknown and foreign wallet and category references get 400.
+
+## Consequences
+
+- `WorkspaceGuard` is not global. A new controller or route under `/workspaces/:workspaceId` has to apply it; without it, a signed-in non-member is not stopped by a membership check.
+- The guard checks membership only. It does not scope queries: each service filters by `workspace_id` itself ([ADR-013](ADR-013-workspace-isolation-rls.md)).
+- Each guarded request makes one extra membership query.
+
+Known gaps, recorded here without a code change:
+
+- The guard sets `request.workspaceId`, but nothing in `apps/api/src` reads it. Controllers take the id from the path parameter.
+- **Roles are not enforced.** `workspace_members.role` allows `owner` and `member` (`workspaceRoles`), and the workspace routes return it, but no code limits what a role may do: any member can use every route above, including the writes. Today the only code that adds a member is the personal workspace bootstrap, which adds an `owner`. What each role may do has to be decided before another member can be added.
+- `GET /api/workspaces/:workspaceId` checks membership twice: in the guard, and again in the query of `WorkspaceService.getForMember`, which also answers 403 when it finds no membership. This is harmless.
+- The automatic `workspace_id` scoping that [ADR-002](ADR-002-money-and-tenancy.md) describes is not built. See [ADR-013](ADR-013-workspace-isolation-rls.md).

@@ -23,6 +23,7 @@ Financial data must have no rounding errors and must never leak to another user.
   - Every business table has `workspace_id`; sign-up automatically creates a personal workspace.
   - The repository layer adds `workspace_id` to every query automatically.
   - PostgreSQL Row-Level Security is the second line of defense.
+  - Neither the automatic filter nor Row-Level Security is built yet; [ADR-013](ADR-013-workspace-isolation-rls.md) defers both.
 - **Wallet balance:** computed from transactions, not stored.
 
 ## Consequences

@@ -18,6 +18,7 @@ References:
 ### 1. First deployment
 
 - Settle the domain name and VPS (open decision in architecture.md); record the choice in a new ADR.
+- **Before the first deployment:** PostgreSQL Row-Level Security is implemented and its isolation test passes, as [ADR-013](../decisions/ADR-013-workspace-isolation-rls.md) defines them.
 - Production `infra/docker-compose.yml`: Caddy, api, worker, PostgreSQL, backup. Open only ports 80 and 443.
 - **Caddy:** automatic TLS, serves the web static files, forwards `/api` to api, sets security headers.
 - **GitHub Actions:** build image → push to GHCR → deploy over SSH. Deployment touches the remote, so the user must run or approve it.
