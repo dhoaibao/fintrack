@@ -43,6 +43,13 @@
       "when": 1795879552522,
       "tag": "0005_silent_ink",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795890616981,
+      "tag": "0006_wooden_epoch",
+      "breakpoints": true
     }
   ]
 }

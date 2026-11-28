@@ -59,6 +59,8 @@ const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   NOT_FOUND: 'Không tìm thấy dữ liệu yêu cầu.',
   CONFLICT: 'Dữ liệu đã thay đổi. Vui lòng tải lại trang.',
   RATE_LIMITED: 'Bạn thao tác quá nhanh. Vui lòng đợi một lát rồi thử lại.',
+  AI_KEYS_UNAVAILABLE:
+    'Chưa thể lưu API key. Máy chủ chưa được cấu hình khóa mã hóa.',
   INTERNAL_ERROR: 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.',
 };
 

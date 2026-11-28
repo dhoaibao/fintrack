@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadAuthEnv, loadEnv } from '../src/config/env.js';
+import { loadAiEnv, loadAuthEnv, loadEnv } from '../src/config/env.js';
 
 const validAuthEnv = {
   BETTER_AUTH_SECRET: 'secret-value-that-is-over-32-characters',
@@ -103,5 +103,67 @@ describe('loadAuthEnv', () => {
   it('keeps loadEnv scoped to DATABASE_URL only', () => {
     const dbUrl = 'postgres://user:pass@localhost:5433/fintrack';
     expect(loadEnv({ DATABASE_URL: dbUrl })).toEqual({ DATABASE_URL: dbUrl });
+  });
+});
+
+describe('loadAiEnv', () => {
+  const masterKey = 'a1'.repeat(32);
+
+  it('reads a master key of 64 hex characters, in either case', () => {
+    for (const value of [masterKey, masterKey.toUpperCase()]) {
+      expect(loadAiEnv({ AI_MASTER_KEY: value }).masterKey).toEqual(
+        Buffer.alloc(32, 0xa1),
+      );
+    }
+  });
+
+  it.each([
+    ['is not set', undefined],
+    ['is empty', ''],
+    ['is one character short', masterKey.slice(1)],
+    ['is one character long', `${masterKey}a`],
+    ['is not hex', `g${masterKey.slice(1)}`],
+    ['has a space around it', ` ${masterKey}`],
+    ['is base64', Buffer.alloc(32, 1).toString('base64')],
+  ])('gives no master key, without failing, when it %s', (_case, value) => {
+    expect(loadAiEnv({ AI_MASTER_KEY: value })).toEqual({
+      masterKey: null,
+      allowedOrigins: [],
+    });
+  });
+
+  it('reads the allowed origins, with http and IP hosts', () => {
+    expect(
+      loadAiEnv({
+        AI_ALLOWED_ORIGINS:
+          'http://127.0.0.1:11434, https://llm.example:8443,http://[::1]:1234',
+      }).allowedOrigins,
+    ).toEqual([
+      'http://127.0.0.1:11434',
+      'https://llm.example:8443',
+      'http://[::1]:1234',
+    ]);
+    expect(loadAiEnv({ AI_ALLOWED_ORIGINS: '  ' }).allowedOrigins).toEqual([]);
+  });
+
+  it.each([
+    'http://127.0.0.1:11434/v1',
+    'http://127.0.0.1:11434/',
+    'https://llm.example?a=1',
+    'https://user:hunter2@llm.example',
+    'https://LLM.example',
+    'https://llm.example:443',
+    'https://llm.example,',
+    'ftp://llm.example',
+    'llm.example',
+  ])('refuses the origin list %s without quoting it', (value) => {
+    const load = () =>
+      loadAiEnv({ AI_MASTER_KEY: masterKey, AI_ALLOWED_ORIGINS: value });
+
+    expect(load).toThrow(
+      'AI_ALLOWED_ORIGINS must be a comma-separated list of http(s) origin URLs',
+    );
+    expect(load).not.toThrow(value);
+    expect(load).not.toThrow('hunter2');
   });
 });

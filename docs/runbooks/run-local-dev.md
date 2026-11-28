@@ -46,6 +46,8 @@ Run every command from the repository root.
      cp -n .env.example .env
      ```
 
+   Two more variables are optional and only for AI providers: `AI_MASTER_KEY` (64 hex characters, from `openssl rand -hex 32`), without which no provider key can be saved, and `AI_ALLOWED_ORIGINS`, a comma-separated list of origins such as `http://127.0.0.1:11434` for a local Ollama ([ADR-016](../decisions/ADR-016-ai-master-key-and-internal-providers.md)). Keep the master key: with another one, the saved provider keys cannot be read.
+
    - Or skip `.env` and put the variables in front of the commands in steps 4 and 5 (`pnpm db:migrate` and the worker need only `DATABASE_URL`):
 
      ```sh
@@ -166,6 +168,8 @@ Verify:
 - **The API, the worker, or `pnpm db:migrate` stops with `Invalid environment: DATABASE_URL is required`.** Complete step 3.
 - **One of them stops with `DATABASE_URL must be a URL that ends with a database name of letters, digits, _ or -`.** Name the database in the path, as in `.env.example`: at most 63 characters, with no percent escapes and no spaces around the URL. Percent-encode special characters in the password.
 - **`pnpm db:migrate` stops with `Connected to another database than the requested one`.** The server, or a proxy in front of it, put the connection in a database with another name. Nothing was migrated. Point `DATABASE_URL` at the database's own name.
+- **The API logs `AI_MASTER_KEY is not set to 64 hex characters`, and saving a provider answers `AI_KEYS_UNAVAILABLE`.** Set the variable as in step 3 and restart the API. Everything else works without it.
+- **The API stops with `AI_ALLOWED_ORIGINS must be a comma-separated list of http(s) origin URLs`.** Write each entry as scheme, host, and port only, in lowercase, without a path, a final `/`, or a default port.
 - **A query fails because a relation does not exist.** Run `pnpm db:migrate` (step 4).
 - **The worker cannot connect.** Check `docker compose -f infra/docker-compose.dev.yml ps`; `postgres` must be `healthy`.
 - **Port 3000 or 5173 is taken.** Free the port. The web proxy expects the API on 3000, so changing `PORT` alone breaks `/api`, and the web server does not move to another port by itself.

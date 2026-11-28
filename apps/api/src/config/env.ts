@@ -50,6 +50,15 @@ const envSchema = z.object({
 
 const DEV_TRUSTED_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173'];
 
+/** Null when an entry of the comma-separated list is not an origin. */
+function parseOriginList(value: string): string[] | null {
+  if (value.trim() === '') {
+    return [];
+  }
+  const origins = value.split(',').map((entry) => entry.trim());
+  return origins.every(isHttpOrigin) ? origins : null;
+}
+
 function parseTrustedOrigins(
   value: string | undefined,
   nodeEnv: string | undefined,
@@ -57,14 +66,7 @@ function parseTrustedOrigins(
   if (value === undefined) {
     return nodeEnv === 'production' ? [] : [...DEV_TRUSTED_ORIGINS];
   }
-  if (value.trim() === '') {
-    return [];
-  }
-  const origins = value.split(',').map((entry) => entry.trim());
-  if (origins.some((origin) => !isHttpOrigin(origin))) {
-    return null;
-  }
-  return origins;
+  return parseOriginList(value);
 }
 
 const authEnvSchema = z.object({
@@ -145,5 +147,37 @@ export function loadAuthEnv(source: NodeJS.ProcessEnv = process.env): AuthEnv {
     BREVO_API_KEY: result.data.BREVO_API_KEY,
     EMAIL_FROM: result.data.EMAIL_FROM,
     TRUSTED_ORIGINS: parsedOrigins,
+  };
+}
+
+export interface AiEnv {
+  /**
+   * Encrypts the provider keys (ADR-016). Null when AI_MASTER_KEY is not 64 hex
+   * characters: no provider key is then stored or used.
+   */
+  masterKey: Buffer | null;
+  /** The origins that a provider may use although the usual rules refuse them. */
+  allowedOrigins: string[];
+}
+
+const MASTER_KEY = /^[0-9a-f]{64}$/i;
+
+/**
+ * Reads the AI environment of the HTTP API. A bad master key only turns the
+ * providers off, because quick add works without them. A bad origin list stops
+ * the start, because the operator means it to allow something.
+ */
+export function loadAiEnv(source: NodeJS.ProcessEnv = process.env): AiEnv {
+  const allowedOrigins = parseOriginList(source.AI_ALLOWED_ORIGINS ?? '');
+  if (allowedOrigins === null) {
+    // Without the value, which may hold a password.
+    throw new Error(
+      'Invalid environment: AI_ALLOWED_ORIGINS must be a comma-separated list of http(s) origin URLs',
+    );
+  }
+  const key = source.AI_MASTER_KEY ?? '';
+  return {
+    masterKey: MASTER_KEY.test(key) ? Buffer.from(key, 'hex') : null,
+    allowedOrigins,
   };
 }

@@ -46,8 +46,11 @@ describe('Bookkeeping workspace isolation (AC-5)', () => {
   }
 
   beforeAll(async () => {
+    // So that A can add a provider profile.
+    vi.stubEnv('AI_MASTER_KEY', 'a1'.repeat(32));
     app = await createApp(AppModule, { logger: false });
     await app.init();
+    vi.unstubAllEnvs();
     db = app.get<Db>(DB);
   });
 
@@ -93,6 +96,22 @@ describe('Bookkeeping workspace isolation (AC-5)', () => {
     });
     const quickAdd = (workspaceId: string, path = '') =>
       `/api/workspaces/${workspaceId}/quick-add/parses${path}`;
+    const providers = (workspaceId: string, path = '') =>
+      `/api/workspaces/${workspaceId}/ai-providers${path}`;
+    const providerSettings = {
+      protocol: 'openai',
+      name: 'Của A',
+      baseUrl: 'https://api.openai.com/v1',
+      model: 'gpt-test',
+      temperature: 0.2,
+      timeoutMs: 15_000,
+      enabled: true,
+    };
+    const providerRes = await userA.agent
+      .post(providers(userA.workspaceId))
+      .send({ ...providerSettings, apiKey: 'sk-secret-of-user-a' })
+      .expect(201);
+    const providerAId = providerRes.body.id as string;
 
     // 1. User B hitting workspace A's path gets 403 FORBIDDEN on every endpoint.
     const forbiddenCalls = [
@@ -136,6 +155,17 @@ describe('Bookkeeping workspace isolation (AC-5)', () => {
         .post(quickAdd(userA.workspaceId, `/${parseAId}/save`))
         .send({ items: [quickAddItem(userA)] }),
       userB.agent.post(quickAdd(userA.workspaceId, `/${parseAId}/undo`)),
+      userB.agent.get(providers(userA.workspaceId)),
+      userB.agent
+        .post(providers(userA.workspaceId))
+        .send({ ...providerSettings, apiKey: 'sk-secret-of-user-b' }),
+      userB.agent
+        .put(providers(userA.workspaceId, '/order'))
+        .send({ ids: [providerAId] }),
+      userB.agent
+        .put(providers(userA.workspaceId, `/${providerAId}`))
+        .send({ ...providerSettings, name: 'Hack' }),
+      userB.agent.delete(providers(userA.workspaceId, `/${providerAId}`)),
     ];
 
     for (const req of forbiddenCalls) {
@@ -168,6 +198,10 @@ describe('Bookkeeping workspace isolation (AC-5)', () => {
         .post(quickAdd(userB.workspaceId, `/${parseAId}/save`))
         .send({ items: [quickAddItem(userB)] }),
       userB.agent.post(quickAdd(userB.workspaceId, `/${parseAId}/undo`)),
+      userB.agent
+        .put(providers(userB.workspaceId, `/${providerAId}`))
+        .send({ ...providerSettings, name: 'Hack' }),
+      userB.agent.delete(providers(userB.workspaceId, `/${providerAId}`)),
     ];
 
     for (const req of notFoundCalls) {
@@ -233,6 +267,24 @@ describe('Bookkeeping workspace isolation (AC-5)', () => {
     await userB.agent
       .get(`/api/workspaces/${userB.workspaceId}/merchant-rules`)
       .expect(200, { rules: [] });
+
+    // B cannot put A's provider into an order, and sees none of A's.
+    const reorderRes = await userB.agent
+      .put(providers(userB.workspaceId, '/order'))
+      .send({ ids: [providerAId] })
+      .expect(400);
+    expect(
+      apiErrorSchema
+        .strict()
+        .parse(reorderRes.body)
+        .details?.map((detail) => detail.path),
+    ).toEqual([['ids']]);
+    await userB.agent
+      .get(providers(userB.workspaceId))
+      .expect(200, { providers: [] });
+    await userA.agent
+      .get(providers(userA.workspaceId))
+      .expect(200, { providers: [providerRes.body] });
 
     // 4. User A's transaction remains completely intact.
     const fetchedA = await userA.agent

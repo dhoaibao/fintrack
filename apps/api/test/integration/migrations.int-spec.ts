@@ -42,6 +42,7 @@ describe('migrations', () => {
     expect([...new Set(columns.map((column) => column.table_name))]).toEqual([
       'accounts',
       'ai_parses',
+      'ai_providers',
       'categories',
       'correction_examples',
       'merchant_rules',

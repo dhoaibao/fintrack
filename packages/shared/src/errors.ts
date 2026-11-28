@@ -10,6 +10,8 @@ export const apiErrorCodeSchema = z.enum([
   'NOT_FOUND',
   'CONFLICT',
   'RATE_LIMITED',
+  /** This server cannot store a provider key: it has no valid master key. */
+  'AI_KEYS_UNAVAILABLE',
   'INTERNAL_ERROR',
 ]);
 

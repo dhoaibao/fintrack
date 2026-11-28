@@ -27,16 +27,20 @@ All routes are under the global `api` prefix (`GLOBAL_PREFIX` in `apps/api/src/b
 | `/workspaces/:workspaceId/quick-add/parses` | POST | Session and `WorkspaceGuard`, then 30 requests per user per minute (`QuickAddRateLimitGuard`) |
 | `/workspaces/:workspaceId/quick-add/parses/:parseId/save` | POST | Session and `WorkspaceGuard` |
 | `/workspaces/:workspaceId/quick-add/parses/:parseId/undo` | POST | Session and `WorkspaceGuard` |
+| `/workspaces/:workspaceId/merchant-rules` | GET | Session and `WorkspaceGuard` |
+| `/workspaces/:workspaceId/ai-providers` | GET, POST | Session and `WorkspaceGuard` |
+| `/workspaces/:workspaceId/ai-providers/order` | PUT | Session and `WorkspaceGuard` |
+| `/workspaces/:workspaceId/ai-providers/:providerId` | PUT, DELETE | Session and `WorkspaceGuard` |
 
 - **Discovery:** `GET /api/workspaces` returns `{ workspaces }`: the workspaces the caller is a member of, each with the caller's `role`, oldest workspace first (`WorkspaceService.listForUser`). If there are none, it first creates the personal workspace (`WorkspaceService.listForUserWithEnsure`), which also covers a failed sign-up hook ([ADR-009](ADR-009-transactional-email-brevo.md)).
-- **Guard:** the wallet, category, transaction, overview, and quick-add controllers put `@UseGuards(WorkspaceGuard)` on the class. `WorkspaceController` puts it on `getOne` only. The guard takes the user from the session and `workspaceId` from the path, and asks `WorkspaceAccessService.isMember`.
+- **Guard:** the wallet, category (with the merchant rules), transaction, overview, quick-add, and AI provider controllers put `@UseGuards(WorkspaceGuard)` on the class. `WorkspaceController` puts it on `getOne` only. The guard takes the user from the session and `workspaceId` from the path, and asks `WorkspaceAccessService.isMember`.
 - **Web client:** `apps/web/src/lib/api.ts` calls `GET /api/workspaces` and builds the routes below `/api/workspaces/:workspaceId/`.
 
 ### Error outcomes
 
 Bodies follow [ADR-008](ADR-008-api-error-contract.md).
 
-The checks on a matched route run in this order, and the first failure answers: the session, `WorkspaceGuard`, on the quick-add parse route its rate limit, the schemas of the query and body (the global validation pipe in `ErrorsModule`; 400 `VALIDATION_FAILED`), then the service. So a transaction id or a reference is only looked at once the request passes its schema: for example, a `PUT` with an invalid body gets 400 whatever the transaction id. `PUT` looks up the transaction before the references, so a bad transaction id gets 404 even with a bad reference. That guards run before pipes comes from the NestJS request lifecycle; the tests listed below do not check what a non-member with an invalid body gets. A body that is not valid JSON is expected to be refused earlier, while it is parsed (inference, not tested here).
+The checks on a matched route run in this order, and the first failure answers: the session, `WorkspaceGuard`, on the quick-add parse route its rate limit, the schemas of the query and body (the global validation pipe in `ErrorsModule`; 400 `VALIDATION_FAILED`), then the service. So a transaction id or a reference is only looked at once the request passes its schema: for example, a `PUT` with an invalid body gets 400 whatever the transaction id. `PUT` looks up the transaction before the references, so a bad transaction id gets 404 even with a bad reference. That guards run before pipes comes from the NestJS request lifecycle; the tests listed below do not check what a non-member with an invalid body gets. A body that is not valid JSON is expected to be refused earlier, while it is parsed (inference, not tested here). A change of an AI provider looks up the profile first, then checks the `base_url`, then whether the change needs a key, then the master key; a new provider checks the `base_url`, then the master key, then the limit.
 
 | Case | Status and `code` |
 | --- | --- |
@@ -48,6 +52,10 @@ The checks on a matched route run in this order, and the first failure answers: 
 | A quick-add save of a parse that was already saved, also one that was undone since | 409 `CONFLICT` |
 | The transaction undo route for a transaction of a quick-add parse that was undone, also one that was deleted on its own before | 409 `CONFLICT`, and nothing is restored |
 | A user's quick-add parse request after 30 in the last 60 seconds. Requests that fail validation count; refused ones do not. The counts are kept in the memory of the API process | 429 `RATE_LIMITED` |
+| An AI provider id in the path that is malformed, unknown, or of another workspace | 404 `NOT_FOUND` |
+| A sixth AI provider in a workspace | 409 `CONFLICT` |
+| A new provider, or a change that sends a key, on a server without a valid master key ([ADR-016](ADR-016-ai-master-key-and-internal-providers.md)) | 409 `AI_KEYS_UNAVAILABLE`, and nothing is stored |
+| A new order of providers that does not name every provider of the workspace exactly once, also with another workspace's id | 400 `VALIDATION_FAILED`, with a `details` path of `ids` |
 
 A quick-add undo answers 204 whenever the parse exists in the workspace. It changes nothing when the parse was not saved or is already undone.
 
@@ -58,6 +66,7 @@ For a request without a session, the 401 is expected to come from the global aut
 - `apps/api/test/workspace.e2e-spec.ts`: requests without a session get 401 on the routes above, with no database.
 - `apps/api/test/integration/workspace-bootstrap.int-spec.ts`: a member can read the workspace; foreign, unknown, and malformed ids get 403; a missing personal workspace is created on `GET /api/workspaces`.
 - `apps/api/test/integration/transaction-isolation.int-spec.ts`: another user gets 403 under `/api/workspaces/:workspaceId/` for wallets, categories, transactions, and overview, and 404 when using the first user's transaction id under their own workspace (GET, PUT, DELETE, undo). The same for the quick-add routes: 403, 404 for the first user's parse id (save, undo), and 400 for the first user's wallet or category in a save.
+- `apps/api/test/integration/ai-providers.int-spec.ts`: the 400, 404, and 409 outcomes of the AI provider routes, their order and limit under concurrent requests, and that no answer, log line, or query holds a key. `transaction-isolation.int-spec.ts` also covers these routes for another user, and the merchant rules route.
 - `apps/api/test/integration/bookkeeping.int-spec.ts`: unknown and foreign wallet and category references get 400.
 - `apps/api/test/integration/quick-add.int-spec.ts`: the 404, 409, and 429 of the quick-add routes, the undo outcomes, and the 409 of the transaction undo route.
 

@@ -1,5 +1,7 @@
-import type {
-  ParseRecordItemWire,
+import {
+  aiProtocolSchema,
+  type AiProtocol,
+  type ParseRecordItemWire,
   SavedItemWire,
   SaveQuickAddItemWire,
 } from '@fintrack/shared';
@@ -7,7 +9,9 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  doublePrecision,
   foreignKey,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -77,5 +81,58 @@ export const correctionExamples = pgTable(
       columns: [table.workspaceId, table.aiParseId],
       foreignColumns: [aiParses.workspaceId, aiParses.id],
     }).onDelete('cascade'),
+  ],
+);
+
+/**
+ * The provider profiles of a workspace. Deleting one removes its row, and with
+ * it the stored key.
+ */
+export const aiProviders = pgTable(
+  'ai_providers',
+  {
+    id: uuid('id').primaryKey(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    protocol: text('protocol').$type<AiProtocol>().notNull(),
+    name: text('name').notNull(),
+    baseUrl: text('base_url').notNull(),
+    model: text('model').notNull(),
+    /** From `encryptProviderKey`, which binds it to this row. */
+    apiKeyEnc: text('api_key_enc').notNull(),
+    keyLast4: text('key_last4').notNull(),
+    keyVersion: integer('key_version').notNull(),
+    // A `real` would not give 0.2 back.
+    temperature: doublePrecision('temperature').notNull(),
+    timeoutMs: integer('timeout_ms').notNull(),
+    /** The place in the fallback chain: 1 to the number of profiles. */
+    priority: integer('priority').notNull(),
+    enabled: boolean('enabled').notNull(),
+    ...timestamps(),
+  },
+  (table) => [
+    // Not unique: reordering moves the places one row at a time.
+    index('ai_providers_workspace_priority_index').on(
+      table.workspaceId,
+      table.priority,
+    ),
+    check(
+      'ai_providers_protocol_check',
+      isOneOf(table.protocol, aiProtocolSchema.options),
+    ),
+    check('ai_providers_key_last4_check', sql`length(${table.keyLast4}) = 4`),
+    check(
+      'ai_providers_temperature_check',
+      sql`${table.temperature} between 0 and 1`,
+    ),
+    check(
+      'ai_providers_timeout_check',
+      sql`${table.timeoutMs} between 1000 and 30000`,
+    ),
+    check('ai_providers_priority_check', sql`${table.priority} >= 1`),
   ],
 );
