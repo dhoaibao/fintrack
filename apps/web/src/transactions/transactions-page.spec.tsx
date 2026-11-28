@@ -235,9 +235,11 @@ describe('S03 TransactionsPage', () => {
     await waitFor(() => {
       expect(router.state.location.search).toEqual({ tx: TX_1 });
     });
-    expect(
-      screen.getByRole('region', { name: 'Chi tiết giao dịch' }),
-    ).toBeTruthy();
+    const detailRegion = screen.getByRole('region', {
+      name: 'Chi tiết giao dịch',
+    });
+    expect(detailRegion).toBeTruthy();
+    expect(detailRegion.className.split(' ')).toContain('lg:col-span-4');
     expect(screen.getByText('4 người · tổng')).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Đóng chi tiết' }));

@@ -213,7 +213,7 @@ export function DesktopTransactionDetailPanel({
     <Card
       role="region"
       aria-label="Chi tiết giao dịch"
-      className="hidden self-start p-6 lg:flex lg:flex-col lg:gap-3.5"
+      className="hidden self-start p-6 lg:col-span-4 lg:flex lg:flex-col lg:gap-3.5"
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-body-sm font-semibold text-ink-500">
