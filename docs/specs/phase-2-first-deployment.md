@@ -4,13 +4,13 @@ Status: draft
 
 ## Goal
 
-Deploy FinTrack to a VPS that other services share, with encrypted backups every 6 hours, stored off the VPS, so Bao can use it for real on a phone. Sign-up is open to anyone from the first deployment ([ADR-014](../decisions/ADR-014-production-deployment.md)). This is built before [AI quick add](phase-2-ai-quick-add.md).
+Deploy FinTrack to a VPS that other services share, with encrypted backups every 6 hours, stored off the VPS, so Bao can use it for real on a phone. Sign-up is open to anyone from the first deployment ([ADR-014](../decisions/ADR-014-production-deployment.md)). It is built last, after the features ([ADR-015](../decisions/ADR-015-feature-first-delivery-order.md)); the title and file name keep "Phase 2" from the earlier order.
 
 References:
 
 - Architecture: [architecture.md](architecture.md).
 - Decisions: [ADR-001](../decisions/ADR-001-tech-stack.md), [ADR-009](../decisions/ADR-009-transactional-email-brevo.md), [ADR-011](../decisions/ADR-011-e2e-email-capture.md), [ADR-013](../decisions/ADR-013-workspace-isolation-rls.md), [ADR-014](../decisions/ADR-014-production-deployment.md).
-- Start condition: phase 1 is `implemented`.
+- Start condition: phases 2 and 3 are `implemented`, and requirements 1–3 of [phase 4](phase-4-public-launch.md) pass the checks that need no server. Before work starts, this spec and ADR-014 are reviewed again.
 - The first production deploy also needs the spec that implements row-level security (ADR-013, rule 3) to be `implemented`. That work is not designed here.
 
 ## Open review findings

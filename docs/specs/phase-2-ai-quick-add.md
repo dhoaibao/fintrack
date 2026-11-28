@@ -11,7 +11,7 @@ References:
 - Design: S02, S07, F03 (AI card), F07 (command palette) in `docs/design-assets/`; rules in [docs/DESIGN.md](../DESIGN.md).
 - Architecture: [architecture.md](architecture.md).
 - Decisions: [ADR-003](../decisions/ADR-003-ai-providers.md).
-- Start condition: phase 1 is `implemented`, and [Phase 2: First deployment](phase-2-first-deployment.md) is `implemented`.
+- Start condition: phase 1 is `implemented`. Deployment comes after the features ([ADR-015](../decisions/ADR-015-feature-first-delivery-order.md)).
 
 ## Requirements
 

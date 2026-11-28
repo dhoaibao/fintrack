@@ -2,7 +2,7 @@
 
 Status: approved
 
-Original on claude.ai: https://claude.ai/artifact/S8yv33zCwxDohNC5tPxZjp. The reasons for each choice are in [ADR-001](../decisions/ADR-001-tech-stack.md), [ADR-002](../decisions/ADR-002-money-and-tenancy.md), [ADR-003](../decisions/ADR-003-ai-providers.md), and [ADR-014](../decisions/ADR-014-production-deployment.md).
+Original on claude.ai: https://claude.ai/artifact/S8yv33zCwxDohNC5tPxZjp. The reasons for each choice are in [ADR-001](../decisions/ADR-001-tech-stack.md), [ADR-002](../decisions/ADR-002-money-and-tenancy.md), [ADR-003](../decisions/ADR-003-ai-providers.md), [ADR-014](../decisions/ADR-014-production-deployment.md), and [ADR-015](../decisions/ADR-015-feature-first-delivery-order.md).
 
 ## Goal
 
@@ -109,13 +109,16 @@ Modules call each other only through exported services and never access another 
 | Phase | Spec | Done when |
 | --- | --- | --- |
 | 1. Foundation and bookkeeping | [phase-1-foundation.md](phase-1-foundation.md) | Used daily by its author on a local machine; tests and build pass |
-| 2. First deployment and AI quick add | [phase-2-first-deployment.md](phase-2-first-deployment.md), then [phase-2-ai-quick-add.md](phase-2-ai-quick-add.md) | Running on the VPS with backups; correct on the first try for at least 90% of 200 real inputs |
+| 2. AI quick add | [phase-2-ai-quick-add.md](phase-2-ai-quick-add.md) | Correct on the first try for at least 90% of 200 real inputs |
 | 3. Financial planning | [phase-3-financial-planning.md](phase-3-financial-planning.md) | One full budget period closed on real data |
-| 4. Open to others | [phase-4-public-launch.md](phase-4-public-launch.md) | 5 trial users for 1 month with no data loss |
+| 4. Features for opening to others | [phase-4-public-launch.md](phase-4-public-launch.md), requirements 1–3 | Statement import, PWA, and account and data features pass the checks that need no server |
+| Last: deployment and opening to others | [phase-2-first-deployment.md](phase-2-first-deployment.md) and [phase-4-public-launch.md](phase-4-public-launch.md), requirements 4–5 | Running on the VPS with backups; 5 trial users for 1 month with no data loss |
+
+Features are built first and verified on a local machine; deployment comes last ([ADR-015](../decisions/ADR-015-feature-first-delivery-order.md)).
 
 ## Acceptance criteria
 
-- **AC-1:** From phase 2 on, each phase ends with a version that runs on the VPS via `docker compose up`.
+- **AC-1:** The deployment stage, the last row of the roadmap, ends with a version that runs on the VPS via `docker compose up`.
 - **AC-2:** No business-data query skips `workspace_id`; a test checks that workspace A cannot read workspace B's data.
 - **AC-3:** The nightly backup runs and a restore has been tested successfully at least once before opening to others.
 
