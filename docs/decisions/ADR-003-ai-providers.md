@@ -23,9 +23,9 @@ Users quick-add with natural-language sentences ("cf 35k, grab 52k momo, lẩu 4
   - When the chain is exhausted, use the rule engine's result.
 - **Calling the AI:** only the backend calls the AI; the browser never sees a key.
 - **Key storage:**
-  - Encrypted with AES-256-GCM, with a random IV each time; the master key lives in a Docker secret, with `key_version` for key rotation.
+  - Encrypted with AES-256-GCM, with a random IV each time; the master key lives in a Docker secret (superseded by [ADR-016](ADR-016-ai-master-key-and-internal-providers.md)), with `key_version` for key rotation.
   - The API returns only `key_last4`. Logs strip the `Authorization` and `x-api-key` headers.
-- **`base_url`:** accept https only and block internal addresses, unless the separate flag for self-hosted Ollama is on.
+- **`base_url`:** accept https only and block internal addresses, unless the separate flag for self-hosted Ollama is on (superseded in part by [ADR-016](ADR-016-ai-master-key-and-internal-providers.md): instead of the flag, only the operator can allow an internal origin, which may use http on a private network).
 - **Learning from corrections:** every time a user corrects an AI result, it is written to `merchant_rules` or used as an example for later calls.
 
 ## Consequences
