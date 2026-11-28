@@ -37,13 +37,37 @@ describe('createTransactionInputSchema', () => {
 
   it.each([
     expense,
-    { ...expense, split, note: 'lẩu với team 420k chia 4' },
+    {
+      ...expense,
+      title: 'Lẩu Manwah',
+      split,
+      note: 'lẩu với team 420k chia 4',
+    },
     income,
     transfer,
   ])('encodes $kind back to the same wire value', (wire) => {
     const input = createTransactionInputSchema.parse(wire);
 
     expect(z.encode(createTransactionInputSchema, input)).toEqual(wire);
+  });
+
+  it('trims title on input and rejects blank or overlong titles at path title', () => {
+    const parsed = createTransactionInputSchema.parse({
+      ...expense,
+      title: '  Cà phê sáng  ',
+    });
+    expect(parsed.title).toBe('Cà phê sáng');
+
+    for (const badTitle of ['', '   ', 'a'.repeat(101)]) {
+      const result = createTransactionInputSchema.safeParse({
+        ...expense,
+        title: badTitle,
+      });
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.issues[0]?.path).toEqual(['title']);
+      }
+    }
   });
 
   it.each([
@@ -119,6 +143,7 @@ describe('transactionSchema', () => {
     toWalletId: null,
     categoryId: CATEGORY,
     occurredAt: '2026-11-26T12:30:00.000Z',
+    title: 'Lẩu Manwah',
     note: null,
     split: { totalAmount: '420000', peopleCount: 4, myShare: '105000' },
   };
@@ -176,6 +201,7 @@ describe('transactionListSchema', () => {
               toWalletId: null,
               categoryId: CATEGORY,
               occurredAt: '2026-11-26T08:15:00.000Z',
+              title: null,
               note: 'Cà phê',
               split: null,
             },

@@ -30,6 +30,7 @@ export const transactions = pgTable(
     toWalletId: uuid('to_wallet_id'),
     categoryId: uuid('category_id'),
     occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull(),
+    title: text('title'),
     note: text('note'),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     ...timestamps(),

@@ -22,6 +22,13 @@
       "when": 1795771848167,
       "tag": "0002_soft_scalphunter",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795789153804,
+      "tag": "0003_illegal_sunset_bain",
+      "breakpoints": true
     }
   ]
 }

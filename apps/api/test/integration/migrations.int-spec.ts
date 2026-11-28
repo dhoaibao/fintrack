@@ -52,6 +52,17 @@ describe('migrations', () => {
       'workspace_members',
       'workspaces',
     ]);
+
+    const txTitle = columns.find(
+      (column) =>
+        column.table_name === 'transactions' && column.column_name === 'title',
+    );
+    expect(txTitle).toMatchObject({
+      table_name: 'transactions',
+      column_name: 'title',
+      udt_name: 'text',
+      is_nullable: 'YES',
+    });
   });
 
   it('stores money as int8', async () => {

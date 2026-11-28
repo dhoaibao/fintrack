@@ -20,6 +20,7 @@ describe('overviewSchema', () => {
           toWalletId: null,
           categoryId: CATEGORY,
           occurredAt: '2026-11-26T08:15:00.000Z',
+          title: null,
           note: null,
           split: null,
         },

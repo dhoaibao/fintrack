@@ -9,6 +9,7 @@ import {
 
 export const transactionKindSchema = z.enum(['expense', 'income', 'transfer']);
 
+const titleSchema = z.string().trim().min(1).max(100);
 const noteSchema = z.string().trim().max(500);
 const peopleCountSchema = z.int().min(2).max(100);
 
@@ -26,6 +27,7 @@ export const transactionSchema = z.object({
   toWalletId: idSchema.nullable(),
   categoryId: idSchema.nullable(),
   occurredAt: isoDateTimeSchema,
+  title: titleSchema.nullable(),
   note: noteSchema.nullable(),
   split: transactionSplitSchema.nullable(),
 });
@@ -34,6 +36,7 @@ const commonInput = {
   amount: vndAmountSchema,
   walletId: idSchema,
   occurredAt: isoDateTimeSchema,
+  title: titleSchema.optional(),
   note: noteSchema.optional(),
 };
 

@@ -176,6 +176,7 @@ describe('Bookkeeping API integration', () => {
         walletId: m.cashWalletId,
         categoryId: m.expenseCategoryId,
         occurredAt: '2026-11-26T19:05:00+07:00',
+        title: '  Lẩu Manwah  ',
         note: 'Lẩu với team',
         split: {
           totalAmount: '420000',
@@ -184,15 +185,17 @@ describe('Bookkeeping API integration', () => {
       })
       .expect(201);
 
+    expect(createdRes.body.title).toBe('Lẩu Manwah');
     expect(createdRes.body.split).toEqual({
       totalAmount: '420000',
       peopleCount: 4,
       myShare: '105000',
     });
     const created = transactionSchema.parse(createdRes.body);
+    expect(created.title).toBe('Lẩu Manwah');
     expect(created.split?.myShare).toBe(105_000n);
 
-    // Replace whole transaction (drops split, updates amount & category).
+    // Replace whole transaction (drops split, updates amount, category, & title).
     const replacedRes = await m.agent
       .put(`/api/workspaces/${m.workspaceId}/transactions/${created.id}`)
       .send({
@@ -201,10 +204,12 @@ describe('Bookkeeping API integration', () => {
         walletId: m.cashWalletId,
         categoryId: m.altExpenseCategoryId,
         occurredAt: '2026-11-26T20:00:00+07:00',
+        title: 'Grab',
         note: 'Grab về nhà',
       })
       .expect(200);
     expect(replacedRes.body.amount).toBe('52000');
+    expect(replacedRes.body.title).toBe('Grab');
     expect(replacedRes.body.split).toBeNull();
     expect(replacedRes.body.categoryId).toBe(m.altExpenseCategoryId);
 
@@ -440,6 +445,7 @@ describe('Bookkeeping API integration', () => {
       .expect(200);
     expect(coffeeOnly.body.days).toHaveLength(1);
     expect(coffeeOnly.body.days[0].transactions).toHaveLength(1);
+    expect(coffeeOnly.body.days[0].transactions[0].title).toBeNull();
     expect(coffeeOnly.body.days[0].transactions[0].note).toBe(
       'Cà phê đầu tháng',
     );
@@ -486,6 +492,7 @@ describe('Bookkeeping API integration', () => {
         walletId: momoId,
         categoryId: m.incomeCategoryId,
         occurredAt: '2026-11-14T17:30:00Z',
+        title: 'Lương tháng 11',
       })
       .expect(201);
 
@@ -516,6 +523,7 @@ describe('Bookkeeping API integration', () => {
     expect(overview.monthExpense).toBe(35_000n);
     expect(overview.todayTransactions).toHaveLength(1);
     expect(overview.todayTransactions[0]!.amount).toBe(1_000_000n);
+    expect(overview.todayTransactions[0]!.title).toBe('Lương tháng 11');
 
     // Also verify HTTP GET /overview returns schema-valid wire strings.
     const httpOverview = await m.agent

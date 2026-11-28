@@ -46,6 +46,7 @@ function toTransaction(row: JoinedRow): Transaction {
     toWalletId: row.tx.toWalletId,
     categoryId: row.tx.categoryId,
     occurredAt: row.tx.occurredAt.toISOString(),
+    title: row.tx.title,
     note: row.tx.note,
     split,
   };
@@ -143,6 +144,7 @@ export class TransactionService {
           toWalletId: input.kind === 'transfer' ? input.toWalletId : null,
           categoryId: input.kind === 'transfer' ? null : input.categoryId,
           occurredAt: new Date(input.occurredAt),
+          title: input.title ?? null,
           note: input.note ?? null,
         })
         .returning();
@@ -231,6 +233,7 @@ export class TransactionService {
           toWalletId: input.kind === 'transfer' ? input.toWalletId : null,
           categoryId: input.kind === 'transfer' ? null : input.categoryId,
           occurredAt: new Date(input.occurredAt),
+          title: input.title ?? null,
           note: input.note ?? null,
         })
         .where(
