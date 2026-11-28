@@ -1,6 +1,7 @@
 import {
   idSchema,
   type CreateTransactionInput,
+  type SavedItem,
   type Transaction,
   type TransactionDay,
   type TransactionFilter,
@@ -52,7 +53,17 @@ function toTransaction(row: JoinedRow): Transaction {
   };
 }
 
-function validationError(path: string[], message: string): AppError {
+type ErrorPath = (string | number)[];
+
+function removedByParseUndoError(): AppError {
+  return new AppError(
+    'CONFLICT',
+    HttpStatus.CONFLICT,
+    'The quick-add entry of this transaction was undone',
+  );
+}
+
+function validationError(path: ErrorPath, message: string): AppError {
   return new AppError(
     'VALIDATION_FAILED',
     HttpStatus.BAD_REQUEST,
@@ -82,6 +93,8 @@ export class TransactionService {
     workspaceId: string,
     input: CreateTransactionInput,
     tx: Tx,
+    /** Where `input` is in the request, for the path of an error. */
+    at: ErrorPath = [],
   ): Promise<void> {
     const walletIdsToCheck =
       input.kind === 'transfer'
@@ -94,12 +107,15 @@ export class TransactionService {
     );
 
     if (!foundWallets.has(input.walletId)) {
-      throw validationError(['walletId'], 'Wallet does not exist in workspace');
+      throw validationError(
+        [...at, 'walletId'],
+        'Wallet does not exist in workspace',
+      );
     }
     if (input.kind === 'transfer') {
       if (!foundWallets.has(input.toWalletId)) {
         throw validationError(
-          ['toWalletId'],
+          [...at, 'toWalletId'],
           'Target wallet does not exist in workspace',
         );
       }
@@ -113,16 +129,57 @@ export class TransactionService {
     );
     if (!category) {
       throw validationError(
-        ['categoryId'],
+        [...at, 'categoryId'],
         'Category does not exist in workspace',
       );
     }
     if (category.kind !== input.kind) {
       throw validationError(
-        ['categoryId'],
+        [...at, 'categoryId'],
         'Category kind does not match transaction kind',
       );
     }
+  }
+
+  private async insert(
+    tx: Tx,
+    workspaceId: string,
+    input: CreateTransactionInput,
+    quickAddParseId: string | null = null,
+  ): Promise<Transaction> {
+    const [inserted] = await tx
+      .insert(transactions)
+      .values({
+        workspaceId,
+        kind: input.kind,
+        amount: input.amount,
+        walletId: input.walletId,
+        toWalletId: input.kind === 'transfer' ? input.toWalletId : null,
+        categoryId: input.kind === 'transfer' ? null : input.categoryId,
+        occurredAt: new Date(input.occurredAt),
+        title: input.title ?? null,
+        note: input.note ?? null,
+        source: quickAddParseId === null ? 'manual' : 'quick_add',
+        aiParseId: quickAddParseId,
+      })
+      .returning();
+
+    let insertedSplit: typeof transactionSplits.$inferSelect | null = null;
+    if (input.kind === 'expense' && input.split) {
+      const [splitRow] = await tx
+        .insert(transactionSplits)
+        .values({
+          transactionId: inserted!.id,
+          workspaceId,
+          totalAmount: input.split.totalAmount,
+          peopleCount: input.split.peopleCount,
+          myShare: input.amount,
+        })
+        .returning();
+      insertedSplit = splitRow ?? null;
+    }
+
+    return toTransaction({ tx: inserted!, split: insertedSplit });
   }
 
   async create(
@@ -133,39 +190,92 @@ export class TransactionService {
 
     return runInWorkspace(this.db, validWorkspaceId, async (tx) => {
       await this.validateReferences(validWorkspaceId, input, tx);
-
-      const [inserted] = await tx
-        .insert(transactions)
-        .values({
-          workspaceId: validWorkspaceId,
-          kind: input.kind,
-          amount: input.amount,
-          walletId: input.walletId,
-          toWalletId: input.kind === 'transfer' ? input.toWalletId : null,
-          categoryId: input.kind === 'transfer' ? null : input.categoryId,
-          occurredAt: new Date(input.occurredAt),
-          title: input.title ?? null,
-          note: input.note ?? null,
-        })
-        .returning();
-
-      let insertedSplit: typeof transactionSplits.$inferSelect | null = null;
-      if (input.kind === 'expense' && input.split) {
-        const [splitRow] = await tx
-          .insert(transactionSplits)
-          .values({
-            transactionId: inserted!.id,
-            workspaceId: validWorkspaceId,
-            totalAmount: input.split.totalAmount,
-            peopleCount: input.split.peopleCount,
-            myShare: input.amount,
-          })
-          .returning();
-        insertedSplit = splitRow ?? null;
-      }
-
-      return toTransaction({ tx: inserted!, split: insertedSplit });
+      return this.insert(tx, validWorkspaceId, input);
     });
+  }
+
+  /**
+   * The instant that the manual form stores for a chosen date: that date at the
+   * current time, to the minute, in the workspace timezone.
+   */
+  private async atCurrentTime(
+    tx: Tx,
+    date: string,
+    timezone: string,
+  ): Promise<string> {
+    const result = await tx.execute(sql`
+      select (${date}::date + date_trunc('minute', now() at time zone ${timezone})::time)
+        at time zone ${timezone} as instant
+    `);
+    const row = result.rows[0] as { instant: Date | string } | undefined;
+    if (!row) {
+      throw new Error('Failed to compute the time of a transaction');
+    }
+    return new Date(row.instant).toISOString();
+  }
+
+  /**
+   * Creates the saved items of one quick-add parse in the caller's transaction,
+   * in their order, each checked as a manual transaction is. An error names the
+   * item as `items.N`, by its position in `items`. The items must already have
+   * passed `savedItemSchema`.
+   */
+  async createFromQuickAdd(
+    tx: Tx,
+    workspaceId: string,
+    parse: { id: string; timezone: string },
+    items: readonly SavedItem[],
+  ): Promise<Transaction[]> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const parseId = idSchema.parse(parse.id);
+
+    const created: Transaction[] = [];
+    for (const [position, item] of items.entries()) {
+      const common = {
+        amount: item.amount,
+        walletId: item.walletId,
+        categoryId: item.categoryId,
+        occurredAt: await this.atCurrentTime(
+          tx,
+          item.occurredAt,
+          parse.timezone,
+        ),
+        title: item.title ?? undefined,
+      };
+      const input: CreateTransactionInput =
+        item.kind === 'expense'
+          ? { kind: item.kind, ...common, split: item.split ?? undefined }
+          : { kind: item.kind, ...common };
+      await this.validateReferences(validWorkspaceId, input, tx, [
+        'items',
+        position,
+      ]);
+      created.push(await this.insert(tx, validWorkspaceId, input, parseId));
+    }
+    return created;
+  }
+
+  /**
+   * Soft-deletes the transactions of a parse for good: `undo` restores none of
+   * them again, also not one that was deleted on its own before.
+   */
+  async removeQuickAdd(
+    tx: Tx,
+    workspaceId: string,
+    parseId: string,
+  ): Promise<void> {
+    await tx
+      .update(transactions)
+      .set({
+        deletedAt: sql`coalesce(${transactions.deletedAt}, now())`,
+        removedByParseUndo: true,
+      })
+      .where(
+        and(
+          eq(transactions.workspaceId, idSchema.parse(workspaceId)),
+          eq(transactions.aiParseId, idSchema.parse(parseId)),
+        ),
+      );
   }
 
   async get(workspaceId: string, transactionId: string): Promise<Transaction> {
@@ -330,6 +440,9 @@ export class TransactionService {
       if (existing.tx.deletedAt === null) {
         return toTransaction(existing);
       }
+      if (existing.tx.removedByParseUndo) {
+        throw removedByParseUndoError();
+      }
 
       const [restored] = await tx
         .update(transactions)
@@ -338,11 +451,18 @@ export class TransactionService {
           and(
             eq(transactions.workspaceId, validWorkspaceId),
             eq(transactions.id, validTxId),
+            // Checked again by the write: the parse can be undone after the
+            // read above, and the write then waits for that undo.
+            eq(transactions.removedByParseUndo, false),
           ),
         )
         .returning();
 
-      return toTransaction({ tx: restored!, split: existing.split });
+      if (!restored) {
+        throw removedByParseUndoError();
+      }
+
+      return toTransaction({ tx: restored, split: existing.split });
     });
   }
 

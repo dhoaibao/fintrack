@@ -8,7 +8,12 @@ export {
 } from './errors.js';
 export { formatVnd, MAX_VND_AMOUNT, parseVnMoney } from './money.js';
 export { splitQuickInput } from './quick-input.js';
-export { parseWithRules, type RuleContext } from './rule-engine.js';
+export {
+  parseItemsWithRules,
+  parseWithRules,
+  type RuleContext,
+  type RuleItem,
+} from './rule-engine.js';
 export {
   idSchema,
   isoDateSchema,
@@ -25,5 +30,6 @@ export {
   type ParsedTx,
   type ParsedTxWire,
 } from './schemas/parsed-tx.js';
+export * from './schemas/quick-add.js';
 export * from './schemas/transaction.js';
 export * from './schemas/wallet.js';

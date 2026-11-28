@@ -5,7 +5,7 @@ import { transactionSplitSchema } from './transaction.js';
 
 // A blank merchant is no merchant. This is a codec because z.encode rejects a
 // one-way transform, and API responses have to be encoded.
-const merchantSchema = z.codec(
+export const merchantSchema = z.codec(
   z.string().trim().max(100).nullable(),
   z.string().min(1).max(100).nullable(),
   {
@@ -50,7 +50,7 @@ const itemSchema = z.object({
 type Item = z.output<typeof itemSchema>;
 type Option = z.output<typeof optionSchema>;
 
-function withOption(item: Item, option: Option): Item {
+export function withOption(item: Item, option: Option): Item {
   // Also here, because encoding reaches this before the option is cleaned.
   return { ...item, ...setOnly(option.values) };
 }

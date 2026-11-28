@@ -75,6 +75,24 @@ describe('Bookkeeping workspace isolation (AC-5)', () => {
       })
       .expect(201);
     const txAId = createdRes.body.id as string;
+    const parsedRes = await userA.agent
+      .post(`/api/workspaces/${userA.workspaceId}/quick-add/parses`)
+      .send({ text: 'cf 35k' })
+      .expect(201);
+    const parseAId = parsedRes.body.id as string;
+    const quickAddItem = (owner: { walletId: string; categoryId: string }) => ({
+      index: 0,
+      option: null,
+      kind: 'expense',
+      amount: '35000',
+      title: 'cf',
+      walletId: owner.walletId,
+      categoryId: owner.categoryId,
+      occurredAt: parsedRes.body.items[0].parsed.occurredAt as string,
+      split: null,
+    });
+    const quickAdd = (workspaceId: string, path = '') =>
+      `/api/workspaces/${workspaceId}/quick-add/parses${path}`;
 
     // 1. User B hitting workspace A's path gets 403 FORBIDDEN on every endpoint.
     const forbiddenCalls = [
@@ -112,6 +130,11 @@ describe('Bookkeeping workspace isolation (AC-5)', () => {
         `/api/workspaces/${userA.workspaceId}/transactions/${txAId}/undo`,
       ),
       userB.agent.get(`/api/workspaces/${userA.workspaceId}/overview`),
+      userB.agent.post(quickAdd(userA.workspaceId)).send({ text: 'cf 35k' }),
+      userB.agent
+        .post(quickAdd(userA.workspaceId, `/${parseAId}/save`))
+        .send({ items: [quickAddItem(userA)] }),
+      userB.agent.post(quickAdd(userA.workspaceId, `/${parseAId}/undo`)),
     ];
 
     for (const req of forbiddenCalls) {
@@ -140,6 +163,10 @@ describe('Bookkeeping workspace isolation (AC-5)', () => {
       userB.agent.post(
         `/api/workspaces/${userB.workspaceId}/transactions/${txAId}/undo`,
       ),
+      userB.agent
+        .post(quickAdd(userB.workspaceId, `/${parseAId}/save`))
+        .send({ items: [quickAddItem(userB)] }),
+      userB.agent.post(quickAdd(userB.workspaceId, `/${parseAId}/undo`)),
     ];
 
     for (const req of notFoundCalls) {
@@ -163,6 +190,36 @@ describe('Bookkeeping workspace isolation (AC-5)', () => {
       monthExpense: '0',
       todayTransactions: [],
     });
+
+    // A save cannot reference another workspace's wallet or category.
+    const parsedB = await userB.agent
+      .post(quickAdd(userB.workspaceId))
+      .send({ text: 'cf 35k' })
+      .expect(201);
+    const foreignReferences = [
+      { item: { walletId: userA.walletId }, field: 'walletId' },
+      { item: { categoryId: userA.categoryId }, field: 'categoryId' },
+    ];
+    for (const { item, field } of foreignReferences) {
+      const res = await userB.agent
+        .post(quickAdd(userB.workspaceId, `/${parsedB.body.id}/save`))
+        .send({ items: [{ ...quickAddItem(userB), ...item }] })
+        .expect(400);
+      const error = apiErrorSchema.strict().parse(res.body);
+      expect(error.code).toBe('VALIDATION_FAILED');
+      expect(error.details?.map((detail) => detail.path)).toEqual([
+        ['items', 0, field],
+      ]);
+    }
+    await userB.agent
+      .get(`/api/workspaces/${userB.workspaceId}/transactions`)
+      .expect(200, { days: [] });
+
+    // A's parse was neither saved nor changed, so A can still save it.
+    await userA.agent
+      .post(quickAdd(userA.workspaceId, `/${parseAId}/save`))
+      .send({ items: [quickAddItem(userA)] })
+      .expect(201);
 
     // 4. User A's transaction remains completely intact.
     const fetchedA = await userA.agent

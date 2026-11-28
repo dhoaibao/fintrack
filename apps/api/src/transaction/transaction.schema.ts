@@ -2,6 +2,7 @@ import { transactionKindSchema, type TransactionKind } from '@fintrack/shared';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   check,
   foreignKey,
   index,
@@ -12,10 +13,14 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { aiParses } from '../ai/ai.schema.js';
 import { categories } from '../category/category.schema.js';
 import { isOneOf, isWithinMaxAmount, timestamps } from '../database/columns.js';
 import { wallets } from '../wallet/wallet.schema.js';
 import { workspaces } from '../workspace/workspace.schema.js';
+
+export const transactionSources = ['manual', 'quick_add'] as const;
+export type TransactionSource = (typeof transactionSources)[number];
 
 export const transactions = pgTable(
   'transactions',
@@ -33,6 +38,16 @@ export const transactions = pgTable(
     title: text('title'),
     note: text('note'),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    source: text('source')
+      .$type<TransactionSource>()
+      .notNull()
+      .default('manual'),
+    /** The quick-add parse that a `quick_add` transaction came from. */
+    aiParseId: uuid('ai_parse_id'),
+    /** Deleted by the undo of its whole parse, and not to be restored. */
+    removedByParseUndo: boolean('removed_by_parse_undo')
+      .notNull()
+      .default(false),
     ...timestamps(),
   },
   (table) => [
@@ -56,6 +71,15 @@ export const transactions = pgTable(
       columns: [table.workspaceId, table.categoryId],
       foreignColumns: [categories.workspaceId, categories.id],
     }),
+    foreignKey({
+      name: 'transactions_ai_parse_fk',
+      columns: [table.workspaceId, table.aiParseId],
+      foreignColumns: [aiParses.workspaceId, aiParses.id],
+    }),
+    index('transactions_workspace_ai_parse_idx').on(
+      table.workspaceId,
+      table.aiParseId,
+    ),
     index('transactions_workspace_wallet_occurred_idx').on(
       table.workspaceId,
       table.walletId,
@@ -68,6 +92,18 @@ export const transactions = pgTable(
     check(
       'transactions_kind_check',
       isOneOf(table.kind, transactionKindSchema.options),
+    ),
+    check(
+      'transactions_source_check',
+      isOneOf(table.source, transactionSources),
+    ),
+    check(
+      'transactions_source_parse_check',
+      sql`(${table.source} = 'quick_add') = (${table.aiParseId} is not null)`,
+    ),
+    check(
+      'transactions_parse_undo_check',
+      sql`not ${table.removedByParseUndo} or (${table.source} = 'quick_add' and ${table.deletedAt} is not null)`,
     ),
     check('transactions_amount_check', sql`${table.amount} > 0`),
     check('transactions_amount_max_check', isWithinMaxAmount(table.amount)),

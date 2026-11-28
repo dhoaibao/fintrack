@@ -3,7 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq } from 'drizzle-orm';
 import { DB } from '../database/tokens.js';
 import type { Db, Tx } from '../database/types.js';
-import { categories } from './category.schema.js';
+import { categories, merchantRules } from './category.schema.js';
 import { DEFAULT_CATEGORIES } from './default-categories.js';
 
 @Injectable()
@@ -70,6 +70,62 @@ export class CategoryService {
       .from(categories)
       .where(eq(categories.workspaceId, validWorkspaceId))
       .orderBy(asc(categories.kind), asc(categories.name), asc(categories.id));
+  }
+
+  /** The rules that quick add matches the words of an item against. */
+  async listMerchantRules(
+    workspaceId: string,
+  ): Promise<
+    { pattern: string; categoryId: string; walletId: string | null }[]
+  > {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    return this.db
+      .select({
+        pattern: merchantRules.pattern,
+        categoryId: merchantRules.categoryId,
+        walletId: merchantRules.walletId,
+      })
+      .from(merchantRules)
+      .where(eq(merchantRules.workspaceId, validWorkspaceId));
+  }
+
+  /**
+   * Creates or updates the rule for `pattern`, which must be the `pattern` of a
+   * `RuleItem`. Without a `walletId`, a rule keeps the wallet it has. The
+   * category and the wallet must be known to belong to the workspace. A caller
+   * that writes several rules in one transaction must write them in the order of
+   * their patterns, so that two such callers cannot deadlock.
+   */
+  async upsertMerchantRule(
+    tx: Tx,
+    workspaceId: string,
+    rule: {
+      pattern: string;
+      categoryId: string;
+      walletId?: string;
+      createdBy: string;
+    },
+  ): Promise<void> {
+    const values = {
+      workspaceId: idSchema.parse(workspaceId),
+      pattern: rule.pattern,
+      categoryId: idSchema.parse(rule.categoryId),
+      createdBy: idSchema.parse(rule.createdBy),
+      ...(rule.walletId !== undefined && {
+        walletId: idSchema.parse(rule.walletId),
+      }),
+    };
+    await tx
+      .insert(merchantRules)
+      .values(values)
+      .onConflictDoUpdate({
+        target: [merchantRules.workspaceId, merchantRules.pattern],
+        set: {
+          categoryId: values.categoryId,
+          ...(values.walletId !== undefined && { walletId: values.walletId }),
+          updatedAt: new Date(),
+        },
+      });
   }
 
   async findInWorkspace(

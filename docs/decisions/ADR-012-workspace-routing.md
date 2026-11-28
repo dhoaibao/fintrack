@@ -24,23 +24,32 @@ All routes are under the global `api` prefix (`GLOBAL_PREFIX` in `apps/api/src/b
 | `/workspaces/:workspaceId/transactions/:transactionId` | GET, PUT, DELETE | Session and `WorkspaceGuard` |
 | `/workspaces/:workspaceId/transactions/:transactionId/undo` | POST | Session and `WorkspaceGuard` |
 | `/workspaces/:workspaceId/overview` | GET | Session and `WorkspaceGuard` |
+| `/workspaces/:workspaceId/quick-add/parses` | POST | Session and `WorkspaceGuard`, then 30 requests per user per minute (`QuickAddRateLimitGuard`) |
+| `/workspaces/:workspaceId/quick-add/parses/:parseId/save` | POST | Session and `WorkspaceGuard` |
+| `/workspaces/:workspaceId/quick-add/parses/:parseId/undo` | POST | Session and `WorkspaceGuard` |
 
 - **Discovery:** `GET /api/workspaces` returns `{ workspaces }`: the workspaces the caller is a member of, each with the caller's `role`, oldest workspace first (`WorkspaceService.listForUser`). If there are none, it first creates the personal workspace (`WorkspaceService.listForUserWithEnsure`), which also covers a failed sign-up hook ([ADR-009](ADR-009-transactional-email-brevo.md)).
-- **Guard:** the wallet, category, transaction, and overview controllers put `@UseGuards(WorkspaceGuard)` on the class. `WorkspaceController` puts it on `getOne` only. The guard takes the user from the session and `workspaceId` from the path, and asks `WorkspaceAccessService.isMember`.
+- **Guard:** the wallet, category, transaction, overview, and quick-add controllers put `@UseGuards(WorkspaceGuard)` on the class. `WorkspaceController` puts it on `getOne` only. The guard takes the user from the session and `workspaceId` from the path, and asks `WorkspaceAccessService.isMember`.
 - **Web client:** `apps/web/src/lib/api.ts` calls `GET /api/workspaces` and builds the routes below `/api/workspaces/:workspaceId/`.
 
 ### Error outcomes
 
 Bodies follow [ADR-008](ADR-008-api-error-contract.md).
 
-The checks on a matched route run in this order, and the first failure answers: the session, `WorkspaceGuard`, the schemas of the query and body (the global validation pipe in `ErrorsModule`; 400 `VALIDATION_FAILED`), then the service. So a transaction id or a reference is only looked at once the request passes its schema: for example, a `PUT` with an invalid body gets 400 whatever the transaction id. `PUT` looks up the transaction before the references, so a bad transaction id gets 404 even with a bad reference. That guards run before pipes comes from the NestJS request lifecycle; the tests listed below do not check what a non-member with an invalid body gets. A body that is not valid JSON is expected to be refused earlier, while it is parsed (inference, not tested here).
+The checks on a matched route run in this order, and the first failure answers: the session, `WorkspaceGuard`, on the quick-add parse route its rate limit, the schemas of the query and body (the global validation pipe in `ErrorsModule`; 400 `VALIDATION_FAILED`), then the service. So a transaction id or a reference is only looked at once the request passes its schema: for example, a `PUT` with an invalid body gets 400 whatever the transaction id. `PUT` looks up the transaction before the references, so a bad transaction id gets 404 even with a bad reference. That guards run before pipes comes from the NestJS request lifecycle; the tests listed below do not check what a non-member with an invalid body gets. A body that is not valid JSON is expected to be refused earlier, while it is parsed (inference, not tested here).
 
 | Case | Status and `code` |
 | --- | --- |
 | No session | 401 `UNAUTHORIZED` |
 | A workspace id that is missing, malformed, unknown, or of a workspace the caller is not a member of. This is the guard's answer: no route above with `:workspaceId` matches a path without an id | 403 `FORBIDDEN`, the same for all, so the answer does not show whether a workspace exists |
 | A transaction id in the path that is malformed, unknown, or of another workspace. A deleted transaction gets the same on GET, PUT, and DELETE | 404 `NOT_FOUND` |
-| A `walletId`, `toWalletId`, or `categoryId` in a transaction body that is unknown or of another workspace | 400 `VALIDATION_FAILED`, with a `details` path that names the field (`TransactionService.validateReferences`) |
+| A `walletId`, `toWalletId`, or `categoryId` in a transaction body that is unknown or of another workspace | 400 `VALIDATION_FAILED`, with a `details` path that names the field (`TransactionService.validateReferences`). In a quick-add save, the path starts with `items` and the item's position in the request |
+| A quick-add parse id in the path that is malformed, unknown, or of another workspace | 404 `NOT_FOUND` |
+| A quick-add save of a parse that was already saved, also one that was undone since | 409 `CONFLICT` |
+| The transaction undo route for a transaction of a quick-add parse that was undone, also one that was deleted on its own before | 409 `CONFLICT`, and nothing is restored |
+| A user's quick-add parse request after 30 in the last 60 seconds. Requests that fail validation count; refused ones do not. The counts are kept in the memory of the API process | 429 `RATE_LIMITED` |
+
+A quick-add undo answers 204 whenever the parse exists in the workspace. It changes nothing when the parse was not saved or is already undone.
 
 For a request without a session, the 401 is expected to come from the global auth guard of `@thallesp/nestjs-better-auth`: `AuthModule` does not turn it off, and `HealthController` opts out with `@AllowAnonymous()`. That the library registers this guard by default is an inference; its source was not read. `WorkspaceGuard` also answers 401 when it finds no user id.
 
@@ -48,8 +57,9 @@ For a request without a session, the 401 is expected to come from the global aut
 
 - `apps/api/test/workspace.e2e-spec.ts`: requests without a session get 401 on the routes above, with no database.
 - `apps/api/test/integration/workspace-bootstrap.int-spec.ts`: a member can read the workspace; foreign, unknown, and malformed ids get 403; a missing personal workspace is created on `GET /api/workspaces`.
-- `apps/api/test/integration/transaction-isolation.int-spec.ts`: another user gets 403 under `/api/workspaces/:workspaceId/` for wallets, categories, transactions, and overview, and 404 when using the first user's transaction id under their own workspace (GET, PUT, DELETE, undo).
+- `apps/api/test/integration/transaction-isolation.int-spec.ts`: another user gets 403 under `/api/workspaces/:workspaceId/` for wallets, categories, transactions, and overview, and 404 when using the first user's transaction id under their own workspace (GET, PUT, DELETE, undo). The same for the quick-add routes: 403, 404 for the first user's parse id (save, undo), and 400 for the first user's wallet or category in a save.
 - `apps/api/test/integration/bookkeeping.int-spec.ts`: unknown and foreign wallet and category references get 400.
+- `apps/api/test/integration/quick-add.int-spec.ts`: the 404, 409, and 429 of the quick-add routes, the undo outcomes, and the 409 of the transaction undo route.
 
 ## Consequences
 

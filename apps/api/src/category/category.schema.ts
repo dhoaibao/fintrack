@@ -12,7 +12,9 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { users } from '../auth/auth.schema.js';
 import { isOneOf, timestamps } from '../database/columns.js';
+import { wallets } from '../wallet/wallet.schema.js';
 import { workspaces } from '../workspace/workspace.schema.js';
 
 export const categories = pgTable(
@@ -45,5 +47,39 @@ export const categories = pgTable(
       'categories_color_token_check',
       isOneOf(table.colorToken, categoryColorTokenSchema.options),
     ),
+  ],
+);
+
+/** The category, and sometimes the wallet, that the user gives to some words. */
+export const merchantRules = pgTable(
+  'merchant_rules',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    pattern: text('pattern').notNull(),
+    categoryId: uuid('category_id').notNull(),
+    walletId: uuid('wallet_id'),
+    ...timestamps(),
+  },
+  (table) => [
+    unique('merchant_rules_workspace_pattern_unique').on(
+      table.workspaceId,
+      table.pattern,
+    ),
+    foreignKey({
+      name: 'merchant_rules_category_fk',
+      columns: [table.workspaceId, table.categoryId],
+      foreignColumns: [categories.workspaceId, categories.id],
+    }),
+    foreignKey({
+      name: 'merchant_rules_wallet_fk',
+      columns: [table.workspaceId, table.walletId],
+      foreignColumns: [wallets.workspaceId, wallets.id],
+    }),
   ],
 );

@@ -47,6 +47,11 @@ function findPhrase(keys: readonly string[], phrase: string): number[] {
   );
 }
 
+/** The form in which a merchant rule keeps its words and is matched. */
+function toRulePattern(text: string): string {
+  return toKeys(toWords(text)).join(' ');
+}
+
 function range(start: number, length: number): number[] {
   return Array.from({ length }, (_value, offset) => start + offset);
 }
@@ -151,7 +156,19 @@ function readAmount(
   return doubtful ? null : (only?.amount ?? null);
 }
 
-function parseItem(text: string, context: RuleContext): ParsedTx {
+export interface RuleItem {
+  /** The item of `splitQuickInput` that was read. */
+  text: string;
+  /**
+   * The words that a merchant rule must equal to match this item, in the form a
+   * rule keeps them, however long; `merchant` is null when they are too long to
+   * be a title. Null when the item has no such words.
+   */
+  pattern: string | null;
+  parsed: ParsedTx;
+}
+
+function parseItem(text: string, context: RuleContext): RuleItem {
   const words = toWords(text);
   const keys = toKeys(words);
   // Each reader takes its words, so that no later one reads them again.
@@ -164,10 +181,10 @@ function parseItem(text: string, context: RuleContext): ParsedTx {
   const amount = splits.length > 1 ? null : readValue;
 
   const leftOver = words.filter((_word, index) => !taken.has(index)).join(' ');
-  const leftOverKey = toKeys(toWords(leftOver)).join(' ');
+  const leftOverKey = toRulePattern(leftOver);
   const rule = context.merchantRules.find(
     ({ pattern }) =>
-      leftOverKey !== '' && toKeys(toWords(pattern)).join(' ') === leftOverKey,
+      leftOverKey !== '' && toRulePattern(pattern) === leftOverKey,
   );
   const category =
     context.categories.find(({ id }) => id === rule?.categoryId) ?? null;
@@ -218,7 +235,23 @@ function parseItem(text: string, context: RuleContext): ParsedTx {
     item.categoryId !== null &&
     item.walletId !== null &&
     item.question === null;
-  return certain ? { ...item, confidence: 1 } : item;
+  return {
+    text,
+    pattern: leftOverKey === '' ? null : leftOverKey,
+    parsed: certain ? { ...item, confidence: 1 } : item,
+  };
+}
+
+/**
+ * Like `parseWithRules`, with the text of each item and the words that a rule
+ * for it has to keep.
+ */
+export function parseItemsWithRules(
+  text: string,
+  context: RuleContext,
+): RuleItem[] {
+  isoDateSchema.parse(context.today);
+  return splitQuickInput(text).map((item) => parseItem(item, context));
 }
 
 /**
@@ -228,6 +261,5 @@ function parseItem(text: string, context: RuleContext): ParsedTx {
  * is 0. A field that cannot be read is null.
  */
 export function parseWithRules(text: string, context: RuleContext): ParsedTx[] {
-  isoDateSchema.parse(context.today);
-  return splitQuickInput(text).map((item) => parseItem(item, context));
+  return parseItemsWithRules(text, context).map(({ parsed }) => parsed);
 }

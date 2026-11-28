@@ -50,6 +50,15 @@ describe('createWalletInputSchema', () => {
     },
   );
 
+  it.each(['MoMo, chi tiêu', 'Quỹ 1,5', 'Ví\nphụ', 'Ví\r\nphụ', 'Ví\rphụ'])(
+    'rejects the name %j, which quick add would cut',
+    (name) => {
+      const result = createWalletInputSchema.safeParse({ ...input, name });
+
+      expect(result.error?.issues[0]?.path).toEqual(['name']);
+    },
+  );
+
   it.each([
     { openingBalance: '-1' },
     { openingBalance: 0 },
@@ -79,6 +88,12 @@ describe('walletSchema', () => {
 
     expect(wallet.balance).toBe(-105_000n);
     expect(z.encode(walletSchema, wallet)).toEqual(wire);
+  });
+
+  it('still returns a stored name with a comma', () => {
+    const stored = { ...wire, name: 'MoMo, chi tiêu' };
+
+    expect(z.encode(walletSchema, walletSchema.parse(stored))).toEqual(stored);
   });
 
   it('strips the workspace id', () => {
