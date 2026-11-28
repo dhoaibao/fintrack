@@ -137,7 +137,7 @@ function TransactionDetailBody({
         >
           <Icon aria-hidden="true" className="size-7" strokeWidth={2} />
         </span>
-        <span className="text-body font-semibold text-ink-900">{title}</span>
+        <span className="text-[16px] font-semibold text-ink-900">{title}</span>
         <AmountText
           amount={transaction.amount}
           kind={transaction.kind === 'income' ? 'income' : 'balance'}
@@ -224,6 +224,7 @@ export function DesktopTransactionDetailPanel({
           size="icon-sm"
           aria-label="Đóng chi tiết"
           onClick={onClose}
+          className="bg-ink-100 not-disabled:hover:bg-ink-200 not-disabled:active:bg-ink-300"
         >
           <X aria-hidden="true" className="size-4" strokeWidth={2.4} />
         </Button>
