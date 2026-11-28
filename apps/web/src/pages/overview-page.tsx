@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Plus,
   RotateCcw,
+  Sparkle,
 } from 'lucide-react';
 import { useMemo } from 'react';
 import { ApiRequestError } from '../lib/api.js';
@@ -55,7 +56,7 @@ function OverviewSkeleton() {
 
 export function OverviewPage() {
   const { data: session } = authClient.useSession();
-  const { openAddTransaction } = useTransactionModal();
+  const { openAddTransaction, openQuickAdd } = useTransactionModal();
   const displayName = session?.user?.name?.trim() || 'bạn';
 
   const workspaceQuery = useActiveWorkspace();
@@ -279,6 +280,23 @@ export function OverviewPage() {
                   </span>
                   <span className="text-small font-semibold text-hero-foreground">
                     Chuyển
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openQuickAdd()}
+                  className="flex cursor-pointer flex-col items-center gap-2 outline-hidden focus-visible:shadow-button-ring"
+                >
+                  <span className="flex size-13 items-center justify-center rounded-full bg-brand-700 text-hero-foreground lg:size-14">
+                    <Sparkle
+                      aria-hidden="true"
+                      className="size-[22px]"
+                      strokeWidth={2.2}
+                    />
+                  </span>
+                  <span className="text-small font-semibold text-hero-foreground">
+                    Nhập AI
                   </span>
                 </button>
               </div>

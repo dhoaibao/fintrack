@@ -1,5 +1,6 @@
 import type {
   CreateTransactionInput,
+  SaveQuickAddInput,
   Transaction,
   TransactionList,
   UpdateTransactionInput,
@@ -19,7 +20,9 @@ import {
   fetchWallets,
   fetchWorkspaces,
   replaceTransaction,
+  saveQuickAdd,
   softDeleteTransaction,
+  undoQuickAdd,
   undoTransaction,
 } from './api.js';
 import { authClient } from './auth-client.js';
@@ -1055,6 +1058,47 @@ export function useCreateTransactionMutation(workspaceId: string) {
       await cancelReads();
       return invalidate();
     },
+  });
+}
+
+/**
+ * Reloads what a quick-add write changes, without making the caller wait: the
+ * result of the write, and its undo, must not hang on a slow read.
+ */
+function useReloadInBackground(workspaceId: string) {
+  const { cancelReads, invalidate } = useBookkeepingSync(workspaceId);
+  return () => {
+    const reload = async () => {
+      await cancelReads();
+      await invalidate();
+    };
+    void reload();
+  };
+}
+
+export function useSaveQuickAddMutation(workspaceId: string) {
+  const reload = useReloadInBackground(workspaceId);
+  return useMutation({
+    mutationFn: ({
+      parseId,
+      input,
+    }: {
+      parseId: string;
+      input: SaveQuickAddInput;
+    }) => saveQuickAdd(workspaceId, parseId, input),
+    // By default a mutation waits, silently, for the browser to be online.
+    networkMode: 'always',
+    // Also after a failure: a save whose answer got lost may have happened.
+    onSettled: reload,
+  });
+}
+
+export function useUndoQuickAddMutation(workspaceId: string) {
+  const reload = useReloadInBackground(workspaceId);
+  return useMutation({
+    mutationFn: (parseId: string) => undoQuickAdd(workspaceId, parseId),
+    networkMode: 'always',
+    onSettled: reload,
   });
 }
 

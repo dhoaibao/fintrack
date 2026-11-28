@@ -50,6 +50,7 @@ function toTransaction(row: JoinedRow): Transaction {
     title: row.tx.title,
     note: row.tx.note,
     split,
+    source: row.tx.source,
   };
 }
 

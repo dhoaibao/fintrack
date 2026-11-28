@@ -9,7 +9,7 @@ const SAMPLE_PROMPTS = [
 ] as const;
 
 export function EmptyTransactions() {
-  const { openAddTransaction } = useTransactionModal();
+  const { openAddTransaction, openQuickAdd } = useTransactionModal();
 
   return (
     <div className="mx-auto flex w-full max-w-[460px] flex-col items-center px-2 pt-4 pb-2 text-center lg:pt-8">
@@ -39,11 +39,11 @@ export function EmptyTransactions() {
           Thêm giao dịch
         </Button>
 
-        {/* AI quick-add preview pill: disabled until Phase 2 */}
+        {/* Quick add: S-Empty-Mobile.dc.html */}
         <button
           type="button"
-          disabled
-          className="flex h-14 w-full cursor-not-allowed items-center gap-2.5 rounded-full bg-card pr-2.5 pl-[18px] text-left text-body font-medium text-ink-500 opacity-75 ring-2 ring-brand-600/35"
+          onClick={() => openQuickAdd()}
+          className="flex h-14 w-full cursor-pointer items-center gap-2.5 rounded-full bg-card px-[18px] text-left text-body font-medium text-ink-500 ring-2 ring-brand-600/35 outline-hidden hover:bg-ink-50 focus-visible:shadow-button-ring"
         >
           <Sparkles
             aria-hidden="true"
@@ -51,9 +51,6 @@ export function EmptyTransactions() {
             strokeWidth={2}
           />
           <span className="min-w-0 flex-1 truncate">Gõ thử: cf 35k momo</span>
-          <span className="inline-flex h-8 shrink-0 items-center rounded-full bg-ink-100 px-3 text-caption font-semibold text-ink-600">
-            Giai đoạn 2
-          </span>
         </button>
 
         {/* Statement import preview button: disabled until Phase 2 */}
@@ -75,15 +72,15 @@ export function EmptyTransactions() {
       </div>
 
       <div
-        aria-label="Câu mẫu cho nhập nhanh AI ở giai đoạn 2"
+        aria-label="Câu mẫu cho nhập nhanh"
         className="mt-3 flex flex-wrap justify-center gap-2"
       >
         {SAMPLE_PROMPTS.map((sample) => (
           <button
             key={sample}
             type="button"
-            disabled
-            className="inline-flex h-11 cursor-not-allowed items-center rounded-full bg-card px-4 text-small font-semibold text-ink-500 opacity-75"
+            onClick={() => openQuickAdd(sample)}
+            className="inline-flex h-11 cursor-pointer items-center rounded-full bg-card px-4 text-small font-semibold text-ink-900 outline-hidden hover:bg-ink-50 focus-visible:shadow-button-ring"
           >
             {sample}
           </button>

@@ -60,6 +60,7 @@ describe('workspace write ledger & query cancellation', () => {
       title: 'Cà phê sáng',
       note: null,
       split: null,
+      source: 'manual' as const,
     };
     const updatedRow = { ...initialRow, amount: '50000' };
 
@@ -220,6 +221,7 @@ describe('workspace write ledger & query cancellation', () => {
         title: 'Cà phê sáng',
         note: null,
         split: null,
+        source: 'manual' as const,
       },
       0,
       'Asia/Ho_Chi_Minh',
@@ -252,6 +254,7 @@ describe('workspace write ledger & query cancellation', () => {
       title: 'Cà phê',
       note: null,
       split: null,
+      source: 'manual' as const,
     };
     const row50k = { ...row35k, amount: '50000' };
     const row60kFromTabB = {
@@ -379,6 +382,7 @@ describe('workspace write ledger & query cancellation', () => {
       title: 'Chi tiêu của A',
       note: null,
       split: null,
+      source: 'manual' as const,
     };
 
     let resolveGetB!: (res: Response) => void;
@@ -493,6 +497,7 @@ describe('workspace write ledger & query cancellation', () => {
       title: 'Cà phê tháng 10',
       note: null,
       split: null,
+      source: 'manual' as const,
     };
     const oct50k = { ...oct35k, amount: '50000' };
     const nov60kSplit = {
@@ -666,6 +671,7 @@ describe('workspace write ledger & query cancellation', () => {
       title: 'Cà phê',
       note: null,
       split: null,
+      source: 'manual' as const,
     };
     const parsed35k = {
       ...row35k,
@@ -832,6 +838,7 @@ describe('workspace write ledger & query cancellation', () => {
       title: 'Cà phê hôm nay',
       note: null,
       split: null,
+      source: 'manual' as const,
     };
     const parsed35kToday = {
       ...row35kToday,
@@ -978,6 +985,7 @@ describe('workspace write ledger & query cancellation', () => {
       title: 'Cà phê sáng',
       note: null,
       split: null,
+      source: 'manual' as const,
     };
     const row60k = { ...row35k, amount: '60000' };
     const parsed60k = {
@@ -1181,6 +1189,7 @@ describe('workspace write ledger & query cancellation', () => {
       title: 'Cà phê sáng',
       note: null,
       split: null,
+      source: 'manual' as const,
     };
     const row60kEdited = {
       ...row35k,

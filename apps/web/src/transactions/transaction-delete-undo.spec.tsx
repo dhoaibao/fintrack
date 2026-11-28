@@ -43,6 +43,7 @@ function makeFixtures() {
     title: 'Cà phê sáng',
     note: null,
     split: null,
+    source: 'manual',
   };
   const item2 = {
     id: TX_2,
@@ -55,6 +56,7 @@ function makeFixtures() {
     title: 'Bún bò',
     note: null,
     split: null,
+    source: 'manual',
   };
   return { item1, item2 };
 }
@@ -1679,6 +1681,7 @@ describe('S03 immediate soft-delete and 8s Hoàn tác toast', () => {
       title: 'Cà phê hôm nay',
       note: null,
       split: null,
+      source: 'manual',
     };
     const row50kYesterday = {
       ...row35kToday,
@@ -1885,6 +1888,7 @@ describe('S03 immediate soft-delete and 8s Hoàn tác toast', () => {
       title: 'Cà phê sáng',
       note: null,
       split: null,
+      source: 'manual',
     };
     const row60kEdited = {
       ...row35k,
@@ -2114,6 +2118,7 @@ describe('S03 immediate soft-delete and 8s Hoàn tác toast', () => {
       title: 'Cà phê sáng',
       note: null,
       split: null,
+      source: 'manual',
     };
     const row60kEdited = {
       ...row35k,

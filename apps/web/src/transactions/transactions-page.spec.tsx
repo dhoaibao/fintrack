@@ -57,6 +57,7 @@ function setupApiMock(daysOverride?: unknown[]) {
             peopleCount: 4,
             myShare: '105000',
           },
+          source: 'manual',
         },
         {
           id: TX_2,
@@ -69,6 +70,7 @@ function setupApiMock(daysOverride?: unknown[]) {
           title: null,
           note: null,
           split: null,
+          source: 'manual',
         },
       ],
     },
@@ -88,6 +90,7 @@ function setupApiMock(daysOverride?: unknown[]) {
           title: null,
           note: null,
           split: null,
+          source: 'manual',
         },
       ],
     },

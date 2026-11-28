@@ -23,6 +23,7 @@ describe('overviewSchema', () => {
           title: null,
           note: null,
           split: null,
+          source: 'manual',
         },
       ],
     });

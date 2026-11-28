@@ -4,6 +4,9 @@ import {
   createTransactionInputSchema,
   idSchema,
   overviewSchema,
+  quickAddParseSchema,
+  savedQuickAddSchema,
+  saveQuickAddInputSchema,
   transactionListSchema,
   transactionSchema,
   updateTransactionInputSchema,
@@ -13,6 +16,8 @@ import {
   type Category,
   type CreateTransactionInput,
   type Overview,
+  type QuickAddParse,
+  type SaveQuickAddInput,
   type Transaction,
   type TransactionFilter,
   type TransactionList,
@@ -271,4 +276,50 @@ export async function fetchOverview(
     schema: overviewSchema,
     signal: options.signal,
   });
+}
+
+export async function parseQuickAdd(
+  workspaceId: string,
+  text: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<QuickAddParse> {
+  return requestJson(`/api/workspaces/${workspaceId}/quick-add/parses`, {
+    method: 'POST',
+    body: { text },
+    schema: quickAddParseSchema,
+    signal: options.signal,
+  });
+}
+
+/** How long a quick-add write waits before it counts as unanswered. */
+export const QUICK_ADD_WRITE_TIMEOUT_MS = 20_000;
+
+export async function saveQuickAdd(
+  workspaceId: string,
+  parseId: string,
+  input: SaveQuickAddInput,
+): Promise<Transaction[]> {
+  const data = await requestJson(
+    `/api/workspaces/${workspaceId}/quick-add/parses/${parseId}/save`,
+    {
+      method: 'POST',
+      body: z.encode(saveQuickAddInputSchema, input),
+      schema: savedQuickAddSchema,
+      signal: AbortSignal.timeout(QUICK_ADD_WRITE_TIMEOUT_MS),
+    },
+  );
+  return data.transactions;
+}
+
+export async function undoQuickAdd(
+  workspaceId: string,
+  parseId: string,
+): Promise<void> {
+  await requestJson(
+    `/api/workspaces/${workspaceId}/quick-add/parses/${parseId}/undo`,
+    {
+      method: 'POST',
+      signal: AbortSignal.timeout(QUICK_ADD_WRITE_TIMEOUT_MS),
+    },
+  );
 }

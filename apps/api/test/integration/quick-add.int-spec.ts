@@ -589,8 +589,10 @@ describe('Quick add without AI', () => {
     });
     const created = res.body.transactions as TransactionWire[];
     for (const transaction of created) {
-      // The response of a transaction is unchanged.
-      transactionSchema.strict().parse(transaction);
+      // The response of a transaction says where it came from, and no more.
+      expect(transactionSchema.strict().parse(transaction).source).toBe(
+        'quick_add',
+      );
     }
     const manual = await member.agent
       .post(`${member.base}/transactions`)
@@ -602,6 +604,28 @@ describe('Quick add without AI', () => {
         occurredAt: new Date().toISOString(),
       })
       .expect(201);
+    expect(manual.body.source).toBe('manual');
+    const expected = new Map([
+      ...created.map(({ id }) => [id, 'quick_add'] as const),
+      [manual.body.id as string, 'manual'] as const,
+    ]);
+    const listed = await member.listTransactions();
+    expect(new Map(listed.map((tx) => [tx.id, tx.source]))).toEqual(expected);
+    const one = await member.agent
+      .get(`${member.base}/transactions/${created[0]!.id}`)
+      .expect(200);
+    expect(one.body.source).toBe('quick_add');
+    const overview = await member.agent
+      .get(`${member.base}/overview`)
+      .expect(200);
+    expect(
+      new Map(
+        (overview.body.todayTransactions as TransactionWire[]).map((tx) => [
+          tx.id,
+          tx.source,
+        ]),
+      ),
+    ).toEqual(expected);
     const sources = await db
       .select({
         id: transactions.id,

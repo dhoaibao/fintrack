@@ -96,23 +96,39 @@ function TransactionRowSubtitle({
   walletById: ReadonlyMap<string, Wallet>;
   includeWallet?: boolean;
 }) {
-  if (includeWallet) {
-    const categoryLabel = getTransactionCategoryLabel(tx, categoryById);
-    const walletLabel = getTransactionWalletLabel(tx, walletById);
-    return (
-      <span className="truncate text-small text-ink-600">
-        {categoryLabel} · {walletLabel}
+  // S-Tx-Mobile.dc.html and S-Tx-Desktop.dc.html mark quick-add rows "AI".
+  const badge =
+    tx.source === 'quick_add' ? (
+      <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-brand-100 px-[7px] text-[11px] font-semibold text-brand-700">
+        AI
       </span>
-    );
-  }
-  if (!tx.note) return null;
-  return <span className="truncate text-caption text-ink-600">{tx.note}</span>;
+    ) : null;
+  const line = includeWallet
+    ? `${getTransactionCategoryLabel(tx, categoryById)} · ${getTransactionWalletLabel(tx, walletById)}`
+    : tx.note;
+  if (!badge && !line) return null;
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      {badge}
+      {line ? (
+        <span
+          className={cn(
+            'truncate text-ink-600',
+            includeWallet ? 'text-small' : 'text-caption',
+          )}
+        >
+          {line}
+        </span>
+      ) : null}
+    </span>
+  );
 }
 
 export function TransactionsPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { openAddTransaction, openEditTransaction } = useTransactionModal();
+  const { openAddTransaction, openEditTransaction, lastQuickSave } =
+    useTransactionModal();
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as TransactionsSearch;
   const isMobile = useIsMobileViewport();
@@ -127,6 +143,15 @@ export function TransactionsPage() {
   const todayIso = getTodayIsoDate(timezone);
 
   const [kindFilter, setKindFilter] = useState<TransactionKindFilter>('all');
+
+  // After a quick-add save, the list goes to where the new rows are. It is set
+  // while rendering, so that no frame shows the old month.
+  const [shownSave, setShownSave] = useState(0);
+  if (lastQuickSave && lastQuickSave.seq !== shownSave) {
+    setShownSave(lastQuickSave.seq);
+    setMonthOverride(lastQuickSave.monthKey);
+    setKindFilter('all');
+  }
 
   const walletsQuery = useWalletsQuery(workspaceId);
   const categoriesQuery = useCategoriesQuery(workspaceId);
@@ -238,6 +263,21 @@ export function TransactionsPage() {
       if (result.superseded) return;
       toast({ tone: 'compact', title: 'Đã khôi phục giao dịch' });
     } catch (error) {
+      if (error instanceof ApiRequestError && error.code === 'CONFLICT') {
+        // It cannot succeed later, so this offers no retry.
+        toast({
+          tone: 'error',
+          title: 'Không thể khôi phục',
+          description: 'Khoản này đã bị xóa khi hoàn tác cả lần nhập nhanh.',
+          action: {
+            label: 'Tải lại',
+            onClick: () => {
+              void transactionsQuery.refetch();
+            },
+          },
+        });
+        return;
+      }
       const description =
         error instanceof ApiRequestError
           ? error.userMessage
@@ -724,16 +764,19 @@ export function TransactionsPage() {
                               timezone,
                             );
                             const isSelected = selectedTx?.id === tx.id;
+                            const isNew =
+                              lastQuickSave?.ids.has(tx.id) ?? false;
 
                             return (
                               <button
                                 key={tx.id}
                                 type="button"
                                 aria-current={isSelected ? 'true' : undefined}
+                                data-new={isNew || undefined}
                                 onClick={() => setSelectedTx(tx.id)}
                                 className={cn(
                                   'flex min-h-[64px] w-full cursor-pointer items-center gap-3.5 rounded-md py-1.5 text-left outline-hidden focus-visible:shadow-button-ring lg:grid lg:h-[60px] lg:min-h-[60px] lg:grid-cols-[minmax(0,1fr)_140px_140px_56px_124px] lg:gap-3 lg:px-3 lg:py-0',
-                                  isSelected
+                                  isSelected || isNew
                                     ? 'bg-brand-50 px-2 lg:px-3'
                                     : 'lg:hover:bg-ink-50',
                                 )}

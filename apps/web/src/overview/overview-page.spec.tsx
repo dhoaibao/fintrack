@@ -133,6 +133,7 @@ describe('S01 reduced OverviewPage', () => {
             title: 'Highlands Coffee',
             note: null,
             split: null,
+            source: 'manual',
           },
         ],
       }),
@@ -220,6 +221,7 @@ describe('S01 reduced OverviewPage', () => {
       title: 'Highlands Coffee',
       note: null,
       split: null,
+      source: 'manual',
     };
 
     vi.stubGlobal(

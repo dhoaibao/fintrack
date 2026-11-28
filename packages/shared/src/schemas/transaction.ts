@@ -9,6 +9,9 @@ import {
 
 export const transactionKindSchema = z.enum(['expense', 'income', 'transfer']);
 
+/** Whether the user typed the transaction in or saved it from quick add. */
+export const transactionSourceSchema = z.enum(['manual', 'quick_add']);
+
 const titleSchema = z.string().trim().min(1).max(100);
 const noteSchema = z.string().trim().max(500);
 const peopleCountSchema = z.int().min(2).max(100);
@@ -30,6 +33,7 @@ export const transactionSchema = z.object({
   title: titleSchema.nullable(),
   note: noteSchema.nullable(),
   split: transactionSplitSchema.nullable(),
+  source: transactionSourceSchema,
 });
 
 const commonInput = {

@@ -9,6 +9,7 @@ import {
   useTransactionModal,
 } from '../transactions/add-transaction-context.js';
 import { NAV_ITEMS } from './nav-items.js';
+import { useLongPress } from './use-long-press.js';
 
 function getInitials(
   name: string | undefined,
@@ -38,7 +39,11 @@ function AppShellContent() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: session } = authClient.useSession();
-  const { openAddTransaction } = useTransactionModal();
+  const { openAddTransaction, openQuickAdd } = useTransactionModal();
+  const addButtonHandlers = useLongPress(
+    () => openAddTransaction(),
+    () => openQuickAdd(),
+  );
   const [signingOut, setSigningOut] = useState(false);
 
   const user = session?.user;
@@ -189,8 +194,9 @@ function AppShellContent() {
         <button
           type="button"
           aria-label="Thêm giao dịch"
-          onClick={() => openAddTransaction()}
-          className="flex size-16 flex-none cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground shadow-fab outline-hidden hover:bg-brand-700 focus-visible:shadow-button-ring active:bg-brand-800"
+          title="Bấm giữ để nhập nhanh"
+          {...addButtonHandlers}
+          className="flex size-16 flex-none cursor-pointer touch-manipulation select-none [-webkit-touch-callout:none] items-center justify-center rounded-full bg-primary text-primary-foreground shadow-fab outline-hidden hover:bg-brand-700 focus-visible:shadow-button-ring active:bg-brand-800"
         >
           <Plus aria-hidden="true" className="size-6.5" strokeWidth={2.6} />
         </button>

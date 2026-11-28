@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory } from '@tanstack/react-router';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../app.js';
@@ -67,7 +67,7 @@ describe('S08-01 empty transactions state', () => {
     vi.unstubAllGlobals();
   });
 
-  it('renders S08-01 copy, disabled Phase 2 controls, and opens the add form from + and Thêm giao dịch', async () => {
+  it('renders S08-01 copy, keeps statement import off, and opens the add form from + and Thêm giao dịch', async () => {
     const user = userEvent.setup();
     const router = createAppRouter(
       createMemoryHistory({ initialEntries: ['/transactions'] }),
@@ -79,24 +79,11 @@ describe('S08-01 empty transactions state', () => {
 
     expect(await screen.findByText('Chưa có giao dịch nào')).toBeTruthy();
 
-    const aiPill = screen
-      .getByText('Gõ thử: cf 35k momo')
-      .closest('button') as HTMLButtonElement;
-    expect(aiPill.disabled).toBe(true);
-    expect(aiPill.textContent).toContain('Giai đoạn 2');
-
     const importBtn = screen
       .getByText('Nhập sao kê ngân hàng')
       .closest('button') as HTMLButtonElement;
     expect(importBtn.disabled).toBe(true);
     expect(importBtn.textContent).toContain('Giai đoạn 2');
-
-    for (const chip of ['lương 28tr vcb', 'xăng 80k', 'điện 1tr25 hôm qua']) {
-      const btn = screen.getByRole('button', {
-        name: chip,
-      }) as HTMLButtonElement;
-      expect(btn.disabled).toBe(true);
-    }
 
     const addButtons = screen.getAllByRole('button', {
       name: 'Thêm giao dịch',
@@ -116,5 +103,30 @@ describe('S08-01 empty transactions state', () => {
     expect(
       await screen.findByRole('dialog', { name: 'Thêm giao dịch' }),
     ).toBeTruthy();
+  });
+
+  it.each([
+    ['Gõ thử: cf 35k momo', ''],
+    ['xăng 80k', 'xăng 80k'],
+  ])('opens quick add from %j', async (name, text) => {
+    const user = userEvent.setup();
+    const router = createAppRouter(
+      createMemoryHistory({ initialEntries: ['/transactions'] }),
+    );
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(<App router={router} queryClient={queryClient} />);
+
+    await user.click(await screen.findByRole('button', { name }));
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Nhập nhanh bằng AI',
+    });
+    const field = within(dialog).getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'Câu cần nhập',
+    });
+    expect(field.value).toBe(text);
+    expect(document.activeElement).toBe(field);
   });
 });

@@ -5,6 +5,9 @@ import {
   fetchOverview,
   fetchTransactions,
   fetchWorkspaces,
+  parseQuickAdd,
+  saveQuickAdd,
+  undoQuickAdd,
 } from './api.js';
 
 const WS_ID = '11111111-1111-4111-8111-111111111111';
@@ -57,6 +60,7 @@ describe('api client', () => {
                     title: 'Highlands Coffee',
                     note: null,
                     split: null,
+                    source: 'manual',
                   },
                 ],
               },
@@ -110,6 +114,7 @@ describe('api client', () => {
           title: 'Cà phê',
           note: null,
           split: null,
+          source: 'manual',
         }),
         { status: 201 },
       ),
@@ -151,5 +156,86 @@ describe('api client', () => {
       userMessage: 'Vui lòng kiểm tra lại thông tin vừa nhập.',
       details: [{ path: ['title'], message: 'Too big' }],
     } satisfies Partial<ApiRequestError>);
+  });
+
+  it('parses, saves, and undoes quick add with money as digit strings', async () => {
+    const parseWire = {
+      id: TX_ID,
+      items: [
+        {
+          text: 'cf 35k',
+          parsed: {
+            kind: 'expense',
+            amount: '35000',
+            merchant: 'cf',
+            categoryId: null,
+            walletId: WALLET_ID,
+            occurredAt: '2026-11-28',
+            split: null,
+            confidence: 0,
+            question: null,
+          },
+        },
+      ],
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(parseWire), { status: 201 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ transactions: [] }), { status: 201 }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const parse = await parseQuickAdd(WS_ID, 'cf 35k');
+    expect(parse.items[0]?.parsed.amount).toBe(35_000n);
+
+    await saveQuickAdd(WS_ID, parse.id, {
+      learn: false,
+      items: [
+        {
+          index: 0,
+          option: null,
+          kind: 'expense',
+          amount: 105_000n,
+          title: 'cf',
+          categoryId: CAT_ID,
+          walletId: WALLET_ID,
+          occurredAt: '2026-11-28',
+          split: { totalAmount: 420_000n, peopleCount: 4 },
+        },
+      ],
+    });
+    await expect(undoQuickAdd(WS_ID, parse.id)).resolves.toBeUndefined();
+
+    const base = `/api/workspaces/${WS_ID}/quick-add/parses`;
+    expect(
+      fetchMock.mock.calls.map((call) => [call[0], call[1].method]),
+    ).toEqual([
+      [base, 'POST'],
+      [`${base}/${TX_ID}/save`, 'POST'],
+      [`${base}/${TX_ID}/undo`, 'POST'],
+    ]);
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toEqual({
+      text: 'cf 35k',
+    });
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body as string)).toEqual({
+      learn: false,
+      items: [
+        {
+          index: 0,
+          option: null,
+          kind: 'expense',
+          amount: '105000',
+          title: 'cf',
+          categoryId: CAT_ID,
+          walletId: WALLET_ID,
+          occurredAt: '2026-11-28',
+          split: { totalAmount: '420000', peopleCount: 4 },
+        },
+      ],
+    });
   });
 });

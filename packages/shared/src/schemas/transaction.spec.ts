@@ -146,6 +146,7 @@ describe('transactionSchema', () => {
     title: 'Lẩu Manwah',
     note: null,
     split: { totalAmount: '420000', peopleCount: 4, myShare: '105000' },
+    source: 'manual',
   };
 
   it('round-trips a transaction', () => {
@@ -204,6 +205,7 @@ describe('transactionListSchema', () => {
               title: null,
               note: 'Cà phê',
               split: null,
+              source: 'manual',
             },
           ],
         },

@@ -63,6 +63,7 @@ describe('TransactionFormSheet add & edit flows', () => {
         title: 'Cà phê sáng',
         note: null,
         split: null,
+        source: 'manual',
       },
     ];
     let failTitleValidationOnce = true;
@@ -174,6 +175,7 @@ describe('TransactionFormSheet add & edit flows', () => {
             title: body.title ?? null,
             note: body.note ?? null,
             split: null,
+            source: 'manual',
           };
           transactions = [created, ...transactions];
           return jsonResponse(created, 201);
@@ -329,6 +331,7 @@ describe('TransactionFormSheet add & edit flows', () => {
         peopleCount: 4,
         myShare: '105000',
       },
+      source: 'manual',
     };
     const putBodies: Array<Record<string, unknown>> = [];
 
@@ -525,6 +528,7 @@ describe('TransactionFormSheet add & edit flows', () => {
       title: 'Cà phê sáng',
       note: null,
       split: null,
+      source: 'manual',
     };
 
     const fetchMock = vi.fn(
@@ -702,6 +706,7 @@ describe('TransactionFormSheet add & edit flows', () => {
       title: 'Cà phê sáng' as string | null,
       note: null,
       split: null,
+      source: 'manual',
     };
     const putBodies: Array<Record<string, unknown>> = [];
     let resolveFirstPut!: (res: Response) => void;
@@ -857,6 +862,7 @@ describe('TransactionFormSheet add & edit flows', () => {
       title: 'Cà phê sáng' as string | null,
       note: null,
       split: null,
+      source: 'manual',
     };
     const putBodies: Array<Record<string, unknown>> = [];
     let resolveFirstPut!: (res: Response) => void;
@@ -1028,6 +1034,7 @@ describe('TransactionFormSheet add & edit flows', () => {
       title: 'Cà phê sáng' as string | null,
       note: null,
       split: null,
+      source: 'manual',
     };
     let savedRow = { ...initialRow };
     const putBodies: Array<Record<string, unknown>> = [];
@@ -1228,6 +1235,7 @@ describe('TransactionFormSheet add & edit flows', () => {
       title: 'Cà phê tháng 10',
       note: null,
       split: null,
+      source: 'manual',
     };
     const oct60kSplit = {
       ...oct50k,
@@ -1379,6 +1387,7 @@ describe('TransactionFormSheet add & edit flows', () => {
       title: 'Cà phê sáng',
       note: null,
       split: null,
+      source: 'manual',
     };
     const row50k = {
       ...row35k,
@@ -1536,6 +1545,7 @@ describe('TransactionFormSheet add & edit flows', () => {
       title: 'Cà phê hôm nay',
       note: null,
       split: null,
+      source: 'manual',
     };
     const row50kYesterday = {
       ...row35kToday,
@@ -1730,6 +1740,7 @@ describe('TransactionFormSheet add & edit flows', () => {
       title: 'Cà phê sáng',
       note: null,
       split: null,
+      source: 'manual',
     };
     const row50k = { ...row35k, amount: '50000' };
     const row60k = { ...row35k, amount: '60000' };

@@ -19,11 +19,19 @@ import {
   useCategoriesQuery,
   useWalletsQuery,
 } from '../lib/workspace.js';
+import {
+  useQuickAddHost,
+  type QuickSave,
+} from '../quick-add/use-quick-add-host.js';
 import { TransactionFormSheet } from './transaction-form-sheet.js';
 
 interface TransactionModalApi {
   openAddTransaction: (defaultKind?: TransactionKind) => void;
   openEditTransaction: (transaction: Transaction) => void;
+  /** Opens S02, with `text` in its field when given. */
+  openQuickAdd: (text?: string) => void;
+  /** The transactions that quick add saved a moment ago. */
+  lastQuickSave: QuickSave | null;
 }
 
 const TransactionModalContext = createContext<TransactionModalApi | null>(null);
@@ -93,14 +101,6 @@ export function AddTransactionProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const api = useMemo(
-    () => ({
-      openAddTransaction,
-      openEditTransaction,
-    }),
-    [openAddTransaction, openEditTransaction],
-  );
-
   const prepError =
     workspaceQuery.error ?? walletsQuery.error ?? categoriesQuery.error;
   const prepErrorMessage =
@@ -117,9 +117,42 @@ export function AddTransactionProvider({ children }: { children: ReactNode }) {
     (workspaceId !== null &&
       (walletsQuery.isLoading || categoriesQuery.isLoading));
 
+  const retryPrepare = () => {
+    void workspaceQuery.refetch();
+    if (workspaceId !== null) {
+      void walletsQuery.refetch();
+      void categoriesQuery.refetch();
+    }
+  };
+
+  const {
+    openQuickAdd,
+    lastQuickSave,
+    element: quickAdd,
+  } = useQuickAddHost({
+    workspaceId,
+    timezone,
+    wallets: walletsQuery.data ?? [],
+    categories: categoriesQuery.data ?? [],
+    preparing: isPreparing,
+    prepareError: prepErrorMessage,
+    onRetryPrepare: retryPrepare,
+  });
+
+  const api = useMemo(
+    () => ({
+      openAddTransaction,
+      openEditTransaction,
+      openQuickAdd,
+      lastQuickSave,
+    }),
+    [openAddTransaction, openEditTransaction, openQuickAdd, lastQuickSave],
+  );
+
   return (
     <TransactionModalContext value={api}>
       {children}
+      {quickAdd}
       <TransactionFormSheet
         open={open}
         openingId={openingId}
@@ -134,13 +167,7 @@ export function AddTransactionProvider({ children }: { children: ReactNode }) {
         editBusy={editBusy}
         isPreparing={isPreparing}
         prepareError={prepErrorMessage}
-        onRetryPrepare={() => {
-          void workspaceQuery.refetch();
-          if (workspaceId !== null) {
-            void walletsQuery.refetch();
-            void categoriesQuery.refetch();
-          }
-        }}
+        onRetryPrepare={retryPrepare}
         onSuccess={(message) => toast({ tone: 'compact', title: message })}
       />
     </TransactionModalContext>

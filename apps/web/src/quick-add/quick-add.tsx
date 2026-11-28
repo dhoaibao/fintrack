@@ -1,0 +1,473 @@
+import type {
+  Category,
+  SaveQuickAddInput,
+  Transaction,
+  Wallet,
+} from '@fintrack/shared';
+import {
+  AmountText,
+  Button,
+  Dialog,
+  DialogCloseButton,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+  cn,
+} from '@fintrack/ui';
+import { Check, ChevronLeft, Sparkle } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ApiRequestError } from '../lib/api.js';
+import { getTodayIsoDate } from '../lib/date.js';
+import { useSaveQuickAddMutation } from '../lib/workspace.js';
+import { useIsMobileViewport } from '../transactions/transaction-detail.js';
+import {
+  confirmationFirst,
+  isLastQuestion,
+  isReady,
+  summarize,
+  toSaveItem,
+  type DraftItem,
+} from './draft.js';
+import {
+  describeQuickAddError,
+  saveMayHaveHappened,
+  UNKNOWN_SAVE,
+} from './errors.js';
+import { ItemCard } from './item-card.js';
+import {
+  NoProviderNotice,
+  ParseButton,
+  ParsingSkeleton,
+  ResultPill,
+  Samples,
+  SentenceInput,
+} from './panel-parts.js';
+import { useParse, type ParsedSentence } from './use-parse.js';
+
+/**
+ * A save that may or may not have happened. Saving the same parse again settles
+ * it and cannot create anything twice, so S02 holds on to it until then.
+ */
+export interface UnknownSave {
+  result: ParsedSentence;
+  /** What was sent, and what is sent again. */
+  input: SaveQuickAddInput;
+  /** What the field held. */
+  text: string;
+  message: string;
+}
+
+export interface QuickAddProps {
+  initialText: string;
+  /** The unsettled save of an earlier opening, which this one goes on with. */
+  unknownSave: UnknownSave | null;
+  onUnknownSave: (save: UnknownSave | null) => void;
+  onTextChange: (text: string) => void;
+  onClose: () => void;
+  onSaved: (parseId: string, transactions: Transaction[]) => void;
+  /** The parse had been saved before, as when the answer to a save got lost. */
+  onAlreadySaved: (parseId: string, count: number) => void;
+  workspaceId: string | null;
+  timezone: string;
+  wallets: readonly Wallet[];
+  categories: readonly Category[];
+  /** The wallets and categories are still loading. */
+  preparing: boolean;
+  prepareError: string | null;
+  onRetryPrepare: () => void;
+}
+
+const TITLE = 'Nhập nhanh bằng AI';
+const DESCRIPTION =
+  'Gõ như nhắn tin. Nhiều khoản cách nhau bằng dấu phẩy hoặc xuống dòng.';
+
+function ErrorNotice({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      className="flex items-center justify-between gap-3 rounded-lg bg-danger-bg px-4 py-3 text-small font-semibold text-danger-fg"
+    >
+      <span>{message}</span>
+      {onRetry ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={onRetry}
+          className="shrink-0 max-lg:h-11"
+        >
+          Thử lại
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+/** Screen S02. It starts over each time it is mounted. */
+export function QuickAdd({
+  initialText,
+  unknownSave,
+  onUnknownSave,
+  onTextChange,
+  onClose,
+  onSaved,
+  onAlreadySaved,
+  workspaceId,
+  timezone,
+  wallets,
+  categories,
+  preparing,
+  prepareError,
+  onRetryPrepare,
+}: QuickAddProps) {
+  const isMobile = useIsMobileViewport();
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [text, setText] = useState(unknownSave?.text ?? initialText);
+  const [learn, setLearn] = useState(unknownSave?.input.learn ?? true);
+  // On mobile, the text and the results are two views.
+  const [showingResults, setShowingResults] = useState(unknownSave !== null);
+  const [saveError, setSaveError] = useState<string | null>(
+    unknownSave?.message ?? null,
+  );
+  // While this holds, the items stay as they were sent, and nothing is parsed.
+  const [unsettled, setUnsettled] = useState(unknownSave);
+  // The same, readable before the screen has been drawn again.
+  const unsettledNow = useRef(unknownSave);
+  const { result, setResult, parsing, error, parse, cancel } = useParse(
+    workspaceId,
+    unknownSave?.result ?? null,
+  );
+  const saveMutation = useSaveQuickAddMutation(workspaceId ?? '');
+  const saving = useRef(false);
+
+  const drafts = result?.drafts ?? [];
+  const results = result !== null && !parsing;
+  const mobileResults = isMobile && results && showingResults;
+  const canParse =
+    workspaceId !== null &&
+    !preparing &&
+    prepareError === null &&
+    !saveMutation.isPending &&
+    unsettled === null &&
+    text.trim() !== '';
+  const locked = saveMutation.isPending || unsettled !== null;
+  const stale = result !== null && result.text !== text.trim();
+  const canSave = results && drafts.every(isReady) && !saveMutation.isPending;
+  const { expense, waiting } = summarize(drafts);
+  const today = getTodayIsoDate(timezone);
+
+  function changeText(next: string) {
+    setText(next);
+    onTextChange(next);
+  }
+
+  async function handleParse() {
+    // The refs cover a press that comes before the screen shows a save.
+    if (!canParse || saving.current || unsettledNow.current) return;
+    setSaveError(null);
+    if (await parse(text)) setShowingResults(true);
+  }
+
+  async function handleSave() {
+    if (!result || !canSave || saving.current) return;
+    saving.current = true;
+    // A parse that is on its way must not replace what is being saved.
+    cancel();
+    setSaveError(null);
+    const before = unsettledNow.current;
+    // Captured here, so that a retry sends the same parse and the same items.
+    const sent = before ?? {
+      result,
+      input: { learn, items: result.drafts.map(toSaveItem) },
+    };
+    try {
+      const transactions = await saveMutation.mutateAsync({
+        parseId: sent.result.id,
+        input: sent.input,
+      });
+      onSaved(sent.result.id, transactions);
+    } catch (cause) {
+      if (cause instanceof ApiRequestError && cause.code === 'CONFLICT') {
+        onAlreadySaved(sent.result.id, sent.input.items.length);
+        return;
+      }
+      const unknown = saveMayHaveHappened(cause, before !== null);
+      const message = unknown
+        ? `${describeQuickAddError(cause)} ${UNKNOWN_SAVE}`
+        : describeQuickAddError(cause);
+      const next = unknown ? { ...sent, text, message } : null;
+      unsettledNow.current = next;
+      setUnsettled(next);
+      // The screen shows what a retry will send.
+      setResult(sent.result);
+      setSaveError(message);
+      onUnknownSave(next);
+    } finally {
+      saving.current = false;
+    }
+  }
+
+  function updateDrafts(change: (drafts: DraftItem[]) => DraftItem[]) {
+    setResult((current) =>
+      current ? { ...current, drafts: change(current.drafts) } : current,
+    );
+  }
+
+  // Closing while a save is on its way would hide how it ended.
+  function handleOpenChange(open: boolean) {
+    if (!open && !saving.current) onClose();
+  }
+
+  const items = (
+    <ul className="flex flex-col gap-3.5 lg:gap-4">
+      {(isMobile ? confirmationFirst(drafts) : drafts).map((draft) => (
+        <ItemCard
+          key={`${result?.id}:${draft.index}`}
+          draft={draft}
+          today={today}
+          categories={categories}
+          wallets={wallets}
+          compact={isMobile}
+          hint={
+            drafts.length > 1 && isLastQuestion(draft, drafts)
+              ? `Chọn một đáp án là lưu được cả ${drafts.length}.`
+              : null
+          }
+          onChange={(next) => {
+            setSaveError(null);
+            updateDrafts((current) =>
+              current.map((item) => (item.index === next.index ? next : item)),
+            );
+          }}
+          onRemove={
+            drafts.length > 1
+              ? () => {
+                  setSaveError(null);
+                  updateDrafts((current) =>
+                    current.filter((item) => item.index !== draft.index),
+                  );
+                }
+              : undefined
+          }
+        />
+      ))}
+    </ul>
+  );
+
+  const learnBox = (
+    <label className="flex min-h-11 cursor-pointer items-center gap-2.5 px-1 text-body-sm font-semibold text-ink-900 lg:min-h-0 lg:py-0.5">
+      <span className="relative flex size-[22px] shrink-0">
+        <input
+          type="checkbox"
+          checked={learn}
+          onChange={(event) => setLearn(event.target.checked)}
+          className="peer size-full cursor-pointer appearance-none rounded-xs border-2 border-ink-300 bg-card outline-hidden checked:border-primary checked:bg-primary focus-visible:shadow-button-ring"
+        />
+        <Check
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 m-auto hidden size-3.5 text-card peer-checked:block"
+          strokeWidth={3}
+        />
+      </span>
+      Ghi nhớ cách tôi sửa để lần sau đoán đúng hơn
+    </label>
+  );
+
+  const saveButton = (
+    <Button
+      size={isMobile ? 'lg' : 'md'}
+      onClick={() => void handleSave()}
+      disabled={!canSave}
+      loading={saveMutation.isPending}
+      className={cn('font-bold', isMobile && 'w-full')}
+    >
+      {saveMutation.isPending ? null : (
+        <Check aria-hidden="true" className="size-4.5" strokeWidth={2.6} />
+      )}
+      Lưu {drafts.length} giao dịch
+    </Button>
+  );
+
+  const failures = (
+    <>
+      {prepareError ? (
+        <ErrorNotice message={prepareError} onRetry={onRetryPrepare} />
+      ) : null}
+      {error ? (
+        <ErrorNotice message={error} onRetry={() => void handleParse()} />
+      ) : null}
+      {saveError ? <ErrorNotice message={saveError} /> : null}
+    </>
+  );
+
+  const staleNotice = stale ? (
+    <p
+      role="status"
+      className="rounded-lg bg-warning-bg px-4 py-3 text-small font-semibold text-warning-fg"
+    >
+      Câu đã sửa. Kết quả bên dưới là của câu trước.
+    </p>
+  ) : null;
+
+  const Title = isMobile ? SheetTitle : DialogTitle;
+  const Description = isMobile ? SheetDescription : DialogDescription;
+
+  const body = mobileResults ? (
+    // S-QuickAdd-Mobile.dc.html:46-67.
+    <>
+      <div className="flex items-center gap-2.5">
+        {/* Not on the canvas (ADR-017). */}
+        <Button
+          variant="secondary"
+          size="icon-sm"
+          aria-label="Quay lại câu đã nhập"
+          onClick={() => setShowingResults(false)}
+          disabled={locked}
+          className="size-11 shrink-0"
+        >
+          <ChevronLeft aria-hidden="true" strokeWidth={2.4} />
+        </Button>
+        <Title className="min-w-0 flex-1 truncate text-h3 font-bold tracking-[-0.02em]">
+          {drafts.length} giao dịch
+        </Title>
+        <ResultPill elapsedMs={result.elapsedMs} />
+      </div>
+      <Description className="sr-only">
+        Kiểm tra và xác nhận từng khoản
+      </Description>
+      {/* The field is not on this view, which can open after an edit. */}
+      {staleNotice}
+      <fieldset disabled={locked} className="contents">
+        {items}
+        {learnBox}
+      </fieldset>
+      {failures}
+      <div className="sticky bottom-0 -mx-4 mt-auto bg-linear-to-b from-transparent to-background to-35% px-4 pt-10 pb-6">
+        {saveButton}
+      </div>
+    </>
+  ) : (
+    <>
+      <div className="flex items-center gap-2.5 lg:gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground lg:size-11">
+          <Sparkle aria-hidden="true" className="size-5" strokeWidth={2} />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Title className="text-h3 font-bold tracking-[-0.02em] lg:text-[20px]">
+            {TITLE}
+          </Title>
+          <Description
+            className={cn(
+              'text-small font-medium text-ink-600',
+              isMobile && 'sr-only',
+            )}
+          >
+            {DESCRIPTION}
+          </Description>
+        </div>
+        <DialogCloseButton className="lg:size-10" />
+      </div>
+
+      <SentenceInput
+        ref={inputRef}
+        value={text}
+        onChange={changeText}
+        onParse={() => void handleParse()}
+        canParse={canParse && !parsing}
+      />
+
+      {parsing ? <ParsingSkeleton /> : null}
+      {failures}
+
+      {!isMobile && results ? (
+        <>
+          <div className="flex items-center justify-between gap-3 px-1 pt-1">
+            <h3 className="text-[16px] font-bold">
+              Tách được {drafts.length} giao dịch
+            </h3>
+            <ResultPill elapsedMs={result.elapsedMs} />
+          </div>
+          {staleNotice}
+          <fieldset disabled={locked} className="contents">
+            {items}
+            {learnBox}
+          </fieldset>
+          <div className="flex items-center justify-between gap-3 rounded-lg bg-card px-5 py-4">
+            <div className="flex flex-col gap-0.5">
+              <span className="text-body-sm font-semibold text-ink-500">
+                Tổng chi sẽ ghi
+              </span>
+              <span className="flex items-baseline gap-2">
+                <AmountText amount={expense} kind="balance" size={24} />
+                {waiting > 0 ? (
+                  <span className="text-small font-semibold text-danger-fg">
+                    +{waiting} khoản chờ chọn
+                  </span>
+                ) : null}
+              </span>
+            </div>
+            {saveButton}
+          </div>
+        </>
+      ) : (
+        <>
+          {/* Before the first result: S-QuickAdd-Mobile.dc.html:33-35. */}
+          {!parsing ? <Samples onPick={pickSample} /> : null}
+          {!parsing && result === null ? <NoProviderNotice /> : null}
+          <div className="mt-auto pt-1">
+            <ParseButton
+              onClick={() => void handleParse()}
+              disabled={!canParse || parsing}
+              loading={parsing}
+            />
+          </div>
+        </>
+      )}
+    </>
+  );
+
+  function pickSample(sample: string) {
+    changeText(sample);
+    inputRef.current?.focus();
+  }
+
+  const focusInput = (event: Event) => {
+    event.preventDefault();
+    inputRef.current?.focus();
+  };
+
+  return isMobile ? (
+    <Sheet open onOpenChange={handleOpenChange}>
+      <SheetContent
+        onOpenAutoFocus={focusInput}
+        className={cn(
+          'w-[min(460px,100%)] gap-3.5 bg-background px-4 *:shrink-0',
+          mobileResults
+            ? 'h-[calc(100dvh-64px)] pb-0'
+            : 'min-h-[calc(100dvh-150px)]',
+        )}
+      >
+        {body}
+      </SheetContent>
+    </Sheet>
+  ) : (
+    <Dialog open onOpenChange={handleOpenChange}>
+      <DialogContent
+        onOpenAutoFocus={focusInput}
+        // S-QuickAdd-Desktop.dc.html:26.
+        className="w-[min(720px,calc(100%-2rem))] items-stretch gap-4 bg-background p-6 text-left *:shrink-0"
+      >
+        {body}
+      </DialogContent>
+    </Dialog>
+  );
+}
