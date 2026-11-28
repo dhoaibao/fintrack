@@ -3,6 +3,7 @@ import {
   categorySchema,
   createTransactionInputSchema,
   idSchema,
+  merchantRulesResponseSchema,
   overviewSchema,
   quickAddParseSchema,
   savedQuickAddSchema,
@@ -15,6 +16,7 @@ import {
   type ApiErrorDetail,
   type Category,
   type CreateTransactionInput,
+  type MerchantRule,
   type Overview,
   type QuickAddParse,
   type SaveQuickAddInput,
@@ -170,6 +172,17 @@ export async function fetchWallets(
     signal: options.signal,
   });
   return data.wallets;
+}
+
+export async function fetchMerchantRules(
+  workspaceId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<MerchantRule[]> {
+  const data = await requestJson(
+    `/api/workspaces/${workspaceId}/merchant-rules`,
+    { schema: merchantRulesResponseSchema, signal: options.signal },
+  );
+  return data.rules;
 }
 
 export async function fetchCategories(

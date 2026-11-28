@@ -15,6 +15,7 @@ import { useSyncExternalStore } from 'react';
 import {
   createTransaction,
   fetchCategories,
+  fetchMerchantRules,
   fetchOverview,
   fetchTransactions,
   fetchWallets,
@@ -53,6 +54,8 @@ export const queryKeys = {
     ] as const,
   overview: (userId: string, workspaceId: string) =>
     ['user', userId, 'workspaces', workspaceId, 'overview'] as const,
+  merchantRules: (userId: string, workspaceId: string) =>
+    ['user', userId, 'workspaces', workspaceId, 'merchant-rules'] as const,
 };
 
 interface WorkspaceWriteLedger {
@@ -476,6 +479,22 @@ export function useCategoriesQuery(workspaceId: string | null) {
     queryFn: ({ signal }) => fetchCategories(workspaceId!, { signal }),
     enabled: userId !== null && workspaceId !== null,
     staleTime: 5 * 60_000,
+  });
+}
+
+/**
+ * The learned rules, for the preview of the command palette. They are read again
+ * on each mount, because a quick-add save can change them.
+ */
+export function useMerchantRulesQuery(workspaceId: string | null) {
+  const userId = useSessionUserId();
+  return useQuery({
+    queryKey:
+      userId && workspaceId
+        ? queryKeys.merchantRules(userId, workspaceId)
+        : ['merchant-rules', 'idle'],
+    queryFn: ({ signal }) => fetchMerchantRules(workspaceId!, { signal }),
+    enabled: userId !== null && workspaceId !== null,
   });
 }
 
@@ -1066,9 +1085,16 @@ export function useCreateTransactionMutation(workspaceId: string) {
  * result of the write, and its undo, must not hang on a slow read.
  */
 function useReloadInBackground(workspaceId: string) {
-  const { cancelReads, invalidate } = useBookkeepingSync(workspaceId);
+  const { userId, queryClient, cancelReads, invalidate } =
+    useBookkeepingSync(workspaceId);
   return () => {
     const reload = async () => {
+      // A save can teach a rule. Not awaited: the rest need not wait for it.
+      if (userId) {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.merchantRules(userId, workspaceId),
+        });
+      }
       await cancelReads();
       await invalidate();
     };

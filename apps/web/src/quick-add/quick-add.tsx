@@ -19,7 +19,7 @@ import {
   cn,
 } from '@fintrack/ui';
 import { Check, ChevronLeft, Sparkle } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ApiRequestError } from '../lib/api.js';
 import { getTodayIsoDate } from '../lib/date.js';
 import { useSaveQuickAddMutation } from '../lib/workspace.js';
@@ -46,6 +46,7 @@ import {
   Samples,
   SentenceInput,
 } from './panel-parts.js';
+import type { QuickAddHandover } from './use-quick-add-host.js';
 import { useParse, type ParsedSentence } from './use-parse.js';
 
 /**
@@ -65,6 +66,8 @@ export interface QuickAddProps {
   initialText: string;
   /** The unsettled save of an earlier opening, which this one goes on with. */
   unknownSave: UnknownSave | null;
+  /** How the command palette left it; an unsettled save comes before it. */
+  handover: QuickAddHandover | null;
   onUnknownSave: (save: UnknownSave | null) => void;
   onTextChange: (text: string) => void;
   onClose: () => void;
@@ -116,6 +119,7 @@ function ErrorNotice({
 export function QuickAdd({
   initialText,
   unknownSave,
+  handover,
   onUnknownSave,
   onTextChange,
   onClose,
@@ -131,12 +135,16 @@ export function QuickAdd({
 }: QuickAddProps) {
   const isMobile = useIsMobileViewport();
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const handed =
+    !unknownSave && handover && 'result' in handover ? handover : null;
   const [text, setText] = useState(unknownSave?.text ?? initialText);
   const [learn, setLearn] = useState(unknownSave?.input.learn ?? true);
   // On mobile, the text and the results are two views.
-  const [showingResults, setShowingResults] = useState(unknownSave !== null);
+  const [showingResults, setShowingResults] = useState(
+    unknownSave !== null || handed !== null,
+  );
   const [saveError, setSaveError] = useState<string | null>(
-    unknownSave?.message ?? null,
+    unknownSave?.message ?? handed?.error ?? null,
   );
   // While this holds, the items stay as they were sent, and nothing is parsed.
   const [unsettled, setUnsettled] = useState(unknownSave);
@@ -144,7 +152,11 @@ export function QuickAdd({
   const unsettledNow = useRef(unknownSave);
   const { result, setResult, parsing, error, parse, cancel } = useParse(
     workspaceId,
-    unknownSave?.result ?? null,
+    unknownSave?.result ?? handed?.result ?? null,
+  );
+  // Until the first parse that was asked for, or an edit of the text.
+  const parseWhenReady = useRef(
+    !unknownSave && handover !== null && 'parse' in handover,
   );
   const saveMutation = useSaveQuickAddMutation(workspaceId ?? '');
   const saving = useRef(false);
@@ -166,6 +178,8 @@ export function QuickAdd({
   const today = getTodayIsoDate(timezone);
 
   function changeText(next: string) {
+    // What the user is typing now is theirs to send.
+    parseWhenReady.current = false;
     setText(next);
     onTextChange(next);
   }
@@ -173,9 +187,21 @@ export function QuickAdd({
   async function handleParse() {
     // The refs cover a press that comes before the screen shows a save.
     if (!canParse || saving.current || unsettledNow.current) return;
+    parseWhenReady.current = false;
     setSaveError(null);
     if (await parse(text)) setShowingResults(true);
   }
+
+  const parseIfAsked = useEffectEvent(() => {
+    if (parseWhenReady.current) void handleParse();
+  });
+
+  useEffect(() => {
+    if (!canParse) return;
+    // Deferred, so that an effect that React runs twice parses once.
+    const timer = setTimeout(() => parseIfAsked());
+    return () => clearTimeout(timer);
+  }, [canParse]);
 
   async function handleSave() {
     if (!result || !canSave || saving.current) return;

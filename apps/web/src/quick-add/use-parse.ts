@@ -4,6 +4,9 @@ import { parseQuickAdd } from '../lib/api.js';
 import { toDraft, type DraftItem } from './draft.js';
 import { describeQuickAddError } from './errors.js';
 
+/** How long a parse waits before it counts as unanswered. */
+const PARSE_TIMEOUT_MS = 20_000;
+
 export interface ParsedSentence {
   id: string;
   /** The sentence that was parsed. */
@@ -28,12 +31,13 @@ export function useParse(
 
   useEffect(() => () => request.current?.abort(), []);
 
-  async function parse(text: string): Promise<boolean> {
-    if (!workspaceId || text.trim() === '') return false;
+  /** Null when the sentence got no result, or a newer request replaced it. */
+  async function parse(text: string): Promise<ParsedSentence | null> {
+    if (!workspaceId || text.trim() === '') return null;
     const input = parseQuickAddInputSchema.safeParse({ text });
     if (!input.success) {
       setError('Mỗi lần nhập tối đa 500 ký tự và 20 khoản.');
-      return false;
+      return null;
     }
 
     request.current?.abort();
@@ -42,24 +46,36 @@ export function useParse(
     setParsing(true);
     setError(null);
     const startedAt = performance.now();
+    const timeout = setTimeout(
+      () => current.abort(new DOMException('Timed out', 'TimeoutError')),
+      PARSE_TIMEOUT_MS,
+    );
     try {
       const response = await parseQuickAdd(workspaceId, input.data.text, {
         signal: current.signal,
       });
-      if (request.current !== current) return false;
-      setResult({
+      if (request.current !== current) return null;
+      const parsed = {
         id: response.id,
         text: input.data.text,
         drafts: response.items.map(toDraft),
         elapsedMs: performance.now() - startedAt,
-      });
+      };
+      setResult(parsed);
       setParsing(false);
-      return true;
+      return parsed;
     } catch (cause) {
-      if (request.current !== current) return false;
-      setError(describeQuickAddError(cause));
+      if (request.current !== current) return null;
+      // A request that gave up says so, whatever `fetch` rejected with.
+      setError(
+        describeQuickAddError(
+          current.signal.aborted ? current.signal.reason : cause,
+        ),
+      );
       setParsing(false);
-      return false;
+      return null;
+    } finally {
+      clearTimeout(timeout);
     }
   }
 

@@ -101,6 +101,7 @@ describe('Bookkeeping workspace isolation (AC-5)', () => {
         .post(`/api/workspaces/${userA.workspaceId}/wallets`)
         .send({ type: 'cash', name: 'Hack', openingBalance: '0' }),
       userB.agent.get(`/api/workspaces/${userA.workspaceId}/categories`),
+      userB.agent.get(`/api/workspaces/${userA.workspaceId}/merchant-rules`),
       userB.agent.get(`/api/workspaces/${userA.workspaceId}/transactions`),
       userB.agent
         .post(`/api/workspaces/${userA.workspaceId}/transactions`)
@@ -220,6 +221,18 @@ describe('Bookkeeping workspace isolation (AC-5)', () => {
       .post(quickAdd(userA.workspaceId, `/${parseAId}/save`))
       .send({ items: [quickAddItem(userA)] })
       .expect(201);
+
+    // The rule that A's save learned is A's alone.
+    await userA.agent
+      .get(`/api/workspaces/${userA.workspaceId}/merchant-rules`)
+      .expect(200, {
+        rules: [
+          { pattern: 'cf', categoryId: userA.categoryId, walletId: null },
+        ],
+      });
+    await userB.agent
+      .get(`/api/workspaces/${userB.workspaceId}/merchant-rules`)
+      .expect(200, { rules: [] });
 
     // 4. User A's transaction remains completely intact.
     const fetchedA = await userA.agent

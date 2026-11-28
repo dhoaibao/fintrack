@@ -64,4 +64,69 @@ test('quick add saves a sentence, marks the row, and undoes it', async ({
     await expect(row).toHaveCount(0);
     expect(await listStored(page)).toEqual([]);
   });
+
+  // AC-11: the command palette, on what the save above has learned.
+  let parses = 0;
+  page.on('request', (sent) => {
+    if (sent.method() === 'POST' && sent.url().endsWith('/quick-add/parses')) {
+      parses += 1;
+    }
+  });
+  const palette = page.getByRole('dialog', { name: 'Tìm nhanh' });
+  const search = palette.getByRole('combobox', {
+    name: 'Tìm màn hình hoặc gõ khoản chi',
+  });
+  const overview = page
+    .getByRole('navigation', { name: 'Điều hướng', exact: true })
+    .getByRole('link', { name: 'Tổng quan' });
+
+  await test.step('the palette previews a learned item, unsent', async () => {
+    await page.keyboard.press('Control+k');
+    await expect(search).toBeFocused();
+    await search.pressSequentially('cf 30k', { delay: 20 });
+    await expect(palette.getByText('↵ Lưu')).toBeVisible();
+    await expect(palette.getByRole('option').first()).toContainText(
+      'Danh mụcĂn uống',
+    );
+    expect(parses).toBe(0);
+  });
+
+  await test.step('↵ saves it, and the toast undoes it', async () => {
+    await search.press('Enter');
+    await expect(palette).toBeHidden();
+    await expect(row).toHaveCount(1);
+    await expect(row.locator('[data-money]')).toHaveText('−30.000₫');
+    expect(parses).toBe(1);
+    expect(await listStored(page)).toMatchObject([
+      { amount: '30000', title: 'cf', source: 'quick_add' },
+    ]);
+    await page.getByRole('button', { name: 'Hoàn tác' }).click();
+    await expect(row).toHaveCount(0);
+    expect(await listStored(page)).toEqual([]);
+  });
+
+  await test.step('↵ on an uncertain item leaves it to S02', async () => {
+    await overview.click();
+    await page.getByRole('button', { name: 'Tìm', exact: true }).click();
+    await search.fill('grab 52k');
+    await expect(palette.getByText('↵ Kiểm tra')).toBeVisible();
+    await search.press('Enter');
+    // The development build runs each effect twice: still one parse.
+    await expect(dialog.getByText('Tách được 1 giao dịch')).toBeVisible();
+    await expect(palette).toBeHidden();
+    await expect(
+      dialog.getByRole('textbox', { name: 'Câu cần nhập' }),
+    ).toHaveValue('grab 52k');
+    expect(parses).toBe(2);
+    expect(await listStored(page)).toEqual([]);
+    await dialog.getByRole('button', { name: 'Đóng' }).click();
+    await expect(dialog).toBeHidden();
+  });
+
+  await test.step('G then T opens the transactions', async () => {
+    await expect(page).toHaveURL('/');
+    await page.keyboard.press('g');
+    await page.keyboard.press('t');
+    await expect(page).toHaveURL('/transactions');
+  });
 });

@@ -67,6 +67,12 @@ const json = (body: unknown, status = 200) =>
 const apiError = (code: string, status: number) =>
   json({ code, message: code }, status);
 
+/** Like `fetch`: silent until the signal aborts, then rejects with its reason. */
+const silent: Answer = (signal) =>
+  new Promise<Response>((_resolve, reject) => {
+    signal?.addEventListener('abort', () => reject(signal.reason));
+  });
+
 interface SentItem {
   index: number;
   option: number | null;
@@ -92,16 +98,21 @@ function createServer() {
     /** Answers that replace the usual ones, the first one first. */
     parseAnswers: [] as Answer[],
     saveAnswers: [] as Answer[],
+    walletAnswers: [] as Answer[],
+    ruleAnswers: [] as Answer[],
+    /** The learned words. */
+    rules: [{ pattern: 'cf', categoryId: COFFEE, walletId: null }],
+    /** Every request, as its method and path. */
+    requests: [] as string[],
     /** While set, the reads of the lists get no answer. */
     holdReads: false,
 
-    parseResponse(text: string) {
-      const today = getTodayIsoDate(TIMEZONE);
+    parseResponse(text: string, today = getTodayIsoDate(TIMEZONE)) {
       const parsed = parseWithRules(text, {
         today,
         wallets,
         categories: categories as { id: string; kind: 'expense' }[],
-        merchantRules: [{ pattern: 'cf', categoryId: COFFEE, walletId: null }],
+        merchantRules: server.rules,
       });
       const texts = text.split(/,|\n/).map((part) => part.trim());
       return json(
@@ -121,6 +132,7 @@ function createServer() {
       const method = init?.method ?? 'GET';
       const body = init?.body ? JSON.parse(init.body as string) : null;
       const base = `/api/workspaces/${WS_ID}`;
+      server.requests.push(`${method} ${url.replace(base, '')}`);
       if (url === '/api/workspaces') {
         return json({
           workspaces: [
@@ -137,7 +149,14 @@ function createServer() {
       }
       const read = method === 'GET' && !url.endsWith('/categories');
       if (server.holdReads && read) return new Promise<Response>(() => {});
-      if (url === `${base}/wallets`) return json({ wallets });
+      if (url === `${base}/wallets`) {
+        const answer = server.walletAnswers.shift();
+        return answer ? answer(init?.signal) : json({ wallets });
+      }
+      if (url === `${base}/merchant-rules`) {
+        const answer = server.ruleAnswers.shift();
+        return answer ? answer(init?.signal) : json({ rules: server.rules });
+      }
       if (url === `${base}/categories`) return json({ categories });
       if (url === `${base}/overview`) {
         return json({
@@ -150,7 +169,7 @@ function createServer() {
       if (url === `${base}/quick-add/parses`) {
         server.parsed.push(body.text);
         const answer = server.parseAnswers.shift();
-        return answer ? answer() : server.parseResponse(body.text);
+        return answer ? answer(init?.signal) : server.parseResponse(body.text);
       }
       if (url === `${base}/quick-add/parses/${PARSE_ID}/save`) {
         server.saved.push(body);
@@ -617,6 +636,30 @@ describe('states and errors (AC-5)', () => {
     expect(within(dialog()).queryByRole('alert')).toBeNull();
   });
 
+  it('gives up on a parse that gets no answer after 20 seconds', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await openQuickAdd(user);
+    server.parseAnswers.push(silent);
+    await user.type(field(), 'cf 35k');
+    await waitFor(() => expect(button('Phân tích').disabled).toBe(false));
+
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(button('Phân tích'));
+      await act(() => vi.advanceTimersByTimeAsync(19_999));
+      expect(within(dialog()).queryByRole('alert')).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(1));
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(within(dialog()).getByRole('alert').textContent).toContain(
+      'Không kết nối được. Kiểm tra mạng rồi thử lại.',
+    );
+    expect(field().value).toBe('cf 35k');
+  });
+
   it('does not send more than it may', async () => {
     const user = userEvent.setup();
     renderApp();
@@ -731,13 +774,7 @@ describe('states and errors (AC-5)', () => {
     const user = userEvent.setup();
     renderApp();
     await parseSentence(user, 'cf 35k');
-    // Like fetch: silent until the signal aborts, then rejects with its reason.
-    server.saveAnswers.push(
-      (signal) =>
-        new Promise<Response>((_resolve, reject) => {
-          signal?.addEventListener('abort', () => reject(signal.reason));
-        }),
-    );
+    server.saveAnswers.push(silent);
     await user.click(button('Lưu 1 giao dịch'));
     await waitFor(() => expect(server.saved).toHaveLength(1));
     expect(timeout).toHaveBeenCalledWith(20_000);
@@ -874,5 +911,787 @@ describe('on mobile (AC-2)', () => {
 
     expect(field().value).toBe('cf 35k, trà 5k');
     expect(server.parsed).toHaveLength(1);
+  });
+});
+
+// The command palette. E1 to E21 are the edge cases of its plan.
+
+const searchField = () =>
+  screen.getByRole<HTMLInputElement>('combobox', {
+    name: 'Tìm màn hình hoặc gõ khoản chi',
+  });
+const palette = () => screen.queryByRole('dialog', { name: 'Tìm nhanh' });
+const quickAddScreen = () =>
+  screen.findByRole('dialog', { name: 'Nhập nhanh bằng AI' });
+const options = () =>
+  within(dialog())
+    .queryAllByRole('option')
+    .map((option) => option.textContent);
+const press = (init: KeyboardEventInit, target: Element = document.body) =>
+  fireEvent.keyDown(target, init);
+const enter = (init: KeyboardEventInit = {}) =>
+  press({ key: 'Enter', ...init }, searchField());
+const posts = () =>
+  server.requests.filter((request) => !request.startsWith('GET '));
+const ruleReads = () =>
+  server.requests.filter((request) => request === 'GET /merchant-rules').length;
+/** Long enough for a request to be sent, if one were. */
+const settle = () => act(() => new Promise((done) => setTimeout(done, 50)));
+
+async function openPalette(user: UserEvent) {
+  await user.click(await screen.findByRole('button', { name: 'Tìm' }));
+  await screen.findByRole('dialog', { name: 'Tìm nhanh' });
+}
+
+/** Types an item that ↵ will save, once the data of the preview is there. */
+async function typeCertain(user: UserEvent, text = 'cf 35k') {
+  await user.type(searchField(), text);
+  await within(dialog()).findByText('↵ Lưu');
+}
+
+/** A parse or a save that is answered only when the test says so. */
+function held() {
+  let release: (response: Response) => void = () => {};
+  let signal: AbortSignal | null | undefined;
+  const answer: Answer = (sent) => {
+    signal = sent;
+    return new Promise<Response>((resolve) => (release = resolve));
+  };
+  return {
+    answer,
+    release: (response: Response) => release(response),
+    aborted: () => signal?.aborted,
+  };
+}
+
+/** Leaves a save of S02 without an answer, and closes S02. */
+async function leaveSaveUnsettled(user: UserEvent) {
+  await parseSentence(user, 'cf 35k');
+  server.saveAnswers.push(() => Promise.reject(new TypeError('lost')));
+  await user.click(button('Lưu 1 giao dịch'));
+  await within(dialog()).findByRole('alert');
+  await user.click(button('Đóng'));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+}
+
+describe('command palette: preview and screens (AC-2, AC-7)', () => {
+  it('previews what the rules read, and sends nothing while typing', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await openPalette(user);
+    expect(document.activeElement).toBe(searchField());
+
+    await typeCertain(user, 'cf 35k momo');
+
+    const preview = within(dialog()).getAllByRole('option')[0]!;
+    expect(preview.textContent).toContain('Bộ quy tắc đã hiểu câu bạn gõ');
+    expect(preview.textContent).toContain('Số tiền−35.000 ₫');
+    expect(preview.textContent).toContain('Danh mụcCà phê');
+    expect(preview.textContent).toContain('VíMoMo');
+    expect(preview.textContent).toContain('NgàyHôm nay');
+    expect(preview.getAttribute('aria-selected')).toBe('true');
+    expect(options().slice(1)).toEqual(['Tổng quan', 'Giao dịchGT']);
+    expect(dialog().textContent).not.toMatch(/\bAI\b/);
+    await settle();
+    expect(posts()).toEqual([]);
+  });
+
+  it('lists the built screens and the actions, and nothing else', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await openPalette(user);
+
+    expect(options()).toEqual([
+      'Tổng quan',
+      'Giao dịchGT',
+      'Thêm giao dịch',
+      'Nhập AI',
+    ]);
+  });
+
+  it.each<[string, string[]]>([
+    ['giao dich', ['Giao dịchGT', 'Thêm giao dịch']],
+    ['  GIAO   DỊCH ', ['Giao dịchGT', 'Thêm giao dịch']],
+    ['giao đich', ['Giao dịchGT', 'Thêm giao dịch']],
+    ['tong quan', ['Tổng quan']],
+    ['nhap ai', ['Nhập AI']],
+    [',', []],
+    ['ngan sach', []],
+  ])('matches "%s" without regard to marks or case', async (typed, shown) => {
+    const user = userEvent.setup();
+    renderApp();
+    await openPalette(user);
+
+    await user.type(searchField(), typed);
+
+    expect(options()).toEqual(shown);
+    expect(within(dialog()).queryByText('Không có kết quả') !== null).toBe(
+      shown.length === 0,
+    );
+  });
+
+  it('runs the screen or the action that is chosen, by ↵ or by a click', async () => {
+    const user = userEvent.setup();
+    const router = renderApp();
+    await openPalette(user);
+    await user.type(searchField(), 'giao dich');
+    enter();
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/transactions'),
+    );
+    expect(palette()).toBeNull();
+
+    await openPalette(user);
+    await user.type(searchField(), 'giao dich{ArrowDown}');
+    enter();
+    expect(
+      await screen.findByRole('dialog', { name: 'Thêm giao dịch' }),
+    ).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Hủy' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await openPalette(user);
+    await user.click(within(dialog()).getByRole('option', { name: 'Nhập AI' }));
+    expect(await quickAddScreen()).toBeTruthy();
+    expect(palette()).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(field()));
+    expect(posts()).toEqual([]);
+  });
+
+  it('E3: runs nothing for a ↵ that was already held when it opened', async () => {
+    const user = userEvent.setup();
+    const router = renderApp('/budget');
+    await openPalette(user);
+
+    enter({ repeat: true });
+    await settle();
+
+    expect(palette()).not.toBeNull();
+    expect(router.state.location.pathname).toBe('/budget');
+  });
+
+  it('E19: reads no more than a parse may hold', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await openPalette(user);
+
+    for (const value of ['cf 1k, '.repeat(21), `cf 35k ${'a'.repeat(500)}`]) {
+      fireEvent.change(searchField(), { target: { value } });
+      expect(
+        within(dialog()).getByText(
+          'Mỗi lần nhập tối đa 500 ký tự và 20 khoản.',
+        ),
+      ).toBeTruthy();
+      expect(options()).toEqual([]);
+      enter();
+    }
+    await settle();
+    expect(posts()).toEqual([]);
+    expect(palette()).not.toBeNull();
+  });
+});
+
+describe('command palette: ↵ on a preview (AC-3, AC-4)', () => {
+  it('saves one certain item, with the toast and the undo of S02', async () => {
+    const user = userEvent.setup();
+    const router = renderApp();
+    await openPalette(user);
+    await typeCertain(user);
+
+    enter();
+
+    expect(await screen.findByText('Đã lưu 1 giao dịch')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(router.state.location.pathname).toBe('/transactions');
+    const row = (await screen.findAllByText('AI'))[0]!.closest('button')!;
+    expect(row.getAttribute('data-new')).toBe('true');
+    expect(server.parsed).toEqual(['cf 35k']);
+    expect(server.saved).toHaveLength(1);
+    expect(server.saved[0]).toMatchObject({
+      learn: true,
+      items: [{ index: 0, amount: '35000', categoryId: COFFEE }],
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Hoàn tác' }));
+    await waitFor(() => expect(server.undone).toBe(1));
+  });
+
+  it.each<[string, () => void]>([
+    [
+      'pressed twice before the screen is drawn again',
+      () =>
+        act(() => {
+          enter();
+          enter();
+        }),
+    ],
+    [
+      'held down',
+      () => {
+        enter();
+        enter({ repeat: true });
+        enter({ repeat: true });
+      },
+    ],
+  ])('E3: saves once when ↵ is %s', async (_case, pressTwice) => {
+    const user = userEvent.setup();
+    renderApp();
+    await openPalette(user);
+    await typeCertain(user);
+
+    pressTwice();
+
+    await screen.findByText('Đã lưu 1 giao dịch');
+    await settle();
+    expect(server.parsed).toHaveLength(1);
+    expect(server.saved).toHaveLength(1);
+  });
+
+  it('E1: leaves the ↵ that ends a Telex word to the input method', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await openPalette(user);
+    await typeCertain(user);
+
+    enter({ isComposing: true });
+    enter({ key: 'Process' });
+    await settle();
+
+    expect(posts()).toEqual([]);
+    expect(palette()).not.toBeNull();
+  });
+
+  it.each<[string, string]>([
+    ['cf 35k, grab 52k', 'Tách được 2 giao dịch, mở Nhập AI để kiểm tra'],
+    ['grab 52k', 'Mở Nhập AI để kiểm tra rồi lưu'],
+    ['cf 100k chia 3', 'Mở Nhập AI để kiểm tra rồi lưu'],
+  ])('E21: opens S02, which parses "%s"', async (text, subtitle) => {
+    const user = userEvent.setup();
+    renderApp();
+    await openPalette(user);
+    await user.type(searchField(), text);
+    expect(await within(dialog()).findByText(subtitle)).toBeTruthy();
+    expect(within(dialog()).getByText('↵ Kiểm tra')).toBeTruthy();
+
+    enter();
+
+    await quickAddScreen();
+    await within(dialog()).findByRole('list');
+    expect(field().value).toBe(text);
+    expect(palette()).toBeNull();
+    await settle();
+    expect(server.parsed).toEqual([text]);
+    expect(server.saved).toEqual([]);
+  });
+
+  it('E15: saves nothing without the rules, and lets S02 parse', async () => {
+    server.ruleAnswers.push(() => apiError('INTERNAL_ERROR', 500));
+    const user = userEvent.setup();
+    renderApp();
+    await openPalette(user);
+    await user.type(searchField(), 'cf 35k');
+    await settle();
+    expect(within(dialog()).getByText('↵ Kiểm tra')).toBeTruthy();
+
+    enter();
+
+    await quickAddScreen();
+    await within(dialog()).findByRole('list');
+    expect(server.parsed).toEqual(['cf 35k']);
+    expect(server.saved).toEqual([]);
+  });
+
+  it.each<[string, boolean, string[]]>([
+    ['parses once the wallets are there', false, ['cf 35k']],
+    ['parses nothing by itself after an edit', true, []],
+  ])('E15: while the wallets load, S02 %s', async (_case, edits, parsed) => {
+    const wait = held();
+    server.walletAnswers.push(wait.answer);
+    const user = userEvent.setup();
+    renderApp();
+    await openPalette(user);
+    await user.type(searchField(), 'cf 35k');
+    expect(within(dialog()).getByText('↵ Kiểm tra')).toBeTruthy();
+    enter();
+    await quickAddScreen();
+    await settle();
+    expect(server.parsed).toEqual([]);
+    if (edits) await user.type(field(), '0');
+
+    wait.release(json({ wallets }));
+
+    await waitFor(() => expect(button('Phân tích').disabled).toBe(false));
+    await settle();
+    expect(server.parsed).toEqual(parsed);
+    expect(server.saved).toEqual([]);
+  });
+
+  it.each<[string, () => void]>([
+    [
+      'amount',
+      () => server.parseAnswers.push(() => server.parseResponse('cf 36k')),
+    ],
+    [
+      'category',
+      () => {
+        server.rules = [
+          { pattern: 'cf', categoryId: TRANSPORT, walletId: null },
+        ];
+      },
+    ],
+    [
+      'date',
+      () =>
+        server.parseAnswers.push(() =>
+          server.parseResponse('cf 35k', '2020-01-01'),
+        ),
+    ],
+    [
+      'certainty',
+      () => {
+        server.rules = [];
+      },
+    ],
+    [
+      'number of items',
+      () =>
+        server.parseAnswers.push(() => server.parseResponse('cf 35k, cf 1k')),
+    ],
+  ])(
+    'E16: shows the server result when its %s differs, and saves nothing',
+    async (_case, change) => {
+      const user = userEvent.setup();
+      renderApp();
+      await openPalette(user);
+      await typeCertain(user);
+      change();
+
+      enter();
+
+      await quickAddScreen();
+      await within(dialog()).findByRole('list');
+      expect(field().value).toBe('cf 35k');
+      await settle();
+      expect(server.parsed).toHaveLength(1);
+      expect(server.saved).toEqual([]);
+    },
+  );
+});
+
+describe('command palette: failures (AC-5)', () => {
+  const dismissals: [string, (user: UserEvent) => Promise<void>][] = [
+    ['Esc', (user) => user.keyboard('{Escape}')],
+    [
+      'a click outside',
+      (user) => user.click(document.querySelector('.bg-scrim')!),
+    ],
+  ];
+
+  it.each(dismissals)(
+    'E4: %s during the parse aborts it and saves nothing',
+    async (_case, dismiss) => {
+      const wait = held();
+      const user = userEvent.setup();
+      renderApp();
+      await openPalette(user);
+      await typeCertain(user);
+      server.parseAnswers.push(wait.answer);
+      enter();
+      await waitFor(() => expect(server.parsed).toHaveLength(1));
+      expect(within(dialog()).getByText('Đang lưu…')).toBeTruthy();
+      expect(searchField().readOnly).toBe(true);
+
+      await dismiss(user);
+
+      await waitFor(() => expect(palette()).toBeNull());
+      expect(wait.aborted()).toBe(true);
+      wait.release(server.parseResponse('cf 35k'));
+      await settle();
+      expect(server.saved).toEqual([]);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    },
+  );
+
+  it.each(dismissals)(
+    'E5: %s during the save closes nothing',
+    async (_case, dismiss) => {
+      const wait = held();
+      const user = userEvent.setup();
+      renderApp();
+      await openPalette(user);
+      await typeCertain(user);
+      server.saveAnswers.push(wait.answer);
+      enter();
+      await waitFor(() => expect(server.saved).toHaveLength(1));
+
+      await dismiss(user);
+      await settle();
+
+      expect(palette()).not.toBeNull();
+      wait.release(json({ transactions: [] }, 201));
+      await waitFor(() => expect(palette()).toBeNull());
+    },
+  );
+
+  it('E6: leaves a parse that cannot connect to S02', async () => {
+    const offline = () => Promise.reject(new TypeError('Failed to fetch'));
+    const user = userEvent.setup();
+    renderApp();
+    await openPalette(user);
+    await typeCertain(user);
+    server.parseAnswers.push(offline, offline);
+
+    enter();
+
+    await quickAddScreen();
+    expect((await within(dialog()).findByRole('alert')).textContent).toContain(
+      'Không kết nối được. Kiểm tra mạng rồi thử lại.',
+    );
+    expect(field().value).toBe('cf 35k');
+    expect(server.parsed).toHaveLength(2);
+    expect(server.saved).toEqual([]);
+  });
+
+  it('E7: gives up on a parse that gets no answer, and opens S02', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await openPalette(user);
+    await typeCertain(user);
+    server.parseAnswers.push(silent);
+
+    vi.useFakeTimers();
+    try {
+      enter();
+      await act(() => vi.advanceTimersByTimeAsync(19_999));
+      expect(palette()).not.toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      await act(() => vi.advanceTimersByTimeAsync(10));
+    } finally {
+      vi.useRealTimers();
+    }
+
+    await quickAddScreen();
+    await within(dialog()).findByRole('list');
+    expect(field().value).toBe('cf 35k');
+    expect(server.parsed).toHaveLength(2);
+    expect(server.saved).toEqual([]);
+  });
+
+  it.each<[string, Answer]>([
+    ['is offline or loses its answer', () => Promise.reject(new TypeError())],
+    ['gets a server error', () => apiError('INTERNAL_ERROR', 500)],
+  ])(
+    'E8, E9: opens S02 on the unsettled save when it %s',
+    async (_case, answer) => {
+      const user = userEvent.setup();
+      renderApp();
+      await openPalette(user);
+      await typeCertain(user);
+      server.saveAnswers.push(answer);
+
+      enter();
+
+      await quickAddScreen();
+      expect(
+        (await within(dialog()).findByRole('alert')).textContent,
+      ).toContain('Chưa rõ đã lưu hay chưa.');
+      expect(field().value).toBe('cf 35k');
+      expect(button('⌘ ↵ để phân tích').disabled).toBe(true);
+      server.saveAnswers.push(() => apiError('CONFLICT', 409));
+      await user.click(button('Lưu 1 giao dịch'));
+
+      expect(
+        await screen.findByText('Lần nhập này đã được lưu trước đó'),
+      ).toBeTruthy();
+      expect(server.parsed).toHaveLength(1);
+      expect(server.saved).toHaveLength(2);
+      expect(server.saved[1]).toEqual(server.saved[0]);
+    },
+  );
+
+  it('E8: gives up on a save that gets no answer, and opens S02', async () => {
+    const giveUp = new AbortController();
+    const timeout = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockReturnValue(giveUp.signal);
+    const user = userEvent.setup();
+    renderApp();
+    await openPalette(user);
+    await typeCertain(user);
+    server.saveAnswers.push(silent);
+    enter();
+    await waitFor(() => expect(server.saved).toHaveLength(1));
+    expect(timeout).toHaveBeenCalledWith(20_000);
+
+    giveUp.abort(new DOMException('timed out', 'TimeoutError'));
+
+    await quickAddScreen();
+    expect((await within(dialog()).findByRole('alert')).textContent).toContain(
+      'Chưa rõ đã lưu hay chưa.',
+    );
+    timeout.mockRestore();
+    await user.click(button('Lưu 1 giao dịch'));
+    expect(await screen.findByText('Đã lưu 1 giao dịch')).toBeTruthy();
+    expect(server.saved[1]).toEqual(server.saved[0]);
+  });
+
+  it('E9: opens S02 with the result after a refused save', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await openPalette(user);
+    await typeCertain(user);
+    server.saveAnswers.push(() => apiError('VALIDATION_FAILED', 400));
+
+    enter();
+
+    await quickAddScreen();
+    expect((await within(dialog()).findByRole('alert')).textContent).toBe(
+      'Vui lòng kiểm tra lại thông tin vừa nhập.',
+    );
+    expect(button('⌘ ↵ để phân tích').disabled).toBe(false);
+    expect(button('Lưu 1 giao dịch').disabled).toBe(false);
+    await settle();
+    expect(server.parsed).toHaveLength(1);
+  });
+
+  it('E10: goes to an unsettled save, and sends nothing', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await leaveSaveUnsettled(user);
+    await openPalette(user);
+    await user.type(searchField(), 'cf 10k');
+    await settle();
+    expect(within(dialog()).getByText('↵ Kiểm tra')).toBeTruthy();
+
+    enter();
+
+    await quickAddScreen();
+    expect(field().value).toBe('cf 35k');
+    expect(within(dialog()).getByRole('alert').textContent).toContain(
+      'Chưa rõ đã lưu hay chưa.',
+    );
+    await settle();
+    expect(server.parsed).toHaveLength(1);
+    expect(server.saved).toHaveLength(1);
+
+    // The text of the palette is dropped, also once the save is settled.
+    server.saveAnswers.push(() => apiError('VALIDATION_FAILED', 400));
+    await user.click(button('Lưu 1 giao dịch'));
+    await waitFor(() =>
+      expect(button('⌘ ↵ để phân tích').disabled).toBe(false),
+    );
+    await user.click(button('Đóng'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await openQuickAdd(user);
+    expect(field().value).toBe('cf 35k');
+  });
+
+  it.each<[string, string, string]>([
+    ['a save made here keeps', 'cf 35k', 'grab 1'],
+    ['a hand-over to S02 replaces', 'grab 52k', 'grab 52k'],
+  ])('E11: %s the unsent text of S02', async (_case, typed, kept) => {
+    const user = userEvent.setup();
+    renderApp();
+    await openQuickAdd(user);
+    await user.type(field(), 'grab 1');
+    await user.click(button('Đóng'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await openPalette(user);
+    await user.type(searchField(), typed);
+    await settle();
+
+    enter();
+
+    if (typed === 'cf 35k') {
+      await screen.findByText('Đã lưu 1 giao dịch');
+      // The hero is on the overview.
+      await user.click(
+        within(screen.getAllByRole('navigation')[0]!).getByRole('link', {
+          name: 'Tổng quan',
+        }),
+      );
+      await openQuickAdd(user);
+    } else {
+      await quickAddScreen();
+    }
+    expect(field().value).toBe(kept);
+  });
+
+  it('E20: reads the rules at each opening, and again after a save', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await openPalette(user);
+    await typeCertain(user);
+    expect(ruleReads()).toBe(1);
+    await user.keyboard('{Escape}');
+    await openPalette(user);
+    await waitFor(() => expect(ruleReads()).toBe(2));
+    await typeCertain(user);
+
+    enter();
+
+    await screen.findByText('Đã lưu 1 giao dịch');
+    await settle();
+    const saved = server.requests.findIndex((request) =>
+      request.endsWith('/save'),
+    );
+    expect(server.requests.slice(saved)).toContain('GET /merchant-rules');
+    const reads = ruleReads();
+    await openPalette(user);
+    await waitFor(() => expect(ruleReads()).toBe(reads + 1));
+  });
+});
+
+describe('command palette: shortcuts (AC-6)', () => {
+  it.each<[string, KeyboardEventInit]>([
+    ['⌘K', { key: 'k', metaKey: true }],
+    ['Ctrl+K', { key: 'k', ctrlKey: true }],
+    ['Ctrl+K with caps lock', { key: 'K', ctrlKey: true }],
+  ])('opens with %s, and Esc closes it', async (_case, keys) => {
+    const user = userEvent.setup();
+    renderApp();
+    const search = await screen.findByRole('button', { name: 'Tìm' });
+    search.focus();
+
+    expect(press(keys, search)).toBe(false);
+    await screen.findByRole('dialog', { name: 'Tìm nhanh' });
+    // E13: once open, it opens no more.
+    press(keys, searchField());
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(palette()).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(search));
+  });
+
+  it('E12: stays closed while another dialog is open', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await openQuickAdd(user);
+    press({ key: 'k', ctrlKey: true }, field());
+    expect(palette()).toBeNull();
+    await user.click(button('Đóng'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(await screen.findByTitle('Bấm giữ để nhập nhanh'));
+    await screen.findByRole('dialog', { name: 'Thêm giao dịch' });
+    press({ key: 'k', metaKey: true });
+    expect(palette()).toBeNull();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  });
+
+  it('E13: does not open on a narrow screen', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query.includes('max-width'),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })),
+    );
+    const router = renderApp();
+    await screen.findByTitle('Bấm giữ để nhập nhanh');
+
+    expect(press({ key: 'k', ctrlKey: true })).toBe(true);
+    press({ key: 'g' });
+    press({ key: 't' });
+    await settle();
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('goes to the transactions on G then T', async () => {
+    const router = renderApp();
+    await screen.findByRole('button', { name: 'Tìm' });
+
+    press({ key: 'g' });
+    press({ key: 't' });
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/transactions'),
+    );
+  });
+
+  it.each<[string, KeyboardEventInit[]]>([
+    ['E2: composing', [{ key: 'g' }, { key: 't', isComposing: true }]],
+    ['E2: a key of an input method', [{ key: 'g' }, { key: 'Process' }]],
+    [
+      'E2: ⌘K while composing',
+      [{ key: 'k', metaKey: true, isComposing: true }],
+    ],
+    ['E14: Ctrl held', [{ key: 'g', ctrlKey: true }, { key: 't' }]],
+    ['E14: ⌘ held', [{ key: 'g' }, { key: 't', metaKey: true }]],
+    ['E14: Alt held', [{ key: 'g' }, { key: 't', altKey: true }]],
+    ['E14: Shift held', [{ key: 'G', shiftKey: true }, { key: 't' }]],
+    ['E14: a held key', [{ key: 'g', repeat: true }, { key: 't' }]],
+    ['E14: another key between', [{ key: 'g' }, { key: 'x' }, { key: 't' }]],
+    ['E14: T alone', [{ key: 't' }]],
+  ])('does nothing with %s', async (_case, keys) => {
+    const router = renderApp();
+    await screen.findByRole('button', { name: 'Tìm' });
+
+    for (const init of keys) press(init);
+    await settle();
+
+    expect(router.state.location.pathname).toBe('/');
+    expect(palette()).toBeNull();
+  });
+
+  it.each<[number, string]>([
+    [1000, '/transactions'],
+    [1001, '/'],
+  ])('E14: a T %i ms after the G leads to %s', async (gap, path) => {
+    const router = renderApp();
+    await screen.findByRole('button', { name: 'Tìm' });
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    press({ key: 'g' });
+    now.mockReturnValue(1_000_000 + gap);
+    press({ key: 't' });
+    now.mockRestore();
+    await settle();
+
+    expect(router.state.location.pathname).toBe(path);
+  });
+
+  it.each<[string, () => HTMLElement]>([
+    ['an input', () => document.createElement('input')],
+    ['a text area', () => document.createElement('textarea')],
+    ['a select', () => document.createElement('select')],
+    [
+      'editable text',
+      () => {
+        const element = document.createElement('div');
+        element.setAttribute('contenteditable', 'true');
+        return element;
+      },
+    ],
+  ])('E14: leaves G and T to %s', async (_case, create) => {
+    const router = renderApp();
+    await screen.findByRole('button', { name: 'Tìm' });
+    const element = document.body.appendChild(create());
+    try {
+      press({ key: 'g' }, element);
+      press({ key: 't' }, element);
+      await settle();
+
+      expect(router.state.location.pathname).toBe('/');
+    } finally {
+      element.remove();
+    }
+  });
+
+  it('E14: leaves G and T alone while a dialog is open', async () => {
+    const user = userEvent.setup();
+    const router = renderApp();
+    await openPalette(user);
+
+    press({ key: 'g' });
+    press({ key: 't' });
+    await settle();
+
+    expect(router.state.location.pathname).toBe('/');
+    expect(palette()).not.toBeNull();
   });
 });

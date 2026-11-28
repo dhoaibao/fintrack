@@ -1,13 +1,14 @@
 import { cn } from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
-import { Plus, TrendingUp } from 'lucide-react';
-import { useState } from 'react';
+import { Plus, Search, TrendingUp } from 'lucide-react';
+import { useCallback, useState } from 'react';
 import { authClient } from '../lib/auth-client.js';
 import {
   AddTransactionProvider,
   useTransactionModal,
 } from '../transactions/add-transaction-context.js';
+import { CommandPalette, usePaletteShortcuts } from './command-palette.js';
 import { NAV_ITEMS } from './nav-items.js';
 import { useLongPress } from './use-long-press.js';
 
@@ -45,6 +46,9 @@ function AppShellContent() {
     () => openQuickAdd(),
   );
   const [signingOut, setSigningOut] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const openPalette = useCallback(() => setSearching(true), []);
+  usePaletteShortcuts(openPalette);
 
   const user = session?.user;
   const initials = getInitials(user?.name, user?.email);
@@ -64,10 +68,14 @@ function AppShellContent() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
+      {searching ? (
+        <CommandPalette onClose={() => setSearching(false)} />
+      ) : null}
       {/* Desktop top bar (>= 1024px): C-Shell.dc.html:18-27 */}
       <header className="hidden h-[76px] w-full lg:block">
         <div className="mx-auto flex h-full w-full max-w-[1200px] items-center gap-5">
-          <div className="flex w-60 shrink-0 items-center gap-2.5">
+          {/* Equal sides keep the tabs centered. */}
+          <div className="flex flex-1 items-center gap-2.5">
             <span className="flex size-9 items-center justify-center rounded-sm bg-ink-900 text-card">
               <TrendingUp
                 aria-hidden="true"
@@ -80,7 +88,7 @@ function AppShellContent() {
             </span>
           </div>
 
-          <nav aria-label="Điều hướng" className="flex flex-1 justify-center">
+          <nav aria-label="Điều hướng" className="flex justify-center">
             <div className="flex gap-1 rounded-full bg-card p-[5px]">
               {NAV_ITEMS.map((item) => {
                 const active = location.pathname === item.to;
@@ -103,7 +111,26 @@ function AppShellContent() {
             </div>
           </nav>
 
-          <div className="flex w-60 shrink-0 items-center justify-end gap-2">
+          <div className="flex flex-1 items-center justify-end gap-2">
+            {/* C-Shell.dc.html:38 */}
+            <button
+              type="button"
+              onClick={openPalette}
+              className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full bg-card pr-2 pl-4 font-semibold text-ink-500 outline-hidden hover:text-ink-900 focus-visible:shadow-button-ring"
+            >
+              <Search
+                aria-hidden="true"
+                className="size-4 text-ink-600"
+                strokeWidth={2.2}
+              />
+              Tìm
+              <kbd
+                aria-hidden="true"
+                className="inline-flex h-7 items-center rounded-full bg-ink-100 px-2 font-sans text-caption font-semibold"
+              >
+                ⌘K
+              </kbd>
+            </button>
             <span
               aria-label={`Tài khoản ${displayName}`}
               title={displayName}

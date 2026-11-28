@@ -12,6 +12,15 @@ import { getTodayIsoDate } from '../lib/date.js';
 import { useUndoQuickAddMutation } from '../lib/workspace.js';
 import { describeQuickAddError } from './errors.js';
 import { QuickAdd, type UnknownSave } from './quick-add.js';
+import type { ParsedSentence } from './use-parse.js';
+
+/** What the command palette passes on when it leaves the rest to S02. */
+export type QuickAddHandover =
+  /** S02 parses the text as soon as it can. */
+  | { parse: true }
+  /** A parse that was not saved, with why, when a save of it was refused. */
+  | { result: ParsedSentence; error: string | null }
+  | { unknownSave: UnknownSave };
 
 // As long as the toast offers to undo.
 const HIGHLIGHT_MS = 8000;
@@ -46,7 +55,11 @@ export function useQuickAddHost({
   prepareError: string | null;
   onRetryPrepare: () => void;
 }): {
-  openQuickAdd: (text?: string) => void;
+  openQuickAdd: (text?: string, handover?: QuickAddHandover) => void;
+  /** Shows what a save made elsewhere than in S02 did, and offers the undo. */
+  announceQuickSave: (parseId: string, transactions: Transaction[]) => void;
+  /** Whether a save of S02 still has an unknown outcome. */
+  hasUnknownQuickSave: () => boolean;
   lastQuickSave: QuickSave | null;
   element: ReactNode;
 } {
@@ -58,6 +71,7 @@ export function useQuickAddHost({
     key: number;
     text: string;
     unknownSave: UnknownSave | null;
+    handover: QuickAddHandover | null;
   } | null>(null);
   const openings = useRef(0);
   const unsentText = useRef('');
@@ -68,15 +82,27 @@ export function useQuickAddHost({
 
   useEffect(() => () => clearTimeout(highlightTimer.current), []);
 
-  const openQuickAdd = useCallback((text?: string) => {
-    openings.current += 1;
-    unsentText.current = text ?? unsentText.current;
-    setOpening({
-      key: openings.current,
-      text: unsentText.current,
-      unknownSave: unknownSave.current,
-    });
-  }, []);
+  const openQuickAdd = useCallback(
+    (text?: string, handover?: QuickAddHandover) => {
+      openings.current += 1;
+      unsentText.current = text ?? unsentText.current;
+      if (handover && 'unknownSave' in handover) {
+        unknownSave.current = handover.unknownSave;
+      }
+      setOpening({
+        key: openings.current,
+        text: unsentText.current,
+        unknownSave: unknownSave.current,
+        handover: handover ?? null,
+      });
+    },
+    [],
+  );
+
+  const hasUnknownQuickSave = useCallback(
+    () => unknownSave.current !== null,
+    [],
+  );
 
   function finish() {
     unsentText.current = '';
@@ -108,6 +134,10 @@ export function useQuickAddHost({
 
   function handleSaved(parseId: string, transactions: Transaction[]) {
     finish();
+    announceQuickSave(parseId, transactions);
+  }
+
+  function announceQuickSave(parseId: string, transactions: Transaction[]) {
     const newest = transactions
       .map(({ occurredAt }) => getTodayIsoDate(timezone, new Date(occurredAt)))
       .sort()
@@ -135,6 +165,7 @@ export function useQuickAddHost({
       key={opening.key}
       initialText={opening.text}
       unknownSave={opening.unknownSave}
+      handover={opening.handover}
       onUnknownSave={(save) => {
         unknownSave.current = save;
       }}
@@ -158,5 +189,11 @@ export function useQuickAddHost({
     />
   ) : null;
 
-  return { openQuickAdd, lastQuickSave, element };
+  return {
+    openQuickAdd,
+    announceQuickSave,
+    hasUnknownQuickSave,
+    lastQuickSave,
+    element,
+  };
 }

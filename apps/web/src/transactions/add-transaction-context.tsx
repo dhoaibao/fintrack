@@ -5,7 +5,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -21,6 +20,7 @@ import {
 } from '../lib/workspace.js';
 import {
   useQuickAddHost,
+  type QuickAddHandover,
   type QuickSave,
 } from '../quick-add/use-quick-add-host.js';
 import { TransactionFormSheet } from './transaction-form-sheet.js';
@@ -29,7 +29,10 @@ interface TransactionModalApi {
   openAddTransaction: (defaultKind?: TransactionKind) => void;
   openEditTransaction: (transaction: Transaction) => void;
   /** Opens S02, with `text` in its field when given. */
-  openQuickAdd: (text?: string) => void;
+  openQuickAdd: (text?: string, handover?: QuickAddHandover) => void;
+  /** For a quick-add save that was made without S02. */
+  announceQuickSave: (parseId: string, transactions: Transaction[]) => void;
+  hasUnknownQuickSave: () => boolean;
   /** The transactions that quick add saved a moment ago. */
   lastQuickSave: QuickSave | null;
 }
@@ -127,6 +130,8 @@ export function AddTransactionProvider({ children }: { children: ReactNode }) {
 
   const {
     openQuickAdd,
+    announceQuickSave,
+    hasUnknownQuickSave,
     lastQuickSave,
     element: quickAdd,
   } = useQuickAddHost({
@@ -139,15 +144,15 @@ export function AddTransactionProvider({ children }: { children: ReactNode }) {
     onRetryPrepare: retryPrepare,
   });
 
-  const api = useMemo(
-    () => ({
-      openAddTransaction,
-      openEditTransaction,
-      openQuickAdd,
-      lastQuickSave,
-    }),
-    [openAddTransaction, openEditTransaction, openQuickAdd, lastQuickSave],
-  );
+  // Not memoized: `announceQuickSave` is new on each render of the host.
+  const api = {
+    openAddTransaction,
+    openEditTransaction,
+    openQuickAdd,
+    announceQuickSave,
+    hasUnknownQuickSave,
+    lastQuickSave,
+  };
 
   return (
     <TransactionModalContext value={api}>
