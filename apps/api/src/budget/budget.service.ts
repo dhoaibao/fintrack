@@ -1,0 +1,490 @@
+import {
+  budgetPeriod,
+  idSchema,
+  paceOf,
+  type BudgetMethod,
+  type BudgetPeriod,
+  type BudgetPlanStatus,
+  type BudgetSalarySuggestion,
+  type BudgetView,
+  type Category,
+} from '@fintrack/shared';
+import { Inject, Injectable } from '@nestjs/common';
+import { and, asc, eq, sql } from 'drizzle-orm';
+import { CategoryService } from '../category/category.service.js';
+import { DB } from '../database/tokens.js';
+import type { Db, Tx } from '../database/types.js';
+import { TransactionService } from '../transaction/transaction.service.js';
+import { WorkspaceAccessService } from '../workspace/workspace-access.service.js';
+import { runInReadSnapshot } from './read-snapshot.js';
+import {
+  bucketViewsOf,
+  spendingByBucket,
+  unassignedOf,
+  unmappedLinesOf,
+  type BudgetBucketRow,
+} from './budget-calc.js';
+import {
+  budgetBuckets,
+  budgetCategoryMappings,
+  budgetPeriodSnapshots,
+  budgetPlans,
+  budgetStartDays,
+} from './budget.schema.js';
+import type { BudgetSnapshot } from './budget.snapshot.js';
+
+/** The default income category that the salary suggestion comes from. */
+const SALARY_CATEGORY_NAME = 'Lương';
+
+/** A confirmed start day, from the day that it covers. */
+export interface BudgetStartDayChange {
+  startDay: number;
+  effectiveFrom: string;
+  bridgingEnd: string | null;
+}
+
+interface BudgetPlanRow {
+  revision: number;
+  method: BudgetMethod;
+  income: bigint;
+  status: BudgetPlanStatus;
+}
+
+/**
+ * The period that holds `date`, from the last confirmed change that covers it.
+ * Before the first change, the earliest one's own day counts, so the periods
+ * before it end where it begins: no day is in two periods and none is missing.
+ */
+export function resolveBudgetPeriod(
+  date: string,
+  changes: readonly BudgetStartDayChange[],
+  fallbackStartDay: number,
+): { startDay: number; period: BudgetPeriod } {
+  // A change covers a day from its effective_from on; the latest such one wins.
+  let change: BudgetStartDayChange | undefined;
+  for (const item of changes) {
+    if (
+      item.effectiveFrom <= date &&
+      (change === undefined || item.effectiveFrom > change.effectiveFrom)
+    ) {
+      change = item;
+    }
+  }
+
+  if (!change) {
+    let earliest: BudgetStartDayChange | undefined;
+    for (const item of changes) {
+      if (
+        earliest === undefined ||
+        item.effectiveFrom < earliest.effectiveFrom
+      ) {
+        earliest = item;
+      }
+    }
+    const day = earliest?.startDay ?? fallbackStartDay;
+    return { startDay: day, period: budgetPeriod(date, day) };
+  }
+  if (change.bridgingEnd !== null && date <= change.bridgingEnd) {
+    return {
+      startDay: change.startDay,
+      period: { start: change.effectiveFrom, end: change.bridgingEnd },
+    };
+  }
+  return {
+    startDay: change.startDay,
+    period: budgetPeriod(date, change.startDay),
+  };
+}
+
+/**
+ * The periods that ended before `open`, newest first, back to the plan's own
+ * first period. Each of them keeps the plan it had, so each needs its close.
+ */
+export function endedPeriodsBefore(
+  open: BudgetPeriod,
+  changes: readonly BudgetStartDayChange[],
+  fallbackStartDay: number,
+): BudgetPeriod[] {
+  const periods: BudgetPeriod[] = [];
+  let earliest = open.start;
+  for (const item of changes) {
+    if (item.effectiveFrom < earliest) earliest = item.effectiveFrom;
+  }
+  let day = previousDay(open.start);
+  // A plan cannot have more periods than days since its first one.
+  for (let guard = 0; guard < 4000; guard += 1) {
+    const { period } = resolveBudgetPeriod(day, changes, fallbackStartDay);
+    // A period that ended before the plan began has no plan of its own.
+    if (period.end < earliest) break;
+    if (period.start >= open.start) break;
+    periods.push(period);
+    day = previousDay(period.start);
+  }
+  return periods;
+}
+
+function previousDay(date: string): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) - 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+/**
+ * The limits and the spending of one period, read for S04 and S08 (ADR-032).
+ * A limit never moves money: the ledger and the wallet balances are read, never
+ * written. A whole view is one repeatable-read snapshot, so a response can never
+ * mix two committed versions of the plan, and a closed period is read from its
+ * own frozen image alone.
+ */
+@Injectable()
+export class BudgetService {
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly workspaceAccess: WorkspaceAccessService,
+    private readonly categoryService: CategoryService,
+    private readonly transactionService: TransactionService,
+  ) {}
+
+  /** The day in the workspace, which is how the budget counts days. */
+  async localToday(timezone: string): Promise<string> {
+    return this.todayIn(this.db, timezone);
+  }
+
+  private async todayIn(reader: Db | Tx, timezone: string): Promise<string> {
+    const result = await reader.execute(sql`
+      select to_char(now() at time zone ${timezone}, 'YYYY-MM-DD') as today
+    `);
+    const row = result.rows[0] as { today: string } | undefined;
+    if (!row) {
+      throw new Error('Failed to read the workspace day');
+    }
+    return row.today;
+  }
+
+  private async planIn(
+    reader: Db | Tx,
+    workspaceId: string,
+  ): Promise<BudgetPlanRow | null> {
+    const [row] = await reader
+      .select({
+        revision: budgetPlans.revision,
+        method: budgetPlans.method,
+        income: budgetPlans.income,
+        status: budgetPlans.status,
+      })
+      .from(budgetPlans)
+      .where(eq(budgetPlans.workspaceId, workspaceId))
+      .limit(1);
+    return row ?? null;
+  }
+
+  private async changesIn(
+    reader: Db | Tx,
+    workspaceId: string,
+  ): Promise<BudgetStartDayChange[]> {
+    return reader
+      .select({
+        startDay: budgetStartDays.startDay,
+        effectiveFrom: budgetStartDays.effectiveFrom,
+        bridgingEnd: budgetStartDays.bridgingEnd,
+      })
+      .from(budgetStartDays)
+      .where(eq(budgetStartDays.workspaceId, workspaceId))
+      .orderBy(asc(budgetStartDays.effectiveFrom));
+  }
+
+  private async bucketsIn(
+    reader: Db | Tx,
+    workspaceId: string,
+    method: BudgetMethod,
+  ): Promise<BudgetBucketRow[]> {
+    return reader
+      .select({
+        id: budgetBuckets.id,
+        parentId: budgetBuckets.parentId,
+        key: budgetBuckets.key,
+        role: budgetBuckets.role,
+        name: budgetBuckets.name,
+        shareBps: budgetBuckets.shareBps,
+        limitAmount: budgetBuckets.limitAmount,
+        position: budgetBuckets.position,
+      })
+      .from(budgetBuckets)
+      .where(
+        and(
+          eq(budgetBuckets.workspaceId, workspaceId),
+          eq(budgetBuckets.method, method),
+        ),
+      )
+      .orderBy(
+        asc(budgetBuckets.position),
+        asc(budgetBuckets.name),
+        asc(budgetBuckets.id),
+      );
+  }
+
+  private async mappingIn(
+    reader: Db | Tx,
+    workspaceId: string,
+    method: BudgetMethod,
+  ): Promise<Map<string, string>> {
+    const rows = await reader
+      .select({
+        categoryId: budgetCategoryMappings.categoryId,
+        bucketId: budgetCategoryMappings.bucketId,
+      })
+      .from(budgetCategoryMappings)
+      .where(
+        and(
+          eq(budgetCategoryMappings.workspaceId, workspaceId),
+          eq(budgetCategoryMappings.method, method),
+        ),
+      );
+    return new Map(rows.map((row) => [row.categoryId, row.bucketId]));
+  }
+
+  /** The frozen image of a closed period, or null while it is open. */
+  /** The first day any period of this plan covers, or null before setup. */
+  private async firstPlanDay(
+    reader: Db | Tx,
+    workspaceId: string,
+    changes?: readonly BudgetStartDayChange[],
+  ): Promise<string | null> {
+    const rows = changes ?? (await this.changesIn(reader, workspaceId));
+    let first: string | null = null;
+    for (const row of rows) {
+      if (first === null || row.effectiveFrom < first)
+        first = row.effectiveFrom;
+    }
+    return first;
+  }
+
+  /** The plan's first day, which a close may not go behind. */
+  async planStartedOn(workspaceId: string): Promise<string | null> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    return this.firstPlanDay(this.db, validWorkspaceId);
+  }
+
+  private async snapshotIn(
+    reader: Db | Tx,
+    workspaceId: string,
+    periodStart: string,
+  ): Promise<{
+    snapshot: BudgetSnapshot;
+    period: BudgetPeriod;
+    closedAt: Date;
+  } | null> {
+    const [row] = await reader
+      .select({
+        snapshot: budgetPeriodSnapshots.snapshot,
+        periodStart: budgetPeriodSnapshots.periodStart,
+        periodEnd: budgetPeriodSnapshots.periodEnd,
+        closedAt: budgetPeriodSnapshots.createdAt,
+      })
+      .from(budgetPeriodSnapshots)
+      .where(
+        and(
+          eq(budgetPeriodSnapshots.workspaceId, workspaceId),
+          eq(budgetPeriodSnapshots.periodStart, periodStart),
+        ),
+      )
+      .limit(1);
+    if (!row) return null;
+    return {
+      snapshot: row.snapshot,
+      period: { start: row.periodStart, end: row.periodEnd },
+      closedAt: row.closedAt,
+    };
+  }
+
+  /**
+   * The most recent income in a salary category, which S08 offers as the plan's
+   * income before the owner types one.
+   */
+  private async salaryIn(
+    reader: Db | Tx,
+    workspaceId: string,
+    categories: readonly Category[],
+  ): Promise<BudgetSalarySuggestion | null> {
+    const salaryIds = categories
+      .filter(
+        (category) =>
+          category.kind === 'income' && category.name === SALARY_CATEGORY_NAME,
+      )
+      .map((category) => category.id);
+    if (salaryIds.length === 0) return null;
+
+    const latest = await this.transactionService.findLatestIncome(
+      workspaceId,
+      salaryIds,
+      reader,
+    );
+    if (!latest) return null;
+    return {
+      amount: latest.amount,
+      occurredAt: latest.occurredAt.toISOString(),
+      categoryId: latest.categoryId,
+    };
+  }
+
+  /**
+   * The plan of one period, open or closed. `periodStart` asks for the period
+   * that holds that day, and `today` replaces the workspace day for that call.
+   */
+  async getView(
+    workspaceId: string,
+    options: { today?: string; periodStart?: string } = {},
+  ): Promise<BudgetView> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const calendar = await this.workspaceAccess.getCalendar(validWorkspaceId);
+    const today = options.today ?? (await this.localToday(calendar.timezone));
+    // Category names travel with the view but are not part of the plan; they are
+    // read once, outside the snapshot.
+    const categories = await this.categoryService.listOrdered(validWorkspaceId);
+
+    return runInReadSnapshot(this.db, validWorkspaceId, async (tx) =>
+      this.viewIn(tx, {
+        workspaceId: validWorkspaceId,
+        timezone: calendar.timezone,
+        monthStartDay: calendar.monthStartDay,
+        today,
+        periodStart: options.periodStart ?? today,
+        categories,
+      }),
+    );
+  }
+
+  private async viewIn(
+    tx: Tx,
+    args: {
+      workspaceId: string;
+      timezone: string;
+      monthStartDay: number;
+      today: string;
+      periodStart: string;
+      categories: readonly Category[];
+    },
+  ): Promise<BudgetView> {
+    const { workspaceId, timezone, today, categories } = args;
+    const changes = await this.changesIn(tx, workspaceId);
+    const { startDay, period } = resolveBudgetPeriod(
+      args.periodStart,
+      changes,
+      args.monthStartDay,
+    );
+
+    const closed = await this.snapshotIn(tx, workspaceId, period.start);
+    if (closed) {
+      return this.toClosedView(closed.snapshot, closed.closedAt, closed.period);
+    }
+
+    const plan = await this.planIn(tx, workspaceId);
+    const pace = paceOf(period, today);
+    // The plan's own first day: a period that ended before it had no plan.
+    const firstDay = await this.firstPlanDay(tx, workspaceId, changes);
+    if (!plan || (firstDay !== null && period.end < firstDay)) {
+      return {
+        plan: null,
+        period,
+        pace,
+        buckets: [],
+        mapping: [],
+        unmapped: [],
+        unassigned: 0n,
+        spentTotal: 0n,
+        // Only S08 needs the salary, and only while there is no plan.
+        salarySuggestion:
+          firstDay === null
+            ? await this.salaryIn(tx, workspaceId, categories)
+            : null,
+        closedAt: null,
+      };
+    }
+
+    const [rows, mapping, spending] = await Promise.all([
+      this.bucketsIn(tx, workspaceId, plan.method),
+      this.mappingIn(tx, workspaceId, plan.method),
+      this.transactionService.sumExpensesByCategory(
+        workspaceId,
+        period,
+        timezone,
+        tx,
+      ),
+    ]);
+
+    const buckets = bucketViewsOf({
+      income: plan.income,
+      buckets: rows,
+      own: spendingByBucket(mapping, spending),
+      pace,
+    });
+    const unmapped = unmappedLinesOf(categories, mapping, spending);
+    // Every đồng of the ledger, counted once, mapped or not.
+    const spentTotal =
+      buckets
+        .filter((bucket) => bucket.parentId === null)
+        .reduce((sum, bucket) => sum + bucket.spent, 0n) +
+      unmapped.reduce((sum, line) => sum + line.spent, 0n);
+
+    return {
+      plan: {
+        method: plan.method,
+        status: plan.status,
+        income: plan.income,
+        startDay,
+        revision: plan.revision,
+      },
+      period,
+      pace,
+      buckets,
+      mapping: Array.from(mapping, ([categoryId, bucketId]) => ({
+        categoryId,
+        bucketId,
+      })),
+      unmapped,
+      unassigned:
+        plan.method === 'zero_based' ? unassignedOf(plan.income, buckets) : 0n,
+      // S04 reads the plan, not the offer that opens it.
+      spentTotal,
+      salarySuggestion: null,
+      closedAt: null,
+    };
+  }
+
+  /** A closed period keeps the numbers it closed with, whoever asks. */
+  private toClosedView(
+    snapshot: BudgetSnapshot,
+    closedAt: Date,
+    period: BudgetPeriod,
+  ): BudgetView {
+    const totalDays = paceOf(period, period.end).totalDays;
+    return {
+      plan: {
+        method: snapshot.method,
+        status: snapshot.status,
+        income: BigInt(snapshot.income),
+        startDay: snapshot.startDay,
+        revision: snapshot.revision,
+      },
+      period,
+      // The period is over, so the whole of it has passed.
+      pace: { elapsedDays: totalDays, totalDays },
+      buckets: snapshot.buckets.map((bucket) => ({
+        ...bucket,
+        limit: BigInt(bucket.limit),
+        spent: BigInt(bucket.spent),
+        expected: BigInt(bucket.expected),
+      })),
+      mapping: snapshot.mapping,
+      unmapped: snapshot.unmapped.map((line) => ({
+        ...line,
+        spent: BigInt(line.spent),
+      })),
+      unassigned: BigInt(snapshot.unassigned),
+      spentTotal: BigInt(snapshot.spentTotal),
+      // A later salary would otherwise change an image that must not move.
+      salarySuggestion: null,
+      closedAt: closedAt.toISOString(),
+    };
+  }
+}

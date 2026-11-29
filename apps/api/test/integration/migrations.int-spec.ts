@@ -43,6 +43,11 @@ describe('migrations', () => {
       'accounts',
       'ai_parses',
       'ai_providers',
+      'budget_buckets',
+      'budget_category_mappings',
+      'budget_period_snapshots',
+      'budget_plans',
+      'budget_start_days',
       'categories',
       'correction_examples',
       'merchant_rules',
@@ -75,19 +80,30 @@ describe('migrations', () => {
       [
         'amount',
         'credit_limit',
+        'income',
+        'limit_amount',
         'my_share',
         'opening_balance',
         'total_amount',
       ].includes(column.column_name ?? ''),
     );
 
-    expect(money.map((column) => column.udt_name)).toEqual([
-      'int8',
-      'int8',
-      'int8',
-      'int8',
-      'int8',
+    expect(
+      money.map((column) => `${column.table_name}.${column.column_name}`),
+    ).toEqual([
+      'budget_buckets.limit_amount',
+      'budget_period_snapshots.income',
+      'budget_plans.income',
+      'transaction_splits.my_share',
+      'transaction_splits.total_amount',
+      'transactions.amount',
+      'wallets.credit_limit',
+      'wallets.opening_balance',
     ]);
+    // A budget amount is whole đồng, never a float or a numeric.
+    expect(new Set(money.map((column) => column.udt_name))).toEqual(
+      new Set(['int8']),
+    );
   });
 
   // PostgreSQL cuts a longer name off, which lands in another database.

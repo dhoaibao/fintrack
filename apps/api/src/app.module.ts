@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AiModule } from './ai/ai.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { BudgetModule } from './budget/budget.module.js';
 import { CategoryModule } from './category/category.module.js';
 import { ErrorsModule } from './common/errors/errors.module.js';
 import { DatabaseModule } from './database/database.module.js';
@@ -20,6 +21,7 @@ import { WorkspaceModule } from './workspace/workspace.module.js';
     CategoryModule,
     TransactionModule,
     InsightModule,
+    BudgetModule,
     AiModule,
   ],
   controllers: [HealthController],

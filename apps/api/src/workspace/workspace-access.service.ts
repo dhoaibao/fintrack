@@ -28,6 +28,48 @@ export class WorkspaceAccessService {
     return Boolean(row);
   }
 
+  /** Whether the user owns the workspace, which is who may change its budget. */
+  async isOwner(userId: string, workspaceId: string): Promise<boolean> {
+    const parsedUser = idSchema.safeParse(userId);
+    const parsedWorkspace = idSchema.safeParse(workspaceId);
+    if (!parsedUser.success || !parsedWorkspace.success) {
+      return false;
+    }
+    const [row] = await this.db
+      .select({ role: workspaceMembers.role })
+      .from(workspaceMembers)
+      .where(
+        and(
+          eq(workspaceMembers.workspaceId, parsedWorkspace.data),
+          eq(workspaceMembers.userId, parsedUser.data),
+        ),
+      )
+      .limit(1);
+    return row?.role === 'owner';
+  }
+
+  /**
+   * The timezone and the first day of the month that a budget period counts
+   * from: the day confirmed in the budget, or this one before any is.
+   */
+  async getCalendar(
+    workspaceId: string,
+  ): Promise<{ timezone: string; monthStartDay: number }> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const [row] = await this.db
+      .select({
+        timezone: workspaces.timezone,
+        monthStartDay: workspaces.monthStartDay,
+      })
+      .from(workspaces)
+      .where(eq(workspaces.id, validWorkspaceId))
+      .limit(1);
+    if (!row) {
+      throw new Error(`Workspace not found: ${validWorkspaceId}`);
+    }
+    return row;
+  }
+
   async getTimezone(workspaceId: string): Promise<string> {
     const validWorkspaceId = idSchema.parse(workspaceId);
     const [row] = await this.db

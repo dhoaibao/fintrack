@@ -1,5 +1,6 @@
 import {
   idSchema,
+  type BudgetPeriod,
   type CreateTransactionInput,
   type SavedItem,
   type Transaction,
@@ -14,7 +15,19 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, desc, eq, gte, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { CategoryService } from '../category/category.service.js';
 import { AppError } from '../common/errors/app-error.js';
 import { DB } from '../database/tokens.js';
@@ -557,6 +570,97 @@ export class TransactionService {
     }
 
     return Array.from(daysByDate.values());
+  }
+
+  /**
+   * The non-deleted expenses of a local date period, summed per category, for
+   * the budget to group them by its own mapping. A transfer and an income are
+   * not spending, and a split counts with the part that the workspace paid.
+   */
+  async sumExpensesByCategory(
+    workspaceId: string,
+    period: BudgetPeriod,
+    timezone: string,
+    reader: Db | Tx = this.db,
+  ): Promise<Map<string, bigint>> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+
+    const rows = await reader
+      .select({
+        categoryId: transactions.categoryId,
+        // numeric, so a period of many entries cannot overflow a sum
+        amount: sql<string>`sum(${transactions.amount})`,
+      })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.workspaceId, validWorkspaceId),
+          eq(transactions.kind, 'expense'),
+          isNull(transactions.deletedAt),
+          isNotNull(transactions.categoryId),
+          gte(
+            transactions.occurredAt,
+            sql`(${period.start}::date::timestamp at time zone ${timezone})`,
+          ),
+          lt(
+            transactions.occurredAt,
+            sql`((${period.end}::date + 1)::timestamp at time zone ${timezone})`,
+          ),
+        ),
+      )
+      .groupBy(transactions.categoryId);
+
+    const spending = new Map<string, bigint>();
+    for (const row of rows) {
+      if (row.categoryId !== null) {
+        spending.set(row.categoryId, BigInt(row.amount));
+      }
+    }
+    return spending;
+  }
+
+  /** The most recent income in one of `categoryIds`, and its category. */
+  async findLatestIncome(
+    workspaceId: string,
+    categoryIds: readonly string[],
+    reader: Db | Tx = this.db,
+  ): Promise<{
+    amount: bigint;
+    occurredAt: Date;
+    categoryId: string;
+  } | null> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const validCategoryIds = categoryIds.map((id) => idSchema.parse(id));
+    if (validCategoryIds.length === 0) return null;
+
+    const [row] = await reader
+      .select({
+        amount: transactions.amount,
+        occurredAt: transactions.occurredAt,
+        categoryId: transactions.categoryId,
+      })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.workspaceId, validWorkspaceId),
+          eq(transactions.kind, 'income'),
+          isNull(transactions.deletedAt),
+          inArray(transactions.categoryId, validCategoryIds),
+        ),
+      )
+      .orderBy(
+        desc(transactions.occurredAt),
+        desc(transactions.createdAt),
+        desc(transactions.id),
+      )
+      .limit(1);
+
+    if (!row || row.categoryId === null) return null;
+    return {
+      amount: row.amount,
+      occurredAt: row.occurredAt,
+      categoryId: row.categoryId,
+    };
   }
 
   async listInUtcRange(

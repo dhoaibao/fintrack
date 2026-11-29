@@ -1,0 +1,2 @@
+ALTER TABLE "budget_plans" ADD COLUMN "revision" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "budget_plans" ADD CONSTRAINT "budget_plans_revision_check" CHECK ("budget_plans"."revision" >= 0);

@@ -1,0 +1,15 @@
+import { Module } from '@nestjs/common';
+import { CategoryModule } from '../category/category.module.js';
+import { TransactionModule } from '../transaction/transaction.module.js';
+import { WorkspaceAccessModule } from '../workspace/workspace-access.module.js';
+import { BudgetController } from './budget.controller.js';
+import { BudgetService } from './budget.service.js';
+import { BudgetWriteService } from './budget-write.service.js';
+
+@Module({
+  imports: [WorkspaceAccessModule, CategoryModule, TransactionModule],
+  controllers: [BudgetController],
+  providers: [BudgetService, BudgetWriteService],
+  exports: [BudgetService, BudgetWriteService],
+})
+export class BudgetModule {}
