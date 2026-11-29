@@ -1,7 +1,10 @@
 import {
   parseWithRules,
+  confirmPendingItemInputSchema,
+  pendingItemSchema,
   saveQuickAddInputSchema,
   type Category,
+  type PendingListItem,
   type RuleContext,
 } from '@fintrack/shared';
 import { z } from 'zod';
@@ -10,13 +13,17 @@ import {
   chooseOption,
   confidenceBadge,
   confirmationFirst,
+  draftFromPending,
   isLastQuestion,
   isReady,
   setAmount,
   setCategory,
   setDate,
+  splitDrafts,
   summarize,
+  toConfirmInput,
   toDraft,
+  toPendingItem,
   toSaveItem,
   type DraftItem,
 } from './draft.js';
@@ -204,5 +211,81 @@ describe('the whole list', () => {
     const completed = [list[0]!, setCategory(list[1]!, coffee), list[2]!];
 
     expect(isLastQuestion(completed[2]!, completed)).toBe(true);
+  });
+});
+
+describe('waiting items (ADR-031)', () => {
+  const [ready, waiting] = drafts('cf 35k, lẩu 420k chia 4') as [
+    DraftItem,
+    DraftItem,
+  ];
+  const chosen = chooseOption(setCategory(waiting, coffee), 0);
+
+  it('splits the ready items from the others', () => {
+    const split = splitDrafts([ready, waiting]);
+
+    expect(split.ready.map(({ index }) => index)).toEqual([0]);
+    expect(split.unready.map(({ index }) => index)).toEqual([1]);
+  });
+
+  it('keeps an item as the user left it, with empty fields empty', () => {
+    const item = toPendingItem(waiting);
+
+    expect(item).toMatchObject({
+      index: 1,
+      option: null,
+      amount: 420_000n,
+      categoryId: coffee.id,
+      walletId: id(1),
+    });
+    expect(
+      pendingItemSchema.safeParse(z.encode(pendingItemSchema, item)).success,
+    ).toBe(true);
+    const empty = toPendingItem({ ...waiting, amount: null, walletId: null });
+    expect(empty).toMatchObject({ amount: null, walletId: null });
+  });
+
+  it('gives back the same draft from the list item, and confirms it', () => {
+    const item = toPendingItem(chosen);
+    const listed: PendingListItem = {
+      ...item,
+      parseId: id(200),
+      text: chosen.text,
+      parsed: chosen.parsed,
+      createdAt: '2026-11-28T03:00:00.000Z',
+    };
+
+    const back = draftFromPending(listed);
+
+    expect(back).toMatchObject({
+      index: 1,
+      option: 0,
+      amount: chosen.amount,
+      categoryId: chosen.categoryId,
+      split: chosen.split,
+    });
+    expect(isReady(back)).toBe(true);
+    const input = toConfirmInput(back);
+    expect('index' in input).toBe(false);
+    expect(
+      confirmPendingItemInputSchema.safeParse(
+        z.encode(confirmPendingItemInputSchema, input),
+      ).success,
+    ).toBe(true);
+  });
+
+  it('puts the ready and waiting items in one save input', () => {
+    const { ready: items, unready } = splitDrafts([ready, waiting]);
+    const input = {
+      learn: true,
+      items: items.map(toSaveItem),
+      pending: unready.map(toPendingItem),
+    };
+
+    expect(
+      saveQuickAddInputSchema.safeParse(
+        z.encode(saveQuickAddInputSchema, input),
+      ).success,
+    ).toBe(true);
   });
 });

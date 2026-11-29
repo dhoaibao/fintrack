@@ -47,6 +47,7 @@ import {
   getTransactionWalletLabel,
 } from '../transactions/category-visuals.js';
 import { EmptyTransactions } from '../transactions/empty-transactions.js';
+import { PendingItems } from '../transactions/pending-items.js';
 import {
   DesktopTransactionDetailPanel,
   MobileTransactionDetailDialog,
@@ -450,6 +451,16 @@ export function TransactionsPage() {
           </Button>
         </div>
       </div>
+
+      {/* Not tied to the month, and shown with the list or without it. */}
+      {workspaceId && walletsQuery.data && categoriesQuery.data ? (
+        <PendingItems
+          workspaceId={workspaceId}
+          timezone={timezone}
+          wallets={walletsQuery.data}
+          categories={categoriesQuery.data}
+        />
+      ) : null}
 
       {isLoading ? (
         <TransactionsSkeleton />

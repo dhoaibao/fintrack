@@ -122,6 +122,8 @@ function createServer() {
     rules: [{ pattern: 'cf', categoryId: COFFEE, walletId: null }],
     /** Every request, as its method and path. */
     requests: [] as string[],
+    /** The items that wait, as the pending list answers them. */
+    pendingItems: [] as unknown[],
     /** While set, the reads of the lists get no answer. */
     holdReads: false,
 
@@ -191,6 +193,9 @@ function createServer() {
           monthExpense: '0',
           todayTransactions: [],
         });
+      }
+      if (url === `${base}/quick-add/parses/pending`) {
+        return json({ items: server.pendingItems });
       }
       if (url === `${base}/quick-add/parses`) {
         server.parsed.push(body.text);
@@ -421,8 +426,11 @@ describe('items (AC-2, AC-3)', () => {
     renderApp();
     await parseSentence(user, 'cf 35k, lẩu 420k chia 4');
     await pickCategory(user, 'lẩu', COFFEE);
+    // ADR-031 brings back the whole line of the canvas.
     expect(
-      within(dialog()).getByText('Chọn một đáp án là lưu được cả 2.'),
+      within(dialog()).getByText(
+        'Chọn một đáp án là lưu được cả 2. Hoặc lưu 1 khoản chắc trước, khoản này chờ ở mục Cần xác nhận.',
+      ),
     ).toBeTruthy();
     expect(card('lẩu').getByText('“chia 4” nghĩa là gì?')).toBeTruthy();
 
@@ -2233,5 +2241,203 @@ describe('every provider failed (ADR-023)', () => {
     await within(dialog()).findByRole('list');
     expect(notice()).not.toBeNull();
     expect(parses()).toBe(1);
+  });
+});
+
+const phone = () =>
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches: query.includes('max-width'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })),
+  );
+
+// AC-6 of the pending-items run, and ADR-031.
+describe('saving the ready items and leaving the rest (AC-6)', () => {
+  it('shows the second button only with a ready and an unready item', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await parseSentence(user, 'cf 35k, trà 5k');
+
+    expect(button('Lưu 1 khoản đã chắc').disabled).toBe(false);
+    expect(button('Lưu 2 giao dịch').disabled).toBe(true);
+    expect(within(dialog()).getByText('+1 khoản chờ chọn')).toBeTruthy();
+
+    await pickCategory(user, 'trà', COFFEE);
+    expect(
+      within(dialog()).queryByRole('button', { name: 'Lưu 1 khoản đã chắc' }),
+    ).toBeNull();
+    expect(button('Lưu 2 giao dịch').disabled).toBe(false);
+  });
+
+  it('sends the ready items and the others as pending in one request', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await parseSentence(user, 'cf 35k, lẩu 420k chia 4');
+    expect(button('Lưu 1 khoản đã chắc')).toBeTruthy();
+
+    await user.click(button('Lưu 1 khoản đã chắc'));
+
+    expect(await screen.findByText('Đã lưu 1 giao dịch')).toBeTruthy();
+    expect(screen.getByText('1 khoản chờ ở mục Cần xác nhận.')).toBeTruthy();
+    expect(server.saved).toHaveLength(1);
+    const sent = server.saved[0] as unknown as {
+      items: SentItem[];
+      pending: { index: number; option: null; amount: string | null }[];
+    };
+    expect(sent.items.map(({ index }) => index)).toEqual([0]);
+    expect(sent.pending).toMatchObject([
+      { index: 1, option: null, amount: '420000', categoryId: null },
+    ]);
+    expect(
+      server.saved[0] && 'learn' in server.saved[0] && server.saved[0].learn,
+    ).toBe(true);
+  });
+
+  it('keeps what the user chose on the waiting item', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await parseSentence(user, 'cf 35k, trà 5k');
+    await user.selectOptions(
+      card('trà').getByRole('combobox', { name: 'Ví' }),
+      id(2),
+    );
+
+    await user.click(button('Lưu 1 khoản đã chắc'));
+
+    await waitFor(() => expect(server.saved).toHaveLength(1));
+    const sent = server.saved[0] as unknown as {
+      pending: { walletId: string; categoryId: string | null }[];
+    };
+    expect(sent.pending).toMatchObject([{ walletId: id(2), categoryId: null }]);
+  });
+
+  it('sends one request for a double press in one frame', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await parseSentence(user, 'cf 35k, trà 5k');
+    server.saveAnswers.push(silent);
+    const partial = button('Lưu 1 khoản đã chắc');
+
+    act(() => {
+      partial.click();
+      partial.click();
+    });
+
+    await waitFor(() => expect(server.saved).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(server.saved).toHaveLength(1);
+  });
+
+  it('sends the same save again with the same button after a lost answer', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await parseSentence(user, 'cf 35k, trà 5k');
+    server.saveAnswers.push(() => apiError('INTERNAL_ERROR', 500));
+
+    await user.click(button('Lưu 1 khoản đã chắc'));
+
+    expect((await within(dialog()).findByRole('alert')).textContent).toContain(
+      'Chưa rõ đã lưu hay chưa.',
+    );
+    expect(button('Lưu 1 khoản đã chắc').disabled).toBe(false);
+    expect(button('Lưu 2 giao dịch').disabled).toBe(true);
+
+    await user.click(button('Lưu 1 khoản đã chắc'));
+
+    expect(await screen.findByText('Đã lưu 1 giao dịch')).toBeTruthy();
+    expect(server.saved).toHaveLength(2);
+    expect(server.saved[1]).toEqual(server.saved[0]);
+  });
+
+  it('turns a second save of a saved parse into the earlier-save message', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await parseSentence(user, 'cf 35k, trà 5k');
+    server.saveAnswers.push(() => apiError('CONFLICT', 409));
+
+    await user.click(button('Lưu 1 khoản đã chắc'));
+
+    expect(
+      await screen.findByText('Lần nhập này đã được lưu trước đó'),
+    ).toBeTruthy();
+  });
+
+  it('names the waiting items when a lost save turns out to be committed', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await parseSentence(user, 'cf 35k, trà 5k');
+    server.saveAnswers.push(() => apiError('INTERNAL_ERROR', 500));
+    await user.click(button('Lưu 1 khoản đã chắc'));
+    await within(dialog()).findByRole('alert');
+    // The first try did commit: the API now lists the waiting item.
+    const sent = server.saved[0] as unknown as {
+      pending: Record<string, unknown>[];
+    };
+    server.pendingItems = sent.pending.map((item) => ({
+      ...item,
+      parseId: PARSE_ID,
+      text: 'trà 5k',
+      parsed: {
+        kind: 'expense',
+        amount: '5000',
+        merchant: 'trà',
+        categoryId: null,
+        walletId: id(1),
+        occurredAt: getTodayIsoDate(TIMEZONE),
+        split: null,
+        confidence: 0,
+        question: null,
+      },
+      createdAt: '2026-11-28T03:00:00.000Z',
+    }));
+    server.saveAnswers.push(() => apiError('CONFLICT', 409));
+
+    await user.click(button('Lưu 1 khoản đã chắc'));
+
+    expect(
+      await screen.findByText('Lần nhập này đã được lưu trước đó'),
+    ).toBeTruthy();
+    expect(screen.getByText('1 khoản chờ ở mục Cần xác nhận.')).toBeTruthy();
+    // Both tries sent the same body, so nothing could be saved twice.
+    expect(server.saved).toHaveLength(2);
+    expect(server.saved[1]).toEqual(server.saved[0]);
+  });
+
+  it('lets the label of an option wrap inside the card', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await parseSentence(user, 'lẩu 420k chia 4');
+
+    const option = card('lẩu').getByRole('button', { name: /^Phần tôi/ });
+
+    // jsdom lays nothing out, so this holds the rules that keep the width.
+    // `overflow-wrap: anywhere` lets an unbroken label shrink to the card.
+    expect(option.className).toContain('[overflow-wrap:anywhere]');
+    expect(option.className).not.toContain('break-words');
+    expect(option.className).toContain('whitespace-normal');
+    expect(option.className).toContain('min-h-11');
+    expect(option.className).not.toContain('whitespace-nowrap');
+    expect(option.className).not.toMatch(/(^| )h-11/);
+  });
+
+  it('puts Lưu M khoản beside Lưu cả N on a phone', async () => {
+    phone();
+    const user = userEvent.setup();
+    renderApp();
+    await parseSentence(user, 'cf 35k, trà 5k');
+
+    expect(button('Lưu 1 khoản').disabled).toBe(false);
+    expect(button('Lưu cả 2').disabled).toBe(true);
+
+    await pickCategory(user, 'trà', COFFEE);
+
+    expect(
+      within(dialog()).queryByRole('button', { name: 'Lưu 1 khoản' }),
+    ).toBeNull();
+    expect(button('Lưu 2 giao dịch').disabled).toBe(false);
   });
 });

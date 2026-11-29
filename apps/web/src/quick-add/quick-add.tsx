@@ -23,7 +23,7 @@ import { Check, ChevronLeft, Sparkle } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { AI_PROVIDERS_PATH } from '../ai-providers/path.js';
 import { useAiProvidersQuery } from '../ai-providers/queries.js';
-import { ApiRequestError } from '../lib/api.js';
+import { ApiRequestError, fetchPendingItems } from '../lib/api.js';
 import { getTodayIsoDate } from '../lib/date.js';
 import { useSaveQuickAddMutation } from '../lib/workspace.js';
 import { useIsMobileViewport } from '../transactions/transaction-detail.js';
@@ -31,7 +31,9 @@ import {
   confirmationFirst,
   isLastQuestion,
   isReady,
+  splitDrafts,
   summarize,
+  toPendingItem,
   toSaveItem,
   type DraftItem,
 } from './draft.js';
@@ -75,9 +77,14 @@ export interface QuickAddProps {
   onUnknownSave: (save: UnknownSave | null) => void;
   onTextChange: (text: string) => void;
   onClose: () => void;
-  onSaved: (parseId: string, transactions: Transaction[]) => void;
+  /** `waiting` is how many items were left to confirm later, when any. */
+  onSaved: (
+    parseId: string,
+    transactions: Transaction[],
+    waiting?: number,
+  ) => void;
   /** The parse had been saved before, as when the answer to a save got lost. */
-  onAlreadySaved: (parseId: string, count: number) => void;
+  onAlreadySaved: (parseId: string, count: number, waiting?: number) => void;
   workspaceId: string | null;
   timezone: string;
   wallets: readonly Wallet[];
@@ -117,6 +124,20 @@ function ErrorNotice({
       ) : null}
     </div>
   );
+}
+
+/** How many items of a parse wait to be confirmed; 0 when that is not known. */
+async function countWaiting(
+  workspaceId: string | null,
+  parseId: string,
+): Promise<number> {
+  if (!workspaceId) return 0;
+  try {
+    const items = await fetchPendingItems(workspaceId);
+    return items.filter((item) => item.parseId === parseId).length;
+  } catch {
+    return 0;
+  }
 }
 
 /** Screen S02. It starts over each time it is mounted. */
@@ -162,6 +183,8 @@ export function QuickAdd({
   );
   const saveMutation = useSaveQuickAddMutation(workspaceId ?? '');
   const saving = useRef(false);
+  // Which button was pressed, for the one that shows it is working.
+  const [partialPressed, setPartialPressed] = useState(false);
   const navigate = useNavigate();
   const providers = useAiProvidersQuery(workspaceId).data;
   // The notice is only for a list that was read and has no profile.
@@ -183,6 +206,13 @@ export function QuickAdd({
   const stale = result !== null && result.text !== text.trim();
   const canSave = results && drafts.every(isReady) && !saveMutation.isPending;
   const { expense, waiting } = summarize(drafts);
+  const ready = drafts.length - waiting;
+  // A save that left items waiting can be sent again as it was, after a lost
+  // answer, whatever the items show now.
+  const partialUnsettled = (unsettled?.input.pending?.length ?? 0) > 0;
+  const showPartial =
+    results && (partialUnsettled || (ready > 0 && waiting > 0));
+  const canSavePartial = showPartial && !saveMutation.isPending;
   const today = getTodayIsoDate(timezone);
 
   function changeText(next: string) {
@@ -214,27 +244,45 @@ export function QuickAdd({
     return () => clearTimeout(timer);
   }, [canParse]);
 
-  async function handleSave() {
-    if (!result || !canSave || saving.current) return;
+  async function handleSave(partial = false) {
+    if (!result || saving.current || !(partial ? canSavePartial : canSave)) {
+      return;
+    }
     saving.current = true;
+    setPartialPressed(partial);
     // A parse that is on its way must not replace what is being saved.
     cancel();
     setSaveError(null);
     const before = unsettledNow.current;
     // Captured here, so that a retry sends the same parse and the same items.
+    const { ready: readyItems, unready } = splitDrafts(result.drafts);
     const sent = before ?? {
       result,
-      input: { learn, items: result.drafts.map(toSaveItem) },
+      input: partial
+        ? {
+            learn,
+            items: readyItems.map(toSaveItem),
+            pending: unready.map(toPendingItem),
+          }
+        : { learn, items: result.drafts.map(toSaveItem) },
     };
     try {
       const transactions = await saveMutation.mutateAsync({
         parseId: sent.result.id,
         input: sent.input,
       });
-      onSaved(sent.result.id, transactions);
+      const kept = sent.input.pending?.length ?? 0;
+      if (kept > 0) onSaved(sent.result.id, transactions, kept);
+      else onSaved(sent.result.id, transactions);
     } catch (cause) {
       if (cause instanceof ApiRequestError && cause.code === 'CONFLICT') {
-        onAlreadySaved(sent.result.id, sent.input.items.length);
+        // The save that got lost may have left items waiting: ask the API.
+        const waiting = await countWaiting(workspaceId, sent.result.id);
+        if (waiting > 0) {
+          onAlreadySaved(sent.result.id, sent.input.items.length, waiting);
+        } else {
+          onAlreadySaved(sent.result.id, sent.input.items.length);
+        }
         return;
       }
       const unknown = saveMayHaveHappened(cause, before !== null);
@@ -276,7 +324,8 @@ export function QuickAdd({
           compact={isMobile}
           hint={
             drafts.length > 1 && isLastQuestion(draft, drafts)
-              ? `Chọn một đáp án là lưu được cả ${drafts.length}.`
+              ? // S-QuickAdd-Desktop.dc.html:53 (ADR-031).
+                `Chọn một đáp án là lưu được cả ${drafts.length}. Hoặc lưu ${ready} khoản chắc trước, khoản này chờ ở mục Cần xác nhận.`
               : null
           }
           onChange={(next) => {
@@ -324,15 +373,33 @@ export function QuickAdd({
       size={isMobile ? 'lg' : 'md'}
       onClick={() => void handleSave()}
       disabled={!canSave}
-      loading={saveMutation.isPending}
+      loading={saveMutation.isPending && !partialPressed}
       className={cn('font-bold', isMobile && 'w-full')}
     >
-      {saveMutation.isPending ? null : (
+      {saveMutation.isPending && !partialPressed ? null : (
         <Check aria-hidden="true" className="size-4.5" strokeWidth={2.6} />
       )}
-      Lưu {drafts.length} giao dịch
+      {isMobile && showPartial
+        ? `Lưu cả ${drafts.length}`
+        : `Lưu ${drafts.length} giao dịch`}
     </Button>
   );
+
+  // The tone is --secondary, not the lighter one that the canvas draws (ADR-031).
+  const partialButton = showPartial ? (
+    <Button
+      variant="secondary"
+      size={isMobile ? 'lg' : 'md'}
+      onClick={() => void handleSave(true)}
+      disabled={!canSavePartial}
+      loading={saveMutation.isPending && partialPressed}
+      className={cn('font-bold', isMobile && 'shrink-0')}
+    >
+      {isMobile
+        ? `Lưu ${partialUnsettled ? (unsettled?.input.items.length ?? ready) : ready} khoản`
+        : `Lưu ${partialUnsettled ? (unsettled?.input.items.length ?? ready) : ready} khoản đã chắc`}
+    </Button>
+  ) : null;
 
   const failures = (
     <>
@@ -405,8 +472,11 @@ export function QuickAdd({
         {learnBox}
       </fieldset>
       {failures}
-      <div className="sticky bottom-0 -mx-4 mt-auto bg-linear-to-b from-transparent to-background to-35% px-4 pt-10 pb-6">
-        {saveButton}
+      <div className="sticky bottom-0 -mx-4 mt-auto flex gap-2.5 bg-linear-to-b from-transparent to-background to-35% px-4 pt-10 pb-6">
+        {partialButton}
+        <div className={cn(partialButton ? 'min-w-0 flex-1' : 'w-full')}>
+          {saveButton}
+        </div>
       </div>
     </>
   ) : (
@@ -473,7 +543,10 @@ export function QuickAdd({
                 ) : null}
               </span>
             </div>
-            {saveButton}
+            <div className="flex shrink-0 items-center gap-2.5">
+              {partialButton}
+              {saveButton}
+            </div>
           </div>
         </>
       ) : (

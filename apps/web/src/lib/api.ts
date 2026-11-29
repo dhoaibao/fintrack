@@ -4,10 +4,12 @@ import {
   aiProviderTestSchema,
   apiErrorSchema,
   categorySchema,
+  confirmPendingItemInputSchema,
   createTransactionInputSchema,
   idSchema,
   merchantRulesResponseSchema,
   overviewSchema,
+  pendingItemsResponseSchema,
   quickAddFiguresSchema,
   quickAddParseSchema,
   savedQuickAddSchema,
@@ -21,10 +23,12 @@ import {
   type ApiErrorCode,
   type ApiErrorDetail,
   type Category,
+  type ConfirmPendingItemInput,
   type CreateAiProviderInput,
   type CreateTransactionInput,
   type MerchantRule,
   type Overview,
+  type PendingListItem,
   type QuickAddFigures,
   type QuickAddParse,
   type SaveQuickAddInput,
@@ -353,6 +357,56 @@ export async function undoQuickAdd(
     `/api/workspaces/${workspaceId}/quick-add/parses/${parseId}/undo`,
     {
       method: 'POST',
+      signal: AbortSignal.timeout(QUICK_ADD_WRITE_TIMEOUT_MS),
+    },
+  );
+}
+
+/** The items that wait for a confirmation, newest first. */
+export async function fetchPendingItems(
+  workspaceId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<PendingListItem[]> {
+  const timeout = AbortSignal.timeout(QUICK_ADD_WRITE_TIMEOUT_MS);
+  const data = await requestJson(
+    `/api/workspaces/${workspaceId}/quick-add/parses/pending`,
+    {
+      schema: pendingItemsResponseSchema,
+      signal: options.signal
+        ? AbortSignal.any([options.signal, timeout])
+        : timeout,
+    },
+  );
+  return data.items;
+}
+
+export async function confirmPendingItem(
+  workspaceId: string,
+  parseId: string,
+  index: number,
+  input: ConfirmPendingItemInput,
+): Promise<Transaction[]> {
+  const data = await requestJson(
+    `/api/workspaces/${workspaceId}/quick-add/parses/${parseId}/pending/${index}/confirm`,
+    {
+      method: 'POST',
+      body: z.encode(confirmPendingItemInputSchema, input),
+      schema: savedQuickAddSchema,
+      signal: AbortSignal.timeout(QUICK_ADD_WRITE_TIMEOUT_MS),
+    },
+  );
+  return data.transactions;
+}
+
+export async function discardPendingItem(
+  workspaceId: string,
+  parseId: string,
+  index: number,
+): Promise<void> {
+  await requestJson(
+    `/api/workspaces/${workspaceId}/quick-add/parses/${parseId}/pending/${index}`,
+    {
+      method: 'DELETE',
       signal: AbortSignal.timeout(QUICK_ADD_WRITE_TIMEOUT_MS),
     },
   );

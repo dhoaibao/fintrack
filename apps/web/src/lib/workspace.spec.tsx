@@ -11,7 +11,9 @@ import {
   queryKeys,
   resolveAuthoritativeTransaction,
   useMonthTransactionsQuery,
+  useDiscardPendingItemMutation,
   useOverviewQuery,
+  usePendingItemsQuery,
   useReplaceTransactionMutation,
   useSoftDeleteTransactionMutation,
   useUndoTransactionMutation,
@@ -1373,5 +1375,77 @@ describe('workspace write ledger & query cancellation', () => {
       ).toBe(120_000n);
       unmount();
     }
+  });
+});
+
+describe('the pending list after a write (R1-1)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('is read again when a read that began before the write answers late', async () => {
+    const PARSE_ID = '55555555-5555-4555-8555-555555555555';
+    const item = {
+      parseId: PARSE_ID,
+      index: 1,
+      option: null,
+      kind: 'expense',
+      amount: '5000',
+      title: 'trà',
+      categoryId: null,
+      walletId: null,
+      occurredAt: '2026-11-28',
+      split: null,
+      text: 'trà 5k',
+      parsed: {
+        kind: 'expense',
+        amount: '5000',
+        merchant: 'trà',
+        categoryId: null,
+        walletId: CASH_ID,
+        occurredAt: '2026-11-28',
+        split: null,
+        confidence: 0,
+        question: null,
+      },
+      createdAt: '2026-11-28T03:00:00.000Z',
+    };
+    let releaseStale: (response: Response) => void = () => {};
+    let reads = 0;
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.endsWith('/quick-add/parses/pending')) {
+        reads += 1;
+        // The first read began before the write and answers after it.
+        return reads === 1
+          ? new Promise<Response>((resolve) => (releaseStale = resolve))
+          : jsonResponse({ items: [] });
+      }
+      if (url.includes('/pending/')) return new Response(null, { status: 204 });
+      return jsonResponse({});
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const { result } = renderHook(
+      () => ({
+        list: usePendingItemsQuery(WS_ID),
+        discard: useDiscardPendingItemMutation(WS_ID),
+      }),
+      {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      },
+    );
+    await waitFor(() => expect(reads).toBe(1));
+
+    await act(async () => {
+      await result.current.discard.mutateAsync({ parseId: PARSE_ID, index: 1 });
+    });
+    await act(async () => releaseStale(jsonResponse({ items: [item] })));
+
+    await waitFor(() => expect(reads).toBe(2));
+    await waitFor(() => expect(result.current.list.data).toEqual([]));
   });
 });

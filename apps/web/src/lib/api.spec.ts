@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiRequestError,
+  confirmPendingItem,
   createTransaction,
+  discardPendingItem,
+  fetchPendingItems,
   fetchOverview,
   fetchTransactions,
   fetchWorkspaces,
@@ -240,4 +243,111 @@ describe('api client', () => {
       ],
     });
   });
+
+  it('lists, confirms, and discards pending items', async () => {
+    const pendingWire = {
+      parseId: TX_ID,
+      index: 1,
+      option: null,
+      kind: 'expense',
+      amount: '420000',
+      title: 'lẩu',
+      categoryId: null,
+      walletId: null,
+      occurredAt: '2026-11-28',
+      split: null,
+      text: 'lẩu 420k',
+      parsed: {
+        kind: 'expense',
+        amount: '420000',
+        merchant: 'lẩu',
+        categoryId: null,
+        walletId: WALLET_ID,
+        occurredAt: '2026-11-28',
+        split: null,
+        confidence: 0,
+        question: null,
+      },
+      createdAt: '2026-11-28T03:00:00.000Z',
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ items: [pendingWire] }), { status: 200 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ transactions: [] }), { status: 201 }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ code: 'NOT_FOUND' }), { status: 404 }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const items = await fetchPendingItems(WS_ID);
+    expect(items[0]?.amount).toBe(420_000n);
+    await confirmPendingItem(WS_ID, TX_ID, 1, {
+      option: null,
+      kind: 'expense',
+      amount: 105_000n,
+      title: 'lẩu',
+      categoryId: CAT_ID,
+      walletId: WALLET_ID,
+      occurredAt: '2026-11-28',
+      split: { totalAmount: 420_000n, peopleCount: 4 },
+    });
+    await expect(discardPendingItem(WS_ID, TX_ID, 1)).resolves.toBeUndefined();
+    await expect(discardPendingItem(WS_ID, TX_ID, 1)).rejects.toMatchObject({
+      status: 404,
+    });
+
+    const base = `/api/workspaces/${WS_ID}/quick-add/parses`;
+    expect(
+      fetchMock.mock.calls.map((call) => [call[0], call[1].method]),
+    ).toEqual([
+      [`${base}/pending`, 'GET'],
+      [`${base}/${TX_ID}/pending/1/confirm`, 'POST'],
+      [`${base}/${TX_ID}/pending/1`, 'DELETE'],
+      [`${base}/${TX_ID}/pending/1`, 'DELETE'],
+    ]);
+    expect(
+      JSON.parse(fetchMock.mock.calls[1]![1].body as string),
+    ).toMatchObject({
+      amount: '105000',
+      split: { totalAmount: '420000', peopleCount: 4 },
+    });
+    expect(fetchMock.mock.calls.every((call) => call[1].signal)).toBe(true);
+  });
+
+  it.each(['the deadline', 'the caller'])(
+    'stops the pending list at %s when a caller signal is present',
+    async (stopper) => {
+      const deadline = new AbortController();
+      const caller = new AbortController();
+      const timeout = vi
+        .spyOn(AbortSignal, 'timeout')
+        .mockReturnValue(deadline.signal);
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          (_url: string, init: RequestInit) =>
+            new Promise<Response>((_resolve, reject) => {
+              init.signal?.addEventListener('abort', () =>
+                reject(init.signal!.reason),
+              );
+            }),
+        ),
+      );
+
+      const read = fetchPendingItems(WS_ID, { signal: caller.signal });
+      const settled = expect(read).rejects.toBeDefined();
+      (stopper === 'the deadline' ? deadline : caller).abort(
+        new DOMException('stop', 'AbortError'),
+      );
+
+      await settled;
+      expect(timeout).toHaveBeenCalledWith(20_000);
+      timeout.mockRestore();
+    },
+  );
 });

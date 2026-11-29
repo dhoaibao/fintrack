@@ -57,7 +57,11 @@ export function useQuickAddHost({
 }): {
   openQuickAdd: (text?: string, handover?: QuickAddHandover) => void;
   /** Shows what a save made elsewhere than in S02 did, and offers the undo. */
-  announceQuickSave: (parseId: string, transactions: Transaction[]) => void;
+  announceQuickSave: (
+    parseId: string,
+    transactions: Transaction[],
+    waiting?: number,
+  ) => void;
   /** Whether a save of S02 still has an unknown outcome. */
   hasUnknownQuickSave: () => boolean;
   lastQuickSave: QuickSave | null;
@@ -110,8 +114,13 @@ export function useQuickAddHost({
     setOpening(null);
   }
 
-  function offerUndo(title: string, parseId: string, count: number) {
-    toast({ title, undo: () => void undo(parseId, count) });
+  function offerUndo(
+    title: string,
+    parseId: string,
+    count: number,
+    description?: string,
+  ) {
+    toast({ title, description, undo: () => void undo(parseId, count) });
   }
 
   async function undo(parseId: string, count: number) {
@@ -132,12 +141,20 @@ export function useQuickAddHost({
     }
   }
 
-  function handleSaved(parseId: string, transactions: Transaction[]) {
+  function handleSaved(
+    parseId: string,
+    transactions: Transaction[],
+    waiting?: number,
+  ) {
     finish();
-    announceQuickSave(parseId, transactions);
+    announceQuickSave(parseId, transactions, waiting);
   }
 
-  function announceQuickSave(parseId: string, transactions: Transaction[]) {
+  function announceQuickSave(
+    parseId: string,
+    transactions: Transaction[],
+    waiting = 0,
+  ) {
     const newest = transactions
       .map(({ occurredAt }) => getTodayIsoDate(timezone, new Date(occurredAt)))
       .sort()
@@ -156,7 +173,12 @@ export function useQuickAddHost({
       );
     }
     const count = transactions.length;
-    offerUndo(`Đã lưu ${count} giao dịch`, parseId, count);
+    offerUndo(
+      `Đã lưu ${count} giao dịch`,
+      parseId,
+      count,
+      waiting > 0 ? `${waiting} khoản chờ ở mục Cần xác nhận.` : undefined,
+    );
     void navigate({ to: '/transactions', search: {} });
   }
 
@@ -174,10 +196,15 @@ export function useQuickAddHost({
       }}
       onClose={() => setOpening(null)}
       onSaved={handleSaved}
-      onAlreadySaved={(parseId, count) => {
+      onAlreadySaved={(parseId, count, waiting = 0) => {
         finish();
         // The save that went unanswered can still be undone.
-        offerUndo('Lần nhập này đã được lưu trước đó', parseId, count);
+        offerUndo(
+          'Lần nhập này đã được lưu trước đó',
+          parseId,
+          count,
+          waiting > 0 ? `${waiting} khoản chờ ở mục Cần xác nhận.` : undefined,
+        );
       }}
       workspaceId={workspaceId}
       timezone={timezone}

@@ -1,4 +1,5 @@
 import type {
+  ConfirmPendingItemInput,
   CreateTransactionInput,
   SaveQuickAddInput,
   Transaction,
@@ -14,10 +15,13 @@ import {
 import { useSyncExternalStore } from 'react';
 import { useRefreshAiFigures } from '../ai-providers/queries.js';
 import {
+  confirmPendingItem,
   createTransaction,
+  discardPendingItem,
   fetchCategories,
   fetchMerchantRules,
   fetchOverview,
+  fetchPendingItems,
   fetchTransactions,
   fetchWallets,
   fetchWorkspaces,
@@ -57,6 +61,8 @@ export const queryKeys = {
     ['user', userId, 'workspaces', workspaceId, 'overview'] as const,
   merchantRules: (userId: string, workspaceId: string) =>
     ['user', userId, 'workspaces', workspaceId, 'merchant-rules'] as const,
+  pendingItems: (userId: string, workspaceId: string) =>
+    ['user', userId, 'workspaces', workspaceId, 'pending-items'] as const,
 };
 
 interface WorkspaceWriteLedger {
@@ -496,6 +502,19 @@ export function useMerchantRulesQuery(workspaceId: string | null) {
         : ['merchant-rules', 'idle'],
     queryFn: ({ signal }) => fetchMerchantRules(workspaceId!, { signal }),
     enabled: userId !== null && workspaceId !== null,
+  });
+}
+
+export function usePendingItemsQuery(workspaceId: string | null) {
+  const userId = useSessionUserId();
+  return useQuery({
+    queryKey:
+      userId && workspaceId
+        ? queryKeys.pendingItems(userId, workspaceId)
+        : ['pending-items', 'idle'],
+    queryFn: ({ signal }) => fetchPendingItems(workspaceId!, { signal }),
+    enabled: userId !== null && workspaceId !== null,
+    networkMode: 'always',
   });
 }
 
@@ -1095,6 +1114,13 @@ function useReloadInBackground(workspaceId: string) {
         void queryClient.invalidateQueries({
           queryKey: queryKeys.merchantRules(userId, workspaceId),
         });
+        // A save can leave items waiting, and an undo removes them. A read
+        // that is already on its way started before the write: invalidating
+        // alone would take its answer, so it is cancelled first.
+        const pendingKey = queryKeys.pendingItems(userId, workspaceId);
+        void queryClient
+          .cancelQueries({ queryKey: pendingKey })
+          .then(() => queryClient.invalidateQueries({ queryKey: pendingKey }));
       }
       await cancelReads();
       await invalidate();
@@ -1121,6 +1147,34 @@ export function useSaveQuickAddMutation(workspaceId: string) {
       reload();
       refreshFigures();
     },
+  });
+}
+
+export function useConfirmPendingItemMutation(workspaceId: string) {
+  const reload = useReloadInBackground(workspaceId);
+  return useMutation({
+    mutationFn: ({
+      parseId,
+      index,
+      input,
+    }: {
+      parseId: string;
+      index: number;
+      input: ConfirmPendingItemInput;
+    }) => confirmPendingItem(workspaceId, parseId, index, input),
+    networkMode: 'always',
+    // Also after a failure: a confirm whose answer got lost may have happened.
+    onSettled: reload,
+  });
+}
+
+export function useDiscardPendingItemMutation(workspaceId: string) {
+  const reload = useReloadInBackground(workspaceId);
+  return useMutation({
+    mutationFn: ({ parseId, index }: { parseId: string; index: number }) =>
+      discardPendingItem(workspaceId, parseId, index),
+    networkMode: 'always',
+    onSettled: reload,
   });
 }
 

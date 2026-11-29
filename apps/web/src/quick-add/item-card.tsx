@@ -1,7 +1,7 @@
 import { formatVnd, type Category, type Wallet } from '@fintrack/shared';
 import { Button, cn } from '@fintrack/ui';
 import { Calendar, Tag, Wallet as WalletIcon, X } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { addDaysToIsoDate } from '../lib/date.js';
 import {
   getCategoryIcon,
@@ -58,6 +58,7 @@ export function ItemCard({
   compact,
   onChange,
   onRemove,
+  children,
 }: {
   draft: DraftItem;
   today: string;
@@ -70,6 +71,8 @@ export function ItemCard({
   onChange: (draft: DraftItem) => void;
   /** Absent for the only item, which cannot be left out. */
   onRemove?: () => void;
+  /** A footer under the card, such as the action of a waiting item. */
+  children?: ReactNode;
 }) {
   // Choosing an option replaces the amount, so the field starts over.
   const [amountVersion, setAmountVersion] = useState(0);
@@ -152,7 +155,10 @@ export function ItemCard({
       </div>
 
       {error ? (
-        <p role="alert" className="text-small font-medium text-danger-fg">
+        <p
+          role="alert"
+          className="text-small font-medium [overflow-wrap:anywhere] text-danger-fg"
+        >
           {error}
         </p>
       ) : null}
@@ -193,7 +199,7 @@ export function ItemCard({
 
       {question ? (
         <div className="flex flex-col gap-2 border-t-2 border-ink-100 pt-3">
-          <span className="text-body-sm font-semibold text-ink-900">
+          <span className="text-body-sm font-semibold [overflow-wrap:anywhere] text-ink-900">
             {question.text}
           </span>
           <div
@@ -203,7 +209,8 @@ export function ItemCard({
           >
             {question.options.map((option, index) => (
               <button
-                key={option.label}
+                // Two options may carry the same label.
+                key={index}
                 type="button"
                 aria-pressed={draft.option === index}
                 onClick={() => {
@@ -212,7 +219,8 @@ export function ItemCard({
                   onChange(chooseOption(draft, index));
                 }}
                 className={cn(
-                  'inline-flex h-11 cursor-pointer items-center justify-center rounded-full px-[18px] text-body-sm font-bold whitespace-nowrap outline-hidden focus-visible:shadow-button-ring lg:h-10',
+                  // A label can have 60 characters: it wraps inside the card.
+                  'inline-flex min-h-11 max-w-full cursor-pointer items-center justify-center rounded-full px-[18px] py-2 text-center text-body-sm font-bold [overflow-wrap:anywhere] whitespace-normal outline-hidden focus-visible:shadow-button-ring lg:min-h-10',
                   draft.option === index
                     ? 'bg-ink-900 text-card'
                     : 'bg-ink-100 text-ink-900 hover:bg-ink-200',
@@ -225,8 +233,16 @@ export function ItemCard({
             ))}
           </div>
           {hint ? (
-            <span className="text-caption text-ink-600">{hint}</span>
+            <span className="text-caption [overflow-wrap:anywhere] text-ink-600">
+              {hint}
+            </span>
           ) : null}
+        </div>
+      ) : null}
+
+      {children ? (
+        <div className="flex flex-col gap-2 border-t-2 border-ink-100 pt-3">
+          {children}
         </div>
       ) : null}
     </li>

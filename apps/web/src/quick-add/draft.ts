@@ -2,6 +2,8 @@ import {
   isoDateSchema,
   type Category,
   type ParsedTx,
+  type PendingItem,
+  type PendingListItem,
   type QuickAddParse,
   type SaveQuickAddItem,
 } from '@fintrack/shared';
@@ -187,5 +189,53 @@ export function toSaveItem(draft: DraftItem): SaveQuickAddItem {
     walletId: draft.walletId!,
     occurredAt: draft.occurredAt,
     split: splitOf(draft),
+  };
+}
+
+/** An item that is not ready, as it waits in the pending list. */
+export function toPendingItem(draft: DraftItem): PendingItem {
+  return {
+    index: draft.index,
+    option: draft.option,
+    kind: draft.kind,
+    amount: draft.amount,
+    title: draft.title,
+    categoryId: draft.categoryId,
+    walletId: draft.walletId,
+    occurredAt: draft.occurredAt,
+    split: splitOf(draft),
+  };
+}
+
+/** A waiting item as the user left it, with an empty field left empty. */
+export function draftFromPending(item: PendingListItem): DraftItem {
+  return {
+    index: item.index,
+    text: item.text,
+    parsed: item.parsed,
+    option: item.option,
+    kind: item.kind,
+    amount: item.amount,
+    title: item.title,
+    categoryId: item.categoryId,
+    walletId: item.walletId,
+    occurredAt: item.occurredAt,
+    split: item.split,
+    touched: true,
+  };
+}
+
+/** What confirming a waiting item sends. Only for an item that `isReady`. */
+export function toConfirmInput(draft: DraftItem) {
+  const { index, ...input } = toSaveItem(draft);
+  void index;
+  return input;
+}
+
+/** The ready items of a parse, and the others, which can wait. */
+export function splitDrafts(drafts: readonly DraftItem[]) {
+  return {
+    ready: drafts.filter(isReady),
+    unready: drafts.filter((draft) => !isReady(draft)),
   };
 }
