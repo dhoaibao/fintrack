@@ -12,7 +12,7 @@
 
 ### Splitting quick input
 
-`splitQuickInput` splits on newlines and commas, **except a comma with a digit immediately on both sides**, which stays as a decimal comma. This narrows the wording of section 4. Items are trimmed and empty items are dropped.
+`splitQuickInput` splits on newlines and commas, **except a comma with a digit immediately on both sides**, which stays as a decimal comma. This narrows the wording of section 4. Items are trimmed and empty items are dropped. A part that is only "chia N" joins the one before it (superseded in part by [ADR-028](ADR-028-split-only-piece.md)).
 
 - "cf 35k,grab 52k" gives two items.
 - "lẩu 1,2tr" gives one item.

@@ -94,6 +94,15 @@ describe('parseQuickAddInputSchema', () => {
     );
   });
 
+  // ADR-028: "chia 2" joins the item before it, so it does not count.
+  it('counts a split part with the item before it', () => {
+    const accepted = (text: string) =>
+      parseQuickAddInputSchema.safeParse({ text }).success;
+
+    expect(accepted(`${items(20)}, chia 2`)).toBe(true);
+    expect(accepted(`${items(20)}, chia đôi`)).toBe(false);
+  });
+
   it('rejects another key', () => {
     expect(
       parseQuickAddInputSchema.safeParse({ text: 'cf 1k', workspaceId: CASH })

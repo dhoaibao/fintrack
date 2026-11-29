@@ -254,6 +254,24 @@ describe('parseWithRules', () => {
   });
 
   describe('split', () => {
+    // ADR-028: the comma used to make "chia 3" an item of its own.
+    it('asks the same when a comma stands before "chia N"', () => {
+      const item = parseOne('tiền phòng khách sạn 900k, chia 3');
+
+      expect(item).toMatchObject({
+        amount: 900000n,
+        merchant: 'tiền phòng khách sạn',
+        question: { text: '“chia 3” nghĩa là gì?' },
+      });
+      expect(item.question!.options[0]).toEqual({
+        label: 'Phần tôi',
+        values: {
+          amount: 300000n,
+          split: { totalAmount: 900000n, peopleCount: 3 },
+        },
+      });
+    });
+
     it('asks what "chia N" means, with the share rounded down', () => {
       const item = parseOne('cf 100k chia 3');
       expect(item).toMatchObject({
