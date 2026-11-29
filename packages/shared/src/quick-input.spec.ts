@@ -30,8 +30,19 @@ describe('a part that only says how to split (ADR-028)', () => {
     ['lẩu 420k\nChia 4', ['lẩu 420k Chia 4']],
     ['lẩu 420k\r\nchia 4', ['lẩu 420k chia 4']],
     ['lẩu 420k, CHIA\t2', ['lẩu 420k CHIA\t2']],
-    // 16 characters, the most such a part can have.
-    [`a 1k, chia${' '.repeat(11)}3`, [`a 1k chia${' '.repeat(11)}3`]],
+    // 24 characters, the most such a part can have.
+    [`a 1k, chia${' '.repeat(19)}3`, [`a 1k chia${' '.repeat(19)}3`]],
+    // ADR-029: "người" after the number, with or without its accents.
+    ['karaoke 600k, chia 3 người', ['karaoke 600k chia 3 người']],
+    ['lẩu 900k,chia 3 nguoi', ['lẩu 900k chia 3 nguoi']],
+    ['lẩu 900k\nChia 3 Người', ['lẩu 900k Chia 3 Người']],
+    ['lẩu 900k, CHIA 3 NGƯỜI', ['lẩu 900k CHIA 3 NGƯỜI']],
+    ['lẩu 900k, chia\t100  người', ['lẩu 900k chia\t100  người']],
+    // Decomposed, which is 17 characters for the part, and kept as typed.
+    [
+      'lẩu 900k, chia 100 người'.normalize('NFD'),
+      ['lẩu 900k chia 100 người'.normalize('NFD')],
+    ],
     ['lẩu 420k, chia 100', ['lẩu 420k chia 100']],
     // After the comma of a decimal, which stays.
     ['lẩu 1,2tr, chia 3', ['lẩu 1,2tr chia 3']],
@@ -48,7 +59,16 @@ describe('a part that only says how to split (ADR-028)', () => {
 
   it.each([
     'Chia 3.',
-    'chia 3 người',
+    'chia 3 người nhé',
+    'chia 3 người.',
+    'chia 3 người người',
+    'chia 3 người 2',
+    'chia 3 ng',
+    'chia 3người',
+    'chia người',
+    'chia người 3',
+    'chia 1 người',
+    'chia 101 người',
     'chia cho 3',
     'chia đều 3 người',
     'chia đôi',
@@ -66,8 +86,8 @@ describe('a part that only says how to split (ADR-028)', () => {
     'chia 3 chia 2',
     'chia3',
     'chia          3  .',
-    // 17 characters, one more than a part that is only a split can have.
-    `chia${' '.repeat(12)}3`,
+    // 25 characters, one more than a part that is only a split can have.
+    `chia${' '.repeat(20)}3`,
     'phần chia 3',
   ])('leaves %j as a part of its own', (part) => {
     expect(splitQuickInput(`lẩu 900k, ${part}`)).toEqual(['lẩu 900k', part]);
@@ -82,6 +102,9 @@ describe('a part that only says how to split (ADR-028)', () => {
     ['lẩu 900k chia 4, chia 2', ['lẩu 900k chia 4', 'chia 2']],
     ['lẩu CHIA đôi 900k, chia 2', ['lẩu CHIA đôi 900k', 'chia 2']],
     ['Chia 900k, chia 2', ['Chia 900k', 'chia 2']],
+    ['chia 3 người, lẩu 900k', ['chia 3 người', 'lẩu 900k']],
+    ['lẩu 900k, chia 3 người, chia 2', ['lẩu 900k chia 3 người', 'chia 2']],
+    ['lẩu 900k chia 4, chia 2 người', ['lẩu 900k chia 4', 'chia 2 người']],
   ])('joins nothing more than that in %j', (text, expected) => {
     expect(splitQuickInput(text)).toEqual(expected);
   });
@@ -100,6 +123,12 @@ describe('a part that only says how to split (ADR-028)', () => {
     ['many words "chia" in one part', `${fill('chia ')}, chia 3`],
     ['spaces before a word', `${fill(' ')}a, chia 3`],
     ['commas only', fill(',')],
+    ['a join with "người" after every item', fill('a, chia 3 người, ')],
+    // Two marks that have to be put in order, which `normalize` does slowly.
+    [
+      'unordered marks after a split part with "người"',
+      `a, chia 3 người${fill(String.fromCharCode(0x301, 0x323))}`,
+    ],
   ])('reads a long text in time: %s', (_shape, text) => {
     const startedAt = performance.now();
     splitQuickInput(text);

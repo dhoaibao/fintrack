@@ -100,6 +100,7 @@ describe('parseQuickAddInputSchema', () => {
       parseQuickAddInputSchema.safeParse({ text }).success;
 
     expect(accepted(`${items(20)}, chia 2`)).toBe(true);
+    expect(accepted(`${items(20)}, chia 2 người`)).toBe(true);
     expect(accepted(`${items(20)}, chia đôi`)).toBe(false);
   });
 

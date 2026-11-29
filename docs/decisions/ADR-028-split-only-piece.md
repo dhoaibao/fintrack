@@ -10,7 +10,7 @@ On the development app on 2026-11-29, "tiền phòng khách sạn 900k, chia 3" 
 
 ## Decision
 
-- A part is **only a split** when, trimmed, it has at most 16 characters and is the word "chia", in any case, white space, and N: digits from 2 to 100 without a leading zero. Nothing else.
+- A part is **only a split** when, trimmed, it has at most 16 characters and is the word "chia", in any case, white space, and N: digits from 2 to 100 without a leading zero. Nothing else (the limit, and "người" after N, are superseded by [ADR-029](ADR-029-split-people-piece.md), which also covers "chia 3 người" in the table and the consequences below).
 - Such a part is no item of its own. It joins the part before it with one space, after a comma or a line break alike. The comma has to go: left in "900k,", it would hide the amount.
 - It does not join when it is the first part, or when the part before already holds the word "chia". Nothing joins forward.
 - The rule is exactly what the rule engine reads as a split. So a joined item gets the question "“chia N” nghĩa là gì?", or no amount for an income or without one, as when it is typed without the comma.

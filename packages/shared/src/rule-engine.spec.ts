@@ -272,6 +272,29 @@ describe('parseWithRules', () => {
       });
     });
 
+    // ADR-029: "người" stays with the title, as when there is no comma.
+    it('reads one bill when a comma stands before "chia N người"', () => {
+      const item = parseOne('karaoke 600k, chia 3 người');
+
+      expect(item).toMatchObject({
+        amount: 600000n,
+        merchant: 'karaoke người',
+        question: {
+          text: '“chia 3” nghĩa là gì?',
+          options: [
+            {
+              label: 'Phần tôi',
+              values: {
+                amount: 200000n,
+                split: { totalAmount: 600000n, peopleCount: 3 },
+              },
+            },
+            { label: 'Cả bữa', values: { amount: 600000n, split: null } },
+          ],
+        },
+      });
+    });
+
     it('asks what "chia N" means, with the share rounded down', () => {
       const item = parseOne('cf 100k chia 3');
       expect(item).toMatchObject({

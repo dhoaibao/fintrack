@@ -53,7 +53,7 @@ The file holds what you really typed. Keep it outside the repository, and leave 
 
 2. Put your own names in `ví:`, `chi:`, and `thu:` before the first input, and do not change them after that. The first wallet is the one that an empty wallet field means, so list your oldest wallet first. A name cannot hold a comma or `|`.
 
-3. For each input, write `>` and the sentence as you would type it in the app, then one `=` line for each piece. The app splits on commas and line breaks only, and keeps a comma between two digits. So "cf 35k và bánh mì 20k" is one piece: still write both labels. A part that is only "chia N", N from 2 to 100, joins the part before it ([ADR-028](../decisions/ADR-028-split-only-piece.md)): "lẩu 900k, chia 3" is one piece with one label, while "lẩu 900k, chia đôi" is two.
+3. For each input, write `>` and the sentence as you would type it in the app, then one `=` line for each piece. The app splits on commas and line breaks only, and keeps a comma between two digits. So "cf 35k và bánh mì 20k" is one piece: still write both labels. A part that is only "chia N" or "chia N người" (also "nguoi"), N from 2 to 100, joins the part before it ([ADR-028](../decisions/ADR-028-split-only-piece.md), [ADR-029](../decisions/ADR-029-split-people-piece.md)): "lẩu 900k, chia 3 người" is one piece with one label, while "lẩu 900k, chia đôi" is two.
 
    | Field of a `=` line | How to write it | Empty |
    | --- | --- | --- |
