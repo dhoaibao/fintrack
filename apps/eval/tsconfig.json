@@ -1,0 +1,12 @@
+{
+  "extends": "@fintrack/config/tsconfig.node.json",
+  "compilerOptions": {
+    "noEmit": true,
+    // Node runs the sources by stripping types, so only erasable syntax works,
+    // and an import names the .ts file itself.
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src", "vitest.config.ts"]
+}
