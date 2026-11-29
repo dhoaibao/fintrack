@@ -22,7 +22,10 @@ interface ExpressRoutes {
     path: string,
     handler: (
       request: { query: Record<string, unknown> },
-      response: { json(body: unknown): void },
+      response: {
+        json(body: unknown): void;
+        status(code: number): { json(body: unknown): void };
+      },
     ) => void,
   ): void;
 }
@@ -91,11 +94,15 @@ const { runMigrations } =
 const { EMAIL_SENDER } =
   await import('@fintrack/api/dist/notification/email-sender.js');
 
-async function runOn(connectionString: string, statement: string) {
+async function runOn(
+  connectionString: string,
+  statement: string,
+  values?: string[],
+) {
   const client = new pg.Client({ connectionString });
   await client.connect();
   try {
-    const result = await client.query<{ name?: string }>(statement);
+    const result = await client.query<{ name?: string }>(statement, values);
     return result.rows;
   } finally {
     await client.end();
@@ -196,6 +203,32 @@ async function start() {
   const server = app.getHttpAdapter().getInstance() as ExpressRoutes;
   server.get('/__e2e/emails', (request, response) => {
     response.json(emails.filter((email) => email.to === request.query.to));
+  });
+
+  // Moves the day a workspace's budget starts, so a browser test can have an
+  // ended period that belongs to its plan. Only this process reaches the e2e
+  // database, so a test cannot change it any other way.
+  server.get('/__e2e/budget-start-day', (request, response) => {
+    const { workspaceId, effectiveFrom } = request.query;
+    if (
+      typeof workspaceId !== 'string' ||
+      typeof effectiveFrom !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom)
+    ) {
+      response.status(400).json({ error: 'workspaceId and effectiveFrom' });
+      return;
+    }
+    runOn(
+      databaseUrl.href,
+      'update budget_start_days set effective_from = $2 where workspace_id = $1',
+      [workspaceId, effectiveFrom],
+    ).then(
+      () => response.json({ ok: true }),
+      (error: unknown) => {
+        console.error(error);
+        response.status(500).json({ ok: false });
+      },
+    );
   });
 
   // Before listening: the health check on HOST tells Playwright to go on.

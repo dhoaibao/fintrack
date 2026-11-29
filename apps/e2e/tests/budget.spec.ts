@@ -507,3 +507,78 @@ test('closing a past period leaves the open plan on screen', async ({
   await expect(page.getByText('· kỳ đã chốt')).toHaveCount(0);
   await expect(page.getByText('Nhịp là gì?', { exact: false })).toBeVisible();
 });
+
+/**
+ * Moves the day the workspace's budget started, so the previous month is an
+ * ended period that belongs to the plan. The e2e API is the only route to the
+ * database this test cannot otherwise reach.
+ */
+async function startBudgetOn(
+  request: Parameters<typeof signUp>[1],
+  workspaceId: string,
+  effectiveFrom: string,
+) {
+  const response = await request.get(
+    'http://127.0.0.1:3100/__e2e/budget-start-day',
+    { params: { workspaceId, effectiveFrom } },
+  );
+  expect(response.ok(), await response.text()).toBe(true);
+}
+
+/**
+ * Closing an ended period that belongs to the plan succeeds: the screen says
+ * so, and the open plan stays on screen as the current period.
+ */
+test('closing an ended period of the plan keeps the open plan on screen', async ({
+  page,
+  request,
+}) => {
+  await page.setExtraHTTPHeaders({ 'x-forwarded-for': '198.51.100.56' });
+  await signUp(page, request);
+  const workspaceId = await workspaceOf(page);
+  const categories = await categoriesOf(page, workspaceId);
+  const walletId = await walletOf(page, workspaceId);
+  const { today } = localDay();
+  const firstOfThisMonth = `${today.slice(0, 7)}-01`;
+  const previousMonth = new Date(
+    Date.parse(`${firstOfThisMonth}T00:00:00Z`) - 86_400_000,
+  )
+    .toISOString()
+    .slice(0, 7);
+  const inPast = `${previousMonth}-10`;
+
+  await page.goto('/budget');
+  await page.getByLabel('Số tiền').fill('10000000');
+  await page.getByRole('button', { name: /^6 chiếc lọ/ }).click();
+  await page.getByRole('button', { name: 'Bắt đầu với 6 chiếc lọ' }).click();
+  await expect(page.getByText('Nhịp là gì?', { exact: false })).toBeVisible();
+
+  await spend(
+    page,
+    workspaceId,
+    walletId,
+    categories.get('Ăn uống')!.id,
+    '250000',
+    inPast,
+  );
+  await startBudgetOn(request, workspaceId, `${previousMonth}-01`);
+  await page.reload();
+  await expect(page.getByText('Nhịp là gì?', { exact: false })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Chốt kỳ đã kết thúc' }).click();
+  await page.getByLabel('Ngày trong kỳ').fill(inPast);
+  await page.getByRole('button', { name: 'Chốt kỳ', exact: true }).click();
+
+  await expect(
+    page.getByText('Đã chốt kỳ. Kế hoạch đang mở vẫn là kỳ hiện tại.'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: '6 chiếc lọ' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Nhịp là gì?', { exact: false })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  // The refresh reads the open plan again, not the closed period.
+  await page.reload();
+  await expect(page.getByText('Nhịp là gì?', { exact: false })).toBeVisible();
+});
