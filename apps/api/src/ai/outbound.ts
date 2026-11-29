@@ -1,8 +1,9 @@
 /**
  * The only way the API calls a provider. A user chooses the address, so every
- * request checks what that address resolves to and connects to exactly that,
- * and nothing that a server answers can send the request anywhere else.
+ * request checks what that address resolves to and connects only to what it
+ * checked, and nothing that a server answers can send the request anywhere else.
  */
+import type { LookupAddress } from 'node:dns';
 import { lookup } from 'node:dns/promises';
 import {
   Agent as HttpAgent,
@@ -15,6 +16,10 @@ import { BlockList, isIP, type LookupFunction } from 'node:net';
 
 const MAX_HEADER_BYTES = 16 * 1024;
 const MAX_BODY_BYTES = 1024 * 1024;
+// A name can hold hundreds of addresses, and each one tried is a connection
+// attempt that its owner chose. Counted by family, so that many addresses of
+// one that cannot be reached do not push the other out.
+const MAX_DIALED_PER_FAMILY = 4;
 
 function blockList(type: 'ipv4' | 'ipv6', subnets: string[]): BlockList {
   const list = new BlockList();
@@ -160,10 +165,23 @@ function ruleFor(
   return url.protocol === 'http:' && listed ? 'private' : null;
 }
 
+/** The first addresses of each family, in the order they were given. */
+function dialable(addresses: readonly string[]): LookupAddress[] {
+  const counts = new Map<number, number>();
+  return addresses
+    .map((address) => ({ address, family: isIP(address) }))
+    .filter(({ family }) => {
+      const count = (counts.get(family) ?? 0) + 1;
+      counts.set(family, count);
+      return count <= MAX_DIALED_PER_FAMILY;
+    });
+}
+
 /**
- * Sends one POST. It resolves the host once, refuses it unless every address is
- * allowed, and connects to one of those addresses on a connection of its own.
- * It follows no redirect and uses no proxy.
+ * Sends one POST. It resolves the host once and refuses it unless every address
+ * is allowed. Those addresses are tried in turn on a connection of its own, and
+ * the request goes out only on the one that opens. It follows no redirect and
+ * uses no proxy.
  */
 export async function postJson(
   request: OutboundRequest,
@@ -186,35 +204,36 @@ export async function postJson(
     if (isTimeout(signal.reason)) return failed('timeout');
     throw signal.reason ?? error;
   }
-  const [address] = addresses;
-  if (address === undefined) return failed('network_error');
+  if (addresses.length === 0) return failed('network_error');
   if (!addresses.every((each) => isAddressAllowed(each, rule))) {
     return failed('refused_address');
   }
-  return send(url, host, address, request, signal);
+  return send(url, host, dialable(addresses), request, signal);
 }
 
 function send(
   url: URL,
   host: string,
-  address: string,
+  checked: LookupAddress[],
   { headers, body }: OutboundRequest,
   signal: AbortSignal,
 ): Promise<OutboundResult> {
   const secure = url.protocol === 'https:';
-  // The address that was checked, whatever the name resolves to by now. Node
+  // The addresses that were checked, whatever the name resolves to by now. Node
   // does not call this for a host that is an address, which was checked as is.
   const pinned: LookupFunction = (_host, options, callback) => {
-    const family = isIP(address);
-    if (options.all) callback(null, [{ address, family }]);
-    else callback(null, address, family);
+    if (options.all) callback(null, checked);
+    else callback(null, checked[0]!.address, checked[0]!.family);
   };
   // A new agent for each request: a connection that is kept could be used
   // again without a check. Only the global agent reads proxy settings.
   const agent = secure
     ? new HttpsAgent({ keepAlive: false })
     : new HttpAgent({ keepAlive: false });
-  const options: RequestOptions & { rejectUnauthorized?: boolean } = {
+  const options: RequestOptions & {
+    autoSelectFamily?: boolean;
+    rejectUnauthorized?: boolean;
+  } = {
     method: 'POST',
     // The name, so that `Host`, SNI, and the certificate check use it.
     hostname: host,
@@ -229,6 +248,10 @@ function send(
     },
     agent,
     lookup: pinned,
+    // Node tries the checked addresses one at a time until one connects, and
+    // writes the request only there. Set here, so that no process-wide setting
+    // leaves only the first.
+    autoSelectFamily: true,
     maxHeaderSize: MAX_HEADER_BYTES,
     // Also when the environment turns the check off.
     ...(secure && { rejectUnauthorized: true }),

@@ -3,7 +3,12 @@ import {
   type IncomingHttpHeaders,
   type RequestListener,
 } from 'node:http';
-import { createServer as createTcpServer, type Server } from 'node:net';
+import {
+  createServer as createTcpServer,
+  getDefaultAutoSelectFamily,
+  setDefaultAutoSelectFamily,
+  type Server,
+} from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   isAddressAllowed,
@@ -324,6 +329,143 @@ describe('postJson', () => {
         { allowedOrigins: [origin], signal: AbortSignal.timeout(5000) },
       ),
     ).toEqual(lost);
+  });
+
+  /** A server on `::1` at a port that is already served on 127.0.0.1. */
+  async function serveAlsoOnIpv6(port: number) {
+    const seen = { connections: 0 };
+    const server = createHttpServer((request, response) => {
+      request.resume().on('end', () => {
+        response.writeHead(200, { 'content-type': 'application/json' });
+        response.end('{"ok":true}');
+      });
+    });
+    server.on('connection', () => (seen.connections += 1));
+    servers.push(server);
+    await new Promise<void>((done, fail) => {
+      server.once('error', fail);
+      server.listen(port, '::1', done);
+    });
+    return seen;
+  }
+
+  it.each([
+    [['::1', '127.0.0.1']],
+    [['127.0.0.2', '127.0.0.1']],
+    [['127.0.0.2', '127.0.0.3', '127.0.0.4', '127.0.0.1']],
+  ])(
+    'T-O14 goes on to the next of %j, and sends the request once',
+    async (addresses) => {
+      const { seen, port } = await serve();
+
+      expect(
+        await post(port, { resolve: async () => addresses }),
+      ).toMatchObject({ ok: true });
+      expect(seen.connections).toBe(1);
+      expect(seen.requests).toHaveLength(1);
+    },
+  );
+
+  it('T-O14 goes on to the next address also when the process turns that off', async () => {
+    const before = getDefaultAutoSelectFamily();
+    setDefaultAutoSelectFamily(false);
+    try {
+      const { port } = await serve();
+
+      expect(
+        await post(port, { resolve: async () => ['::1', '127.0.0.1'] }),
+      ).toMatchObject({ ok: true });
+    } finally {
+      setDefaultAutoSelectFamily(before);
+    }
+  });
+
+  it.each(['http', 'https'])(
+    'T-O15 tries no other address once a connection has opened, over %s',
+    async (scheme) => {
+      let opened = 0;
+      const dropping = createTcpServer((socket) => {
+        opened += 1;
+        socket.on('error', () => {});
+        // The request, or the start of a TLS handshake, has arrived by now.
+        socket.once('data', () => socket.destroy());
+      });
+      const port = await listen(dropping);
+      const other = await serveAlsoOnIpv6(port);
+      const origin = `${scheme}://${NAME}:${port}`;
+
+      const result = await postJson(
+        { url: `${origin}/v1`, headers: {}, body: '{}' },
+        {
+          allowedOrigins: [origin],
+          signal: AbortSignal.timeout(5000),
+          resolve: async () => ['127.0.0.1', '::1'],
+        },
+      );
+
+      expect(result).toEqual({
+        ok: false,
+        outcome: 'network_error',
+        httpStatus: null,
+      });
+      expect(opened).toBe(1);
+      expect(other.connections).toBe(0);
+    },
+  );
+
+  it('T-O16 gives network_error when no address accepts a connection', async () => {
+    const closed = createTcpServer();
+    const port = await listen(closed);
+    await new Promise((done) => closed.close(done));
+    servers.splice(servers.indexOf(closed), 1);
+
+    expect(
+      await post(port, { resolve: async () => ['::1', '127.0.0.1'] }),
+    ).toEqual({ ok: false, outcome: 'network_error', httpStatus: null });
+  });
+
+  const others = (count: number) =>
+    Array.from(
+      { length: count },
+      (_, i) => `127.1.${Math.floor(i / 250)}.${(i % 250) + 1}`,
+    );
+
+  it.each([4, 5000])(
+    'T-O17 tries only 4 addresses of a family, of which %i come first',
+    async (count) => {
+      const { seen, port } = await serve();
+      const started = performance.now();
+
+      expect(
+        await post(port, {
+          resolve: async () => [...others(count), '127.0.0.1'],
+        }),
+      ).toEqual({ ok: false, outcome: 'network_error', httpStatus: null });
+      expect(seen.connections).toBe(0);
+      // Four attempts of at most half a second each, however long the list is.
+      expect(performance.now() - started).toBeLessThan(3000);
+    },
+  );
+
+  it('T-O17 counts each family on its own', async () => {
+    const { port } = await serve();
+    const ipv6 = await serveAlsoOnIpv6(port);
+    // Nothing listens on these, so only ::1 can answer.
+    const resolve = async () => [...others(20), '::1'];
+
+    expect(await post(port, { resolve })).toMatchObject({ ok: true });
+    expect(ipv6.connections).toBe(1);
+  });
+
+  it('T-O17 still refuses a host for an address that it would not try', async () => {
+    const { seen, port } = await serve();
+
+    expect(
+      await post(port, {
+        resolve: async () => ['127.0.0.1', ...others(10), '8.8.8.8'],
+      }),
+    ).toEqual(refused);
+    expect(seen.connections).toBe(0);
   });
 
   it('T-O8 opens a new connection for every request', async () => {

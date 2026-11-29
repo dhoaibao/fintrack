@@ -15,6 +15,8 @@
 All calls go through `apps/api/src/ai/outbound.ts`.
 
 - The host is resolved once for each request, and **every** address must be allowed. The connection goes to one of those addresses, so an answer of DNS that changes afterwards changes nothing. A host that is itself an address is checked as it is.
+- The checked addresses are tried one at a time until a connection opens (Node's `autoSelectFamily`, which also takes the two families in turn), so one record that cannot be reached does not fail the call. The request is written only on the connection that opened. After that, nothing is tried again: a TLS failure, a reset, or a cut off answer ends the call.
+- **At most 4 addresses of each family are tried,** in the order DNS gave them, because the owner of a name decides how many it has and each try is a connection attempt from the server. The user chose this on 2026-11-29. An address that is not tried must still pass the check.
 - What is allowed: for https to any host, public unicast only. For http to a listed origin, only loopback, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `::1`, and `fc00::/7`. For https to a listed origin, any address, as the spec says.
 - IPv4 that is not public is refused by range. IPv6 is allowed only in `2000::/3`, without the ranges kept for protocols, documentation, and 6to4. So every form that embeds an IPv4 address is refused, also one that embeds a public address.
 - Each request has a connection of its own. No redirect is followed. No proxy of the environment is used. The certificate is always checked.
