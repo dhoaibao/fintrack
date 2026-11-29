@@ -10,7 +10,7 @@ References:
 
 - Design: S01 (full), S04, S05, S06, S08 (method selection), F03, F06.
 - Architecture: [architecture.md](architecture.md).
-- Decisions: [ADR-002](../decisions/ADR-002-money-and-tenancy.md).
+- Decisions: [ADR-002](../decisions/ADR-002-money-and-tenancy.md), [ADR-032](../decisions/ADR-032-budget-slice-1.md) (slice 1: limits without wallets, periods, mapping).
 - Start condition: phase 2 is `implemented`.
 
 ## Settled on 2026-11-29
@@ -21,6 +21,16 @@ These were open in this draft and are now decided; the rest of the draft stands.
 - **Period and pace.** The period boundary keeps `month_start_day` within 1–28, and an existing workspace keeps day 1 until the user confirms a payday. Pace counts days elapsed including today, as the S04 example does, and a changed start day applies from the next period. Closing a period freezes its budget snapshot, and a transaction that arrives late does not reopen it or rerun a transfer.
 - **Switching method mid-period.** The open period is regrouped under the new method, each method keeps its own category mapping, and categories with no mapping are shown as their own line. Closed periods and the transactions themselves do not change.
 - **S08 entry.** S08 opens from `/budget` when the workspace has no plan, prefilled from an income transaction in a salary category, with manual entry as the fallback on both layouts. An envelope groups categories rather than naming each category.
+
+## Slices
+
+Each slice is its own change. Slice 1 is approved; the rest are planned in order.
+
+1. **Budget by hand, S08 and S04:** the period, the four methods, the mapping, the pace line, covering an envelope from "Khác", and a period close by hand. Built with [ADR-032](../decisions/ADR-032-budget-slice-1.md).
+2. **Recurring transactions and the period job:** RRULE rules, `source` `recurring`, and the jobs that create due transactions and close a period.
+3. **Goals and funds, S05:** the emergency fund's runway, goals with a deadline, and auto-contribution as a wallet transfer.
+4. **Debts, S06:** the three kinds, the repayment order, and recording a payment.
+5. **Notifications and the full S01:** the 85% alert, due reminders, the 12-month chart, and one suggestion.
 
 ## Requirements
 
