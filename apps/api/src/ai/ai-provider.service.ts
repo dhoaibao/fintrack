@@ -388,7 +388,7 @@ export class AiProviderService {
     context: Omit<ParseContext, 'examples'>,
   ): Promise<ChainResult<{ id: string; name: string; timeoutMs: number }>> {
     const validWorkspaceId = toWorkspaceId(workspaceId);
-    const notTried = { success: null, firstFailed: null };
+    const notTried = { success: null, firstFailed: null, tried: [] };
     const { masterKey } = this.env;
     if (masterKey === null) return notTried;
 

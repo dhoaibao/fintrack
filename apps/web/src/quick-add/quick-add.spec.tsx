@@ -2,6 +2,7 @@ import {
   parseWithRules,
   quickAddParseSchema,
   type AiProvider,
+  type QuickAddAttempt,
   type TransactionWire,
 } from '@fintrack/shared';
 import { onlineManager, QueryClient } from '@tanstack/react-query';
@@ -107,6 +108,8 @@ function createServer() {
     providers: [] as AiProvider[],
     /** What a parse says read it. */
     parsedBy: null as { id: string; name: string } | null,
+    /** The profiles that a parse says it tried. */
+    attempts: [] as QuickAddAttempt[],
     /** The learned words. */
     rules: [{ pattern: 'cf', categoryId: COFFEE, walletId: null }],
     /** Every request, as its method and path. */
@@ -130,6 +133,7 @@ function createServer() {
             parsed: item,
           })),
           provider: server.parsedBy,
+          attempts: server.attempts,
         }),
         201,
       );
@@ -319,7 +323,7 @@ describe('opening and parsing (AC-1)', () => {
     await waitFor(() => expect(server.parsed).toHaveLength(3));
   });
 
-  it('keeps the field editable while parsing, and takes only the latest answer', async () => {
+  it('keeps the field editable while parsing, and sends the edit after the answer', async () => {
     const user = userEvent.setup();
     renderApp();
     await openQuickAdd(user);
@@ -334,15 +338,15 @@ describe('opening and parsing (AC-1)', () => {
 
     await user.type(field(), '0');
     expect(field().value).toBe('cf 35k0');
+    // One parse at a time: this one waits for the answer.
     await user.keyboard('{Control>}{Enter}{/Control}');
-    await within(dialog()).findByRole('list');
-    release(server.parseResponse('grab 52k, cf 1k'));
-    // Long enough for the late answer to be read, if it were taken.
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(server.parsed).toEqual(['cf 35k']);
+    await act(async () => release(server.parseResponse('cf 35k')));
 
-    await waitFor(() => expect(server.parsed).toHaveLength(2));
-    expect(within(dialog()).getAllByRole('listitem')).toHaveLength(1);
-    expect(within(dialog()).queryByText('từ “grab 52k”')).toBeNull();
+    await within(dialog()).findByRole('list');
+    expect(dialog().textContent).toContain('Câu đã sửa.');
+    await user.keyboard('{Control>}{Enter}{/Control}');
+    await waitFor(() => expect(server.parsed).toEqual(['cf 35k', 'cf 35k0']));
   });
 
   it('opens when the Add button is held, and the form when it is tapped', async () => {
@@ -671,13 +675,15 @@ describe('the way from S02 to the providers', () => {
 });
 
 describe('states and errors (AC-5)', () => {
-  it('does not claim AI, and offers to add a provider while there is none', async () => {
+  it('does not claim that AI read it, and offers to add a provider', async () => {
     const user = userEvent.setup();
     renderApp();
     await openQuickAdd(user);
 
     expect(await within(dialog()).findByText('Chưa kết nối AI')).toBeTruthy();
-    expect(dialog().textContent).not.toContain('API key');
+    expect(dialog().textContent).toContain(
+      'Thêm API key để AI đọc những khoản bộ quy tắc chưa chắc và tự chia tiền.',
+    );
     expect(button('Thêm nhà cung cấp AI')).toBeTruthy();
     expect(button('Nhập bằng giọng nói · Sắp có').disabled).toBe(true);
     expect(button('Quét hóa đơn · Sắp có').disabled).toBe(true);
@@ -1880,5 +1886,329 @@ describe('command palette: shortcuts (AC-6)', () => {
 
     expect(router.state.location.pathname).toBe('/');
     expect(palette()).not.toBeNull();
+  });
+});
+
+describe('every provider failed (ADR-023)', () => {
+  const failed = (
+    name: string,
+    outcome: QuickAddAttempt['outcome'] = 'timeout',
+    httpStatus: number | null = null,
+  ): QuickAddAttempt => ({
+    id: id(900 + name.length),
+    name,
+    outcome,
+    httpStatus,
+  });
+  const BOTH = () => [
+    failed('Claude'),
+    failed('Gemini Flash', 'http_error', 500),
+  ];
+  const notice = () =>
+    within(dialog()).queryByRole('region', { name: 'AI không dùng được' });
+  const parses = () => server.parsed.length;
+  const hint = () => button(/để phân tích/);
+  const ctrlEnter = () =>
+    fireEvent.keyDown(field(), { key: 'Enter', ctrlKey: true });
+
+  /** S02 with the result of a parse in which both providers failed. */
+  async function fallback(user: UserEvent, text = 'cf 35k') {
+    server.attempts = BOTH();
+    renderApp();
+    await parseSentence(user, text);
+  }
+
+  it('says who failed and who was tried, above the items', async () => {
+    const user = userEvent.setup();
+    await fallback(user);
+
+    const region = notice()!;
+    expect(within(region).getByRole('status').textContent).toBe(
+      'Claude không phản hồiĐã thử Gemini Flash rồi dùng bộ quy tắc có sẵn. Kết quả có thể kém chính xác hơn.',
+    );
+    expect(
+      region.compareDocumentPosition(within(dialog()).getByRole('list')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+    // The pill still names what was used.
+    expect(within(dialog()).getByText('Bộ quy tắc')).toBeTruthy();
+    expect(button('Lưu 1 giao dịch')).toBeTruthy();
+  });
+
+  it.each<[string, QuickAddAttempt[], string | null]>([
+    ['nothing was tried', [], null],
+    [
+      'a later provider answered',
+      [failed('Claude'), failed('Gemini Flash', 'success', 200)],
+      'Gemini Flash',
+    ],
+  ])('says nothing when %s', async (_case, attempts, used) => {
+    const user = userEvent.setup();
+    server.attempts = attempts;
+    server.parsedBy = used === null ? null : { id: id(901), name: used };
+    renderApp();
+
+    await parseSentence(user, 'cf 35k');
+
+    expect(notice()).toBeNull();
+    expect(
+      within(dialog()).getByText(used ?? 'Bộ quy tắc', { selector: 'span' }),
+    ).toBeTruthy();
+  });
+
+  it('goes away when its result is taken, and the items can be saved', async () => {
+    const user = userEvent.setup();
+    await fallback(user);
+
+    await user.click(button('Dùng kết quả này'));
+
+    expect(notice()).toBeNull();
+    expect(parses()).toBe(1);
+    await pickCategory(user, 'cf', 'Cà phê');
+    await user.click(button('Lưu 1 giao dịch'));
+    await waitFor(() => expect(server.saved).toHaveLength(1));
+  });
+
+  it('parses the sentence in the field again, which replaces the edits', async () => {
+    const user = userEvent.setup();
+    await fallback(user);
+    await pickCategory(user, 'cf', 'Cà phê');
+    await user.clear(field());
+    await user.type(field(), 'grab 52k');
+    server.attempts = [];
+    server.parsedBy = { id: id(901), name: 'Claude' };
+
+    await user.click(button('Thử lại AI'));
+
+    await within(dialog()).findByText('từ “grab 52k”');
+    expect(server.parsed).toEqual(['cf 35k', 'grab 52k']);
+    expect(within(dialog()).queryByText('từ “cf 35k”')).toBeNull();
+    expect(notice()).toBeNull();
+    expect(within(dialog()).getByText('Claude')).toBeTruthy();
+  });
+
+  it('comes back when a later parse fails the same way', async () => {
+    const user = userEvent.setup();
+    await fallback(user);
+    await user.click(button('Dùng kết quả này'));
+
+    ctrlEnter();
+
+    await waitFor(() => expect(notice()).not.toBeNull());
+    expect(parses()).toBe(2);
+  });
+
+  it('stays, with the items, when a retry cannot be sent', async () => {
+    const user = userEvent.setup();
+    await fallback(user);
+    server.parseAnswers.push(() => Promise.reject(new TypeError('offline')));
+
+    await user.click(button('Thử lại AI'));
+
+    expect((await within(dialog()).findByRole('alert')).textContent).toContain(
+      'Không kết nối được',
+    );
+    expect(notice()).not.toBeNull();
+    expect(within(dialog()).getAllByRole('listitem')).toHaveLength(1);
+    expect(button('Thử lại')).toBeTruthy();
+  });
+
+  it('gives up on a silent retry after 60 seconds, with one request', async () => {
+    const user = userEvent.setup();
+    await fallback(user);
+    server.parseAnswers.push(silent);
+
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(button('Thử lại AI'));
+      await act(() => vi.advanceTimersByTimeAsync(59_999));
+      expect(within(dialog()).queryByRole('alert')).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(1));
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(within(dialog()).getByRole('alert').textContent).toContain(
+      'Không kết nối được',
+    );
+    expect(notice()).not.toBeNull();
+    expect(parses()).toBe(2);
+  });
+
+  it.each<[string, () => Answer]>([
+    ['is on its way', () => silent],
+    [
+      'may or may not have happened',
+      () => () => apiError('INTERNAL_ERROR', 500),
+    ],
+  ])('is locked while a save %s', async (_case, answer) => {
+    const user = userEvent.setup();
+    await fallback(user);
+    await pickCategory(user, 'cf', 'Cà phê');
+    server.saveAnswers.push(answer());
+
+    await user.click(button('Lưu 1 giao dịch'));
+    await waitFor(() => expect(server.saved).toHaveLength(1));
+
+    await waitFor(() =>
+      expect(button('Thử lại AI').matches(':disabled')).toBe(true),
+    );
+    expect(button('Dùng kết quả này').matches(':disabled')).toBe(true);
+    ctrlEnter();
+    expect(parses()).toBe(1);
+  });
+
+  it('shows on the results view of a phone, and is locked there too', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query.includes('max-width'),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })),
+    );
+    const user = userEvent.setup();
+    await fallback(user);
+    expect(button('Quay lại câu đã nhập')).toBeTruthy();
+    expect(
+      notice()!.compareDocumentPosition(within(dialog()).getByRole('list')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+    await pickCategory(user, 'cf', 'Cà phê');
+    server.saveAnswers.push(silent);
+
+    await user.click(button('Lưu 1 giao dịch'));
+    await waitFor(() => expect(server.saved).toHaveLength(1));
+
+    expect(button('Thử lại AI').matches(':disabled')).toBe(true);
+    expect(button('Dùng kết quả này').matches(':disabled')).toBe(true);
+  });
+
+  it('never cuts the title of a phone for a long name in the pill', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query.includes('max-width'),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })),
+    );
+    const user = userEvent.setup();
+    server.parsedBy = { id: id(901), name: 'Một cái tên hồ sơ rất là dài' };
+    renderApp();
+    await parseSentence(user, 'cf 35k');
+
+    const title = within(dialog()).getByRole('heading', {
+      name: '1 giao dịch',
+    });
+    // jsdom lays nothing out, so this holds the rules that keep the width.
+    expect(title.className).toContain('shrink-0');
+    expect(title.className).not.toContain('truncate');
+    const pill = within(dialog()).getByText('Một cái tên hồ sơ rất là dài')
+      .parentElement!.parentElement!;
+    expect(pill.className).toContain('min-w-0');
+    expect(pill.className).not.toContain('max-w-');
+  });
+
+  describe('one parse at a time', () => {
+    /** Two presses before the screen is drawn again. */
+    const twice = (target: () => void) =>
+      act(() => {
+        target();
+        target();
+      });
+
+    it.each<[string, () => void]>([
+      ['Thử lại AI', () => fireEvent.click(button('Thử lại AI'))],
+      ['the hint', () => fireEvent.click(hint())],
+      ['Ctrl+Enter', ctrlEnter],
+    ])(
+      'sends once for two presses of %s in one frame',
+      async (_case, press) => {
+        const user = userEvent.setup();
+        await fallback(user);
+        server.parseAnswers.push(silent);
+
+        twice(press);
+        await settle();
+
+        expect(parses()).toBe(2);
+      },
+    );
+
+    it.each<[string, () => void]>([
+      ['Phân tích', () => fireEvent.click(button('Phân tích'))],
+      ['Ctrl+Enter', ctrlEnter],
+      ['the hint', () => fireEvent.click(hint())],
+    ])(
+      'sends once for two presses of %s before the first result',
+      async (_case, press) => {
+        const user = userEvent.setup();
+        renderApp();
+        await openQuickAdd(user);
+        await user.type(field(), 'cf 35k');
+        await waitFor(() => expect(button('Phân tích').disabled).toBe(false));
+        server.parseAnswers.push(silent);
+
+        twice(press);
+        await settle();
+
+        expect(parses()).toBe(1);
+      },
+    );
+
+    it('sends once for two presses of Thử lại after a failure', async () => {
+      const user = userEvent.setup();
+      await fallback(user);
+      server.parseAnswers.push(() => Promise.reject(new TypeError('offline')));
+      await user.click(button('Thử lại AI'));
+      await within(dialog()).findByRole('alert');
+      server.parseAnswers.push(silent);
+
+      const retry = button('Thử lại');
+      twice(() => fireEvent.click(retry));
+      await settle();
+
+      expect(parses()).toBe(3);
+    });
+
+    it('sends nothing more while it parses, and again after the answer', async () => {
+      const user = userEvent.setup();
+      const wait = held();
+      await fallback(user);
+      server.parseAnswers.push(wait.answer);
+      await user.click(button('Thử lại AI'));
+      await within(dialog()).findByText('Đang phân tích…');
+
+      ctrlEnter();
+      fireEvent.click(hint());
+      await settle();
+      expect(parses()).toBe(2);
+      expect(wait.aborted()).toBe(false);
+
+      await act(async () => wait.release(server.parseResponse('cf 35k')));
+      await within(dialog()).findByRole('list');
+      ctrlEnter();
+      await waitFor(() => expect(parses()).toBe(3));
+    });
+  });
+
+  it('shows in S02 for a sentence that the palette handed over', async () => {
+    const user = userEvent.setup();
+    server.attempts = BOTH();
+    renderApp();
+    await openPalette(user);
+    await typeCertain(user);
+
+    // The parse differs from the preview, so S02 takes it as it is.
+    server.parseAnswers.push(() => server.parseResponse('cf 40k'));
+    enter();
+
+    await quickAddScreen();
+    await within(dialog()).findByRole('list');
+    expect(notice()).not.toBeNull();
+    expect(parses()).toBe(1);
   });
 });

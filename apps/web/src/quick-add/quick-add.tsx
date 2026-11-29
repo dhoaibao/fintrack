@@ -43,6 +43,7 @@ import {
 import { ItemCard } from './item-card.js';
 import {
   NoProviderNotice,
+  FallbackNotice,
   ParseButton,
   ParsingSkeleton,
   ResultPill,
@@ -153,10 +154,8 @@ export function QuickAdd({
   const [unsettled, setUnsettled] = useState(unknownSave);
   // The same, readable before the screen has been drawn again.
   const unsettledNow = useRef(unknownSave);
-  const { result, setResult, parsing, error, parse, cancel } = useParse(
-    workspaceId,
-    unknownSave?.result ?? handed?.result ?? null,
-  );
+  const { result, setResult, parsing, isWaiting, error, parse, cancel } =
+    useParse(workspaceId, unknownSave?.result ?? handed?.result ?? null);
   // Until the first parse that was asked for, or an edit of the text.
   const parseWhenReady = useRef(
     !unknownSave && handover !== null && 'parse' in handover,
@@ -194,8 +193,11 @@ export function QuickAdd({
   }
 
   async function handleParse() {
-    // The refs cover a press that comes before the screen shows a save.
-    if (!canParse || saving.current || unsettledNow.current) return;
+    // The refs cover a press that comes before the screen shows a save or a
+    // parse. One parse at a time: each one can call the providers.
+    if (!canParse || saving.current || unsettledNow.current || isWaiting()) {
+      return;
+    }
     parseWhenReady.current = false;
     setSaveError(null);
     if (await parse(text)) setShowingResults(true);
@@ -344,6 +346,17 @@ export function QuickAdd({
     </>
   );
 
+  const fallbackNotice = result?.fallback ? (
+    <FallbackNotice
+      attempts={result.fallback}
+      canRetry={canParse}
+      onRetry={() => void handleParse()}
+      onKeep={() =>
+        setResult((current) => current && { ...current, fallback: null })
+      }
+    />
+  ) : null;
+
   const staleNotice = stale ? (
     <p
       role="status"
@@ -371,14 +384,14 @@ export function QuickAdd({
         >
           <ChevronLeft aria-hidden="true" strokeWidth={2.4} />
         </Button>
-        <Title className="min-w-0 flex-1 truncate text-h3 font-bold tracking-[-0.02em]">
+        {/* The title keeps its width; the name in the pill gives way. */}
+        <Title className="shrink-0 text-h3 font-bold tracking-[-0.02em]">
           {drafts.length} giao dịch
         </Title>
-        {/* A long name must leave room for the title. */}
         <ResultPill
           provider={result.providerName}
           elapsedMs={result.elapsedMs}
-          className="max-w-[60%]"
+          className="ml-auto"
         />
       </div>
       <Description className="sr-only">
@@ -387,6 +400,7 @@ export function QuickAdd({
       {/* The field is not on this view, which can open after an edit. */}
       {staleNotice}
       <fieldset disabled={locked} className="contents">
+        {fallbackNotice}
         {items}
         {learnBox}
       </fieldset>
@@ -441,6 +455,7 @@ export function QuickAdd({
           </div>
           {staleNotice}
           <fieldset disabled={locked} className="contents">
+            {fallbackNotice}
             {items}
             {learnBox}
           </fieldset>

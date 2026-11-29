@@ -51,6 +51,7 @@ describe('runChain', () => {
     expect(result).toEqual({
       success: { profile: first, items },
       firstFailed: false,
+      tried: [{ profile: first, outcome: 'success', httpStatus: 200 }],
     });
     expect(asked).toEqual([['a', 15_000]]);
     expect(kept).toEqual([['a', 'success']]);
@@ -71,6 +72,10 @@ describe('runChain', () => {
     expect(result).toEqual({
       success: { profile: second, items },
       firstFailed: true,
+      tried: [
+        { profile: first, outcome, httpStatus: null },
+        { profile: second, outcome: 'success', httpStatus: 200 },
+      ],
     });
     expect(kept).toEqual([
       ['a', outcome],
@@ -84,13 +89,17 @@ describe('runChain', () => {
       ['http_error', 'schema_mismatch'],
     );
 
-    expect(result).toEqual({ success: null, firstFailed: true });
+    expect(result).toMatchObject({ success: null, firstFailed: true });
+    expect(result.tried.map(({ outcome }) => outcome)).toEqual([
+      'http_error',
+      'schema_mismatch',
+    ]);
   });
 
   it('tries nothing without a profile, and says so', async () => {
     const { result, asked } = await run([], []);
 
-    expect(result).toEqual({ success: null, firstFailed: null });
+    expect(result).toEqual({ success: null, firstFailed: null, tried: [] });
     expect(asked).toEqual([]);
   });
 
@@ -104,7 +113,9 @@ describe('runChain', () => {
       ['a', 30_000],
       ['b', 15_000],
     ]);
-    expect(result).toEqual({ success: null, firstFailed: true });
+    expect(result).toMatchObject({ success: null, firstFailed: true });
+    // Both had their turn, and only these two.
+    expect(result.tried.map(({ profile }) => profile.name)).toEqual(['a', 'b']);
     // The second had less than its own limit: its timeout is not kept.
     expect(kept).toEqual([['a', 'timeout']]);
   });

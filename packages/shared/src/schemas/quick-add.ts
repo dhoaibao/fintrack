@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { splitQuickInput } from '../quick-input.js';
+import { aiLastCallSchema } from './ai-provider.js';
 import { categoryKindSchema } from './category.js';
 import { idSchema, isoDateSchema, vndAmountSchema } from './common.js';
 import {
@@ -56,11 +57,18 @@ const parseItemSchema = z.object({
   parsed: parsedTxSchema,
 });
 
+/** A profile that a parse tried. Nothing that its provider wrote is here. */
+const parseAttemptSchema = aiLastCallSchema
+  .pick({ outcome: true, httpStatus: true })
+  .extend({ id: idSchema, name: z.string() });
+
 export const quickAddParseSchema = z.object({
   id: idSchema,
   items: z.array(parseItemSchema),
   /** The profile whose result was used; null for the rule engine. */
   provider: z.object({ id: idSchema, name: z.string() }).nullable(),
+  /** The profiles tried, in the order of the chain; empty when none was. */
+  attempts: z.array(parseAttemptSchema),
 });
 
 /** The items as a parse record keeps them. */
@@ -171,6 +179,7 @@ export const savedQuickAddSchema = z.object({
 
 export type ParseQuickAddInput = z.output<typeof parseQuickAddInputSchema>;
 export type QuickAddParse = z.output<typeof quickAddParseSchema>;
+export type QuickAddAttempt = z.output<typeof parseAttemptSchema>;
 export type QuickAddParseWire = z.input<typeof quickAddParseSchema>;
 export type ParseRecordItem = z.output<typeof parseRecordItemsSchema>[number];
 export type ParseRecordItemWire = z.input<

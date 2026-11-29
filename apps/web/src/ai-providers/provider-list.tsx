@@ -189,11 +189,14 @@ export function firstFailing(
 /** S-AI-Desktop.dc.html:60 and S-AI-Mobile.dc.html:24. */
 export function FailureNotice({
   provider,
+  next,
   busy,
   compact,
   onFix,
 }: {
   provider: AiProvider;
+  /** Where parses go when this profile fails. */
+  next: string;
   busy: boolean;
   compact: boolean;
   onFix: (provider: AiProvider) => void;
@@ -214,7 +217,7 @@ export function FailureNotice({
           {failureTitle(provider)}
         </span>
         <span className="text-small text-ink-700">
-          {describeFailure(provider.lastCall!, provider.timeoutMs)}
+          {describeFailure(provider.lastCall!, provider.timeoutMs)} {next}
         </span>
       </div>
       <Button

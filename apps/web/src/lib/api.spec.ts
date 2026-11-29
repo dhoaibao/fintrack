@@ -178,6 +178,7 @@ describe('api client', () => {
         },
       ],
       provider: null,
+      attempts: [],
     };
     const fetchMock = vi
       .fn()

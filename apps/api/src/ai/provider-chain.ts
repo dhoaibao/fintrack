@@ -2,7 +2,7 @@
  * The fallback chain of a parse (ADR-021): the profiles in order, until one
  * gives a result, within one limit of time for all of them.
  */
-import type { ParsedTx } from '@fintrack/shared';
+import type { AiCallOutcome, ParsedTx } from '@fintrack/shared';
 import type { ProviderAnswer } from './llm-adapter.js';
 
 /** What the whole chain may take. The browser waits longer for a parse. */
@@ -22,6 +22,12 @@ export interface ChainResult<Profile> {
   success: { profile: Profile; items: ParsedTx[] } | null;
   /** Whether the first profile gave no result; null when none was tried. */
   firstFailed: boolean | null;
+  /** Each profile that had its turn, in order, and how the turn ended. */
+  tried: {
+    profile: Profile;
+    outcome: AiCallOutcome;
+    httpStatus: number | null;
+  }[];
 }
 
 export async function runChain<Profile extends { timeoutMs: number }>(
@@ -39,6 +45,7 @@ export async function runChain<Profile extends { timeoutMs: number }>(
 ): Promise<ChainResult<Profile>> {
   const endsAt = now() + CHAIN_LIMIT_MS;
   let firstFailed: boolean | null = null;
+  const tried: ChainResult<Profile>['tried'] = [];
   for (const profile of profiles) {
     // A timer takes whole milliseconds.
     const left = Math.floor(endsAt - now());
@@ -46,14 +53,19 @@ export async function runChain<Profile extends { timeoutMs: number }>(
     const timeoutMs = Math.min(profile.timeoutMs, left);
     const answer = await ask(profile, timeoutMs);
     firstFailed ??= answer.outcome !== 'success';
+    tried.push({
+      profile,
+      outcome: answer.outcome,
+      httpStatus: answer.httpStatus,
+    });
     // A timeout in less than the profile's own limit says nothing about it, and
     // the settings screen would say that it did not answer within that limit.
     if (answer.outcome !== 'timeout' || timeoutMs === profile.timeoutMs) {
       await keep(profile, answer);
     }
     if (answer.outcome === 'success') {
-      return { success: { profile, items: answer.items }, firstFailed };
+      return { success: { profile, items: answer.items }, firstFailed, tried };
     }
   }
-  return { success: null, firstFailed };
+  return { success: null, firstFailed, tried };
 }

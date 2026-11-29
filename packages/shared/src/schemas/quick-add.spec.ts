@@ -107,6 +107,14 @@ describe('quickAddParseSchema', () => {
     id: id(99),
     items: [{ text: 'lẩu 420k chia 4', parsed: hotpot }],
     provider: null,
+    attempts: [
+      {
+        id: id(7),
+        name: 'Claude',
+        outcome: 'http_error' as const,
+        httpStatus: 500,
+      },
+    ],
   };
 
   it.each([null, { id: id(7), name: 'Claude' }])(
@@ -120,11 +128,28 @@ describe('quickAddParseSchema', () => {
     },
   );
 
-  it('refuses a parse that does not say what read it', () => {
-    const { provider, ...silent } = z.encode(quickAddParseSchema, parse);
+  it.each(['provider', 'attempts'] as const)(
+    'refuses a parse without %s, which says what was asked',
+    (field) => {
+      const sent: Record<string, unknown> = z.encode(
+        quickAddParseSchema,
+        parse,
+      );
+      delete sent[field];
 
-    expect(provider).toBeNull();
-    expect(quickAddParseSchema.safeParse(silent).success).toBe(false);
+      expect(quickAddParseSchema.safeParse(sent).success).toBe(false);
+    },
+  );
+
+  it('sends nothing of an attempt but its profile and how it ended', () => {
+    const [attempt] = parse.attempts;
+    const sent = z.encode(quickAddParseSchema, {
+      ...parse,
+      // What a profile holds besides, as a mistake would pass it on.
+      attempts: [{ ...attempt!, apiKeyEnc: 'secret', latencyMs: 5 } as never],
+    });
+
+    expect(quickAddParseSchema.parse(sent).attempts).toEqual(parse.attempts);
   });
 });
 

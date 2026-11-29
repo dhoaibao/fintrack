@@ -297,7 +297,7 @@ describe('Quick add with AI providers', () => {
   describe('the fallback chain (AC-1)', () => {
     it('uses the second provider when the first answers 500, and says so', async () => {
       const member = await createMember();
-      await member.add('p1');
+      const first = await member.add('p1');
       const second = await member.add('p2');
       replies.set('p1', fails(500));
 
@@ -305,6 +305,11 @@ describe('Quick add with AI providers', () => {
 
       expect(calledNames()).toEqual(['p1', 'p2']);
       expect(parse.provider).toEqual({ id: second.id, name: 'p2' });
+      // As sent, so that nothing else can be in it.
+      expect(parse.attempts).toEqual([
+        { id: first.id, name: 'p1', outcome: 'http_error', httpStatus: 500 },
+        { id: second.id, name: 'p2', outcome: 'success', httpStatus: 200 },
+      ]);
       expect(parse.items).toEqual([
         {
           text: 'grab 52k',
@@ -323,8 +328,8 @@ describe('Quick add with AI providers', () => {
 
     it('uses the rule engine when both providers exceed their timeouts', async () => {
       const member = await createMember();
-      await member.add('p1', { timeoutMs: 1000 });
-      await member.add('p2', { timeoutMs: 1000 });
+      const first = await member.add('p1', { timeoutMs: 1000 });
+      const second = await member.add('p2', { timeoutMs: 1000 });
       replies.set('p1', silent);
       replies.set('p2', silent);
 
@@ -332,6 +337,14 @@ describe('Quick add with AI providers', () => {
 
       expect(calledNames()).toEqual(['p1', 'p2']);
       expect(parse.provider).toBeNull();
+      expect(parse.attempts).toEqual(
+        [first, second].map(({ id, name }) => ({
+          id,
+          name,
+          outcome: 'timeout',
+          httpStatus: null,
+        })),
+      );
       expect(parse.items[0]!.parsed).toMatchObject({
         merchant: 'grab',
         amount: '52000',
@@ -374,6 +387,7 @@ describe('Quick add with AI providers', () => {
 
       expect(calledNames()).toEqual(['p2']);
       expect(parse.provider).toMatchObject({ name: 'p2' });
+      expect(parse.attempts.map(({ name }) => name)).toEqual(['p2']);
       expect((await member.record(parse.id)).firstProviderFailed).toBe(false);
       expect(lastCalls(await member.profiles())[0]).toBeNull();
     });
@@ -386,6 +400,10 @@ describe('Quick add with AI providers', () => {
       const parse = await member.parse('grab 52k');
 
       expect(parse.provider).toMatchObject({ name: 'p2' });
+      expect(parse.attempts).toMatchObject([
+        { name: 'gone', outcome: 'network_error', httpStatus: null },
+        { name: 'p2', outcome: 'success' },
+      ]);
       expect(lastCalls(await member.profiles())[0]).toEqual([
         'network_error',
         null,
@@ -498,6 +516,7 @@ describe('Quick add with AI providers', () => {
 
       expect(requests).toEqual([]);
       expect(parse.provider).toBeNull();
+      expect(parse.attempts).toEqual([]);
       expect(await member.record(parse.id)).toMatchObject({
         providerId: null,
         firstProviderFailed: null,
@@ -522,7 +541,7 @@ describe('Quick add with AI providers', () => {
         .expect(201);
 
       expect(requests).toEqual([]);
-      expect(quickAddParseSchema.parse(res.body).provider).toBeNull();
+      expect(res.body).toMatchObject({ provider: null, attempts: [] });
       expect(
         (await member.record(res.body.id as string)).firstProviderFailed,
       ).toBeNull();
@@ -631,6 +650,7 @@ describe('Quick add with AI providers', () => {
         });
 
         expect(await member.examples()).toHaveLength(1);
+        expect(answers).toContain('schema_mismatch');
         expect(answers).not.toContain(key);
         for (const secret of [
           ...member.keys,

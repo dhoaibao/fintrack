@@ -1,4 +1,7 @@
-import { parseQuickAddInputSchema } from '@fintrack/shared';
+import {
+  parseQuickAddInputSchema,
+  type QuickAddAttempt,
+} from '@fintrack/shared';
 import { useEffect, useRef, useState } from 'react';
 import { parseQuickAdd } from '../lib/api.js';
 import { toDraft, type DraftItem } from './draft.js';
@@ -18,12 +21,18 @@ export interface ParsedSentence {
   elapsedMs: number;
   /** The profile that read the sentence; null for the rule engine. */
   providerName: string | null;
+  /**
+   * The profiles tried, when every one failed and the rule engine's result
+   * stands in; null otherwise, and once the user has taken that result.
+   */
+  fallback: QuickAddAttempt[] | null;
 }
 
 /**
- * Sends a sentence to be parsed, only when asked to. A newer request replaces
- * an older one, whose answer is then ignored. The last result stays until a new
- * one arrives, so a failure loses no edit.
+ * Sends a sentence to be parsed, only when asked to. One parse runs at a time:
+ * callers check `isWaiting` first. A call that comes all the same replaces the
+ * one on its way, whose answer is then ignored. The last result stays until a
+ * new one arrives, so a failure loses no edit.
  */
 export function useParse(
   workspaceId: string | null,
@@ -33,6 +42,8 @@ export function useParse(
   const [parsing, setParsing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
+  // Whether an answer is on its way, readable before the screen is drawn again.
+  const waiting = useRef(false);
 
   useEffect(() => () => request.current?.abort(), []);
 
@@ -48,6 +59,7 @@ export function useParse(
     request.current?.abort();
     const current = new AbortController();
     request.current = current;
+    waiting.current = true;
     setParsing(true);
     setError(null);
     const startedAt = performance.now();
@@ -66,12 +78,18 @@ export function useParse(
         drafts: response.items.map(toDraft),
         elapsedMs: performance.now() - startedAt,
         providerName: response.provider?.name ?? null,
+        fallback:
+          response.provider === null && response.attempts.length > 0
+            ? response.attempts
+            : null,
       };
+      waiting.current = false;
       setResult(parsed);
       setParsing(false);
       return parsed;
     } catch (cause) {
       if (request.current !== current) return null;
+      waiting.current = false;
       // A request that gave up says so, whatever `fetch` rejected with.
       setError(
         describeQuickAddError(
@@ -89,8 +107,20 @@ export function useParse(
   function cancel() {
     request.current?.abort();
     request.current = null;
+    waiting.current = false;
     setParsing(false);
   }
 
-  return { result, setResult, parsing, error, setError, parse, cancel };
+  const isWaiting = () => waiting.current;
+
+  return {
+    result,
+    setResult,
+    parsing,
+    isWaiting,
+    error,
+    setError,
+    parse,
+    cancel,
+  };
 }

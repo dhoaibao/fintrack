@@ -1,6 +1,15 @@
 import { Button, Skeleton, cn } from '@fintrack/ui';
-import { Keyboard, Mic, Plus, ScanLine, Sparkle } from 'lucide-react';
+import type { QuickAddAttempt } from '@fintrack/shared';
+import {
+  Keyboard,
+  Mic,
+  Plus,
+  ScanLine,
+  Sparkle,
+  TriangleAlert,
+} from 'lucide-react';
 import type { KeyboardEvent, Ref } from 'react';
+import { describeFallback } from './fallback-copy.js';
 
 const SAMPLES = ['lương 28tr vcb', 'xăng 80k', 'điện 1tr25 hôm qua'] as const;
 
@@ -124,8 +133,7 @@ export function ParseButton({
   );
 }
 
-// S-QuickAdd-Desktop.dc.html:76, without the sentence about an API key until
-// quick add calls a provider (ADR-020).
+// S-QuickAdd-Desktop.dc.html:76, with the second sentence as ADR-023 words it.
 export function NoProviderNotice({ onAdd }: { onAdd: () => void }) {
   return (
     <section className="flex shrink-0 flex-col items-center gap-2.5 rounded-xl bg-card px-5 py-7 text-center">
@@ -134,12 +142,75 @@ export function NoProviderNotice({ onAdd }: { onAdd: () => void }) {
       </span>
       <h3 className="text-[16px] font-bold text-ink-900">Chưa kết nối AI</h3>
       <p className="text-small leading-[19px] text-ink-500">
-        Vẫn nhập nhanh được bằng bộ quy tắc: “35k”, “2tr5”, “3 củ”.
+        Vẫn nhập nhanh được bằng bộ quy tắc: “35k”, “2tr5”, “3 củ”. Thêm API key
+        để AI đọc những khoản bộ quy tắc chưa chắc và tự chia tiền.
       </p>
       <Button onClick={onAdd} className="mt-1 h-11 px-[18px] font-bold">
         <Plus aria-hidden="true" className="size-4.5" strokeWidth={2.6} />
         Thêm nhà cung cấp AI
       </Button>
+    </section>
+  );
+}
+
+/**
+ * Every provider that was tried failed: S-QuickAdd-Desktop.dc.html:68-73, above
+ * the items and with a taller button on a phone (ADR-023).
+ */
+export function FallbackNotice({
+  attempts,
+  canRetry,
+  onRetry,
+  onKeep,
+}: {
+  attempts: readonly QuickAddAttempt[];
+  canRetry: boolean;
+  onRetry: () => void;
+  onKeep: () => void;
+}) {
+  const { title, text } = describeFallback(attempts);
+  return (
+    <section
+      aria-label="AI không dùng được"
+      className="flex shrink-0 flex-col gap-3"
+    >
+      <div
+        role="status"
+        className="flex items-start gap-3 rounded-lg bg-warning-bg p-3.5"
+      >
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-card text-warning-fg">
+          <TriangleAlert
+            aria-hidden="true"
+            className="size-4.5"
+            strokeWidth={2}
+          />
+        </span>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-body-sm font-bold break-words text-ink-900">
+            {title}
+          </span>
+          <span className="text-small leading-[19px] break-words text-ink-700">
+            {text}
+          </span>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="secondary"
+          disabled={!canRetry}
+          onClick={onRetry}
+          className="h-11 px-[18px] font-bold lg:h-10"
+        >
+          Thử lại AI
+        </Button>
+        <Button
+          variant="dark"
+          onClick={onKeep}
+          className="h-11 px-[18px] font-bold lg:h-10"
+        >
+          Dùng kết quả này
+        </Button>
+      </div>
     </section>
   );
 }
@@ -211,9 +282,11 @@ export function ResultPill({
         aria-hidden="true"
         className="size-2 shrink-0 rounded-full bg-success-border"
       />
-      {/* Only the name is cut off, never the time. */}
-      <span className="truncate">{provider ?? RULES}</span>
-      <span className="shrink-0">· {seconds} giây</span>
+      {/* Only the name is cut off, never the time. A word's space apart. */}
+      <span className="flex min-w-0 gap-1">
+        <span className="truncate">{provider ?? RULES}</span>
+        <span className="shrink-0">· {seconds} giây</span>
+      </span>
     </span>
   );
 }

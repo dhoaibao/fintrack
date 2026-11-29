@@ -725,6 +725,43 @@ describe('S07, a failed profile', () => {
     },
   );
 
+  it.each<[string, boolean, boolean, string]>([
+    [
+      'those that are on after it',
+      true,
+      true,
+      'Khi nó lỗi, các lượt nhập chuyển sang Hồ sơ 3 và Hồ sơ 4, sau đó là bộ quy tắc.',
+    ],
+    [
+      'only the one that is on',
+      false,
+      true,
+      'Khi nó lỗi, các lượt nhập chuyển sang Hồ sơ 4, sau đó là bộ quy tắc.',
+    ],
+    [
+      'the rule engine with none left',
+      false,
+      false,
+      'Khi nó lỗi, các lượt nhập dùng bộ quy tắc.',
+    ],
+  ])('says where parses go: %s', async (_case, third, fourth, next) => {
+    server.providers = [
+      // On, before the failing one: no parse moves back to it.
+      profile(1, { lastCall: lastCall('success', 200) }),
+      profile(2, { lastCall: lastCall('timeout') }),
+      profile(3, { enabled: third }),
+      profile(4, { enabled: fourth }),
+    ];
+    await open();
+
+    const notice = screen.getByRole('region', {
+      name: 'Nhà cung cấp đang lỗi',
+    });
+    expect(notice.textContent).toContain(
+      `Không trả lời trong 15 giây. ${next}`,
+    );
+  });
+
   it('has no notice for a profile that is turned off', async () => {
     server.providers = [
       profile(1, { enabled: false, lastCall: lastCall('timeout') }),

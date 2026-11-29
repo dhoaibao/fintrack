@@ -168,6 +168,27 @@ export function failureTitle(provider: AiProvider): string {
     : `${provider.name}: ${describeStatus(call).label}`;
 }
 
+/** "A", "A và B", "A, B và C". */
+export function joinNames(names: readonly string[]): string {
+  return new Intl.ListFormat('vi').format(names);
+}
+
+/**
+ * Where a parse goes when a profile fails: to those that are on after it, in
+ * chain order, and then to the rule engine (ADR-023).
+ */
+export function describeNextInLine(
+  providers: readonly AiProvider[],
+  failing: AiProvider,
+): string {
+  const after = providers
+    .slice(providers.findIndex(({ id }) => id === failing.id) + 1)
+    .filter(({ enabled }) => enabled);
+  return after.length > 0
+    ? `Khi nó lỗi, các lượt nhập chuyển sang ${joinNames(after.map(({ name }) => name))}, sau đó là bộ quy tắc.`
+    : 'Khi nó lỗi, các lượt nhập dùng bộ quy tắc.';
+}
+
 /** The sentence that the connection test sends (spec, section 2). */
 export const TEST_SAMPLE = 'cf 35k momo';
 

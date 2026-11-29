@@ -135,7 +135,7 @@ export class QuickAddService {
     const unsure = ruled.filter(({ parsed }) => parsed.confidence < 1);
     const chain =
       unsure.length === 0
-        ? { success: null, firstFailed: null }
+        ? { success: null, firstFailed: null, tried: [] }
         : await this.aiProviderService.parseWithChain(validWorkspaceId, {
             items: unsure.map((item) => item.text),
             wallets,
@@ -154,6 +154,13 @@ export class QuickAddService {
       id: chain.success.profile.id,
       name: chain.success.profile.name,
     };
+    // Field by field: a profile here also holds its encrypted key.
+    const attempts = chain.tried.map(({ profile, outcome, httpStatus }) => ({
+      id: profile.id,
+      name: profile.name,
+      outcome,
+      httpStatus,
+    }));
     const latencyMs = Math.round(performance.now() - startedAt);
 
     const id = await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
@@ -174,7 +181,7 @@ export class QuickAddService {
       return inserted!.id;
     });
 
-    return { id, items, provider };
+    return { id, items, provider, attempts };
   }
 
   /**

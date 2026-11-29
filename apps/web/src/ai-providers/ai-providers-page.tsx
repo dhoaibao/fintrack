@@ -13,7 +13,7 @@ import {
 import { useActiveWorkspace } from '../lib/workspace.js';
 import { useIsMobileViewport } from '../transactions/transaction-detail.js';
 import { Chain, ChainNote } from './chain.js';
-import { GONE } from './copy.js';
+import { describeNextInLine, GONE } from './copy.js';
 import { describeOrderError, describeRowError } from './errors.js';
 import { inOrder } from './order.js';
 import { AI_PROVIDERS_PATH, type AiProvidersSearch } from './path.js';
@@ -219,6 +219,7 @@ function AiProviders({
   const failureNotice = failing ? (
     <FailureNotice
       provider={failing}
+      next={describeNextInLine(providers, failing)}
       busy={writes.busy}
       compact={isMobile}
       onFix={({ id }) => openForm(id)}
