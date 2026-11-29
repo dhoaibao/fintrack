@@ -1,5 +1,7 @@
 import {
+  aiCallOutcomeSchema,
   aiProtocolSchema,
+  type AiCallOutcome,
   type AiProtocol,
   type ParseRecordItemWire,
   SavedItemWire,
@@ -112,6 +114,10 @@ export const aiProviders = pgTable(
     /** The place in the fallback chain: 1 to the number of profiles. */
     priority: integer('priority').notNull(),
     enabled: boolean('enabled').notNull(),
+    /** How the last call with this key ended; null before the first one. */
+    lastOutcome: text('last_outcome').$type<AiCallOutcome>(),
+    lastHttpStatus: integer('last_http_status'),
+    lastLatencyMs: integer('last_latency_ms'),
     ...timestamps(),
   },
   (table) => [
@@ -134,5 +140,14 @@ export const aiProviders = pgTable(
       sql`${table.timeoutMs} between 1000 and 30000`,
     ),
     check('ai_providers_priority_check', sql`${table.priority} >= 1`),
+    check(
+      'ai_providers_last_outcome_check',
+      isOneOf(table.lastOutcome, aiCallOutcomeSchema.options),
+    ),
+    check(
+      'ai_providers_last_call_shape_check',
+      sql`(${table.lastOutcome} is null) = (${table.lastLatencyMs} is null) and (${table.lastOutcome} is not null or ${table.lastHttpStatus} is null)`,
+    ),
+    check('ai_providers_last_latency_check', sql`${table.lastLatencyMs} >= 0`),
   ],
 );

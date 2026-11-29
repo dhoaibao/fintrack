@@ -79,6 +79,38 @@ describe('checkBaseUrl', () => {
     expect(check(input)).toBeNull();
   });
 
+  it.each([
+    'https://llm_host.example/v1',
+    'https://llm.exa"mple/v1',
+    "https://llm.exa'mple/v1",
+    'https://llm.exa`mple/v1',
+    'https://llm.{x}.example/v1',
+    'https://llm!.example/v1',
+    'https://llm.example./v1',
+    'https://llm..example/v1',
+    'https://.llm.example/v1',
+    'https://-llm.example/v1',
+    'https://llm-.example/v1',
+    `https://${'a'.repeat(64)}.example/v1`,
+    `https://${`${'a'.repeat(63)}.`.repeat(4)}example/v1`,
+  ])('refuses the host that is not a DNS name in %s', (input) => {
+    expect(check(input)).toBeNull();
+  });
+
+  it.each([
+    'https://xn--mnchen-3ya.example/v1',
+    'https://a-1.b2.example/v1',
+    `https://${'a'.repeat(63)}.example/v1`,
+  ])('keeps the DNS name in %s', (input) => {
+    expect(check(input)).toBe(input);
+  });
+
+  it('keeps a listed host whatever its name', () => {
+    expect(check('http://my_ollama:11434', ['http://my_ollama:11434'])).toBe(
+      'http://my_ollama:11434',
+    );
+  });
+
   it('refuses http for an origin that is not listed', () => {
     expect(check('http://llm.example/v1')).toBeNull();
     expect(check('http://localhost:11434/v1')).toBeNull();

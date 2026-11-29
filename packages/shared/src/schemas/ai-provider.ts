@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { idSchema } from './common.js';
+import { parsedTxSchema } from './parsed-tx.js';
 
 /** The API protocols that FinTrack speaks (ADR-003). */
 export const aiProtocolSchema = z.enum(['openai', 'anthropic', 'gemini']);
@@ -77,6 +78,38 @@ export const reorderAiProvidersInputSchema = z.strictObject({
     .refine((ids) => new Set(ids).size === ids.length, 'must not repeat an id'),
 });
 
+/**
+ * How a call to a provider ended. `network_error` is a name that did not
+ * resolve, or a connection or TLS failure; `key_unreadable` is a stored key
+ * that this server's master key cannot read, so nothing was sent.
+ */
+export const aiCallOutcomeSchema = z.enum([
+  'success',
+  'http_error',
+  'timeout',
+  'refused_address',
+  'schema_mismatch',
+  'network_error',
+  'key_unreadable',
+]);
+
+/** All that is told about a call: nothing that the provider wrote. */
+const callSummary = {
+  outcome: aiCallOutcomeSchema,
+  /** Null when no answer came back. */
+  httpStatus: z.number().int().nullable(),
+  latencyMs: z.number().int().min(0),
+};
+
+export const aiLastCallSchema = z.object(callSummary);
+
+/** What a connection test answers. */
+export const aiProviderTestSchema = z.object({
+  ...callSummary,
+  /** The item read from the sample, only with the outcome `success`. */
+  result: parsedTxSchema.nullable(),
+});
+
 /** A profile as the API returns it. It never holds the key. */
 export const aiProviderSchema = z.object({
   id: idSchema,
@@ -90,6 +123,8 @@ export const aiProviderSchema = z.object({
   /** The place in the chain, from 1. */
   priority: z.number().int().min(1),
   enabled: z.boolean(),
+  /** The last call with these settings' key, if there was one. */
+  lastCall: aiLastCallSchema.nullable(),
 });
 
 export const aiProvidersSchema = z.object({
@@ -97,6 +132,9 @@ export const aiProvidersSchema = z.object({
 });
 
 export type AiProtocol = z.output<typeof aiProtocolSchema>;
+export type AiCallOutcome = z.output<typeof aiCallOutcomeSchema>;
+export type AiLastCall = z.output<typeof aiLastCallSchema>;
+export type AiProviderTest = z.output<typeof aiProviderTestSchema>;
 export type AiProvider = z.output<typeof aiProviderSchema>;
 export type CreateAiProviderInput = z.output<
   typeof createAiProviderInputSchema

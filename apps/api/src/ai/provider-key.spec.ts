@@ -8,6 +8,7 @@ import {
 const masterKey = Buffer.alloc(32, 7);
 const apiKey = 'sk-test-1234567890abcdef';
 const binding: KeyBinding = {
+  keyVersion: 1,
   workspaceId: 'abcdef00-0000-4000-8000-000000000001',
   providerId: 'abcdef00-0000-4000-8000-000000000002',
   protocol: 'openai',
@@ -49,6 +50,12 @@ describe('provider key encryption', () => {
   ])('gives nothing for another %s', (_case, change) => {
     expect(
       decryptProviderKey(masterKey, stored, { ...binding, ...change }),
+    ).toBeNull();
+  });
+
+  it('gives nothing for a row of another key version', () => {
+    expect(
+      decryptProviderKey(masterKey, stored, { ...binding, keyVersion: 2 }),
     ).toBeNull();
   });
 

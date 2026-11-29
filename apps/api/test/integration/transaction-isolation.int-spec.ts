@@ -166,6 +166,10 @@ describe('Bookkeeping workspace isolation (AC-5)', () => {
         .put(providers(userA.workspaceId, `/${providerAId}`))
         .send({ ...providerSettings, name: 'Hack' }),
       userB.agent.delete(providers(userA.workspaceId, `/${providerAId}`)),
+      userB.agent
+        .post(providers(userA.workspaceId, '/test'))
+        .send({ ...providerSettings, apiKey: 'sk-secret-of-user-b' }),
+      userB.agent.post(providers(userA.workspaceId, `/${providerAId}/test`)),
     ];
 
     for (const req of forbiddenCalls) {
@@ -202,6 +206,7 @@ describe('Bookkeeping workspace isolation (AC-5)', () => {
         .put(providers(userB.workspaceId, `/${providerAId}`))
         .send({ ...providerSettings, name: 'Hack' }),
       userB.agent.delete(providers(userB.workspaceId, `/${providerAId}`)),
+      userB.agent.post(providers(userB.workspaceId, `/${providerAId}/test`)),
     ];
 
     for (const req of notFoundCalls) {

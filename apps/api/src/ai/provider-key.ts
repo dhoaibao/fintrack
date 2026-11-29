@@ -9,6 +9,8 @@ const TAG_BYTES = 16;
 
 /** The profile that a stored key belongs to. */
 export interface KeyBinding {
+  /** `key_version` of the row. */
+  keyVersion: number;
   workspaceId: string;
   providerId: string;
   protocol: string;
@@ -25,7 +27,7 @@ function additionalData(binding: KeyBinding): Buffer {
   return Buffer.from(
     JSON.stringify([
       'fintrack:ai-provider-key',
-      KEY_VERSION,
+      binding.keyVersion,
       // Ids come back from the database in lowercase.
       binding.workspaceId.toLowerCase(),
       binding.providerId.toLowerCase(),
@@ -35,30 +37,35 @@ function additionalData(binding: KeyBinding): Buffer {
   );
 }
 
-/** Base64 of a random IV, the authentication tag, and the encrypted key. */
+/**
+ * Base64 of a random IV, the authentication tag, and the encrypted key. Its
+ * row must keep `KEY_VERSION` as its `key_version`.
+ */
 export function encryptProviderKey(
   masterKey: Buffer,
   apiKey: string,
-  binding: KeyBinding,
+  binding: Omit<KeyBinding, 'keyVersion'>,
 ): string {
   const iv = randomBytes(IV_BYTES);
   const cipher = createCipheriv(ALGORITHM, masterKey, iv, {
     authTagLength: TAG_BYTES,
   });
-  cipher.setAAD(additionalData(binding));
+  cipher.setAAD(additionalData({ ...binding, keyVersion: KEY_VERSION }));
   const encrypted = Buffer.concat([cipher.update(apiKey), cipher.final()]);
   return Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString('base64');
 }
 
 /**
- * Null when the key cannot be read: another master key, another profile, or
- * changed data.
+ * Null when the key cannot be read: another master key or version of it,
+ * another profile, or changed data.
  */
 export function decryptProviderKey(
   masterKey: Buffer,
   stored: string,
   binding: KeyBinding,
 ): string | null {
+  // There is one master key, and so one version that it can read.
+  if (binding.keyVersion !== KEY_VERSION) return null;
   const data = Buffer.from(stored, 'base64');
   if (data.length <= IV_BYTES + TAG_BYTES) return null;
   try {

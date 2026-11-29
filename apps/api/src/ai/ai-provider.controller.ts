@@ -1,6 +1,7 @@
 import {
   aiProviderSchema,
   aiProvidersSchema,
+  aiProviderTestSchema,
   createAiProviderInputSchema,
   reorderAiProvidersInputSchema,
   updateAiProviderInputSchema,
@@ -24,6 +25,7 @@ import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import { z } from 'zod';
 import { WorkspaceGuard } from '../workspace/workspace.guard.js';
 import { AiProviderService } from './ai-provider.service.js';
+import { QuickAddRateLimitGuard } from './quick-add-rate-limit.guard.js';
 
 @Controller('workspaces/:workspaceId/ai-providers')
 @UseGuards(WorkspaceGuard)
@@ -48,6 +50,29 @@ export class AiProviderController {
       body,
     );
     return z.encode(aiProviderSchema, created);
+  }
+
+  // A connection test counts against the same limit as a parse.
+  @Post('test')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(QuickAddRateLimitGuard)
+  async testDraft(
+    @Param('workspaceId') workspaceId: string,
+    @Body({ schema: createAiProviderInputSchema }) body: CreateAiProviderInput,
+  ) {
+    const test = await this.providerService.testDraft(workspaceId, body);
+    return z.encode(aiProviderTestSchema, test);
+  }
+
+  @Post(':providerId/test')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(QuickAddRateLimitGuard)
+  async testSaved(
+    @Param('workspaceId') workspaceId: string,
+    @Param('providerId') providerId: string,
+  ) {
+    const test = await this.providerService.testSaved(workspaceId, providerId);
+    return z.encode(aiProviderTestSchema, test);
   }
 
   // Before the route of one profile, which would otherwise take "order" as an id.

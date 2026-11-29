@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import {
   idSchema,
   MAX_AI_PROVIDERS,
+  type AiCallOutcome,
   type AiProvider,
+  type AiProviderTest,
   type CreateAiProviderInput,
   type UpdateAiProviderInput,
 } from '@fintrack/shared';
@@ -13,16 +15,33 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { and, asc, eq, gt, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { CategoryService } from '../category/category.service.js';
 import { AppError } from '../common/errors/app-error.js';
 import type { AiEnv } from '../config/env.js';
 import { DB } from '../database/tokens.js';
 import type { Db, Tx } from '../database/types.js';
 import { runInWorkspace } from '../database/workspace-scope.js';
+import { WalletService } from '../wallet/wallet.service.js';
+import { WorkspaceAccessService } from '../workspace/workspace-access.service.js';
 import { aiProviders } from './ai.schema.js';
 import { checkBaseUrl } from './base-url.js';
-import { encryptProviderKey, KEY_VERSION } from './provider-key.js';
+import { callProvider, type ProviderSettings } from './llm-adapter.js';
+import {
+  decryptProviderKey,
+  encryptProviderKey,
+  KEY_VERSION,
+} from './provider-key.js';
 
 export const AI_ENV = Symbol('AI_ENV');
+
+/** What a connection test asks every provider to read. */
+const TEST_SENTENCE = 'cf 35k momo';
+
+/** A test that ends before anything is sent. */
+function unsent(outcome: AiCallOutcome): AiProviderTest {
+  return { outcome, httpStatus: null, latencyMs: 0, result: null };
+}
 
 /** What is read of a profile. The encrypted key is not part of it. */
 const profileColumns = {
@@ -36,7 +55,35 @@ const profileColumns = {
   timeoutMs: aiProviders.timeoutMs,
   priority: aiProviders.priority,
   enabled: aiProviders.enabled,
+  lastOutcome: aiProviders.lastOutcome,
+  lastHttpStatus: aiProviders.lastHttpStatus,
+  lastLatencyMs: aiProviders.lastLatencyMs,
 };
+
+type ProfileRow = {
+  [
+    Column in keyof typeof profileColumns
+  ]: (typeof aiProviders.$inferSelect)[Column];
+};
+
+function toProvider({
+  lastOutcome,
+  lastHttpStatus,
+  lastLatencyMs,
+  ...profile
+}: ProfileRow): AiProvider {
+  return {
+    ...profile,
+    lastCall:
+      lastOutcome === null || lastLatencyMs === null
+        ? null
+        : {
+            outcome: lastOutcome,
+            httpStatus: lastHttpStatus,
+            latencyMs: lastLatencyMs,
+          },
+  };
+}
 
 // No error here quotes the input: it can hold a key.
 function invalidField(field: string, message: string): AppError {
@@ -66,12 +113,16 @@ async function lockChain(tx: Tx, workspaceId: string) {
   );
 }
 
-function listIn(reader: Db | Tx, workspaceId: string): Promise<AiProvider[]> {
-  return reader
+async function listIn(
+  reader: Db | Tx,
+  workspaceId: string,
+): Promise<AiProvider[]> {
+  const rows = await reader
     .select(profileColumns)
     .from(aiProviders)
     .where(eq(aiProviders.workspaceId, workspaceId))
     .orderBy(asc(aiProviders.priority));
+  return rows.map(toProvider);
 }
 
 // An id in a path can be written in capitals. The lock and the stored key need
@@ -91,6 +142,9 @@ export class AiProviderService {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(AI_ENV) private readonly env: AiEnv,
+    private readonly walletService: WalletService,
+    private readonly categoryService: CategoryService,
+    private readonly workspaceAccess: WorkspaceAccessService,
   ) {}
 
   /** In the order of the fallback chain. */
@@ -140,7 +194,7 @@ export class AiProviderService {
           priority: existing.length + 1,
         })
         .returning(profileColumns);
-      return created!;
+      return toProvider(created!);
     });
   }
 
@@ -188,13 +242,17 @@ export class AiProviderService {
               }),
               keyLast4: apiKey.slice(-4),
               keyVersion: KEY_VERSION,
+              // What the old key's calls said says nothing about this one.
+              lastOutcome: null,
+              lastHttpStatus: null,
+              lastLatencyMs: null,
             };
       const [updated] = await tx
         .update(aiProviders)
         .set({ ...settings, baseUrl, ...replacement })
         .where(ofProfile(validWorkspaceId, id))
         .returning(profileColumns);
-      return updated!;
+      return toProvider(updated!);
     });
   }
 
@@ -248,6 +306,118 @@ export class AiProviderService {
       }
       return listIn(tx, validWorkspaceId);
     });
+  }
+
+  /** Tests settings that are not saved, and stores nothing. */
+  async testDraft(
+    workspaceId: string,
+    input: CreateAiProviderInput,
+  ): Promise<AiProviderTest> {
+    const validWorkspaceId = toWorkspaceId(workspaceId);
+    const baseUrl = this.acceptedBaseUrl(input.baseUrl);
+    // Without it a profile can be neither added nor tested.
+    this.masterKey();
+    return this.testWithSample(
+      validWorkspaceId,
+      { ...input, baseUrl },
+      input.apiKey,
+    );
+  }
+
+  /** Tests a profile with its stored key, and keeps how the call ended. */
+  async testSaved(
+    workspaceId: string,
+    providerId: string,
+  ): Promise<AiProviderTest> {
+    const validWorkspaceId = toWorkspaceId(workspaceId);
+    const id = toProviderId(providerId);
+    const [stored] = await this.db
+      .select({
+        protocol: aiProviders.protocol,
+        baseUrl: aiProviders.baseUrl,
+        model: aiProviders.model,
+        temperature: aiProviders.temperature,
+        timeoutMs: aiProviders.timeoutMs,
+        apiKeyEnc: aiProviders.apiKeyEnc,
+        keyVersion: aiProviders.keyVersion,
+      })
+      .from(aiProviders)
+      .where(ofProfile(validWorkspaceId, id));
+    if (!stored) throw new NotFoundException();
+
+    const apiKey = decryptProviderKey(this.masterKey(), stored.apiKeyEnc, {
+      keyVersion: stored.keyVersion,
+      workspaceId: validWorkspaceId,
+      providerId: id,
+      protocol: stored.protocol,
+      baseUrl: stored.baseUrl,
+    });
+    let test: AiProviderTest;
+    if (apiKey === null) {
+      test = unsent('key_unreadable');
+    } else if (
+      // The operator's list, or the rules, may have changed since it was saved.
+      checkBaseUrl(stored.baseUrl, this.env.allowedOrigins) !== stored.baseUrl
+    ) {
+      test = unsent('refused_address');
+    } else {
+      test = await this.testWithSample(validWorkspaceId, stored, apiKey);
+    }
+
+    await runInWorkspace(this.db, validWorkspaceId, (tx) =>
+      tx
+        .update(aiProviders)
+        .set({
+          lastOutcome: test.outcome,
+          lastHttpStatus: test.httpStatus,
+          lastLatencyMs: test.latencyMs,
+        })
+        // Not when the key was replaced or the profile removed meanwhile:
+        // what was tested is then gone.
+        .where(
+          and(
+            ofProfile(validWorkspaceId, id),
+            eq(aiProviders.apiKeyEnc, stored.apiKeyEnc),
+          ),
+        ),
+    );
+    return test;
+  }
+
+  /**
+   * Asks the provider to read the sample, with the lists that a parse of this
+   * workspace would send, and no examples.
+   */
+  private async testWithSample(
+    workspaceId: string,
+    { protocol, baseUrl, model, temperature, timeoutMs }: ProviderSettings,
+    apiKey: string,
+  ): Promise<AiProviderTest> {
+    const timezone = await this.workspaceAccess.getTimezone(workspaceId);
+    const [today, wallets, categories] = await Promise.all([
+      this.today(timezone),
+      this.walletService.listWithBalances(workspaceId),
+      this.categoryService.listOrdered(workspaceId),
+    ]);
+    const answer = await callProvider(
+      { protocol, baseUrl, model, temperature, timeoutMs },
+      apiKey,
+      { items: [TEST_SENTENCE], wallets, categories, today },
+      { allowedOrigins: this.env.allowedOrigins },
+    );
+    return {
+      outcome: answer.outcome,
+      httpStatus: answer.httpStatus,
+      latencyMs: answer.latencyMs,
+      result: answer.outcome === 'success' ? answer.items[0]! : null,
+    };
+  }
+
+  private async today(timezone: string): Promise<string> {
+    const result = await this.db.execute(
+      sql`select to_char(now() at time zone ${timezone}, 'YYYY-MM-DD') as today`,
+    );
+    return z.object({ today: z.string() }).parse(result.rows[0]).today;
   }
 
   private acceptedBaseUrl(input: string): string {

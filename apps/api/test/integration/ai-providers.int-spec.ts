@@ -1,8 +1,12 @@
+import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { format } from 'node:util';
+import { createServer, type ServerResponse } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import { format, promisify } from 'node:util';
 import {
   aiProviderSchema,
   aiProvidersSchema,
+  aiProviderTestSchema,
   apiErrorSchema,
   type AiProvider,
 } from '@fintrack/shared';
@@ -180,6 +184,7 @@ describe('AI provider profiles', () => {
     masterKey = MASTER_KEY,
   ) =>
     decryptProviderKey(Buffer.from(masterKey, 'hex'), row.apiKeyEnc, {
+      keyVersion: row.keyVersion,
       workspaceId: row.workspaceId,
       providerId: row.id,
       protocol: row.protocol,
@@ -206,6 +211,37 @@ describe('AI provider profiles', () => {
     }
   }
 
+  /** Runs `work`, and gives what was logged, written, and sent to pg. */
+  async function recording(work: () => Promise<void>) {
+    const from = logged.length;
+    const written: string[] = [];
+    for (const stream of [process.stdout, process.stderr]) {
+      const write = stream.write.bind(stream);
+      vi.spyOn(stream, 'write').mockImplementation(((
+        ...args: Parameters<typeof stream.write>
+      ) => {
+        written.push(String(args[0]));
+        return write(...args);
+      }) as typeof stream.write);
+    }
+    for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
+      vi.spyOn(console, method).mockImplementation((...args) => {
+        written.push(format(...args));
+      });
+    }
+    const query = vi.spyOn(pg.Client.prototype, 'query');
+    await work();
+    const queries = JSON.stringify(query.mock.calls);
+    vi.restoreAllMocks();
+    return {
+      output: [...logged.slice(from), ...written].join('\n'),
+      queries,
+    };
+  }
+
+  const answered = (res: request.Response) =>
+    `${res.text}\n${JSON.stringify(res.headers)}`;
+
   describe('profiles and their order (AC-1)', () => {
     it('creates, lists, changes, and deletes a profile', async () => {
       const member = await createMember();
@@ -228,6 +264,7 @@ describe('AI provider profiles', () => {
         timeoutMs: 15_000,
         priority: 1,
         enabled: true,
+        lastCall: null,
       });
       expect(await list(member)).toEqual([created]);
 
@@ -428,37 +465,6 @@ describe('AI provider profiles', () => {
   });
 
   describe('keys stay secret (AC-2)', () => {
-    /** Runs `work`, and gives what was logged, written, and sent to pg. */
-    async function recording(work: () => Promise<void>) {
-      const from = logged.length;
-      const written: string[] = [];
-      for (const stream of [process.stdout, process.stderr]) {
-        const write = stream.write.bind(stream);
-        vi.spyOn(stream, 'write').mockImplementation(((
-          ...args: Parameters<typeof stream.write>
-        ) => {
-          written.push(String(args[0]));
-          return write(...args);
-        }) as typeof stream.write);
-      }
-      for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
-        vi.spyOn(console, method).mockImplementation((...args) => {
-          written.push(format(...args));
-        });
-      }
-      const query = vi.spyOn(pg.Client.prototype, 'query');
-      await work();
-      const queries = JSON.stringify(query.mock.calls);
-      vi.restoreAllMocks();
-      return {
-        output: [...logged.slice(from), ...written].join('\n'),
-        queries,
-      };
-    }
-
-    const answered = (res: request.Response) =>
-      `${res.text}\n${JSON.stringify(res.headers)}`;
-
     it('in every answer, log line, and query of the profile routes', async () => {
       const member = await createMember();
       const [first, second] = [newKey(), newKey()];
@@ -883,6 +889,608 @@ describe('AI provider profiles', () => {
       // The old key waits for its master key: nothing here reads it.
       expect(readKey(await rowOf(old.id), OTHER_MASTER_KEY)).toBeNull();
       expect(readKey(await rowOf(old.id))).not.toBeNull();
+    });
+  });
+
+  describe('connection tests', () => {
+    /** A provider on this machine, which each test tells what to answer. */
+    async function startMock() {
+      const requests: { path: string; headers: string; body: string }[] = [];
+      const mock = {
+        origin: '',
+        requests,
+        reply: answerWithItem(),
+        server: createServer((req, res) => {
+          let body = '';
+          req.on('data', (chunk: Buffer) => (body += chunk.toString()));
+          req.on('end', () => {
+            requests.push({
+              path: req.url!,
+              headers: JSON.stringify(req.headers),
+              body,
+            });
+            mock.reply(res, body);
+          });
+        }),
+      };
+      await new Promise<void>((done) =>
+        mock.server.listen(0, '127.0.0.1', done),
+      );
+      const { port } = mock.server.address() as { port: number };
+      mock.origin = `http://127.0.0.1:${port}`;
+      return mock;
+    }
+
+    type Reply = (res: ServerResponse, body: string) => void;
+
+    function send(
+      res: ServerResponse,
+      status: number,
+      body: unknown,
+      headers: Record<string, string> = {},
+    ) {
+      res.writeHead(status, { 'content-type': 'application/json', ...headers });
+      res.end(JSON.stringify(body));
+    }
+
+    const completion = (content: string) => ({
+      id: 'MOCK-BODY-MARKER',
+      choices: [{ finish_reason: 'stop', message: { content } }],
+    });
+
+    /** What the request told the provider about the workspace. */
+    const sentContext = (body: string) =>
+      JSON.parse(
+        (JSON.parse(body) as { messages: { content: string }[] }).messages[1]!
+          .content,
+      ) as {
+        today: string;
+        items: string[];
+        wallets: { id: string; name: string }[];
+        categories: { id: string; name: string; kind: string }[];
+      };
+
+    function answerWithItem(changes: Record<string, unknown> = {}): Reply {
+      return (res, body) => {
+        const { today, wallets, categories } = sentContext(body);
+        const item = {
+          kind: 'expense',
+          amount: '35000',
+          merchant: 'cf',
+          categoryId: categories.find((c) => c.kind === 'expense')!.id,
+          walletId: wallets[0]!.id,
+          occurredAt: today,
+          split: null,
+          confidence: 0.95,
+          question: null,
+          ...changes,
+        };
+        send(res, 200, completion(JSON.stringify({ items: [item] })));
+      };
+    }
+
+    /** Answers only when the test says so. */
+    function held() {
+      let release: () => void = () => {};
+      let arrived: () => void = () => {};
+      const waiting = new Promise<void>((done) => (arrived = done));
+      const reply: Reply = (res, body) => {
+        release = () => answerWithItem()(res, body);
+        arrived();
+      };
+      return { reply, waiting, release: () => release() };
+    }
+
+    let mock: Awaited<ReturnType<typeof startMock>>;
+    let other: Awaited<ReturnType<typeof startMock>>;
+    let tested: INestApplication;
+    let env: Record<string, string>;
+
+    beforeAll(async () => {
+      [mock, other] = await Promise.all([startMock(), startMock()]);
+      env = {
+        AI_ALLOWED_ORIGINS: [
+          mock.origin,
+          // Listed, and public: http to it is refused all the same.
+          'http://8.8.8.8',
+        ].join(','),
+      };
+      tested = await startApp(env);
+    });
+
+    afterAll(() => {
+      for (const { server } of [mock, other]) {
+        server.closeAllConnections();
+        server.close();
+      }
+    });
+
+    afterEach(() => {
+      mock.reply = answerWithItem();
+      mock.requests.length = 0;
+      other.requests.length = 0;
+    });
+
+    /** A new member, signed in to the app that may call the mock. */
+    async function createTester() {
+      return signInTo(tested, await createMember());
+    }
+
+    const draft = (changes: Record<string, unknown> = {}) =>
+      profile({ baseUrl: `${mock.origin}/v1`, ...changes });
+
+    async function runTest(
+      member: { agent: Agent; base: string },
+      path: string,
+      body?: unknown,
+    ) {
+      const res = await member.agent
+        .post(url(member, path))
+        .send(body as object | undefined)
+        .expect(200);
+      return {
+        res,
+        test: aiProviderTestSchema.strict().parse(res.body),
+        raw: res.body as Record<string, unknown>,
+      };
+    }
+
+    const testDraft = (
+      member: { agent: Agent; base: string },
+      changes: Record<string, unknown> = {},
+    ) => runTest(member, '/test', draft(changes));
+
+    const testSaved = (member: { agent: Agent; base: string }, id: string) =>
+      runTest(member, `/${id}/test`);
+
+    const lastCall = (outcome: string, httpStatus: number | null) => ({
+      outcome,
+      httpStatus,
+      latencyMs: expect.any(Number),
+    });
+
+    it('I-1 tests a draft profile and stores nothing', async () => {
+      const member = await createTester();
+      const apiKey = newKey();
+      let answer!: Awaited<ReturnType<typeof testDraft>>;
+
+      const { output, queries } = await recording(async () => {
+        answer = await testDraft(member, { apiKey });
+      });
+
+      expect(answer.raw).toEqual({
+        outcome: 'success',
+        httpStatus: 200,
+        latencyMs: expect.any(Number),
+        result: expect.objectContaining({
+          kind: 'expense',
+          amount: '35000',
+          merchant: 'cf',
+          split: null,
+          question: null,
+        }),
+      });
+      expect(await rowsOf(member.workspaceId)).toEqual([]);
+      expect(mock.requests).toHaveLength(1);
+      expect(mock.requests[0]!.path).toBe('/v1/chat/completions');
+      expect(mock.requests[0]!.headers).toContain(`Bearer ${apiKey}`);
+
+      // What section 4 of the spec allows, and no more: no balance, no
+      // examples, no user.
+      const sent = sentContext(mock.requests[0]!.body);
+      expect(sent.items).toEqual(['cf 35k momo']);
+      expect(Object.keys(sent).sort()).toEqual([
+        'categories',
+        'items',
+        'today',
+        'wallets',
+      ]);
+      expect(sent.today).toBe(
+        new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Ho_Chi_Minh',
+        }).format(new Date()),
+      );
+      const walletList = await member.agent.get(`${member.base}/wallets`);
+      expect(sent.wallets).toEqual(
+        (walletList.body.wallets as { id: string; name: string }[]).map(
+          ({ id, name }) => ({ id, name }),
+        ),
+      );
+      for (const category of sent.categories) {
+        expect(Object.keys(category)).toEqual(['id', 'name', 'kind']);
+      }
+      expect(mock.requests[0]!.body).not.toContain(member.email);
+      expect(answer.test.result!.categoryId).toBe(
+        sent.categories.find((c) => c.kind === 'expense')!.id,
+      );
+
+      expect(queries).toContain('wallets');
+      for (const secret of [apiKey, 'MOCK-BODY-MARKER']) {
+        expect(output).not.toContain(secret);
+        expect(queries).not.toContain(secret);
+        expect(answered(answer.res)).not.toContain(secret);
+      }
+    });
+
+    it('I-2 tests a saved profile and shows its last call', async () => {
+      const member = await createTester();
+      const apiKey = newKey();
+      const created = await add(member, {
+        apiKey,
+        baseUrl: `${mock.origin}/v1`,
+        enabled: false,
+      });
+      expect(created.lastCall).toBeNull();
+
+      const { test } = await testSaved(member, created.id);
+
+      expect(test.outcome).toBe('success');
+      expect(mock.requests[0]!.headers).toContain(`Bearer ${apiKey}`);
+      expect((await list(member))[0]!.lastCall).toEqual({
+        outcome: 'success',
+        httpStatus: 200,
+        latencyMs: test.latencyMs,
+      });
+
+      // The next call replaces it.
+      mock.reply = (res) => send(res, 401, { error: 'bad key' });
+      await testSaved(member, created.id);
+      const [failedLast] = await list(member);
+      expect(failedLast!.lastCall).toEqual(lastCall('http_error', 401));
+
+      // A change that keeps the key keeps it; a new key clears it.
+      const renamed = await member.agent
+        .put(url(member, `/${created.id}`))
+        .send(change(failedLast!, { name: 'Tên mới', model: 'other' }))
+        .expect(200);
+      expect(renamed.body.lastCall).toEqual(lastCall('http_error', 401));
+      const rekeyed = await member.agent
+        .put(url(member, `/${created.id}`))
+        .send(change(failedLast!, { apiKey: newKey() }))
+        .expect(200);
+      expect(rekeyed.body.lastCall).toBeNull();
+      expect((await list(member))[0]!.lastCall).toBeNull();
+    });
+
+    it('I-3 gives schema_mismatch when the provider returns the key', async () => {
+      const member = await createTester();
+      const apiKey = newKey();
+      const created = await add(member, {
+        apiKey,
+        baseUrl: `${mock.origin}/v1`,
+      });
+      mock.reply = answerWithItem({ merchant: apiKey });
+      const answers: request.Response[] = [];
+
+      const { output, queries } = await recording(async () => {
+        for (const run of [
+          await testDraft(member, { apiKey }),
+          await testSaved(member, created.id),
+        ]) {
+          expect(run.test).toEqual({
+            outcome: 'schema_mismatch',
+            httpStatus: 200,
+            latencyMs: expect.any(Number),
+            result: null,
+          });
+          answers.push(run.res);
+        }
+        answers.push(await member.agent.get(url(member)).expect(200));
+      });
+
+      expect(output).not.toContain(apiKey);
+      expect(queries).not.toContain(apiKey);
+      for (const res of answers) expect(answered(res)).not.toContain(apiKey);
+    });
+
+    it.each([401, 400, 500])(
+      'I-4 never passes on a provider error body or headers: %i',
+      async (status) => {
+        const member = await createTester();
+        const apiKey = newKey();
+        const created = await add(member, {
+          apiKey,
+          baseUrl: `${mock.origin}/v1`,
+        });
+        mock.reply = (res) =>
+          send(
+            res,
+            status,
+            { error: `MOCK-BODY-MARKER ${apiKey}` },
+            { 'x-echo': `MOCK-HEADER-MARKER ${apiKey}` },
+          );
+        const answers: request.Response[] = [];
+
+        const { output, queries } = await recording(async () => {
+          for (const run of [
+            await testDraft(member, { apiKey }),
+            await testSaved(member, created.id),
+          ]) {
+            expect(run.test).toMatchObject({
+              outcome: 'http_error',
+              httpStatus: status,
+              result: null,
+            });
+            answers.push(run.res);
+          }
+        });
+
+        for (const secret of [apiKey, 'MOCK-BODY', 'MOCK-HEADER']) {
+          expect(output).not.toContain(secret);
+          expect(queries).not.toContain(secret);
+          for (const res of answers) {
+            expect(answered(res)).not.toContain(secret);
+          }
+        }
+      },
+    );
+
+    it('I-5 refuses an internal host, a redirect, a public http origin, and an origin no longer listed', async () => {
+      const member = await createTester();
+      const refused = {
+        outcome: 'refused_address',
+        httpStatus: null,
+        result: null,
+      };
+      const { port } = new URL(mock.origin);
+
+      // A name that resolves to this machine, from the hosts file.
+      for (const baseUrl of [
+        `https://localhost:${port}/v1`,
+        'http://8.8.8.8/v1',
+      ]) {
+        const { test } = await testDraft(member, { baseUrl });
+        expect(test).toMatchObject(refused);
+        const created = await add(member, { baseUrl });
+        expect((await testSaved(member, created.id)).test).toMatchObject(
+          refused,
+        );
+      }
+      expect(mock.requests).toEqual([]);
+
+      mock.reply = (res) => {
+        res.writeHead(302, { location: `${other.origin}/v1/chat/completions` });
+        res.end();
+      };
+      expect((await testDraft(member)).test).toMatchObject({
+        outcome: 'http_error',
+        httpStatus: 302,
+      });
+      expect(mock.requests).toHaveLength(1);
+      expect(other.requests).toEqual([]);
+
+      // Saved while listed, tested on a server that lists it no longer.
+      const created = await add(member, { baseUrl: `${mock.origin}/v1` });
+      const unlisted = await startApp({ AI_ALLOWED_ORIGINS: '' });
+      const there = await signInTo(unlisted, member);
+      mock.requests.length = 0;
+
+      expect((await testSaved(there, created.id)).test).toMatchObject(refused);
+
+      expect(mock.requests).toEqual([]);
+      expect(
+        (await list(there)).find((p) => p.id === created.id)!.lastCall,
+      ).toEqual(lastCall('refused_address', null));
+      // A draft of it is refused as a save of it would be.
+      expectError(
+        await there.agent.post(url(there, '/test')).send(draft()),
+        400,
+        'VALIDATION_FAILED',
+        'baseUrl',
+      );
+    });
+
+    it('I-5 sends nothing to a listed address that is taken off the list', async () => {
+      // An https IP address, which only the list allows. It is public, so the
+      // address check of the call alone would let it through.
+      const origin = 'https://1.1.1.1:9';
+      const listing = await startApp({ AI_ALLOWED_ORIGINS: origin });
+      const member = await signInTo(listing, await createMember());
+      const created = await add(member, {
+        baseUrl: `${origin}/v1`,
+        timeoutMs: 1000,
+      });
+      const there = await signInTo(tested, member);
+
+      const { test } = await testSaved(there, created.id);
+
+      // No time passed: nothing was tried.
+      expect(test).toEqual({
+        outcome: 'refused_address',
+        httpStatus: null,
+        latencyMs: 0,
+        result: null,
+      });
+    });
+
+    it('I-6 answers 409 without a master key and key_unreadable for a key it cannot read', async () => {
+      const member = await createTester();
+      const created = await add(member, { baseUrl: `${mock.origin}/v1` });
+
+      const off = await startApp({ ...env, AI_MASTER_KEY: undefined });
+      const there = await signInTo(off, member);
+      for (const res of [
+        await there.agent.post(url(there, '/test')).send(draft()),
+        await there.agent.post(url(there, `/${created.id}/test`)),
+      ]) {
+        expectError(res, 409, 'AI_KEYS_UNAVAILABLE');
+      }
+      expect((await rowOf(created.id)).lastOutcome).toBeNull();
+
+      const rekeyed = await startApp({
+        ...env,
+        AI_MASTER_KEY: OTHER_MASTER_KEY,
+      });
+      const elsewhere = await signInTo(rekeyed, member);
+      const unreadable = {
+        outcome: 'key_unreadable',
+        httpStatus: null,
+        latencyMs: 0,
+        result: null,
+      };
+      expect((await testSaved(elsewhere, created.id)).test).toEqual(unreadable);
+      expect((await list(elsewhere))[0]!.lastCall).toEqual(
+        lastCall('key_unreadable', null),
+      );
+
+      await db
+        .update(aiProviders)
+        .set({ keyVersion: 2 })
+        .where(eq(aiProviders.id, created.id));
+      expect((await testSaved(member, created.id)).test).toEqual(unreadable);
+      expect(mock.requests).toEqual([]);
+    });
+
+    it.each<[string, 'replaced' | 'deleted']>([
+      ['its key is replaced', 'replaced'],
+      ['it is deleted', 'deleted'],
+    ])(
+      'I-7 records nothing for a profile when %s during a test',
+      async (_case, what) => {
+        const member = await createTester();
+        const created = await add(member, { baseUrl: `${mock.origin}/v1` });
+        const wait = held();
+        mock.reply = wait.reply;
+        const running = testSaved(member, created.id);
+        await wait.waiting;
+
+        if (what === 'deleted') {
+          await member.agent.delete(url(member, `/${created.id}`)).expect(204);
+        } else {
+          await member.agent
+            .put(url(member, `/${created.id}`))
+            .send(change(created, { apiKey: newKey() }))
+            .expect(200);
+        }
+        wait.release();
+
+        expect((await running).test.outcome).toBe('success');
+        expect((await list(member)).map((p) => p.lastCall)).toEqual(
+          what === 'deleted' ? [] : [null],
+        );
+      },
+    );
+
+    it('I-7 records the last of two tests to end, and a change that keeps the key', async () => {
+      const member = await createTester();
+      const created = await add(member, { baseUrl: `${mock.origin}/v1` });
+      const wait = held();
+      mock.reply = wait.reply;
+      const slow = testSaved(member, created.id);
+      await wait.waiting;
+
+      await member.agent
+        .put(url(member, `/${created.id}`))
+        .send(change(created, { name: 'Đổi tên khi đang thử' }))
+        .expect(200);
+      mock.reply = (res) => send(res, 500, {});
+      await testSaved(member, created.id);
+      expect((await list(member))[0]!.lastCall).toEqual(
+        lastCall('http_error', 500),
+      );
+      wait.release();
+      await slow;
+
+      expect((await list(member))[0]).toMatchObject({
+        name: 'Đổi tên khi đang thử',
+        lastCall: lastCall('success', 200),
+      });
+    });
+
+    it('I-8 counts connection tests with quick-add parses in one limit', async () => {
+      const member = await createTester();
+      const created = await add(member, { baseUrl: `${mock.origin}/v1` });
+      const parse = () =>
+        member.agent.post(`${member.base}/quick-add/parses`).send({
+          text: 'cf 35k',
+        });
+
+      await testDraft(member);
+      await testSaved(member, created.id);
+      for (let n = 0; n < 28; n += 1) await parse().expect(201);
+      mock.requests.length = 0;
+
+      for (const res of [
+        await member.agent.post(url(member, '/test')).send(draft()),
+        await member.agent.post(url(member, `/${created.id}/test`)),
+        await parse(),
+      ]) {
+        expectError(res, 429, 'RATE_LIMITED');
+      }
+      expect(mock.requests).toEqual([]);
+    });
+
+    it('I-9 ignores the proxy that NODE_USE_ENV_PROXY turns on', async () => {
+      const outbound = fileURLToPath(
+        new URL('../../dist/ai/outbound.js', import.meta.url),
+      );
+      const script = `
+        import { get } from 'node:http';
+        const { postJson } = await import(${JSON.stringify(outbound)});
+        // The control: Node's own agent goes through the proxy.
+        await new Promise((done) =>
+          get('http://control.test/', (res) => res.resume().on('end', done))
+            .on('error', done),
+        );
+        const origin = ${JSON.stringify(
+          mock.origin.replace('127.0.0.1', 'provider.test'),
+        )};
+        const result = await postJson(
+          { url: origin + '/v1', headers: {}, body: '{}' },
+          {
+            allowedOrigins: [origin],
+            signal: AbortSignal.timeout(5000),
+            resolve: async () => ['127.0.0.1'],
+          },
+        );
+        console.log(JSON.stringify(result.ok));
+      `;
+      mock.reply = (res) => send(res, 200, {});
+      other.reply = (res) => send(res, 200, {});
+
+      const { stdout } = await promisify(execFile)(
+        process.execPath,
+        ['--input-type=module', '--eval', script],
+        {
+          env: {
+            PATH: process.env.PATH,
+            NODE_USE_ENV_PROXY: '1',
+            HTTP_PROXY: other.origin,
+          },
+          timeout: 20_000,
+        },
+      );
+
+      expect(stdout.trim()).toBe('true');
+      // Only the control reached the proxy.
+      expect(other.requests.map((r) => r.path)).toEqual([
+        'http://control.test/',
+      ]);
+      expect(mock.requests.map((r) => r.path)).toEqual(['/v1']);
+    });
+
+    it('I-10 times out over both attempts', async () => {
+      const member = await createTester();
+      const created = await add(member, {
+        baseUrl: `${mock.origin}/v1`,
+        timeoutMs: 1000,
+      });
+      mock.reply = (res) => {
+        // A slow refusal, then silence.
+        if (mock.requests.length === 1) {
+          setTimeout(() => send(res, 400, {}), 600);
+        }
+      };
+
+      const { test } = await testSaved(member, created.id);
+
+      expect(test).toMatchObject({ outcome: 'timeout', httpStatus: null });
+      expect(mock.requests).toHaveLength(2);
+      expect(test.latencyMs).toBeGreaterThanOrEqual(950);
+      expect(test.latencyMs).toBeLessThan(1500);
+      expect((await list(member))[0]!.lastCall).toEqual(
+        lastCall('timeout', null),
+      );
     });
   });
 });
