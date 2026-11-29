@@ -81,7 +81,7 @@ round-1 review of the implementation named them.
   workspace day is read under that lock. A view is a single repeatable-read
   snapshot of the schedule, plan, buckets, mapping and spending, so one response
   can never mix two committed versions, and the totals it carries may exceed the
-  cap of one entry, up to the 30-digit bound of the wire codec below.
+  cap of one entry, up to the 30-digit bound of the wire codec above.
 - **A cover stays inside what can be stored.** The target may not be raised past
   the largest amount a limit can hold, and the source must be a real sibling
   under the same jar — two buckets at the top are not siblings.
