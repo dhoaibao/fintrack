@@ -5,6 +5,7 @@ import {
   isCorrectOnFirstTry,
   parseItemsWithRules,
   parseRecordItemsSchema,
+  pendingRecordSchema,
   savedItemSchema,
   saveQuickAddInputSchema,
   type ParseRecordItem,
@@ -21,7 +22,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { CategoryService } from '../category/category.service.js';
 import { AppError } from '../common/errors/app-error.js';
@@ -250,7 +251,11 @@ export class QuickAddService {
     const validParseId = idSchema.safeParse(parseId);
     const [row] = validParseId.success
       ? await tx
-          .select({ status: aiParses.status, result: aiParses.result })
+          .select({
+            status: aiParses.status,
+            result: aiParses.result,
+            pending: aiParses.pending,
+          })
           .from(aiParses)
           .where(
             and(
@@ -287,6 +292,40 @@ export class QuickAddService {
       }
       const items = parseRecordItemsSchema.parse(parse.result);
       const reviewed = review(items, input.items);
+      for (const [position, item] of (input.pending ?? []).entries()) {
+        const source = items[item.index];
+        const fail = (field: string, message: string): never => {
+          throw new AppError(
+            'VALIDATION_FAILED',
+            HttpStatus.BAD_REQUEST,
+            'Request validation failed',
+            [{ path: ['pending', position, field], message }],
+          );
+        };
+        if (!source) fail('index', 'The parse has no such item');
+        if (item.option !== null && !baselineOf(source!.parsed, item.option))
+          fail('option', 'Invalid option');
+        if (
+          item.walletId &&
+          !(
+            await this.walletService.findIdsInWorkspace(
+              validWorkspaceId,
+              [item.walletId],
+              tx,
+            )
+          ).has(item.walletId)
+        )
+          fail('walletId', 'Wallet does not exist in workspace');
+        if (item.categoryId) {
+          const category = await this.categoryService.findInWorkspace(
+            validWorkspaceId,
+            item.categoryId,
+            tx,
+          );
+          if (!category || category.kind !== item.kind)
+            fail('categoryId', 'Category does not match workspace and kind');
+        }
+      }
 
       const created = await this.transactionService.createFromQuickAdd(
         tx,
@@ -298,6 +337,12 @@ export class QuickAddService {
         .update(aiParses)
         .set({
           status: 'saved',
+          pending: input.pending?.length
+            ? z.encode(pendingRecordSchema, {
+                learn: input.learn,
+                items: input.pending,
+              })
+            : null,
           savedItems: z.encode(
             saveQuickAddInputSchema.shape.items,
             input.items,
@@ -317,6 +362,89 @@ export class QuickAddService {
         await this.learn(tx, validWorkspaceId, userId, parse.id, reviewed);
       }
       return created;
+    });
+  }
+
+  async listPending(workspaceId: string) {
+    const id = idSchema.parse(workspaceId);
+    const rows = await this.db
+      .select({
+        id: aiParses.id,
+        result: aiParses.result,
+        pending: aiParses.pending,
+        createdAt: aiParses.createdAt,
+      })
+      .from(aiParses)
+      .where(and(eq(aiParses.workspaceId, id), isNotNull(aiParses.pending)))
+      .orderBy(desc(aiParses.createdAt));
+    return rows.flatMap((row) => {
+      const sources = parseRecordItemsSchema.parse(row.result);
+      return pendingRecordSchema.parse(row.pending).items.map((item) => ({
+        ...item,
+        parseId: row.id,
+        text: sources[item.index]!.text,
+        parsed: sources[item.index]!.parsed,
+        createdAt: row.createdAt.toISOString(),
+      }));
+    });
+  }
+
+  async resolvePending(
+    workspaceId: string,
+    userId: string,
+    parseId: string,
+    index: number,
+    input?: Omit<SaveQuickAddItem, 'index'>,
+  ) {
+    const id = idSchema.parse(workspaceId);
+    const timezone = input ? await this.workspaceAccess.getTimezone(id) : '';
+    return runInWorkspace(this.db, id, async (tx) => {
+      const parse = await this.lockParse(tx, id, parseId);
+      if (parse.status !== 'saved' || !parse.pending)
+        throw new NotFoundException();
+      const pending = pendingRecordSchema.parse(parse.pending);
+      if (!pending.items.some((item) => item.index === index))
+        throw new NotFoundException();
+      let transactions: Transaction[] = [];
+      if (input) {
+        const item = { ...input, index };
+        const sources = parseRecordItemsSchema.parse(parse.result);
+        const source = sources[index];
+        const baseline = source && baselineOf(source.parsed, item.option);
+        if (!baseline) {
+          throw new AppError(
+            'VALIDATION_FAILED',
+            HttpStatus.BAD_REQUEST,
+            'Request validation failed',
+            [{ path: ['option'], message: 'Invalid option' }],
+          );
+        }
+        const reviewed: ReviewedItem[] = [
+          {
+            saved: item,
+            source: source!,
+            changes: compareWithBaseline(item, baseline),
+          },
+        ];
+        transactions = await this.transactionService.createFromQuickAdd(
+          tx,
+          id,
+          { id: parse.id, timezone },
+          [item],
+          true,
+        );
+        if (pending.learn) await this.learn(tx, id, userId, parse.id, reviewed);
+      }
+      const remaining = pending.items.filter((item) => item.index !== index);
+      await tx
+        .update(aiParses)
+        .set({
+          pending: remaining.length
+            ? z.encode(pendingRecordSchema, { ...pending, items: remaining })
+            : null,
+        })
+        .where(and(eq(aiParses.workspaceId, id), eq(aiParses.id, parse.id)));
+      return transactions;
     });
   }
 
@@ -382,7 +510,7 @@ export class QuickAddService {
       );
       await tx
         .update(aiParses)
-        .set({ status: 'undone' })
+        .set({ status: 'undone', pending: null })
         .where(
           and(
             eq(aiParses.workspaceId, validWorkspaceId),

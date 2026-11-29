@@ -62,6 +62,121 @@ describe('Bookkeeping workspace isolation (AC-5)', () => {
     vi.restoreAllMocks();
   });
 
+  it('keeps pending quick-add items inside their workspace', async () => {
+    const userA = await createMemberWithWorkspace('Pending A');
+    const userB = await createMemberWithWorkspace('Pending B');
+    const quickAdd = (workspaceId: string, path = '') =>
+      `/api/workspaces/${workspaceId}/quick-add/parses${path}`;
+    const parse = async (owner: typeof userA) => {
+      const res = await owner.agent
+        .post(quickAdd(owner.workspaceId))
+        .send({ text: 'cf 35k, grab 52k' })
+        .expect(201);
+      const date = res.body.items[0].parsed.occurredAt as string;
+      const item = (index: number, changes: Record<string, unknown> = {}) => ({
+        index,
+        option: null,
+        kind: 'expense',
+        amount: index === 0 ? '35000' : '52000',
+        title: index === 0 ? 'cf' : 'grab',
+        walletId: owner.walletId,
+        categoryId: owner.categoryId,
+        occurredAt: date,
+        split: null,
+        ...changes,
+      });
+      return { id: res.body.id as string, item };
+    };
+    const a = await parse(userA);
+    const waiting = { ...a.item(1), categoryId: null };
+    await userA.agent
+      .post(quickAdd(userA.workspaceId, `/${a.id}/save`))
+      .send({ items: [a.item(0)], pending: [waiting] })
+      .expect(201);
+    // The index is in the path of a confirm.
+    const confirmation: Record<string, unknown> = { ...a.item(1) };
+    delete confirmation.index;
+
+    // A non-member gets 403 on every new route.
+    const forbidden = [
+      userB.agent.get(quickAdd(userA.workspaceId, '/pending')),
+      userB.agent
+        .post(quickAdd(userA.workspaceId, `/${a.id}/pending/1/confirm`))
+        .send(confirmation),
+      userB.agent.delete(quickAdd(userA.workspaceId, `/${a.id}/pending/1`)),
+    ];
+    for (const req of forbidden) {
+      const res = await req;
+      expect(res.status).toBe(403);
+      expect(apiErrorSchema.strict().parse(res.body).code).toBe('FORBIDDEN');
+    }
+
+    // Another workspace's parse is not found there, and its list is empty.
+    const notFound = [
+      userB.agent
+        .post(quickAdd(userB.workspaceId, `/${a.id}/pending/1/confirm`))
+        .send({
+          ...confirmation,
+          walletId: userB.walletId,
+          categoryId: userB.categoryId,
+        }),
+      userB.agent.delete(quickAdd(userB.workspaceId, `/${a.id}/pending/1`)),
+    ];
+    for (const req of notFound) {
+      const res = await req;
+      expect(res.status).toBe(404);
+      expect(apiErrorSchema.strict().parse(res.body).code).toBe('NOT_FOUND');
+    }
+    await userB.agent
+      .get(quickAdd(userB.workspaceId, '/pending'))
+      .expect(200, { items: [] });
+
+    // A foreign wallet or category is refused in the pending part of a save.
+    const b = await parse(userB);
+    for (const [field, value] of [
+      ['walletId', userA.walletId],
+      ['categoryId', userA.categoryId],
+    ] as const) {
+      const res = await userB.agent
+        .post(quickAdd(userB.workspaceId, `/${b.id}/save`))
+        .send({
+          items: [b.item(0)],
+          pending: [b.item(1, { [field]: value })],
+        })
+        .expect(400);
+      const error = apiErrorSchema.strict().parse(res.body);
+      expect(error.code).toBe('VALIDATION_FAILED');
+      expect(error.details?.map((detail) => detail.path)).toEqual([
+        ['pending', 0, field],
+      ]);
+    }
+
+    // The same holds when confirming, and the item stays pending.
+    for (const [field, value] of [
+      ['walletId', userB.walletId],
+      ['categoryId', userB.categoryId],
+    ] as const) {
+      const res = await userA.agent
+        .post(quickAdd(userA.workspaceId, `/${a.id}/pending/1/confirm`))
+        .send({ ...confirmation, [field]: value })
+        .expect(400);
+      expect(
+        apiErrorSchema
+          .strict()
+          .parse(res.body)
+          .details?.map((detail) => detail.path),
+      ).toEqual([[field]]);
+    }
+    const listA = await userA.agent
+      .get(quickAdd(userA.workspaceId, '/pending'))
+      .expect(200);
+    expect(listA.body.items).toHaveLength(1);
+    await userA.agent
+      .post(quickAdd(userA.workspaceId, `/${a.id}/pending/1/confirm`))
+      .send(confirmation)
+      .expect(201);
+  });
+
   it('prevents user B from reading or modifying workspace A bookkeeping data', async () => {
     const userA = await createMemberWithWorkspace('User A');
     const userB = await createMemberWithWorkspace('User B');

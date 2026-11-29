@@ -226,6 +226,7 @@ export class TransactionService {
     workspaceId: string,
     parse: { id: string; timezone: string },
     items: readonly SavedItem[],
+    topLevelErrors = false,
   ): Promise<Transaction[]> {
     const validWorkspaceId = idSchema.parse(workspaceId);
     const parseId = idSchema.parse(parse.id);
@@ -247,10 +248,12 @@ export class TransactionService {
         item.kind === 'expense'
           ? { kind: item.kind, ...common, split: item.split ?? undefined }
           : { kind: item.kind, ...common };
-      await this.validateReferences(validWorkspaceId, input, tx, [
-        'items',
-        position,
-      ]);
+      await this.validateReferences(
+        validWorkspaceId,
+        input,
+        tx,
+        topLevelErrors ? [] : ['items', position],
+      );
       created.push(await this.insert(tx, validWorkspaceId, input, parseId));
     }
     return created;

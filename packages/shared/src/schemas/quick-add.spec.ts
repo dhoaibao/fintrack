@@ -64,6 +64,49 @@ const savedShare: SaveQuickAddItem = {
 };
 const wireCoffee = { ...savedCoffee, amount: '35000' };
 
+describe('pending save items', () => {
+  const pending = {
+    ...wireCoffee,
+    index: 1,
+    amount: null,
+    categoryId: null,
+    walletId: null,
+  };
+
+  it('accepts an existing save without pending items', () => {
+    expect(
+      saveQuickAddInputSchema.safeParse({ items: [wireCoffee] }).success,
+    ).toBe(true);
+  });
+
+  it('rejects duplicate indexes across saved and pending items', () => {
+    const result = saveQuickAddInputSchema.safeParse({
+      items: [wireCoffee],
+      pending: [{ ...pending, index: 0 }],
+    });
+    expect(issuePaths(result)).toContain('pending.0.index');
+  });
+
+  it('accepts the maximum total number of distinct items and rejects duplicates', () => {
+    const waiting = Array.from({ length: 19 }, (_, i) => ({
+      ...pending,
+      index: i + 1,
+    }));
+    expect(
+      saveQuickAddInputSchema.safeParse({
+        items: [wireCoffee],
+        pending: waiting,
+      }).success,
+    ).toBe(true);
+    expect(
+      saveQuickAddInputSchema.safeParse({
+        items: [wireCoffee],
+        pending: [...waiting, pending],
+      }).success,
+    ).toBe(false);
+  });
+});
+
 function issuePaths(result: z.ZodSafeParseResult<unknown>) {
   return result.error?.issues.map((issue) => issue.path.join('.'));
 }

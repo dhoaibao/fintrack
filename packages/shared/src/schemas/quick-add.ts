@@ -165,28 +165,96 @@ const saveItemSchema = z
   })
   .superRefine(splitRules);
 
-/** An item of the parse that is not in the list is dropped. */
-export const saveQuickAddInputSchema = z.strictObject({
-  /** "Ghi nhớ cách tôi sửa": learn from what was corrected. */
-  learn: z.boolean().default(true),
-  items: z
-    .array(saveItemSchema)
-    .min(1)
-    .max(MAX_ITEMS)
-    .superRefine((items, ctx) => {
-      const seen = new Set<number>();
-      items.forEach(({ index }, position) => {
-        if (seen.has(index)) {
-          ctx.addIssue({
-            code: 'custom',
-            path: [position, 'index'],
-            message: 'an item can be saved only once',
-          });
-        }
-        seen.add(index);
-      });
-    }),
+export const pendingItemSchema = z.strictObject({
+  index: z
+    .int()
+    .min(0)
+    .max(MAX_ITEMS - 1),
+  option: z
+    .int()
+    .min(0)
+    .max(MAX_OPTIONS - 1)
+    .nullable(),
+  ...savedFields,
+  amount: savedFields.amount.nullable(),
+  categoryId: savedFields.categoryId.nullable(),
+  walletId: savedFields.walletId.nullable(),
 });
+
+export const pendingRecordSchema = z.strictObject({
+  learn: z.boolean(),
+  items: z.array(pendingItemSchema).min(1).max(MAX_ITEMS),
+});
+
+export const pendingItemsResponseSchema = z.object({
+  items: z.array(
+    pendingItemSchema.extend({
+      parseId: idSchema,
+      text: z.string(),
+      parsed: parsedTxSchema,
+      createdAt: z.iso.datetime(),
+    }),
+  ),
+});
+
+export const confirmPendingItemInputSchema = z
+  .strictObject({
+    option: z
+      .int()
+      .min(0)
+      .max(MAX_OPTIONS - 1)
+      .nullable(),
+    ...savedFields,
+  })
+  .superRefine(splitRules);
+
+/** An item of the parse not saved or pending is dropped. */
+export const saveQuickAddInputSchema = z
+  .strictObject({
+    /** "Ghi nhớ cách tôi sửa": learn from what was corrected. */
+    learn: z.boolean().default(true),
+    items: z
+      .array(saveItemSchema)
+      .min(1)
+      .max(MAX_ITEMS)
+      .superRefine((items, ctx) => {
+        const seen = new Set<number>();
+        items.forEach(({ index }, position) => {
+          if (seen.has(index)) {
+            ctx.addIssue({
+              code: 'custom',
+              path: [position, 'index'],
+              message: 'an item can be saved only once',
+            });
+          }
+          seen.add(index);
+        });
+      }),
+    pending: z.array(pendingItemSchema).max(MAX_ITEMS).optional(),
+  })
+  .superRefine(({ items, pending }, ctx) => {
+    const seen = new Set(items.map(({ index }) => index));
+    pending?.forEach(({ index }, position) => {
+      if (seen.has(index)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['pending', position, 'index'],
+          message: 'an item can be saved only once',
+        });
+      }
+      seen.add(index);
+    });
+  });
+
+export type PendingItem = z.output<typeof pendingItemSchema>;
+export type PendingItemWire = z.input<typeof pendingItemSchema>;
+export type PendingRecord = z.output<typeof pendingRecordSchema>;
+export type PendingRecordWire = z.input<typeof pendingRecordSchema>;
+export type PendingItemsResponse = z.output<typeof pendingItemsResponseSchema>;
+export type PendingListItem = PendingItemsResponse['items'][number];
+export type ConfirmPendingItemInput = z.output<
+  typeof confirmPendingItemInputSchema
+>;
 
 export const savedQuickAddSchema = z.object({
   transactions: z.array(transactionSchema),

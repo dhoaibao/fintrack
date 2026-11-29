@@ -4,6 +4,7 @@ import {
   type AiCallOutcome,
   type AiProtocol,
   type ParseRecordItemWire,
+  type PendingRecordWire,
   SavedItemWire,
   SaveQuickAddItemWire,
 } from '@fintrack/shared';
@@ -57,12 +58,20 @@ export const aiParses = pgTable(
     /** What the user saved, which shows what was corrected or left out. */
     savedItems: jsonb('saved_items').$type<SaveQuickAddItemWire[]>(),
     correctFirstTry: boolean('correct_first_try'),
+    pending: jsonb('pending').$type<PendingRecordWire>(),
     ...timestamps(),
   },
   (table) => [
     unique('ai_parses_workspace_id_id_unique').on(table.workspaceId, table.id),
     check('ai_parses_status_check', isOneOf(table.status, aiParseStatuses)),
     check('ai_parses_latency_check', sql`${table.latencyMs} >= 0`),
+    index('ai_parses_workspace_pending_index')
+      .on(table.workspaceId, table.createdAt)
+      .where(sql`${table.pending} is not null`),
+    check(
+      'ai_parses_pending_status_check',
+      sql`${table.pending} is null or ${table.status} = 'saved'`,
+    ),
     check(
       'ai_parses_saved_shape_check',
       sql`(${table.status} = 'parsed') = (${table.savedItems} is null) and (${table.savedItems} is null) = (${table.correctFirstTry} is null)`,
