@@ -126,6 +126,14 @@ export function ProviderForm({
   const categories = useCategoriesQuery(workspaceId).data ?? [];
   const wallets = useWalletsQuery(workspaceId).data ?? [];
 
+  // The switch in the list saves at once. The form follows the stored value
+  // when it changes, so that a later save does not undo it.
+  const [seenEnabled, setSeenEnabled] = useState(stored?.enabled);
+  if (stored && stored.enabled !== seenEnabled) {
+    setSeenEnabled(stored.enabled);
+    setValues((current) => ({ ...current, enabled: stored.enabled }));
+  }
+
   useEffect(() => {
     mounted.current = true;
     heading.current?.focus({ preventScroll: true });

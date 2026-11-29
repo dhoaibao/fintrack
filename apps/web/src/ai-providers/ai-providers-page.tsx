@@ -173,8 +173,8 @@ function AiProviders({
 
   async function toggle(provider: AiProvider) {
     setNotice(null);
-    const outcome = await writes.write(() =>
-      updateAiProvider(workspaceId, provider.id, {
+    const outcome = await writes.write(async () => {
+      const saved = await updateAiProvider(workspaceId, provider.id, {
         protocol: provider.protocol,
         name: provider.name,
         baseUrl: provider.baseUrl,
@@ -182,8 +182,12 @@ function AiProviders({
         temperature: provider.temperature,
         timeoutMs: provider.timeoutMs,
         enabled: !provider.enabled,
-      }),
-    );
+      });
+      // The list and an open form need it even if the list cannot be read.
+      queryClient.setQueryData<AiProvider[]>(writes.queryKey, (list) =>
+        list?.map((entry) => (entry.id === saved.id ? saved : entry)),
+      );
+    });
     if (outcome && !outcome.ok) {
       setNotice(describeRowError(outcome.cause, provider.name));
     }

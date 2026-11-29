@@ -419,6 +419,140 @@ describe('S07, turning a profile on and off', () => {
   });
 });
 
+describe('S07, the row switch while the form of that profile is open', () => {
+  const claudePath = () => `PUT /ai-providers/${THREE()[0]!.id}`;
+  const edit = () => open(`/settings/ai-providers?provider=${THREE()[0]!.id}`);
+  const rowSwitch = (name = 'Claude') =>
+    screen.getByRole('switch', { name: `Bật ${name}` }) as HTMLButtonElement;
+  const formSwitch = () => screen.getByRole('switch', { name: 'Bật' });
+  const nameField = () =>
+    screen.getByRole('textbox', { name: 'Tên hiển thị' }) as HTMLInputElement;
+  const shows = (target: () => HTMLElement, on: boolean) =>
+    waitFor(() =>
+      expect(target().getAttribute('aria-checked')).toBe(String(on)),
+    );
+  /** The row switch is free again once the list has been read. */
+  const settled = () => waitFor(() => expect(rowSwitch().disabled).toBe(false));
+
+  async function save() {
+    const before = server.writes().length;
+    await userEvent.setup().click(button('Lưu'));
+    await waitFor(() => expect(server.writes()).toHaveLength(before + 1));
+    return server.writes().at(-1)!;
+  }
+
+  it.each([
+    ['off', true],
+    ['on', false],
+  ])(
+    'is followed by the form when it turns the profile %s',
+    async (_way, wasOn) => {
+      const user = userEvent.setup();
+      server.providers = [
+        profile(1, { name: 'Claude', protocol: 'anthropic', enabled: wasOn }),
+      ];
+      await edit();
+      await user.clear(nameField());
+      await user.type(nameField(), 'Claude mới');
+
+      await user.click(rowSwitch());
+
+      await shows(formSwitch, !wasOn);
+      await settled();
+      expect(nameField().value).toBe('Claude mới');
+      expect(await save()).toMatchObject({
+        call: claudePath(),
+        body: { name: 'Claude mới', enabled: !wasOn },
+      });
+    },
+  );
+
+  it('wins over a choice made with the switch of the form', async () => {
+    const user = userEvent.setup();
+    await edit();
+
+    await user.click(formSwitch());
+    await user.click(rowSwitch());
+    await shows(rowSwitch, false);
+    await settled();
+    await user.click(rowSwitch());
+    await shows(rowSwitch, true);
+    await settled();
+
+    await shows(formSwitch, true);
+    expect((await save()).body).toMatchObject({ enabled: true });
+  });
+
+  it('is not undone by a save when the list cannot be read again', async () => {
+    const user = userEvent.setup();
+    await edit();
+    server.next('GET /ai-providers', () => apiError('INTERNAL_ERROR', 500));
+    server.next('GET /ai-providers', () => apiError('INTERNAL_ERROR', 500));
+
+    await user.click(rowSwitch());
+
+    await screen.findByText(
+      'Không tải được danh sách nhà cung cấp.',
+      {},
+      { timeout: 8000 },
+    );
+    await settled();
+    await shows(rowSwitch, false);
+    await shows(formSwitch, false);
+    expect((await save()).body).toMatchObject({ enabled: false });
+  });
+
+  it.each<[string, () => Promise<void>]>([
+    [
+      'a test reads the list again',
+      async () => {
+        await userEvent.setup().click(button('Kiểm tra Claude'));
+        await waitFor(() => expect(server.reads()).toBe(2));
+      },
+    ],
+    [
+      'another profile is switched',
+      async () => {
+        await userEvent.setup().click(rowSwitch('Gemini'));
+        await shows(() => rowSwitch('Gemini'), false);
+      },
+    ],
+    [
+      'the row switch is refused',
+      async () => {
+        server.next(claudePath(), () => apiError('INTERNAL_ERROR', 500));
+        await userEvent.setup().click(rowSwitch());
+        await screen.findByRole('alert');
+      },
+    ],
+  ])('leaves a choice made in the form when %s', async (_case, happens) => {
+    const user = userEvent.setup();
+    await edit();
+    await user.click(formSwitch());
+
+    await happens();
+    await settled();
+
+    await shows(formSwitch, false);
+    expect((await save()).body).toMatchObject({ enabled: false });
+  });
+
+  it('is followed when the change was made somewhere else', async () => {
+    const user = userEvent.setup();
+    await edit();
+    server.providers = server.providers.map((entry, index) =>
+      index === 0 ? { ...entry, enabled: false } : entry,
+    );
+
+    // Anything that reads the list again.
+    await user.click(button('Kiểm tra Gemini'));
+
+    await shows(formSwitch, false);
+    await settled();
+    expect((await save()).body).toMatchObject({ enabled: false });
+  });
+});
+
 describe('S07, testing a saved profile', () => {
   const path = () => `POST /ai-providers/${THREE()[1]!.id}/test`;
 
