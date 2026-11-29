@@ -1,0 +1,578 @@
+import { createMemoryHistory } from '@tanstack/react-router';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../app.js';
+import { createAppRouter } from '../routes.js';
+import { BASE_URL_DROPPED, GONE, NOT_USED_YET, STALE_LIST } from './copy.js';
+import {
+  apiError,
+  createAiServer,
+  held,
+  json,
+  lastCall,
+  profile,
+  type Answer,
+} from './test-api.js';
+
+vi.mock('../lib/auth-client.js', () => ({
+  authClient: {
+    useSession: () => ({
+      data: { user: { id: 'u1', name: 'Minh Anh', email: 'a@example.com' } },
+      isPending: false,
+      isRefetching: false,
+      error: null,
+    }),
+    signUp: { email: vi.fn() },
+    signIn: { email: vi.fn() },
+    signOut: vi.fn(),
+    sendVerificationEmail: vi.fn(),
+  },
+}));
+
+let server: ReturnType<typeof createAiServer>;
+
+const THREE = () => [
+  profile(1, { name: 'Claude', protocol: 'anthropic' }),
+  profile(2, { name: 'Gemini', protocol: 'gemini' }),
+  profile(3, { name: 'OpenRouter' }),
+];
+
+const COLUMN = 200;
+
+// jsdom lays nothing out, and the keyboard sensor needs places to move between:
+// each entry of the chain gets a column of its own.
+function layOutTheChain() {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+    function (this: Element) {
+      const entry = this.closest('ol > li');
+      const index = entry
+        ? Array.from(entry.parentElement!.children).indexOf(entry)
+        : 0;
+      return new DOMRect(index * COLUMN, 0, COLUMN - 10, 100);
+    },
+  );
+}
+
+beforeEach(() => {
+  server = createAiServer(THREE());
+  vi.stubGlobal('fetch', vi.fn(server.fetch));
+  layOutTheChain();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+async function open(path = '/settings/ai-providers') {
+  const router = createAppRouter(
+    createMemoryHistory({ initialEntries: [path] }),
+  );
+  render(<App router={router} />);
+  await screen.findByRole('list', { name: 'Thứ tự dự phòng' });
+  return router;
+}
+
+const chain = () => screen.getByRole('list', { name: 'Thứ tự dự phòng' });
+const chainNames = () =>
+  within(chain())
+    .getAllByRole('listitem')
+    .map((entry) => entry.textContent);
+const handleOf = (name: string) =>
+  within(chain()).getByRole('button', { name: new RegExp(name) });
+const row = (name: string) =>
+  within(screen.getByRole('list', { name: 'Nhà cung cấp đã thêm' })).getByRole(
+    'listitem',
+    { name },
+  );
+const button = (name: string) =>
+  screen.getByRole('button', { name }) as HTMLButtonElement;
+
+/** One tick, after which the keyboard sensor listens for the next key. */
+const tick = () => act(() => new Promise<void>((done) => setTimeout(done)));
+
+async function press(target: Element, code: string) {
+  await act(async () => {
+    fireEvent.keyDown(target, { code, key: code === 'Space' ? ' ' : code });
+  });
+  await tick();
+}
+
+/** Picks a profile up with the keyboard, moves it, and puts it down. */
+async function dragWithKeys(name: string, ...arrows: string[]) {
+  const handle = handleOf(name);
+  handle.focus();
+  await press(handle, 'Space');
+  for (const arrow of arrows) await press(handle, arrow);
+  await press(handle, 'Space');
+}
+
+describe('S07, the list', () => {
+  it('shows the chain in order with the rule engine last, which cannot move', async () => {
+    await open();
+
+    const entries = within(chain()).getAllByRole('listitem');
+    expect(entries.map((entry) => entry.textContent)).toEqual([
+      '1ClaudeChưa kiểm tra',
+      '2GeminiChưa kiểm tra',
+      '3OpenRouterChưa kiểm tra',
+      '4Bộ quy tắc có sẵnLuôn chạy được',
+    ]);
+    const rules = entries[3]!;
+    expect(within(rules).queryAllByRole('button')).toEqual([]);
+    expect(rules.querySelector('[aria-roledescription]')).toBeNull();
+    expect(handleOf('Claude').getAttribute('aria-roledescription')).toBe(
+      'mục kéo được',
+    );
+  });
+
+  it('shows each profile with the last four characters of its key only', async () => {
+    await open();
+
+    const claude = row('Claude');
+    expect(claude.textContent).toContain('Anthropic Messages');
+    expect(claude.textContent).toContain('model-1');
+    expect(claude.textContent).toContain('•••• 0001');
+    expect(claude.textContent).toContain('https://api.openai.com/v1');
+    expect(screen.getByText('3 / 3 chuẩn API')).toBeTruthy();
+  });
+
+  it('says that quick add does not use the chain yet, and claims no switching', async () => {
+    await open();
+
+    expect(document.body.textContent).toContain(NOT_USED_YET);
+    expect(document.body.textContent).not.toContain('tự chuyển sang');
+    expect(document.body.textContent).not.toContain('đang dùng');
+  });
+
+  it('shows only the settings section that exists', async () => {
+    await open();
+
+    const settings = screen.getByRole('navigation', { name: 'Cài đặt' });
+    expect(settings.textContent).toBe('Cài đặtNhà cung cấp AI');
+  });
+
+  it('says so when there is no profile, and keeps the rule engine', async () => {
+    server.providers = [];
+    await open();
+
+    expect(screen.getByText('Chưa có nhà cung cấp nào.')).toBeTruthy();
+    expect(chainNames()).toEqual(['1Bộ quy tắc có sẵnLuôn chạy được']);
+    expect(screen.getByText('0 / 3 chuẩn API')).toBeTruthy();
+  });
+
+  it('allows five profiles and no more', async () => {
+    server.providers = [1, 2, 3, 4, 5].map((n) => profile(n));
+    await open();
+
+    expect(button('Thêm nhà cung cấp').disabled).toBe(true);
+    expect(screen.getByText('Tối đa 5 nhà cung cấp')).toBeTruthy();
+  });
+
+  it('offers to read the list again after a failure', async () => {
+    const user = userEvent.setup();
+    server.next('GET /ai-providers', () => apiError('INTERNAL_ERROR', 500));
+    server.next('GET /ai-providers', () => apiError('INTERNAL_ERROR', 500));
+    const router = createAppRouter(
+      createMemoryHistory({ initialEntries: ['/settings/ai-providers'] }),
+    );
+    render(<App router={router} />);
+
+    const alert = await screen.findByRole('alert', {}, { timeout: 8000 });
+    expect(alert.textContent).toContain('Không tải được danh sách');
+    server.answers.clear();
+    await user.click(within(alert).getByRole('button', { name: 'Thử lại' }));
+
+    expect(
+      await screen.findByRole('list', { name: 'Thứ tự dự phòng' }),
+    ).toBeTruthy();
+  }, 15_000);
+});
+
+describe('S07, the order of the chain', () => {
+  it('sends every id in the dropped order, and shows it at once', async () => {
+    const order = held(() => json({ providers: server.providers }));
+    server.next('PUT /ai-providers/order', order.answer);
+    await open();
+
+    await dragWithKeys('OpenRouter', 'ArrowLeft', 'ArrowLeft');
+
+    const [claude, gemini, router] = THREE();
+    expect(server.writes()).toEqual([
+      {
+        call: 'PUT /ai-providers/order',
+        body: { ids: [router!.id, claude!.id, gemini!.id] },
+      },
+    ]);
+    expect(chainNames()[0]).toContain('OpenRouter');
+    expect(chainNames()[3]).toContain('Bộ quy tắc');
+    await act(async () => order.release());
+  });
+
+  it('keeps the new order once the API has taken it', async () => {
+    await open();
+
+    await dragWithKeys('Gemini', 'ArrowLeft');
+
+    await waitFor(() => expect(server.reads()).toBe(2));
+    expect(chainNames().map((text) => text!.slice(0, 7))).toEqual([
+      '1Gemini',
+      '2Claude',
+      '3OpenRo',
+      '4Bộ quy',
+    ]);
+  });
+
+  it('keeps an order that the API took when the list cannot be read again', async () => {
+    await open();
+    server.next('GET /ai-providers', () => apiError('INTERNAL_ERROR', 500));
+    server.next('GET /ai-providers', () => apiError('INTERNAL_ERROR', 500));
+
+    await dragWithKeys('Gemini', 'ArrowLeft');
+
+    expect(
+      await screen.findByText(
+        'Không tải được danh sách nhà cung cấp.',
+        {},
+        { timeout: 8000 },
+      ),
+    ).toBeTruthy();
+    expect(chainNames()[0]).toContain('Gemini');
+  }, 15_000);
+
+  it('sends nothing for a drag that is cancelled or goes nowhere', async () => {
+    await open();
+
+    const handle = handleOf('Gemini');
+    handle.focus();
+    await press(handle, 'Space');
+    await press(handle, 'ArrowLeft');
+    await press(handle, 'Escape');
+    await dragWithKeys('Gemini');
+
+    expect(server.writes()).toEqual([]);
+    expect(chainNames()[1]).toContain('Gemini');
+  });
+
+  it('cannot be dragged while a change is on its way', async () => {
+    const user = userEvent.setup();
+    const [claude] = THREE();
+    const toggle = held(() => json(claude));
+    server.next(`PUT /ai-providers/${claude!.id}`, toggle.answer);
+    await open();
+
+    await user.click(screen.getByRole('switch', { name: 'Bật Claude' }));
+
+    expect(handleOf('Gemini').getAttribute('aria-disabled')).toBe('true');
+    expect(button('Thêm nhà cung cấp').disabled).toBe(true);
+    expect(button('Sửa Gemini').disabled).toBe(true);
+    await dragWithKeys('Gemini', 'ArrowLeft');
+    expect(server.writes().map(({ call }) => call)).toEqual([
+      `PUT /ai-providers/${claude!.id}`,
+    ]);
+
+    await act(async () => toggle.release());
+    await waitFor(() =>
+      expect(handleOf('Gemini').getAttribute('aria-disabled')).toBe('false'),
+    );
+  });
+
+  it.each<[string, Answer]>([
+    ['400', () => apiError('VALIDATION_FAILED', 400, 'ids')],
+    ['404', () => apiError('NOT_FOUND', 404)],
+    ['409', () => apiError('CONFLICT', 409)],
+  ])(
+    'reads the list again after a %s for a stale order, and says why',
+    async (_status, answer) => {
+      server.next('PUT /ai-providers/order', answer);
+      await open();
+      // Added in another tab since the list was read.
+      server.providers = [...THREE(), profile(4, { name: 'Mới thêm' })];
+
+      await dragWithKeys('Gemini', 'ArrowLeft');
+
+      expect((await screen.findByRole('alert')).textContent).toBe(STALE_LIST);
+      expect(chainNames().map((text) => text!.slice(0, 5))).toEqual([
+        '1Clau',
+        '2Gemi',
+        '3Open',
+        '4Mới ',
+        '5Bộ q',
+      ]);
+    },
+  );
+
+  it('goes back to the stored order when no answer comes', async () => {
+    server.next('PUT /ai-providers/order', () =>
+      Promise.reject(new TypeError('offline')),
+    );
+    await open();
+
+    await dragWithKeys('Gemini', 'ArrowLeft');
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Không kết nối được. Kiểm tra mạng rồi thử lại.',
+    );
+    expect(chainNames()[0]).toContain('Claude');
+    expect(server.reads()).toBe(2);
+  });
+});
+
+describe('S07, turning a profile on and off', () => {
+  it('sends every setting but the key, once for a double press', async () => {
+    await open();
+    const claude = screen.getByRole('switch', { name: 'Bật Claude' });
+
+    // Both before the screen is drawn again.
+    act(() => {
+      fireEvent.click(claude);
+      fireEvent.click(claude);
+    });
+
+    await waitFor(() =>
+      expect(claude.getAttribute('aria-checked')).toBe('false'),
+    );
+    expect(server.writes()).toEqual([
+      {
+        call: `PUT /ai-providers/${THREE()[0]!.id}`,
+        body: {
+          protocol: 'anthropic',
+          name: 'Claude',
+          baseUrl: 'https://api.openai.com/v1',
+          model: 'model-1',
+          temperature: 0.2,
+          timeoutMs: 15_000,
+          enabled: false,
+        },
+      },
+    ]);
+    expect(within(chain()).getByText('Đã tắt')).toBeTruthy();
+  });
+
+  it.each<[string, Answer, string]>([
+    ['a profile that is gone', () => apiError('NOT_FOUND', 404), GONE],
+    [
+      'a base URL that the server no longer allows',
+      () => apiError('VALIDATION_FAILED', 400, 'baseUrl'),
+      `Claude: ${BASE_URL_DROPPED}`,
+    ],
+    [
+      'no connection',
+      () => Promise.reject(new TypeError('offline')),
+      'Không kết nối được. Kiểm tra mạng rồi thử lại.',
+    ],
+    [
+      'no answer in time',
+      () => Promise.reject(new DOMException('late', 'TimeoutError')),
+      'Không kết nối được. Kiểm tra mạng rồi thử lại.',
+    ],
+  ])('explains %s and reads the list again', async (_case, answer, message) => {
+    const user = userEvent.setup();
+    server.next(`PUT /ai-providers/${THREE()[0]!.id}`, answer);
+    await open();
+
+    await user.click(screen.getByRole('switch', { name: 'Bật Claude' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(message);
+    expect(server.reads()).toBe(2);
+    expect(
+      (screen.getByRole('switch', { name: 'Bật Claude' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(false);
+  });
+
+  it('unlocks the screen when the server stays silent', async () => {
+    // The 20-second limit, brought down so that the test need not wait for it.
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    const asked = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockImplementation(() => timeout(50));
+    const user = userEvent.setup();
+    await open();
+    server.next(
+      `PUT /ai-providers/${THREE()[0]!.id}`,
+      (signal) =>
+        new Promise<Response>((_resolve, reject) => {
+          // As a browser does. In jsdom the signal's own reason comes from
+          // Node, which has another `DOMException` than the page.
+          signal?.addEventListener('abort', () =>
+            reject(new DOMException('late', 'TimeoutError')),
+          );
+        }),
+    );
+
+    await user.click(screen.getByRole('switch', { name: 'Bật Claude' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Không kết nối được. Kiểm tra mạng rồi thử lại.',
+    );
+    expect(asked).toHaveBeenCalledWith(20_000);
+    expect(button('Sửa Claude').disabled).toBe(false);
+  });
+});
+
+describe('S07, testing a saved profile', () => {
+  const path = () => `POST /ai-providers/${THREE()[1]!.id}/test`;
+
+  it('tests once for a double press, and shows the new status', async () => {
+    await open();
+    const test = button('Kiểm tra Gemini');
+
+    act(() => {
+      fireEvent.click(test);
+      fireEvent.click(test);
+    });
+
+    await waitFor(() =>
+      expect(row('Gemini').textContent).toContain('Hoạt động · 0,6 giây'),
+    );
+    expect(server.writes()).toEqual([{ call: path(), body: undefined }]);
+  });
+
+  it('shows a loading button until the answer, and the others stay usable', async () => {
+    const answer = held(() => json({ ...lastCall('timeout'), result: null }));
+    server.next(path(), answer.answer);
+    const user = userEvent.setup();
+    await open();
+
+    await user.click(button('Kiểm tra Gemini'));
+
+    expect(button('Kiểm tra Gemini').getAttribute('aria-busy')).toBe('true');
+    expect(button('Kiểm tra Claude').disabled).toBe(false);
+    await act(async () => answer.release());
+    await waitFor(() => expect(button('Kiểm tra Gemini').disabled).toBe(false));
+  });
+
+  it.each<[string, Answer, string]>([
+    [
+      'too many tests',
+      () => apiError('RATE_LIMITED', 429),
+      'Bạn thao tác quá nhanh. Vui lòng đợi một lát rồi thử lại.',
+    ],
+    [
+      'a server without a master key',
+      () => apiError('AI_KEYS_UNAVAILABLE', 409),
+      'Chưa thể lưu hay dùng API key. Máy chủ chưa được cấu hình khóa mã hóa.',
+    ],
+    ['a profile that is gone', () => apiError('NOT_FOUND', 404), GONE],
+    [
+      'an answer that is not a test result',
+      () => json({ outcome: 'boom' }),
+      'Đã xảy ra lỗi. Vui lòng thử lại.',
+    ],
+  ])('explains %s', async (_case, answer, message) => {
+    const user = userEvent.setup();
+    server.next(path(), answer);
+    await open();
+
+    await user.click(button('Kiểm tra Gemini'));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(message);
+    expect(button('Kiểm tra Gemini').disabled).toBe(false);
+  });
+});
+
+describe('S07, a failed profile', () => {
+  it.each([
+    [
+      lastCall('http_error', 401),
+      'Lỗi 401',
+      'OpenRouter trả về lỗi 401',
+      'API key không hợp lệ, hết hạn hoặc bị thu hồi.',
+      'Cập nhật key',
+    ],
+    [
+      lastCall('timeout'),
+      'Quá thời gian',
+      'OpenRouter: Quá thời gian',
+      'Không trả lời trong 15 giây.',
+      'Sửa',
+    ],
+    [
+      lastCall('key_unreadable'),
+      'Cần nhập lại key',
+      'OpenRouter: Cần nhập lại key',
+      'Máy chủ không đọc được key đã lưu. Nhập lại API key.',
+      'Cập nhật key',
+    ],
+  ])(
+    'shows %j in its row, its card, and a notice',
+    async (call, pill, title, text, action) => {
+      server.providers = [THREE()[0]!, { ...THREE()[2]!, lastCall: call }];
+      await open();
+
+      expect(row('OpenRouter').textContent).toContain(pill);
+      expect(chainNames()[1]).toContain(pill);
+      const notice = screen.getByRole('region', {
+        name: 'Nhà cung cấp đang lỗi',
+      });
+      expect(notice.textContent).toContain(title);
+      expect(notice.textContent).toContain(text);
+      expect(within(notice).getByRole('button', { name: action })).toBeTruthy();
+    },
+  );
+
+  it('has no notice for a profile that is turned off', async () => {
+    server.providers = [
+      profile(1, { enabled: false, lastCall: lastCall('timeout') }),
+    ];
+    await open();
+
+    expect(
+      screen.queryByRole('region', { name: 'Nhà cung cấp đang lỗi' }),
+    ).toBeNull();
+  });
+});
+
+describe('S07 on a phone', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(max-width: 1023px)',
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+  });
+
+  it('shows the compact chain and a row for each profile', async () => {
+    server.providers = [
+      profile(1, { name: 'Claude', lastCall: lastCall('success', 200, 1200) }),
+      profile(2, { name: 'Gemini', lastCall: lastCall('http_error', 401) }),
+    ];
+    await open();
+
+    expect(chainNames()).toEqual([
+      '1Claude1,2s',
+      '2GeminiLỗi 401',
+      '3Bộ quy tắcLuôn có',
+    ]);
+    expect(
+      within(chain()).getAllByRole('listitem')[2]!.querySelector('svg'),
+    ).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(
+      within(
+        screen.getByRole('list', { name: 'Nhà cung cấp đã thêm' }),
+      ).getAllByRole('button'),
+    ).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Quay lại' })).toBeTruthy();
+    expect(document.body.textContent).toContain(NOT_USED_YET);
+  });
+
+  it('goes to the first screen when there is nothing to go back to', async () => {
+    const user = userEvent.setup();
+    const router = await open();
+
+    await user.click(screen.getByRole('button', { name: 'Quay lại' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  });
+});

@@ -1,4 +1,7 @@
 import {
+  aiProviderSchema,
+  aiProvidersSchema,
+  aiProviderTestSchema,
   apiErrorSchema,
   categorySchema,
   createTransactionInputSchema,
@@ -12,9 +15,12 @@ import {
   transactionSchema,
   updateTransactionInputSchema,
   walletSchema,
+  type AiProvider,
+  type AiProviderTest,
   type ApiErrorCode,
   type ApiErrorDetail,
   type Category,
+  type CreateAiProviderInput,
   type CreateTransactionInput,
   type MerchantRule,
   type Overview,
@@ -23,6 +29,7 @@ import {
   type Transaction,
   type TransactionFilter,
   type TransactionList,
+  type UpdateAiProviderInput,
   type UpdateTransactionInput,
   type Wallet,
 } from '@fintrack/shared';
@@ -60,7 +67,7 @@ const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   CONFLICT: 'Dữ liệu đã thay đổi. Vui lòng tải lại trang.',
   RATE_LIMITED: 'Bạn thao tác quá nhanh. Vui lòng đợi một lát rồi thử lại.',
   AI_KEYS_UNAVAILABLE:
-    'Chưa thể lưu API key. Máy chủ chưa được cấu hình khóa mã hóa.',
+    'Chưa thể lưu hay dùng API key. Máy chủ chưa được cấu hình khóa mã hóa.',
   INTERNAL_ERROR: 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.',
 };
 
@@ -337,4 +344,105 @@ export async function undoQuickAdd(
       signal: AbortSignal.timeout(QUICK_ADD_WRITE_TIMEOUT_MS),
     },
   );
+}
+
+/** How long a read or write of provider profiles waits for an answer. */
+export const AI_PROVIDER_TIMEOUT_MS = 20_000;
+// A connection test waits for the provider, then answers.
+const AI_TEST_MARGIN_MS = 10_000;
+
+const aiProvidersPath = (workspaceId: string) =>
+  `/api/workspaces/${workspaceId}/ai-providers`;
+
+export async function fetchAiProviders(
+  workspaceId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<AiProvider[]> {
+  const timeout = AbortSignal.timeout(AI_PROVIDER_TIMEOUT_MS);
+  const data = await requestJson(aiProvidersPath(workspaceId), {
+    schema: aiProvidersSchema,
+    signal: options.signal
+      ? AbortSignal.any([options.signal, timeout])
+      : timeout,
+  });
+  return data.providers;
+}
+
+// The calls below that carry a key are plain functions, never a TanStack
+// mutation, which would keep its variables in the mutation cache.
+
+export async function createAiProvider(
+  workspaceId: string,
+  input: CreateAiProviderInput,
+): Promise<AiProvider> {
+  return requestJson(aiProvidersPath(workspaceId), {
+    method: 'POST',
+    body: input,
+    schema: aiProviderSchema,
+    signal: AbortSignal.timeout(AI_PROVIDER_TIMEOUT_MS),
+  });
+}
+
+/** Without `apiKey`, the stored key stays. */
+export async function updateAiProvider(
+  workspaceId: string,
+  providerId: string,
+  input: UpdateAiProviderInput,
+): Promise<AiProvider> {
+  return requestJson(`${aiProvidersPath(workspaceId)}/${providerId}`, {
+    method: 'PUT',
+    body: input,
+    schema: aiProviderSchema,
+    signal: AbortSignal.timeout(AI_PROVIDER_TIMEOUT_MS),
+  });
+}
+
+export async function deleteAiProvider(
+  workspaceId: string,
+  providerId: string,
+): Promise<void> {
+  await requestJson(`${aiProvidersPath(workspaceId)}/${providerId}`, {
+    method: 'DELETE',
+    signal: AbortSignal.timeout(AI_PROVIDER_TIMEOUT_MS),
+  });
+}
+
+/** `ids` is every profile, in the new order of the chain. */
+export async function reorderAiProviders(
+  workspaceId: string,
+  ids: readonly string[],
+): Promise<AiProvider[]> {
+  const data = await requestJson(`${aiProvidersPath(workspaceId)}/order`, {
+    method: 'PUT',
+    body: { ids },
+    schema: aiProvidersSchema,
+    signal: AbortSignal.timeout(AI_PROVIDER_TIMEOUT_MS),
+  });
+  return data.providers;
+}
+
+/** Tests settings that are not saved, with the key that was typed. */
+export async function testAiProviderDraft(
+  workspaceId: string,
+  input: CreateAiProviderInput,
+): Promise<AiProviderTest> {
+  return requestJson(`${aiProvidersPath(workspaceId)}/test`, {
+    method: 'POST',
+    body: input,
+    schema: aiProviderTestSchema,
+    signal: AbortSignal.timeout(input.timeoutMs + AI_TEST_MARGIN_MS),
+  });
+}
+
+/** Tests a saved profile with its stored key. */
+export async function testAiProvider(
+  workspaceId: string,
+  providerId: string,
+  timeoutMs: number,
+): Promise<AiProviderTest> {
+  return requestJson(`${aiProvidersPath(workspaceId)}/${providerId}/test`, {
+    method: 'POST',
+    schema: aiProviderTestSchema,
+    signal: AbortSignal.timeout(timeoutMs + AI_TEST_MARGIN_MS),
+  });
 }

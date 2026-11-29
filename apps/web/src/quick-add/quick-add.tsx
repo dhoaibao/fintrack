@@ -18,8 +18,11 @@ import {
   SheetTitle,
   cn,
 } from '@fintrack/ui';
+import { useNavigate } from '@tanstack/react-router';
 import { Check, ChevronLeft, Sparkle } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { AI_PROVIDERS_PATH } from '../ai-providers/path.js';
+import { useAiProvidersQuery } from '../ai-providers/queries.js';
 import { ApiRequestError } from '../lib/api.js';
 import { getTodayIsoDate } from '../lib/date.js';
 import { useSaveQuickAddMutation } from '../lib/workspace.js';
@@ -160,6 +163,9 @@ export function QuickAdd({
   );
   const saveMutation = useSaveQuickAddMutation(workspaceId ?? '');
   const saving = useRef(false);
+  const navigate = useNavigate();
+  // The notice is only for a list that was read and has no profile.
+  const noProvider = useAiProvidersQuery(workspaceId).data?.length === 0;
 
   const drafts = result?.drafts ?? [];
   const results = result !== null && !parsing;
@@ -448,7 +454,9 @@ export function QuickAdd({
         <>
           {/* Before the first result: S-QuickAdd-Mobile.dc.html:33-35. */}
           {!parsing ? <Samples onPick={pickSample} /> : null}
-          {!parsing && result === null ? <NoProviderNotice /> : null}
+          {!parsing && result === null && noProvider ? (
+            <NoProviderNotice onAdd={addProvider} />
+          ) : null}
           <div className="mt-auto pt-1">
             <ParseButton
               onClick={() => void handleParse()}
@@ -460,6 +468,12 @@ export function QuickAdd({
       )}
     </>
   );
+
+  // The host keeps the sentence for the next opening.
+  function addProvider() {
+    onClose();
+    void navigate({ to: AI_PROVIDERS_PATH, search: { provider: 'new' } });
+  }
 
   function pickSample(sample: string) {
     changeText(sample);

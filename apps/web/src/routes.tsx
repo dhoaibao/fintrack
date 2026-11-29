@@ -6,6 +6,11 @@ import {
   Outlet,
   type RouterHistory,
 } from '@tanstack/react-router';
+import { AiProvidersPage } from './ai-providers/ai-providers-page.js';
+import {
+  AI_PROVIDERS_PATH,
+  type AiProvidersSearch,
+} from './ai-providers/path.js';
 import { RequireSession } from './auth/require-session.js';
 import { SignInPage } from './auth/sign-in-page.js';
 import { SignUpPage } from './auth/sign-up-page.js';
@@ -73,6 +78,18 @@ const transactionsRoute = createRoute({
   component: TransactionsPage,
 });
 
+const aiProvidersRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: AI_PROVIDERS_PATH,
+  validateSearch: (search: Record<string, unknown>): AiProvidersSearch => ({
+    provider:
+      typeof search.provider === 'string' && search.provider.length > 0
+        ? search.provider
+        : undefined,
+  }),
+  component: AiProvidersPage,
+});
+
 const budgetRoute = createRoute({
   getParentRoute: () => appShellRoute,
   path: '/budget',
@@ -102,6 +119,7 @@ const routeTree = rootRoute.addChildren([
       budgetRoute,
       goalsRoute,
       debtsRoute,
+      aiProvidersRoute,
     ]),
   ]),
 ]);

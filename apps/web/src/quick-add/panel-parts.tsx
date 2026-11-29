@@ -1,5 +1,5 @@
 import { Button, Skeleton, cn } from '@fintrack/ui';
-import { Keyboard, Mic, ScanLine, Sparkle } from 'lucide-react';
+import { Keyboard, Mic, Plus, ScanLine, Sparkle } from 'lucide-react';
 import type { KeyboardEvent, Ref } from 'react';
 
 const SAMPLES = ['lương 28tr vcb', 'xăng 80k', 'điện 1tr25 hôm qua'] as const;
@@ -124,9 +124,9 @@ export function ParseButton({
   );
 }
 
-// S-QuickAdd-Desktop.dc.html:76, without the button and the sentence about an
-// API key until a provider can be added (ADR-017).
-export function NoProviderNotice() {
+// S-QuickAdd-Desktop.dc.html:76, without the sentence about an API key until
+// quick add calls a provider (ADR-020).
+export function NoProviderNotice({ onAdd }: { onAdd: () => void }) {
   return (
     <section className="flex shrink-0 flex-col items-center gap-2.5 rounded-xl bg-card px-5 py-7 text-center">
       <span className="flex size-14 items-center justify-center rounded-full bg-ink-100 text-ink-700">
@@ -136,6 +136,10 @@ export function NoProviderNotice() {
       <p className="text-small leading-[19px] text-ink-500">
         Vẫn nhập nhanh được bằng bộ quy tắc: “35k”, “2tr5”, “3 củ”.
       </p>
+      <Button onClick={onAdd} className="mt-1 h-11 px-[18px] font-bold">
+        <Plus aria-hidden="true" className="size-4.5" strokeWidth={2.6} />
+        Thêm nhà cung cấp AI
+      </Button>
     </section>
   );
 }

@@ -70,6 +70,10 @@ Object.assign(process.env, {
   // No email leaves this process, so these only have to pass validation.
   BREVO_API_KEY: 'e2e-unused-key',
   EMAIL_FROM: 'e2e@example.test',
+  // Lets a test store provider keys. No test may run a connection test: a call
+  // to a provider does not go through `fetch`, so the block below misses it.
+  AI_MASTER_KEY: randomBytes(32).toString('hex'),
+  AI_ALLOWED_ORIGINS: '',
 });
 
 // Nothing in this process may reach the network, Brevo included. Installed

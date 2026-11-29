@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { Plus, Search, TrendingUp } from 'lucide-react';
 import { useCallback, useState } from 'react';
+import { AI_PROVIDERS_PATH } from '../ai-providers/path.js';
 import { authClient } from '../lib/auth-client.js';
 import {
   AddTransactionProvider,
@@ -53,6 +54,9 @@ function AppShellContent() {
   const user = session?.user;
   const initials = getInitials(user?.name, user?.email);
   const displayName = user?.name?.trim() || user?.email || 'Bạn';
+  // On a phone, a settings screen has a header of its own and no bottom bar
+  // (S-AI-Mobile.dc.html).
+  const subPage = location.pathname === AI_PROVIDERS_PATH;
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -131,13 +135,14 @@ function AppShellContent() {
                 ⌘K
               </kbd>
             </button>
-            <span
-              aria-label={`Tài khoản ${displayName}`}
+            <Link
+              to={AI_PROVIDERS_PATH}
+              aria-label="Cài đặt"
               title={displayName}
-              className="flex size-11 items-center justify-center rounded-full bg-tint-peach-bg text-body-sm font-bold text-tint-peach-fg"
+              className="flex size-11 items-center justify-center rounded-full bg-tint-peach-bg text-body-sm font-bold text-tint-peach-fg outline-hidden focus-visible:shadow-button-ring"
             >
               {initials}
-            </span>
+            </Link>
             <button
               type="button"
               disabled={signingOut}
@@ -151,11 +156,20 @@ function AppShellContent() {
       </header>
 
       {/* Mobile header (< 1024px): C-Shell.dc.html:72-75 */}
-      <header className="flex items-center justify-between px-5 pt-5 pb-3 lg:hidden">
+      <header
+        className={cn(
+          'flex items-center justify-between px-5 pt-5 pb-3 lg:hidden',
+          subPage && 'hidden',
+        )}
+      >
         <div className="flex items-center gap-2.5">
-          <span className="flex size-11 items-center justify-center rounded-full bg-tint-peach-bg text-small font-bold text-tint-peach-fg">
+          <Link
+            to={AI_PROVIDERS_PATH}
+            aria-label="Cài đặt"
+            className="flex size-11 items-center justify-center rounded-full bg-tint-peach-bg text-small font-bold text-tint-peach-fg outline-hidden focus-visible:shadow-button-ring"
+          >
             {initials}
-          </span>
+          </Link>
           <div className="flex flex-col">
             <span className="text-caption font-semibold text-ink-600">
               Xin chào
@@ -173,16 +187,29 @@ function AppShellContent() {
         </button>
       </header>
 
-      <main className="mx-auto w-full max-w-[1200px] px-4 pt-2 pb-32 lg:px-0 lg:pt-4 lg:pb-14">
+      <main
+        className={cn(
+          'mx-auto w-full max-w-[1200px] px-4 pt-2 lg:px-0 lg:pt-4 lg:pb-14',
+          subPage ? 'pb-8' : 'pb-32',
+        )}
+      >
         <Outlet />
       </main>
 
       {/* Mobile bottom fade & floating pill nav (< 1024px): C-Shell.dc.html:103-108 */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-32 bg-gradient-to-b from-transparent to-background lg:hidden"
+        className={cn(
+          'pointer-events-none fixed inset-x-0 bottom-0 z-30 h-32 bg-gradient-to-b from-transparent to-background lg:hidden',
+          subPage && 'hidden',
+        )}
       />
-      <div className="fixed inset-x-4 bottom-6 z-40 flex items-center gap-2.5 lg:hidden">
+      <div
+        className={cn(
+          'fixed inset-x-4 bottom-6 z-40 flex items-center gap-2.5 lg:hidden',
+          subPage && 'hidden',
+        )}
+      >
         <nav
           aria-label="Điều hướng dưới"
           className="flex h-16 flex-1 items-center gap-0.5 rounded-full bg-card p-1.5 shadow-nav"

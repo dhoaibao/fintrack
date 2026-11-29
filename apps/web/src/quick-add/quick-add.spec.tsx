@@ -1,6 +1,7 @@
 import {
   parseWithRules,
   quickAddParseSchema,
+  type AiProvider,
   type TransactionWire,
 } from '@fintrack/shared';
 import { onlineManager, QueryClient } from '@tanstack/react-query';
@@ -16,6 +17,7 @@ import {
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { profile } from '../ai-providers/test-api.js';
 import { App } from '../app.js';
 import { getTodayIsoDate } from '../lib/date.js';
 import { createAppRouter } from '../routes.js';
@@ -100,6 +102,9 @@ function createServer() {
     saveAnswers: [] as Answer[],
     walletAnswers: [] as Answer[],
     ruleAnswers: [] as Answer[],
+    providerAnswers: [] as Answer[],
+    /** The provider profiles, of which only the number matters here. */
+    providers: [] as AiProvider[],
     /** The learned words. */
     rules: [{ pattern: 'cf', categoryId: COFFEE, walletId: null }],
     /** Every request, as its method and path. */
@@ -158,6 +163,12 @@ function createServer() {
         return answer ? answer(init?.signal) : json({ rules: server.rules });
       }
       if (url === `${base}/categories`) return json({ categories });
+      if (url === `${base}/ai-providers`) {
+        const answer = server.providerAnswers.shift();
+        return answer
+          ? answer(init?.signal)
+          : json({ providers: server.providers });
+      }
       if (url === `${base}/overview`) {
         return json({
           totalAssets: '0',
@@ -579,17 +590,92 @@ describe('after saving (AC-4)', () => {
   });
 });
 
+describe('the way from S02 to the providers', () => {
+  const notice = () => within(dialog()).queryByText('Chưa kết nối AI');
+  const providerReads = () =>
+    server.requests.filter((request) => request === 'GET /ai-providers').length;
+
+  it.each<[string, () => void]>([
+    [
+      'one profile',
+      () => {
+        server.providers = [profile(1)];
+      },
+    ],
+    [
+      'only a profile that is off',
+      () => {
+        server.providers = [profile(1, { enabled: false })];
+      },
+    ],
+    [
+      'a list that is still on its way',
+      () => {
+        server.providerAnswers.push(silent);
+      },
+    ],
+    [
+      'a list that could not be read',
+      () => {
+        server.providerAnswers.push(
+          () => apiError('INTERNAL_ERROR', 500),
+          () => apiError('INTERNAL_ERROR', 500),
+        );
+      },
+    ],
+  ])('shows no notice with %s', async (_case, arrange) => {
+    arrange();
+    const user = userEvent.setup();
+    renderApp();
+
+    await openQuickAdd(user);
+    await waitFor(() => expect(providerReads()).toBeGreaterThan(0));
+    await settle();
+
+    expect(notice()).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Thêm nhà cung cấp AI' }),
+    ).toBeNull();
+  });
+
+  it('opens the add form of S07, and keeps the sentence', async () => {
+    const user = userEvent.setup();
+    const router = renderApp();
+    await openQuickAdd(user);
+    await user.type(field(), 'cf 35k');
+
+    await user.click(
+      await within(dialog()).findByRole('button', {
+        name: 'Thêm nhà cung cấp AI',
+      }),
+    );
+
+    expect(
+      await screen.findByRole('region', { name: 'Thêm nhà cung cấp' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(router.state.location.pathname).toBe('/settings/ai-providers');
+    expect(router.state.location.search).toEqual({ provider: 'new' });
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Điều hướng' })).getByRole(
+        'link',
+        { name: 'Tổng quan' },
+      ),
+    );
+    await openQuickAdd(user);
+    expect(field().value).toBe('cf 35k');
+  });
+});
+
 describe('states and errors (AC-5)', () => {
-  it('does not claim AI, and offers no way to connect one yet', async () => {
+  it('does not claim AI, and offers to add a provider while there is none', async () => {
     const user = userEvent.setup();
     renderApp();
     await openQuickAdd(user);
 
-    expect(within(dialog()).getByText('Chưa kết nối AI')).toBeTruthy();
+    expect(await within(dialog()).findByText('Chưa kết nối AI')).toBeTruthy();
     expect(dialog().textContent).not.toContain('API key');
-    expect(
-      within(dialog()).queryByRole('button', { name: /nhà cung cấp/ }),
-    ).toBeNull();
+    expect(button('Thêm nhà cung cấp AI')).toBeTruthy();
     expect(button('Nhập bằng giọng nói · Sắp có').disabled).toBe(true);
     expect(button('Quét hóa đơn · Sắp có').disabled).toBe(true);
 
@@ -990,8 +1076,12 @@ describe('command palette: preview and screens (AC-2, AC-7)', () => {
     expect(preview.textContent).toContain('VíMoMo');
     expect(preview.textContent).toContain('NgàyHôm nay');
     expect(preview.getAttribute('aria-selected')).toBe('true');
-    expect(options().slice(1)).toEqual(['Tổng quan', 'Giao dịchGT']);
-    expect(dialog().textContent).not.toMatch(/\bAI\b/);
+    expect(options().slice(1)).toEqual([
+      'Tổng quan',
+      'Giao dịchGT',
+      'Nhà cung cấp AI',
+    ]);
+    expect(preview.textContent).not.toMatch(/\bAI\b/);
     await settle();
     expect(posts()).toEqual([]);
   });
@@ -1004,6 +1094,7 @@ describe('command palette: preview and screens (AC-2, AC-7)', () => {
     expect(options()).toEqual([
       'Tổng quan',
       'Giao dịchGT',
+      'Nhà cung cấp AI',
       'Thêm giao dịch',
       'Nhập AI',
     ]);
@@ -1015,6 +1106,7 @@ describe('command palette: preview and screens (AC-2, AC-7)', () => {
     ['giao đich', ['Giao dịchGT', 'Thêm giao dịch']],
     ['tong quan', ['Tổng quan']],
     ['nhap ai', ['Nhập AI']],
+    ['nha cung cap', ['Nhà cung cấp AI']],
     [',', []],
     ['ngan sach', []],
   ])('matches "%s" without regard to marks or case', async (typed, shown) => {

@@ -23,6 +23,7 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
+import { AI_PROVIDERS_PATH } from '../ai-providers/path.js';
 import { addDaysToIsoDate, getTodayIsoDate } from '../lib/date.js';
 import {
   useActiveWorkspace,
@@ -59,6 +60,13 @@ const SCREENS = [
     label: 'Giao dịch',
     icon: ArrowLeftRight,
     keys: ['G', 'T'],
+  },
+  // The canvas draws no shortcut for it (ADR-018).
+  {
+    to: AI_PROVIDERS_PATH,
+    label: 'Nhà cung cấp AI',
+    icon: Sparkle,
+    keys: [],
   },
 ] as const;
 

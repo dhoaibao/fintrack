@@ -7,5 +7,8 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.spec.{ts,tsx}'],
     setupFiles: ['src/test/setup.ts'],
+    // `pnpm test` runs every package at once. A test that takes a second on its
+    // own can then pass the default limit of 5 seconds.
+    testTimeout: 15_000,
   },
 });
