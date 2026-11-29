@@ -7,7 +7,7 @@ import {
 } from '@playwright/test';
 
 // Served only by the test API process, which the web proxy does not forward.
-const EMAILS_URL = 'http://127.0.0.1:3000/__e2e/emails';
+const EMAILS_URL = 'http://127.0.0.1:3100/__e2e/emails';
 
 interface CapturedEmail {
   subject: string;
@@ -31,7 +31,7 @@ async function waitForVerificationLink(
 
   expect(emails[0]!.subject).toBe('Xác thực email tài khoản FinTrack');
   const link = emails[0]!.text.match(
-    /http:\/\/localhost:3000\/api\/auth\/verify-email[^\s]*/,
+    /http:\/\/localhost:3100\/api\/auth\/verify-email[^\s]*/,
   )?.[0];
   expect(link, 'verification link in the email text').toBeDefined();
   return link!;
@@ -45,9 +45,9 @@ export async function signUp(page: Page, request: APIRequestContext) {
   // took it while the e2e API was starting. Only the e2e API has this route, and
   // it listens only after it holds the loopback ports, so ask before the browser
   // sends anything.
-  await test.step('port 3000 is served by the e2e API', async () => {
+  await test.step('port 3100 is served by the e2e API', async () => {
     const response = await request.get(EMAILS_URL, { params: { to: email } });
-    expect(response.status(), 'another program answers on port 3000').toBe(200);
+    expect(response.status(), 'another program answers on port 3100').toBe(200);
     expect(await response.json()).toEqual([]);
   });
 

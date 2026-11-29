@@ -10,9 +10,10 @@ import type {
 import pg from 'pg';
 
 const HOST = '127.0.0.1';
-// The Vite dev server proxies /api to this port.
-const PORT = 3000;
-const WEB_PORT = 5173;
+// Not the ports of `pnpm dev`, which can stay up (ADR-022). The web server of
+// the e2e proxies /api to this one: see apps/web/vite.config.ts.
+const PORT = 3100;
+const WEB_PORT = 5273;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
 
 /** The one Express method this file uses, so it needs no Express types. */
@@ -65,13 +66,15 @@ for (const name of Object.keys(process.env)) {
 }
 Object.assign(process.env, {
   BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
-  BETTER_AUTH_URL: 'http://localhost:3000',
-  TRUSTED_ORIGINS: 'http://localhost:5173',
+  BETTER_AUTH_URL: `http://localhost:${PORT}`,
+  TRUSTED_ORIGINS: `http://localhost:${WEB_PORT}`,
   // No email leaves this process, so these only have to pass validation.
   BREVO_API_KEY: 'e2e-unused-key',
   EMAIL_FROM: 'e2e@example.test',
-  // Lets a test store provider keys. No test may run a connection test: a call
-  // to a provider does not go through `fetch`, so the block below misses it.
+  // Lets a test store provider keys. A call to a provider does not go through
+  // `fetch`, so the block below misses it: no test may test a connection, or
+  // parse with a profile that is on, unless its address is https://localhost,
+  // which is refused before anything is opened (ADR-022).
   AI_MASTER_KEY: randomBytes(32).toString('hex'),
   AI_ALLOWED_ORIGINS: '',
 });

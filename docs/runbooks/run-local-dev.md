@@ -129,7 +129,7 @@ Keep `pnpm dev` running and use a second terminal.
 
 7. With a valid `BREVO_API_KEY` and `EMAIL_FROM` in `.env`, open `http://localhost:5173/sign-up`, create an account, open the verification link in your inbox, and confirm it returns to `/verify-email` and lands in the authenticated FinTrack shell.
 
-8. The integration tests pass. They need only the services from step 2, not `pnpm dev`. Stop `pnpm dev` first, because both write to the same build output. Each run creates its own database, named `fintrack_it_` plus a random suffix, drops it at the end, and leaves the one in `DATABASE_URL` unchanged. The database user must be allowed to create databases. A run that is interrupted can leave its database behind.
+8. The integration tests pass. They need only the services from step 2, not `pnpm dev`. A running `pnpm dev` can stay up; the build restarts its API and worker, because both write to the same build output. Each run creates its own database, named `fintrack_it_` plus a random suffix, drops it at the end, and leaves the one in `DATABASE_URL` unchanged. The database user must be allowed to create databases. A run that is interrupted can leave its database behind.
 
    ```sh
    DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm test:integration
@@ -139,7 +139,7 @@ Keep `pnpm dev` running and use a second terminal.
 
 The test signs up, verifies the email, adds a transaction, deletes it, undoes the deletion, and checks that the transaction is intact. It needs PostgreSQL from step 2, Google Chrome, and no `.env`. It starts its own API and web server, keeps email in memory instead of sending it, and needs no Brevo key ([ADR-011](../decisions/ADR-011-e2e-email-capture.md)).
 
-Stop `pnpm dev` first: the test uses ports 3000 and 5173 and writes the same build output.
+`pnpm dev` can stay up: the test uses ports 3100 and 5273 and never touches the app on 3000 and 5173 ([ADR-022](../decisions/ADR-022-e2e-beside-dev.md)). It builds first, into the folders that `pnpm dev` uses, so the dev API and worker start again, and an open page may reload.
 
 ```sh
 DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm test:e2e
@@ -147,11 +147,11 @@ DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm test:e2e
 
 Each run creates its own database, named `fintrack_e2e_` plus a random suffix, drops it at the end, and leaves the one in `DATABASE_URL` unchanged. `DATABASE_URL` must point to a loopback host, and the database user must be allowed to create databases. A failed run keeps a trace in `apps/e2e/test-results/`.
 
-During a run Vite warns that port 5173 `is in use on a wildcard address`. That is expected: the test itself holds `[::1]:5173` ([ADR-011](../decisions/ADR-011-e2e-email-capture.md)).
+During a run Vite warns that port 5273 `is in use on a wildcard address`. That is expected: the test itself holds `[::1]:5273` ([ADR-022](../decisions/ADR-022-e2e-beside-dev.md)).
 
 Verify:
 
-1. The command exits 0 and reports `1 passed`.
+1. The command exits 0 and reports no failed test.
 2. No test database is left. Expected output: `0`.
 
    ```sh
@@ -160,7 +160,7 @@ Verify:
 
 ## Troubleshooting
 
-- **`pnpm test:e2e` stops with `... is already used, make sure that nothing is running on the port/url`.** Stop `pnpm dev`, or whatever else uses port 3000 or 5173. The test never reuses a running server. The same applies to `EADDRINUSE` on `::1`: a program that listens only on the IPv6 loopback also has to stop (`ss -ltnp` shows it).
+- **`pnpm test:e2e` stops with `... is already used, make sure that nothing is running on the port/url`.** Stop whatever uses port 3100 or 5273, such as an e2e run that did not end. The test never reuses a running server. The same applies to `EADDRINUSE` on `::1`: a program that listens only on the IPv6 loopback also has to stop (`ss -ltnp` shows it).
 - **`pnpm test:e2e` cannot find Chrome.** Install Google Chrome. The test does not use a browser downloaded by Playwright.
 - **An interrupted `pnpm test:e2e` left a database behind.** List the names with `docker compose -f infra/docker-compose.dev.yml exec -T postgres psql -U fintrack -d fintrack -Atc "select datname from pg_database where datname like 'fintrack_e2e_%'"`, and drop each one with `drop database "<name>" with (force)`.
 - **A PostgreSQL already uses port 5432.** That is expected: this project uses 5433 so the other server can stay as it is.

@@ -14,7 +14,7 @@ export default defineConfig({
   reporter: 'list',
   timeout: 60_000,
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: 'http://localhost:5273',
     locale: 'vi-VN',
     timezoneId: 'Asia/Ho_Chi_Minh',
     trace: 'retain-on-failure',
@@ -30,14 +30,14 @@ export default defineConfig({
       },
     },
   ],
-  // Never reuse a server: a running `pnpm dev` sends real email and writes the
-  // development database.
+  // Servers of the e2e's own, on other ports than `pnpm dev`, which sends real
+  // email and writes the development database. Never reuse one.
   webServer: [
     {
       name: 'api',
       // exec: the shutdown signal and the wait must reach Node, not a shell.
       command: 'exec node src/api-server.ts',
-      url: 'http://127.0.0.1:3000/api/health',
+      url: 'http://127.0.0.1:3100/api/health',
       // The entry sets the auth and email settings itself.
       env: { NODE_ENV: 'test', DATABASE_URL: databaseUrl },
       reuseExistingServer: false,
@@ -47,7 +47,8 @@ export default defineConfig({
     {
       name: 'web',
       command: 'pnpm --filter @fintrack/web dev',
-      url: 'http://127.0.0.1:5173/',
+      env: { FINTRACK_E2E: '1' },
+      url: 'http://127.0.0.1:5273/',
       reuseExistingServer: false,
       timeout: 120_000,
     },
