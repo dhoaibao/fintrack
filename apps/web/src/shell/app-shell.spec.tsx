@@ -65,9 +65,8 @@ describe('AppShell', () => {
     await user.click(
       within(desktopNav).getByRole('link', { name: 'Ngân sách' }),
     );
-    expect(
-      await screen.findByText('Tính năng ngân sách mở ở giai đoạn 3'),
-    ).toBeTruthy();
+    // The budget screen loads its plan, so it starts on its skeleton.
+    expect(await screen.findByLabelText('Đang tải ngân sách')).toBeTruthy();
 
     await user.click(
       within(desktopNav).getByRole('link', { name: 'Mục tiêu' }),

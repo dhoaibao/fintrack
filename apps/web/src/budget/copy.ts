@@ -1,0 +1,153 @@
+import {
+  formatVnd,
+  type BucketStatus,
+  type BudgetMethod,
+} from '@fintrack/shared';
+
+/** What S08 says about each method: S-Empty-Desktop.dc.html:33-49. */
+export const METHOD_COPY: Record<
+  BudgetMethod,
+  {
+    name: string;
+    description: string;
+    forWhom: string;
+    /** The ratio bar of the card, in the canvas' order. */
+    segments: readonly number[];
+  }
+> = {
+  jars: {
+    name: '6 chiếc lọ',
+    description:
+      'Chia thu nhập vào 6 lọ: thiết yếu, tiết kiệm, giáo dục, hưởng thụ, tự do tài chính, cho đi.',
+    forWhom: 'Người muốn cân bằng giữa sống hôm nay và để dành.',
+    segments: [55, 10, 10, 10, 10, 5],
+  },
+  fifty_thirty_twenty: {
+    name: '50/30/20',
+    description:
+      '50% nhu cầu, 30% mong muốn, 20% tiết kiệm và trả nợ. Đơn giản nhất.',
+    forWhom: 'Người mới bắt đầu quản lý tiền.',
+    segments: [50, 30, 20],
+  },
+  envelopes: {
+    name: 'Phong bì',
+    description:
+      'Mỗi nhóm danh mục một phong bì tiền. Hết phong bì là dừng chi cho mục đó.',
+    forWhom: 'Người hay chi lố ở vài danh mục.',
+    segments: [30, 20, 15, 15, 20],
+  },
+  zero_based: {
+    name: 'Zero-based',
+    description: 'Giao việc cho từng đồng tới khi còn 0 ₫ chưa phân bổ.',
+    forWhom: 'Người thích kiểm soát chi tiết.',
+    segments: [40, 25, 20, 15],
+  },
+};
+
+export const METHOD_ORDER: readonly BudgetMethod[] = [
+  'jars',
+  'fifty_thirty_twenty',
+  'envelopes',
+  'zero_based',
+];
+
+/** The words of each state; a colour or a bar never carries the meaning alone. */
+export const STATUS_COPY: Record<
+  BucketStatus,
+  { label: string; tone: 'success' | 'warning' | 'danger' }
+> = {
+  on_pace: { label: 'Trong nhịp', tone: 'success' },
+  ahead_of_pace: { label: 'Nhanh hơn nhịp', tone: 'warning' },
+  over_plan: { label: 'Vượt kế hoạch', tone: 'danger' },
+};
+
+/** A short amount, as the pace lines of S04 write it: "2,33 tr". */
+export function shortVnd(amount: bigint): string {
+  const million = 1_000_000n;
+  if (amount < million) return `${formatVnd(amount)} ₫`;
+  const whole = amount / million;
+  const hundredths = ((amount % million) / 10_000n).toString().padStart(2, '0');
+  return `${formatVnd(whole)},${hundredths} tr`;
+}
+
+/** "25/11" from a calendar day. */
+export function dayLabel(date: string): string {
+  const [, month, day] = date.split('-');
+  return `${Number(day)}/${Number(month)}`;
+}
+
+/**
+ * How a bucket stands, said in words. The under-pace distance is measured from
+ * the part of the limit that the elapsed days allow, not from the whole limit.
+ */
+export function paceText(
+  status: BucketStatus,
+  spent: bigint,
+  limit: bigint,
+  expected: bigint,
+): string {
+  if (status === 'over_plan') {
+    return `Vượt kế hoạch ${formatVnd(spent - limit)} ₫`;
+  }
+  if (status === 'ahead_of_pace') {
+    return `Vượt nhịp ${formatVnd(spent - expected)} ₫`;
+  }
+  const under = expected > spent ? expected - spent : 0n;
+  return `Còn dư ${shortVnd(under)} so với nhịp`;
+}
+
+/** The fixed chart order of the canvas, for the jars and the ratio strip. */
+export const SEGMENT_COLORS = [
+  'bg-chart-1',
+  'bg-chart-7',
+  'bg-chart-3',
+  'bg-chart-4',
+  'bg-chart-2',
+  'bg-chart-5',
+  'bg-chart-6',
+] as const;
+
+/** A share in basis points as the words of a card say it: "16,67%". */
+export function shareLabel(shareBps: number): string {
+  const whole = Math.trunc(shareBps / 100);
+  const hundredths = shareBps % 100;
+  return hundredths === 0
+    ? `${whole}%`
+    : `${whole},${hundredths.toString().padStart(2, '0')}%`;
+}
+
+/** Reads a typed percentage into basis points, or null when it is not one. */
+export function parseShareBps(text: string): number | null {
+  const normalized = text.replace(',', '.').trim();
+  if (!/^\d{1,3}(\.\d{0,2})?$/.test(normalized)) return null;
+  const [whole, fraction = ''] = normalized.split('.');
+  return Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+}
+
+/** The footer of a card: what is left, and what that allows per remaining day. */
+export function remainingText(
+  limit: bigint,
+  spent: bigint,
+  pace: { elapsedDays: number; totalDays: number },
+): string {
+  const left = limit > spent ? limit - spent : 0n;
+  const days = Math.max(pace.totalDays - pace.elapsedDays + 1, 1);
+  const perDay = left / BigInt(days);
+  return `Còn ${formatVnd(left)} ₫ · ${formatVnd(perDay)} ₫/ngày`;
+}
+
+/** A whole percentage of a limit, for a bar that never overflows it. */
+export function percentOf(part: bigint, whole: bigint): number {
+  if (whole <= 0n) return 0;
+  const percent = Number((part * 100n) / whole);
+  return Math.min(Math.max(percent, 0), 100);
+}
+
+/** How much of the period has passed, in whole percent. */
+export function pacePercent(pace: {
+  elapsedDays: number;
+  totalDays: number;
+}): number {
+  if (pace.totalDays <= 0) return 0;
+  return Math.round((pace.elapsedDays * 100) / pace.totalDays);
+}

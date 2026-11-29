@@ -1,8 +1,8 @@
 import { cn, EmptyState } from '@fintrack/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { CircleDot, CreditCard, PieChart } from 'lucide-react';
+import { CircleDot, CreditCard } from 'lucide-react';
 
-type ComingSoonKind = 'budget' | 'goals' | 'debts';
+type ComingSoonKind = 'goals' | 'debts';
 
 const CONTENT: Record<
   ComingSoonKind,
@@ -10,16 +10,9 @@ const CONTENT: Record<
     heading: string;
     title: string;
     description: string;
-    icon: typeof PieChart;
+    icon: typeof CircleDot;
   }
 > = {
-  budget: {
-    heading: 'Ngân sách',
-    title: 'Tính năng ngân sách mở ở giai đoạn 3',
-    description:
-      'Bạn sẽ chọn phương pháp 6 chiếc lọ, 50/30/20, phong bì hoặc zero-based sau khi hoàn tất phần ghi chép giao dịch.',
-    icon: PieChart,
-  },
   goals: {
     heading: 'Mục tiêu & quỹ',
     title: 'Mục tiêu tiết kiệm mở ở giai đoạn 3',

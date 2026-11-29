@@ -3,6 +3,7 @@ import {
   aiProvidersSchema,
   aiProviderTestSchema,
   apiErrorSchema,
+  budgetViewSchema,
   categorySchema,
   confirmPendingItemInputSchema,
   createTransactionInputSchema,
@@ -22,6 +23,14 @@ import {
   type AiProviderTest,
   type ApiErrorCode,
   type ApiErrorDetail,
+  type BudgetBucketCreate,
+  type BudgetBucketUpdate,
+  type BudgetCover,
+  type BudgetMethod,
+  type BudgetPlanUpdate,
+  type BudgetSetup,
+  type BudgetStartDayChange,
+  type BudgetView,
   type Category,
   type ConfirmPendingItemInput,
   type CreateAiProviderInput,
@@ -140,7 +149,7 @@ async function parseErrorResponse(
 async function requestJson<T>(
   path: string,
   options: {
-    method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+    method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     body?: unknown;
     schema?: z.ZodType<T>;
     signal?: AbortSignal;
@@ -512,3 +521,161 @@ export async function testAiProvider(
     signal: AbortSignal.timeout(timeoutMs + AI_TEST_MARGIN_MS),
   });
 }
+
+function budgetPath(workspaceId: string, tail = ''): string {
+  return `/api/workspaces/${workspaceId}/budget${tail}`;
+}
+
+export async function fetchBudget(
+  workspaceId: string,
+  options: { periodStart?: string; signal?: AbortSignal } = {},
+): Promise<BudgetView> {
+  const query = options.periodStart
+    ? `?periodStart=${encodeURIComponent(options.periodStart)}`
+    : '';
+  return requestJson(budgetPath(workspaceId, query), {
+    schema: budgetViewSchema,
+    signal: options.signal,
+  });
+}
+
+export async function setupBudget(
+  workspaceId: string,
+  input: BudgetSetup,
+): Promise<BudgetView> {
+  const body = {
+    method: input.method,
+    income: input.income.toString(),
+    startDay: input.startDay,
+  };
+  return requestJson(budgetPath(workspaceId), {
+    method: 'POST',
+    body,
+    schema: budgetViewSchema,
+  });
+}
+
+export async function updateBudgetPlan(
+  workspaceId: string,
+  input: BudgetPlanUpdate,
+): Promise<BudgetView> {
+  return requestJson(budgetPath(workspaceId), {
+    method: 'PATCH',
+    body: {
+      ...(input.method !== undefined && { method: input.method }),
+      ...(input.income !== undefined && { income: input.income.toString() }),
+    },
+    schema: budgetViewSchema,
+  });
+}
+
+export async function changeBudgetStartDay(
+  workspaceId: string,
+  input: BudgetStartDayChange,
+): Promise<BudgetView> {
+  return requestJson(budgetPath(workspaceId, '/start-day'), {
+    method: 'POST',
+    body: { startDay: input.startDay },
+    schema: budgetViewSchema,
+  });
+}
+
+export async function createBudgetBucket(
+  workspaceId: string,
+  input: BudgetBucketCreate,
+): Promise<BudgetView> {
+  return requestJson(budgetPath(workspaceId, '/buckets'), {
+    method: 'POST',
+    body: {
+      name: input.name,
+      limit: input.limit.toString(),
+      ...(input.parentId !== undefined && { parentId: input.parentId }),
+      ...(input.role !== undefined && { role: input.role }),
+    },
+    schema: budgetViewSchema,
+  });
+}
+
+export async function updateBudgetBucket(
+  workspaceId: string,
+  bucketId: string,
+  input: BudgetBucketUpdate,
+): Promise<BudgetView> {
+  return requestJson(budgetPath(workspaceId, `/buckets/${bucketId}`), {
+    method: 'PATCH',
+    body: {
+      ...(input.name !== undefined && { name: input.name }),
+      ...(input.limit !== undefined && { limit: input.limit.toString() }),
+      ...(input.expectedLimit !== undefined && {
+        expectedLimit: input.expectedLimit.toString(),
+      }),
+    },
+    schema: budgetViewSchema,
+  });
+}
+
+/** Every jar share at once, because together they are the whole income. */
+export async function updateBudgetShares(
+  workspaceId: string,
+  shares: readonly { bucketId: string; shareBps: number }[],
+): Promise<BudgetView> {
+  return requestJson(budgetPath(workspaceId, '/shares'), {
+    method: 'PUT',
+    body: { shares: shares.map((share) => ({ ...share })) },
+    schema: budgetViewSchema,
+  });
+}
+
+export async function deleteBudgetBucket(
+  workspaceId: string,
+  bucketId: string,
+): Promise<BudgetView> {
+  return requestJson(budgetPath(workspaceId, `/buckets/${bucketId}`), {
+    method: 'DELETE',
+    schema: budgetViewSchema,
+  });
+}
+
+export async function setBudgetMapping(
+  workspaceId: string,
+  categoryId: string,
+  bucketId: string | null,
+): Promise<BudgetView> {
+  return requestJson(budgetPath(workspaceId, `/mapping/${categoryId}`), {
+    method: 'PUT',
+    body: { bucketId },
+    schema: budgetViewSchema,
+  });
+}
+
+export async function coverBudgetBucket(
+  workspaceId: string,
+  input: BudgetCover,
+): Promise<BudgetView> {
+  return requestJson(budgetPath(workspaceId, '/cover'), {
+    method: 'POST',
+    body: {
+      expectedRevision: input.expectedRevision,
+      bucketId: input.bucketId,
+      sourceBucketId: input.sourceBucketId,
+      periodStart: input.periodStart,
+      amount: input.amount.toString(),
+      expectedBucketLimit: input.expectedBucketLimit.toString(),
+      expectedSourceLimit: input.expectedSourceLimit.toString(),
+    },
+    schema: budgetViewSchema,
+  });
+}
+
+export async function closeBudgetPeriod(
+  workspaceId: string,
+  periodStart: string,
+): Promise<BudgetView> {
+  return requestJson(budgetPath(workspaceId, '/close'), {
+    method: 'POST',
+    body: { periodStart },
+    schema: budgetViewSchema,
+  });
+}
+
+export type BudgetMethodName = BudgetMethod;

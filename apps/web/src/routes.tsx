@@ -12,6 +12,7 @@ import {
   type AiProvidersSearch,
 } from './ai-providers/path.js';
 import { RequireSession } from './auth/require-session.js';
+import { BudgetPage } from './budget/budget-page.js';
 import { SignInPage } from './auth/sign-in-page.js';
 import { SignUpPage } from './auth/sign-up-page.js';
 import { VerifyEmailPage } from './auth/verify-email-page.js';
@@ -93,7 +94,7 @@ const aiProvidersRoute = createRoute({
 const budgetRoute = createRoute({
   getParentRoute: () => appShellRoute,
   path: '/budget',
-  component: () => <ComingSoonPage kind="budget" />,
+  component: BudgetPage,
 });
 
 const goalsRoute = createRoute({
