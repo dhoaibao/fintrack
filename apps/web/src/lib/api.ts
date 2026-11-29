@@ -8,6 +8,7 @@ import {
   idSchema,
   merchantRulesResponseSchema,
   overviewSchema,
+  quickAddFiguresSchema,
   quickAddParseSchema,
   savedQuickAddSchema,
   saveQuickAddInputSchema,
@@ -24,6 +25,7 @@ import {
   type CreateTransactionInput,
   type MerchantRule,
   type Overview,
+  type QuickAddFigures,
   type QuickAddParse,
   type SaveQuickAddInput,
   type Transaction,
@@ -298,6 +300,16 @@ export async function fetchOverview(
     schema: overviewSchema,
     signal: options.signal,
   });
+}
+
+export async function fetchQuickAddFigures(
+  workspaceId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<QuickAddFigures> {
+  return requestJson(
+    `/api/workspaces/${workspaceId}/quick-add/parses/figures`,
+    { schema: quickAddFiguresSchema, signal: options.signal },
+  );
 }
 
 export async function parseQuickAdd(

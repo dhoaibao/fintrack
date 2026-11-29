@@ -1,5 +1,5 @@
 /** For the tests of S07 and its entry points: the API as the screen sees it. */
-import type { AiLastCall, AiProvider } from '@fintrack/shared';
+import type { AiLastCall, AiProvider, QuickAddFigures } from '@fintrack/shared';
 
 export const id = (n: number) =>
   `abcdef00-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -57,6 +57,18 @@ export const sampleResult = {
   question: null,
 };
 
+export const someFigures = (
+  changes: Partial<QuickAddFigures> = {},
+): QuickAddFigures => ({
+  month: '2026-11',
+  parses: 312,
+  saved: 100,
+  correctFirstTry: 96,
+  averageLatencyMs: 1100,
+  firstProviderFailed: 7,
+  ...changes,
+});
+
 export type Answer = (
   signal?: AbortSignal | null,
 ) => Response | Promise<Response>;
@@ -107,6 +119,7 @@ export function createAiServer(initial: AiProvider[] = []) {
 
   const server = {
     providers: initial,
+    figures: someFigures(),
     requests: [] as Request[],
     /** Answers that replace the usual ones, by call, the first one first. */
     answers: new Map<string, Answer[]>(),
@@ -148,6 +161,7 @@ export function createAiServer(initial: AiProvider[] = []) {
       if (call === 'GET /wallets') return json({ wallets });
       if (call === 'GET /categories') return json({ categories });
       if (call === 'GET /merchant-rules') return json({ rules: [] });
+      if (call === 'GET /quick-add/parses/figures') return json(server.figures);
       if (path.startsWith('/transactions')) return json({ days: [] });
       if (call === 'GET /ai-providers') {
         return json({ providers: server.providers });

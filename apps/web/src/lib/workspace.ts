@@ -12,6 +12,7 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
+import { useRefreshAiFigures } from '../ai-providers/queries.js';
 import {
   createTransaction,
   fetchCategories,
@@ -1104,6 +1105,7 @@ function useReloadInBackground(workspaceId: string) {
 
 export function useSaveQuickAddMutation(workspaceId: string) {
   const reload = useReloadInBackground(workspaceId);
+  const refreshFigures = useRefreshAiFigures(workspaceId);
   return useMutation({
     mutationFn: ({
       parseId,
@@ -1115,7 +1117,10 @@ export function useSaveQuickAddMutation(workspaceId: string) {
     // By default a mutation waits, silently, for the browser to be online.
     networkMode: 'always',
     // Also after a failure: a save whose answer got lost may have happened.
-    onSettled: reload,
+    onSettled: () => {
+      reload();
+      refreshFigures();
+    },
   });
 }
 

@@ -71,6 +71,21 @@ export const quickAddParseSchema = z.object({
   attempts: z.array(parseAttemptSchema),
 });
 
+const countSchema = z.int().min(0);
+
+/** The parses of one calendar month in the workspace timezone, as numbers. */
+export const quickAddFiguresSchema = z.object({
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  parses: countSchema,
+  /** The parses that were ever saved, also those undone later. */
+  saved: countSchema,
+  correctFirstTry: countSchema,
+  /** Over every parse of the month; null without one. */
+  averageLatencyMs: countSchema.nullable(),
+  /** The parses in which the first profile tried gave no result. */
+  firstProviderFailed: countSchema,
+});
+
 /** The items as a parse record keeps them. */
 export const parseRecordItemsSchema = z.array(
   parseItemSchema.extend({
@@ -180,6 +195,7 @@ export const savedQuickAddSchema = z.object({
 export type ParseQuickAddInput = z.output<typeof parseQuickAddInputSchema>;
 export type QuickAddParse = z.output<typeof quickAddParseSchema>;
 export type QuickAddAttempt = z.output<typeof parseAttemptSchema>;
+export type QuickAddFigures = z.output<typeof quickAddFiguresSchema>;
 export type QuickAddParseWire = z.input<typeof quickAddParseSchema>;
 export type ParseRecordItem = z.output<typeof parseRecordItemsSchema>[number];
 export type ParseRecordItemWire = z.input<

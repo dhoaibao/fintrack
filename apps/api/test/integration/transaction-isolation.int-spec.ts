@@ -151,6 +151,7 @@ describe('Bookkeeping workspace isolation (AC-5)', () => {
       ),
       userB.agent.get(`/api/workspaces/${userA.workspaceId}/overview`),
       userB.agent.post(quickAdd(userA.workspaceId)).send({ text: 'cf 35k' }),
+      userB.agent.get(quickAdd(userA.workspaceId, '/figures')),
       userB.agent
         .post(quickAdd(userA.workspaceId, `/${parseAId}/save`))
         .send({ items: [quickAddItem(userA)] }),
@@ -230,6 +231,12 @@ describe('Bookkeeping workspace isolation (AC-5)', () => {
       monthExpense: '0',
       todayTransactions: [],
     });
+
+    // A has parsed this month, and B has not yet.
+    const figuresB = await userB.agent
+      .get(quickAdd(userB.workspaceId, '/figures'))
+      .expect(200);
+    expect(figuresB.body).toMatchObject({ parses: 0, saved: 0 });
 
     // A save cannot reference another workspace's wallet or category.
     const parsedB = await userB.agent

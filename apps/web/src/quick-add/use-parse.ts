@@ -3,6 +3,7 @@ import {
   type QuickAddAttempt,
 } from '@fintrack/shared';
 import { useEffect, useRef, useState } from 'react';
+import { useRefreshAiFigures } from '../ai-providers/queries.js';
 import { parseQuickAdd } from '../lib/api.js';
 import { toDraft, type DraftItem } from './draft.js';
 import { describeQuickAddError } from './errors.js';
@@ -44,6 +45,7 @@ export function useParse(
   const request = useRef<AbortController | null>(null);
   // Whether an answer is on its way, readable before the screen is drawn again.
   const waiting = useRef(false);
+  const refreshFigures = useRefreshAiFigures(workspaceId);
 
   useEffect(() => () => request.current?.abort(), []);
 
@@ -100,6 +102,8 @@ export function useParse(
       return null;
     } finally {
       clearTimeout(timeout);
+      // Whatever the answer: the server records a parse before it sends one.
+      refreshFigures();
     }
   }
 

@@ -8,6 +8,7 @@ import {
   savedItemSchema,
   saveQuickAddInputSchema,
   type ParseRecordItem,
+  type QuickAddFigures,
   type QuickAddParse,
   type SavedItem,
   type SaveQuickAddInput,
@@ -182,6 +183,38 @@ export class QuickAddService {
     });
 
     return { id, items, provider, attempts };
+  }
+
+  /** The parses of the calendar month of `now` in the workspace timezone. */
+  async figures(
+    workspaceId: string,
+    now: Date = new Date(),
+  ): Promise<QuickAddFigures> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const timezone = await this.workspaceAccess.getTimezone(validWorkspaceId);
+    // The first midnight of the month, as the clocks of the workspace show it.
+    const month = sql`date_trunc('month', ${now.toISOString()}::timestamptz at time zone ${timezone})`;
+    const [row] = await this.db
+      .select({
+        month: sql<string>`to_char(${month}, 'YYYY-MM')`,
+        parses: sql<number>`count(*)::int`,
+        // Null exactly while a parse has never been saved.
+        saved: sql<number>`count(${aiParses.correctFirstTry})::int`,
+        correctFirstTry: sql<number>`count(*) filter (where ${aiParses.correctFirstTry})::int`,
+        averageLatencyMs: sql<
+          number | null
+        >`round(avg(${aiParses.latencyMs}))::int`,
+        firstProviderFailed: sql<number>`count(*) filter (where ${aiParses.firstProviderFailed})::int`,
+      })
+      .from(aiParses)
+      .where(
+        and(
+          eq(aiParses.workspaceId, validWorkspaceId),
+          sql`${aiParses.createdAt} >= ${month} at time zone ${timezone}`,
+          sql`${aiParses.createdAt} < (${month} + interval '1 month') at time zone ${timezone}`,
+        ),
+      );
+    return row!;
   }
 
   /**

@@ -3,10 +3,14 @@ import type { AiCallOutcome, AiLastCall } from '@fintrack/shared';
 import { fetchAiProviders } from '../lib/api.js';
 import {
   describeFailure,
+  describeFigures,
   describeSample,
   describeStatus,
   failureTitle,
+  formatAverage,
+  formatCount,
   formatSeconds,
+  formatShare,
   needsNewKey,
 } from './copy.js';
 
@@ -142,6 +146,115 @@ describe('what the sample gave', () => {
     ).toBe(
       'Thử với “cf 35k momo” → trả đúng mẫu JSON: Chưa rõ, Chưa rõ, Chưa rõ.',
     );
+  });
+});
+
+describe('the figures of the month', () => {
+  it.each([
+    [0, 0, null],
+    [0, 5, '0%'],
+    [5, 5, '100%'],
+    [1000, 1000, '100%'],
+    // Rounding alone would make these 100% and 0%.
+    [999, 1000, '99%'],
+    [1, 1000, '1%'],
+    [1, 8, '13%'],
+    [96, 100, '96%'],
+  ])('gives %i of %i as %s', (part, total, share) => {
+    expect(formatShare(part, total)).toBe(share);
+  });
+
+  it.each([
+    [0, '0'],
+    [999, '999'],
+    [1234567, '1.234.567'],
+  ])('groups a count of %i', (count, text) => {
+    expect(formatCount(count)).toBe(text);
+  });
+
+  it.each([
+    [0, 'Dưới 0,1 giây'],
+    [49, 'Dưới 0,1 giây'],
+    [50, '0,1 giây'],
+    [1100, '1,1 giây'],
+    [45_000, '45 giây'],
+    [2_000_000_000, '999 giây'],
+  ])('gives an average of %i ms as %s', (ms, text) => {
+    expect(formatAverage(ms)).toBe(text);
+  });
+
+  const figures = {
+    month: '2026-11',
+    parses: 312,
+    saved: 100,
+    correctFirstTry: 96,
+    averageLatencyMs: 1100,
+    firstProviderFailed: 7,
+  };
+
+  it('words the three cards', () => {
+    expect(describeFigures(figures)).toEqual([
+      {
+        title: 'Lượt phân tích tháng 11',
+        value: '312',
+        note: '100 lượt tạo giao dịch thành công',
+      },
+      {
+        title: 'Đúng ngay, không cần sửa',
+        value: '96%',
+        note: '4 trong 100 lượt đã lưu phải sửa hoặc bỏ bớt khoản',
+      },
+      {
+        title: 'Thời gian trung bình',
+        value: '1,1 giây',
+        note: 'Dự phòng được dùng 7 lần',
+      },
+    ]);
+  });
+
+  it('says so when a number cannot be worked out', () => {
+    const empty = {
+      month: '2027-01',
+      parses: 0,
+      saved: 0,
+      correctFirstTry: 0,
+      averageLatencyMs: null,
+      firstProviderFailed: 0,
+    };
+
+    expect(describeFigures(empty)).toEqual([
+      {
+        title: 'Lượt phân tích tháng 1',
+        value: '0',
+        note: '0 lượt tạo giao dịch thành công',
+      },
+      {
+        title: 'Đúng ngay, không cần sửa',
+        value: 'Chưa có',
+        note: 'Chưa có lượt nào được lưu trong tháng này',
+      },
+      {
+        title: 'Thời gian trung bình',
+        value: 'Chưa có',
+        note: 'Dự phòng được dùng 0 lần',
+      },
+    ]);
+  });
+
+  it('groups every count of the notes', () => {
+    const notes = describeFigures({
+      ...figures,
+      parses: 9_000_000,
+      saved: 2_000_000,
+      correctFirstTry: 500_000,
+      firstProviderFailed: 1_234_567,
+    }).map(({ note }) => note);
+
+    expect(notes).toEqual([
+      '2.000.000 lượt tạo giao dịch thành công',
+      '1.500.000 trong 2.000.000 lượt đã lưu phải sửa hoặc bỏ bớt khoản',
+      'Dự phòng được dùng 1.234.567 lần',
+    ]);
   });
 });
 

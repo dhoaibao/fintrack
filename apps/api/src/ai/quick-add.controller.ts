@@ -1,5 +1,6 @@
 import {
   parseQuickAddInputSchema,
+  quickAddFiguresSchema,
   quickAddParseSchema,
   savedQuickAddSchema,
   saveQuickAddInputSchema,
@@ -9,6 +10,7 @@ import {
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Param,
@@ -25,6 +27,12 @@ import { QuickAddService } from './quick-add.service.js';
 @UseGuards(WorkspaceGuard)
 export class QuickAddController {
   constructor(private readonly quickAddService: QuickAddService) {}
+
+  @Get('figures')
+  async figures(@Param('workspaceId') workspaceId: string) {
+    const figures = await this.quickAddService.figures(workspaceId);
+    return z.encode(quickAddFiguresSchema, figures);
+  }
 
   @Post()
   @UseGuards(QuickAddRateLimitGuard)

@@ -19,6 +19,7 @@ import {
   json,
   lastCall,
   profile,
+  someFigures,
   type Answer,
 } from './test-api.js';
 
@@ -95,6 +96,19 @@ const row = (name: string) =>
   );
 const button = (name: string) =>
   screen.getByRole('button', { name }) as HTMLButtonElement;
+const FIGURES = 'GET /quick-add/parses/figures';
+const figuresShown = () =>
+  screen.findByRole('region', { name: 'Số liệu trong tháng' });
+const cardsOf = (region: HTMLElement) =>
+  within(region)
+    .getAllByRole('heading')
+    .map((heading) =>
+      Array.from(heading.parentElement!.children, (line) => line.textContent),
+    );
+const follows = (first: Element, second: Element) =>
+  Boolean(
+    first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
+  );
 
 /** One tick, after which the keyboard sensor listens for the next key. */
 const tick = () => act(() => new Promise<void>((done) => setTimeout(done)));
@@ -774,6 +788,112 @@ describe('S07, a failed profile', () => {
   });
 });
 
+describe('S07, the figures of the month', () => {
+  it('shows the three cards between the chain and the list', async () => {
+    await open();
+    const region = await figuresShown();
+
+    expect(cardsOf(region)).toEqual([
+      ['Lượt phân tích tháng 11', '312', '100 lượt tạo giao dịch thành công'],
+      [
+        'Đúng ngay, không cần sửa',
+        '96%',
+        '4 trong 100 lượt đã lưu phải sửa hoặc bỏ bớt khoản',
+      ],
+      ['Thời gian trung bình', '1,1 giây', 'Dự phòng được dùng 7 lần'],
+    ]);
+    expect(follows(chain(), region)).toBe(true);
+    expect(
+      follows(
+        region,
+        screen.getByRole('list', { name: 'Nhà cung cấp đã thêm' }),
+      ),
+    ).toBe(true);
+  });
+
+  it('shows a month without parses', async () => {
+    server.figures = someFigures({
+      parses: 0,
+      saved: 0,
+      correctFirstTry: 0,
+      averageLatencyMs: null,
+      firstProviderFailed: 0,
+    });
+    await open();
+
+    expect(cardsOf(await figuresShown()).map(([, value]) => value)).toEqual([
+      '0',
+      'Chưa có',
+      'Chưa có',
+    ]);
+    expect(
+      screen.getByText('Chưa có lượt nào được lưu trong tháng này'),
+    ).toBeTruthy();
+  });
+
+  it('keeps the average of a month in which nothing was saved', async () => {
+    server.figures = someFigures({
+      parses: 9_999_999,
+      saved: 0,
+      correctFirstTry: 0,
+      averageLatencyMs: 12,
+    });
+    await open();
+
+    expect(cardsOf(await figuresShown()).map(([, value]) => value)).toEqual([
+      '9.999.999',
+      'Chưa có',
+      'Dưới 0,1 giây',
+    ]);
+  });
+
+  it('holds up neither the chain nor the list while they load', async () => {
+    const user = userEvent.setup();
+    const waiting = held(() => json(server.figures));
+    server.next(FIGURES, waiting.answer);
+    await open();
+
+    expect(
+      screen.getByRole('status', { name: 'Đang tải số liệu' }),
+    ).toBeTruthy();
+    await user.click(within(row('Claude')).getByRole('switch'));
+    await waitFor(() =>
+      expect(server.writes().map(({ call }) => call)).toEqual([
+        `PUT /ai-providers/${server.providers[0]!.id}`,
+      ]),
+    );
+
+    waiting.release();
+    await figuresShown();
+    expect(
+      screen.queryByRole('status', { name: 'Đang tải số liệu' }),
+    ).toBeNull();
+  });
+
+  it('says when they cannot be read, and reads only them again', async () => {
+    const user = userEvent.setup();
+    server.next(FIGURES, () => apiError('INTERNAL_ERROR', 500));
+    server.next(FIGURES, () => apiError('INTERNAL_ERROR', 500));
+    await open();
+
+    const alert = await screen.findByRole('alert', {}, { timeout: 8000 });
+    expect(alert.textContent).toContain('Không tải được số liệu của tháng.');
+    expect(
+      screen.queryByRole('region', { name: 'Số liệu trong tháng' }),
+    ).toBeNull();
+    expect(row('Claude')).toBeTruthy();
+    const reads = server.reads();
+    server.requests = [];
+
+    await user.click(within(alert).getByRole('button', { name: 'Thử lại' }));
+
+    await figuresShown();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(server.requests.map(({ call }) => call)).toEqual([FIGURES]);
+    expect(reads).toBe(1);
+  }, 15_000);
+});
+
 describe('S07 on a phone', () => {
   beforeEach(() => {
     vi.stubGlobal('matchMedia', (query: string) => ({
@@ -807,6 +927,23 @@ describe('S07 on a phone', () => {
     ).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Quay lại' })).toBeTruthy();
     expect(document.body.textContent).toContain(CHAIN_NOTE);
+  });
+
+  it('stacks the figures at the end, after the list and its notice', async () => {
+    server.providers = [
+      profile(1, { name: 'Claude', lastCall: lastCall('http_error', 401) }),
+    ];
+    await open();
+    const region = await figuresShown();
+
+    expect(cardsOf(region)).toHaveLength(3);
+    expect(
+      follows(
+        screen.getByRole('region', { name: 'Nhà cung cấp đang lỗi' }),
+        region,
+      ),
+    ).toBe(true);
+    expect(region.nextElementSibling).toBeNull();
   });
 
   it('goes to the first screen when there is nothing to go back to', async () => {

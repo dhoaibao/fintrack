@@ -21,6 +21,27 @@ test('quick add saves a sentence, marks the row, and undoes it', async ({
 }) => {
   await signUp(page, request);
   const dialog = page.getByRole('dialog', { name: 'Nhập nhanh bằng AI' });
+  const overview = page
+    .getByRole('navigation', { name: 'Điều hướng', exact: true })
+    .getByRole('link', { name: 'Tổng quan' });
+  const settings = page.getByRole('link', { name: 'Cài đặt', exact: true });
+  /** The number and the line under it of each card of the month, in order. */
+  const figures = page
+    .getByRole('region', { name: 'Số liệu trong tháng' })
+    .locator('p');
+
+  await test.step('the month starts without figures', async () => {
+    await settings.click();
+    await expect(figures).toHaveText([
+      '0',
+      '0 lượt tạo giao dịch thành công',
+      'Chưa có',
+      'Chưa có lượt nào được lưu trong tháng này',
+      'Chưa có',
+      'Dự phòng được dùng 0 lần',
+    ]);
+    await overview.click();
+  });
 
   await test.step('parse a sentence', async () => {
     await page.getByRole('button', { name: 'Nhập AI' }).click();
@@ -76,9 +97,6 @@ test('quick add saves a sentence, marks the row, and undoes it', async ({
   const search = palette.getByRole('combobox', {
     name: 'Tìm màn hình hoặc gõ khoản chi',
   });
-  const overview = page
-    .getByRole('navigation', { name: 'Điều hướng', exact: true })
-    .getByRole('link', { name: 'Tổng quan' });
 
   await test.step('the palette previews a learned item, unsent', async () => {
     await page.keyboard.press('Control+k');
@@ -128,5 +146,30 @@ test('quick add saves a sentence, marks the row, and undoes it', async ({
     await page.keyboard.press('g');
     await page.keyboard.press('t');
     await expect(page).toHaveURL('/transactions');
+  });
+
+  // Without a reload from here on, so what the screen held must be read again.
+  await test.step('the figures count the parses and the undone saves', async () => {
+    await settings.click();
+    // Three parses; of the two saved, the first one got a category by hand.
+    await expect(figures).toHaveText([
+      '3',
+      '2 lượt tạo giao dịch thành công',
+      '50%',
+      '1 trong 2 lượt đã lưu phải sửa hoặc bỏ bớt khoản',
+      /giây$/,
+      'Dự phòng được dùng 0 lần',
+    ]);
+  });
+
+  await test.step('a parse made over the screen changes them', async () => {
+    await page.keyboard.press('Control+k');
+    await search.fill('grab 52k');
+    await search.press('Enter');
+    await expect(dialog.getByText('Tách được 1 giao dịch')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Đóng' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL('/settings/ai-providers');
+    await expect(figures.first()).toHaveText('4');
   });
 });

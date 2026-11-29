@@ -15,6 +15,7 @@ import { useIsMobileViewport } from '../transactions/transaction-detail.js';
 import { Chain, ChainNote } from './chain.js';
 import { describeNextInLine, GONE } from './copy.js';
 import { describeOrderError, describeRowError } from './errors.js';
+import { FigureCards, FiguresLoading } from './figures.js';
 import { inOrder } from './order.js';
 import { AI_PROVIDERS_PATH, type AiProvidersSearch } from './path.js';
 import { ProviderForm } from './provider-form.js';
@@ -24,13 +25,14 @@ import {
   firstFailing,
   ProviderList,
 } from './provider-list.js';
-import { useAiProvidersQuery } from './queries.js';
+import { useAiFiguresQuery, useAiProvidersQuery } from './queries.js';
 import { useProviderWrites } from './use-provider-writes.js';
 
 const TITLE = 'Nhà cung cấp AI';
 const DESCRIPTION =
   'Dùng API key của bạn để AI hiểu câu nhập nhanh. Hỗ trợ 3 chuẩn: OpenAI-compatible, Anthropic Messages và Google Gemini.';
 const LOAD_FAILED = 'Không tải được danh sách nhà cung cấp.';
+const FIGURES_FAILED = 'Không tải được số liệu của tháng.';
 const FULL_LIST = `Tối đa ${MAX_AI_PROVIDERS} nhà cung cấp`;
 
 function Alert({
@@ -106,6 +108,7 @@ function AiProviders({
     strict: false,
   }) as AiProvidersSearch;
   const query = useAiProvidersQuery(workspaceId);
+  const figures = useAiFiguresQuery(workspaceId);
   const writes = useProviderWrites(userId, workspaceId);
   const [notice, setNotice] = useState<string | null>(null);
   // The order that was dropped, until the list has been read again.
@@ -225,6 +228,19 @@ function AiProviders({
       onFix={({ id }) => openForm(id)}
     />
   ) : null;
+  // Apart from the list: a slow or a failed read of these holds nothing up.
+  const monthFigures = (
+    <>
+      {figures.isError ? (
+        <Alert
+          message={FIGURES_FAILED}
+          onRetry={() => void figures.refetch()}
+        />
+      ) : null}
+      {figures.data ? <FigureCards figures={figures.data} /> : null}
+      {figures.isPending ? <FiguresLoading /> : null}
+    </>
+  );
   const chain = (
     <Chain
       providers={providers}
@@ -305,6 +321,7 @@ function AiProviders({
               <p className="px-1 text-small text-ink-600">{FULL_LIST}</p>
             ) : null}
             {failureNotice}
+            {monthFigures}
           </>
         ) : null}
       </div>
@@ -366,6 +383,7 @@ function AiProviders({
               {chain}
               <ChainNote />
             </section>
+            {monthFigures}
             <section className="flex flex-col gap-1.5 rounded-xl bg-card p-7">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-h3 font-bold tracking-[-0.02em]">

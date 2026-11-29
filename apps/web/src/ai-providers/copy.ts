@@ -4,6 +4,7 @@ import type {
   AiProtocol,
   AiProvider,
   AiProviderTest,
+  QuickAddFigures,
 } from '@fintrack/shared';
 
 export interface ProtocolInfo {
@@ -63,6 +64,62 @@ const MAX_SECONDS = 999;
 export function formatSeconds(ms: number): string {
   const seconds = Math.min(Math.max(ms, 0) / 1000, MAX_SECONDS);
   return String(Math.round(seconds * 10) / 10).replace('.', ',');
+}
+
+const COUNT = new Intl.NumberFormat('vi-VN');
+
+/** 1234567 as "1.234.567". */
+export const formatCount = (count: number) => COUNT.format(count);
+
+/**
+ * A part in whole percent, or null of nothing. Rounding gives 100 only to the
+ * whole, and 0 only to nothing.
+ */
+export function formatShare(part: number, total: number): string | null {
+  if (total === 0) return null;
+  const rounded = Math.round((part / total) * 100);
+  if (part === 0 || part === total) return `${rounded}%`;
+  return `${Math.min(Math.max(rounded, 1), 99)}%`;
+}
+
+/** The average time of a parse: the rule engine alone takes a few ms. */
+export function formatAverage(ms: number): string {
+  const seconds = formatSeconds(ms);
+  return seconds === '0' ? 'Dưới 0,1 giây' : `${seconds} giây`;
+}
+
+const NO_VALUE = 'Chưa có';
+
+export interface Figure {
+  title: string;
+  value: string;
+  note: string;
+}
+
+/** The three cards of the month, in the words of ADR-024. */
+export function describeFigures(figures: QuickAddFigures): Figure[] {
+  const { saved, correctFirstTry, averageLatencyMs } = figures;
+  return [
+    {
+      title: `Lượt phân tích tháng ${Number(figures.month.slice(5))}`,
+      value: formatCount(figures.parses),
+      note: `${formatCount(saved)} lượt tạo giao dịch thành công`,
+    },
+    {
+      title: 'Đúng ngay, không cần sửa',
+      value: formatShare(correctFirstTry, saved) ?? NO_VALUE,
+      note:
+        saved === 0
+          ? 'Chưa có lượt nào được lưu trong tháng này'
+          : `${formatCount(saved - correctFirstTry)} trong ${formatCount(saved)} lượt đã lưu phải sửa hoặc bỏ bớt khoản`,
+    },
+    {
+      title: 'Thời gian trung bình',
+      value:
+        averageLatencyMs === null ? NO_VALUE : formatAverage(averageLatencyMs),
+      note: `Dự phòng được dùng ${formatCount(figures.firstProviderFailed)} lần`,
+    },
+  ];
 }
 
 export type StatusTone = 'success' | 'danger' | 'neutral';
