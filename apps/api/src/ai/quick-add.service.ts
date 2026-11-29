@@ -147,10 +147,13 @@ export class QuickAddService {
       chain.success?.items.map((parsed, i) => [unsure[i]!, parsed]),
     );
     // The text and the pattern stay the rule engine's: learning goes by them.
-    const items = ruled.map((item) => ({
-      ...item,
-      parsed: read.get(item) ?? item.parsed,
-    }));
+    const items = ruled.map((item) => {
+      const parsed = read.get(item) ?? item.parsed;
+      // A wallet that the provider left empty is the rule engine's: the one
+      // the item names, or else the usual one (ADR-026).
+      const walletId = parsed.walletId ?? item.parsed.walletId;
+      return { ...item, parsed: { ...parsed, walletId } };
+    });
     const provider = chain.success && {
       id: chain.success.profile.id,
       name: chain.success.profile.name,

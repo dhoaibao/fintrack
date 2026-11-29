@@ -780,4 +780,95 @@ describe('Quick add with AI providers', () => {
       });
     });
   });
+
+  describe('the wallet of a provider result (ADR-026)', () => {
+    /** A member with a second wallet, newer than the cash one. */
+    async function withTwoWallets(answered: string | null | 'momo') {
+      const member = await createMember();
+      const res = await member.agent
+        .post(`${member.base}/wallets`)
+        .send({ type: 'ewallet', name: 'MoMo', openingBalance: '0' })
+        .expect(201);
+      const momoId = res.body.id as string;
+      const walletId = answered === 'momo' ? momoId : answered;
+      await member.add('p1');
+      replies.set(
+        'p1',
+        reads('p1', () => ({ walletId })),
+      );
+      return { member, momoId };
+    }
+
+    /** The wallet in the answer to the browser, and in the record. */
+    async function walletsOf(
+      member: Awaited<ReturnType<typeof createMember>>,
+      parse: QuickAddParseWire,
+    ) {
+      const record = await member.record(parse.id);
+      return [
+        parse.items[0]!.parsed.walletId,
+        record.result[0]!.parsed.walletId,
+      ];
+    }
+
+    it.each([
+      ['grab 52k', 'cash'],
+      ['grab 52k momo', 'momo'],
+      ['grab 52k momo tiền mặt', null],
+    ])(
+      'takes the rule engine’s when the provider leaves it empty: %s',
+      async (text, expected) => {
+        const { member, momoId } = await withTwoWallets(null);
+
+        const parse = await member.parse(text);
+
+        const walletId =
+          expected && { cash: member.cashId, momo: momoId }[expected];
+        expect(parse.provider).not.toBeNull();
+        expect(await walletsOf(member, parse)).toEqual([walletId, walletId]);
+      },
+    );
+
+    it('takes the wallet that a learned rule has for the words', async () => {
+      const { member, momoId } = await withTwoWallets(null);
+      await db.insert(merchantRules).values({
+        workspaceId: member.workspaceId,
+        createdBy: member.userId,
+        pattern: 'grab',
+        categoryId: member.otherCategoryId,
+        walletId: momoId,
+      });
+
+      // Without an amount, so not certain: the provider is asked.
+      const parse = await member.parse('grab');
+
+      expect(requests).toHaveLength(1);
+      expect(await walletsOf(member, parse)).toEqual([momoId, momoId]);
+    });
+
+    it('keeps the wallet that the provider chose', async () => {
+      const { member, momoId } = await withTwoWallets('momo');
+
+      const parse = await member.parse('grab 52k');
+
+      expect(await walletsOf(member, parse)).toEqual([momoId, momoId]);
+    });
+
+    it('counts a filled wallet saved as it is as no correction', async () => {
+      const { member } = await withTwoWallets(null);
+      const parse = await member.parse('grab 52k');
+
+      // Named, because the helper would fill an empty one by itself.
+      await member.save(parse, { walletId: member.cashId }).expect(201);
+
+      expect((await member.record(parse.id)).correctFirstTry).toBe(true);
+      expect(await member.examples()).toEqual([]);
+      expect(
+        await db
+          .select()
+          .from(merchantRules)
+          .where(eq(merchantRules.workspaceId, member.workspaceId)),
+      ).toEqual([]);
+    });
+  });
 });
