@@ -14,7 +14,7 @@ F07 draws the command palette (`C-Shell.dc.html` lines 201–231) with AI connec
 
 - **Rows:** only Tổng quan and Giao dịch are listed, not Ngân sách, Mục tiêu, or Nợ. The actions are "Thêm giao dịch" (the manual form) and "Nhập AI" (S02). Text matches a label without regard to case or Vietnamese marks, with đ read as d.
 - **Shortcuts:** G then T opens Giao dịch, the one built screen that the artboard gives a shortcut. The T must come within 1 second. Nothing happens in a field, with a modifier, for a held key, while an input method composes, or while a dialog is open.
-- **Opening:** ⌘K, Ctrl+K, or the "Tìm" button. The button shows "⌘K" on every system, as drawn. ⌘K does nothing while any dialog is open. The palette and the shortcuts exist only from 1024px. A palette that is open stays open, narrower, when the window shrinks below that.
+- **Opening:** ⌘K, Ctrl+K, or the "Tìm" button. The button shows "⌘K" on every system, as drawn (superseded by [ADR-027](ADR-027-toast-placement-and-key-hints.md)). ⌘K does nothing while any dialog is open. The palette and the shortcuts exist only from 1024px. A palette that is open stays open, narrower, when the window shrinks below that.
 
 ### What the artboard does not draw
 

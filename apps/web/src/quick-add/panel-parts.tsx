@@ -9,6 +9,7 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import type { KeyboardEvent, Ref } from 'react';
+import { isApplePlatform } from '../lib/platform.js';
 import { describeFallback } from './fallback-copy.js';
 
 const SAMPLES = ['lương 28tr vcb', 'xăng 80k', 'điện 1tr25 hôm qua'] as const;
@@ -78,7 +79,7 @@ export function SentenceInput({
           disabled={!canParse}
           className="inline-flex min-h-11 cursor-pointer items-center rounded-full px-1 text-caption font-semibold text-ink-500 outline-hidden focus-visible:shadow-button-ring disabled:cursor-not-allowed lg:min-h-0"
         >
-          ⌘ ↵ để phân tích
+          {`${isApplePlatform() ? '⌘' : 'Ctrl'} ↵ để phân tích`}
         </button>
       </div>
     </div>

@@ -181,12 +181,14 @@ function ToastStack({
       ))}
       {/*
         Desktop: middle of the bottom edge. Mobile: 104px up, above the bottom
-        navigation (S-QuickAdd-Mobile.dc.html:91). It sits over dialogs.
+        navigation (S-QuickAdd-Mobile.dc.html:91). It sits over dialogs, so
+        while a modal one is open it moves to the top, off its buttons
+        (ADR-027). The scroll lock of Radix's overlay marks the body then.
       */}
       <ToastPrimitive.Viewport
         ref={watchPointer}
         label="Thông báo ({hotkey})"
-        className="fixed inset-x-4 bottom-26 z-[60] flex flex-col items-center gap-2.5 rounded-lg outline-hidden focus-visible:shadow-button-ring sm:inset-x-auto sm:bottom-6 sm:left-1/2 sm:w-[420px] sm:-translate-x-1/2"
+        className="fixed inset-x-4 bottom-26 z-[60] flex flex-col items-center gap-2.5 rounded-lg outline-hidden focus-visible:shadow-button-ring sm:inset-x-auto sm:bottom-6 sm:left-1/2 sm:w-[420px] sm:-translate-x-1/2 in-data-scroll-locked:top-4 in-data-scroll-locked:bottom-auto sm:in-data-scroll-locked:top-6 sm:in-data-scroll-locked:bottom-auto"
       />
     </ToastPrimitive.Provider>
   );

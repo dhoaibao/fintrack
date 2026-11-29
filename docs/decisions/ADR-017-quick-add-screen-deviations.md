@@ -23,7 +23,7 @@ The S02 artboards (`S-QuickAdd-Desktop`, `S-QuickAdd-Mobile`) draw quick add wit
 - **Turning learning off on mobile:** the mobile results view has no "Ghi nhớ cách tôi sửa" box (mobile lines 46–67). It shows above the save button, as on desktop, so that the setting of section 7 of the spec can be turned off on a phone too.
 - **An edited sentence:** when the field no longer holds the sentence that was parsed, the results say "Câu đã sửa. Kết quả bên dưới là của câu trước." They can still be saved as they show.
 - **A save without an answer:** a save or an undo is sent even when the browser says it is offline, and counts as unanswered after 20 seconds, so that S02 never stays locked in silence. When nobody knows whether a save happened (no response, or a server error), S02 says so and allows only saving the same parse again, which cannot create anything twice. The items stay as they were sent, and nothing new is parsed, also after S02 is closed and opened again. It ends when the API answers that the items are saved, or refuses them in a way that shows they were not. **Known limit,** accepted by the user on 2026-11-28: the app keeps this only while it stays loaded and signed in. After a reload or a sign-out it is forgotten, with the sentence, and the same sentence entered again can then save the items twice.
-- **Parsing with a pointer:** the hint "⌘ ↵ để phân tích" is also a button, so that the desktop results view can parse again.
+- **Parsing with a pointer:** the hint "⌘ ↵ để phân tích" is also a button, so that the desktop results view can parse again. Its key is named for the device (the wording is superseded by [ADR-027](ADR-027-toast-placement-and-key-hints.md)).
 
 ### Items and saving
 

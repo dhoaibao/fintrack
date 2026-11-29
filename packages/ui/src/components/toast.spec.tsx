@@ -7,7 +7,20 @@ import {
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from './sheet.js';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+} from './dialog.js';
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+} from './sheet.js';
 import { ToastProvider, useToast, type ToastOptions } from './toast.js';
 
 const classes = (element: Element) => element.className.split(' ');
@@ -471,6 +484,59 @@ describe('Toast', () => {
 });
 
 describe('Toast over a modal overlay', () => {
+  it('moves to the top while the body is marked as locked (ADR-027)', () => {
+    show({ title: 'Đã lưu' });
+
+    // The browser test measures where these put it.
+    expect(classes(region().querySelector('ol')!)).toEqual(
+      expect.arrayContaining([
+        'in-data-scroll-locked:top-4',
+        'in-data-scroll-locked:bottom-auto',
+        'sm:in-data-scroll-locked:top-6',
+        'sm:in-data-scroll-locked:bottom-auto',
+      ]),
+    );
+  });
+
+  // The place of the toasts hangs on this mark, which react-remove-scroll-bar
+  // sets below Radix. An upgrade that drops it has to fail here.
+  it('finds the body marked while a sheet or a dialog over it is open', () => {
+    const locked = () => document.body.getAttribute('data-scroll-locked');
+    const overlays = renderHook(() => null, {
+      wrapper: () => (
+        <Sheet>
+          <SheetTrigger>Mở sheet</SheetTrigger>
+          <SheetContent aria-describedby={undefined}>
+            <SheetTitle>Sửa giao dịch</SheetTitle>
+            <Dialog>
+              <DialogTrigger>Mở hộp thoại</DialogTrigger>
+              <DialogContent aria-describedby={undefined}>
+                <DialogTitle>Xóa?</DialogTitle>
+                <DialogClose>Đóng hộp thoại</DialogClose>
+              </DialogContent>
+            </Dialog>
+            <SheetClose>Đóng sheet</SheetClose>
+          </SheetContent>
+        </Sheet>
+      ),
+    });
+    const press = (name: string) => {
+      act(() => screen.getByRole('button', { name }).click());
+      wait(0);
+    };
+
+    expect(locked()).toBeNull();
+    press('Mở sheet');
+    expect(locked()).toBe('1');
+    press('Mở hộp thoại');
+    expect(locked()).toBe('2');
+    press('Đóng hộp thoại');
+    expect(locked()).toBe('1');
+    press('Đóng sheet');
+    expect(locked()).toBeNull();
+    overlays.unmount();
+  });
+
   // Radix turns pointer input off below a modal overlay, on a toast shown
   // before it too. A click then goes through to the button under the toast.
   it.each(['before', 'after'] as const)(

@@ -16,7 +16,15 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from 'vitest';
 import { z } from 'zod';
 import { profile } from '../ai-providers/test-api.js';
 import { App } from '../app.js';
@@ -243,12 +251,17 @@ function createServer() {
 
 let server: ReturnType<typeof createServer>;
 
+// The tests name the hint as an Apple device writes it (ADR-027).
+let platform: MockInstance<() => string>;
+
 beforeEach(() => {
   server = createServer();
   vi.stubGlobal('fetch', vi.fn(server.fetch));
+  platform = vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
 });
 
 afterEach(() => {
+  platform.mockRestore();
   vi.unstubAllGlobals();
 });
 
@@ -321,6 +334,16 @@ describe('opening and parsing (AC-1)', () => {
     await within(dialog()).findByRole('list');
     await user.click(button('⌘ ↵ để phân tích'));
     await waitFor(() => expect(server.parsed).toHaveLength(3));
+  });
+
+  it('names the Ctrl key on a device that is not Apple’s', async () => {
+    platform.mockReturnValue('Win32');
+    const user = userEvent.setup();
+    renderApp();
+    await openQuickAdd(user);
+
+    expect(button('Ctrl ↵ để phân tích')).toBeTruthy();
+    expect(dialog().textContent).not.toContain('⌘');
   });
 
   it('keeps the field editable while parsing, and sends the edit after the answer', async () => {

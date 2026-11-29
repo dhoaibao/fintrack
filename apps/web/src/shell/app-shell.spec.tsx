@@ -82,6 +82,25 @@ describe('AppShell', () => {
     ).toBeTruthy();
   });
 
+  it.each([
+    ['MacIntel', '⌘K'],
+    ['Linux x86_64', 'Ctrl K'],
+  ])('shows the keys of the palette on %s as %s', async (platform, keys) => {
+    const spy = vi
+      .spyOn(navigator, 'platform', 'get')
+      .mockReturnValue(platform);
+    render(
+      <App
+        router={createAppRouter(createMemoryHistory({ initialEntries: ['/'] }))}
+      />,
+    );
+
+    const search = await screen.findByRole('button', { name: 'Tìm' });
+
+    expect(search.querySelector('kbd')!.textContent).toBe(keys);
+    spy.mockRestore();
+  });
+
   it('signs out and navigates to /sign-in when Đăng xuất is clicked', async () => {
     const user = userEvent.setup();
     const router = createAppRouter(

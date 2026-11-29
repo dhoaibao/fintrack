@@ -32,7 +32,7 @@ From the F05 rules (`C-Feedback.dc.html:157-160`):
 - A toast closes after 4 seconds, or after 8 seconds with a countdown bar when it offers "Hoàn tác".
 - An error toast does not close by itself and always has an action.
 - At most 3 toasts show, with the newest at the bottom.
-- On desktop they sit in the middle of the bottom edge. On mobile they sit above the bottom navigation, 104px from the bottom and 16px from each side (`S-QuickAdd-Mobile.dc.html:88-91`).
+- On desktop they sit in the middle of the bottom edge. On mobile they sit above the bottom navigation, 104px from the bottom and 16px from each side (`S-QuickAdd-Mobile.dc.html:88-91`). While a modal dialog or sheet is open they are at the top instead (superseded by [ADR-027](ADR-027-toast-placement-and-key-hints.md)).
 
 Added to those rules:
 
@@ -50,7 +50,7 @@ Added to those rules:
 - A swipe to the right dismisses a toast; a swipe never presses the button it starts on, and a called-off swipe that falls short leaves the toast open.
 - Toasts, dialogs, and sheets have no enter or exit animation.
 - The countdown bar still runs when the user prefers reduced motion, because it shows the time left.
-- Desktop toasts sit 24px above the bottom edge.
+- Desktop toasts sit 24px above the bottom edge, except over a modal dialog or sheet (superseded by [ADR-027](ADR-027-toast-placement-and-key-hints.md)).
 - A dialog is 400px wide, or the screen width minus 32px when that is smaller.
 - A sheet is 400px wide, or the screen width when that is smaller, and its top stays at least 64px below the top of the screen.
 - A tab list that does not fit scrolls sideways, and its ends stay round.

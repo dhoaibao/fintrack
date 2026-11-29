@@ -5,6 +5,7 @@ import { Plus, Search, TrendingUp } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { AI_PROVIDERS_PATH } from '../ai-providers/path.js';
 import { authClient } from '../lib/auth-client.js';
+import { isApplePlatform } from '../lib/platform.js';
 import {
   AddTransactionProvider,
   useTransactionModal,
@@ -132,7 +133,7 @@ function AppShellContent() {
                 aria-hidden="true"
                 className="inline-flex h-7 items-center rounded-full bg-ink-100 px-2 font-sans text-caption font-semibold"
               >
-                ⌘K
+                {isApplePlatform() ? '⌘K' : 'Ctrl K'}
               </kbd>
             </button>
             <Link
