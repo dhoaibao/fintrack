@@ -9,6 +9,15 @@ export {
 export { formatVnd, MAX_VND_AMOUNT, parseVnMoney } from './money.js';
 export { splitQuickInput } from './quick-input.js';
 export {
+  allocate,
+  bridgingPeriod,
+  bucketStatus,
+  budgetPeriod,
+  expectedSpend,
+  paceOf,
+  shareOf,
+} from './budget.js';
+export {
   parseItemsWithRules,
   parseWithRules,
   type RuleContext,
@@ -23,6 +32,7 @@ export {
   vndSignedSchema,
 } from './schemas/common.js';
 export * from './schemas/ai-provider.js';
+export * from './schemas/budget.js';
 export * from './schemas/category.js';
 export * from './schemas/overview.js';
 export {
