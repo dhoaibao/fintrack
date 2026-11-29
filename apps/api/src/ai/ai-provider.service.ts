@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  canKeepItems,
   idSchema,
   MAX_AI_PROVIDERS,
   type AiCallOutcome,
@@ -14,7 +15,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, eq, gt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { CategoryService } from '../category/category.service.js';
 import { AppError } from '../common/errors/app-error.js';
@@ -24,9 +25,18 @@ import type { Db, Tx } from '../database/types.js';
 import { runInWorkspace } from '../database/workspace-scope.js';
 import { WalletService } from '../wallet/wallet.service.js';
 import { WorkspaceAccessService } from '../workspace/workspace-access.service.js';
-import { aiProviders } from './ai.schema.js';
+import { aiProviders, correctionExamples } from './ai.schema.js';
 import { checkBaseUrl } from './base-url.js';
-import { callProvider, type ProviderSettings } from './llm-adapter.js';
+import {
+  callProvider,
+  type ParseContext,
+  type ProviderSettings,
+} from './llm-adapter.js';
+import {
+  runChain,
+  type ChainResult,
+  type LinkAnswer,
+} from './provider-chain.js';
 import {
   decryptProviderKey,
   encryptProviderKey,
@@ -38,10 +48,8 @@ export const AI_ENV = Symbol('AI_ENV');
 /** What a connection test asks every provider to read. */
 const TEST_SENTENCE = 'cf 35k momo';
 
-/** A test that ends before anything is sent. */
-function unsent(outcome: AiCallOutcome): AiProviderTest {
-  return { outcome, httpStatus: null, latencyMs: 0, result: null };
-}
+/** How many earlier corrections go with a parse (section 4 of the spec). */
+const MAX_EXAMPLES = 10;
 
 /** What is read of a profile. The encrypted key is not part of it. */
 const profileColumns = {
@@ -58,6 +66,24 @@ const profileColumns = {
   lastOutcome: aiProviders.lastOutcome,
   lastHttpStatus: aiProviders.lastHttpStatus,
   lastLatencyMs: aiProviders.lastLatencyMs,
+};
+
+/** What a call with a stored key needs, the encrypted key included. */
+const storedColumns = {
+  id: aiProviders.id,
+  protocol: aiProviders.protocol,
+  baseUrl: aiProviders.baseUrl,
+  model: aiProviders.model,
+  temperature: aiProviders.temperature,
+  timeoutMs: aiProviders.timeoutMs,
+  apiKeyEnc: aiProviders.apiKeyEnc,
+  keyVersion: aiProviders.keyVersion,
+};
+
+type StoredProfile = {
+  [
+    Column in keyof typeof storedColumns
+  ]: (typeof aiProviders.$inferSelect)[Column];
 };
 
 type ProfileRow = {
@@ -332,56 +358,137 @@ export class AiProviderService {
     const validWorkspaceId = toWorkspaceId(workspaceId);
     const id = toProviderId(providerId);
     const [stored] = await this.db
-      .select({
-        protocol: aiProviders.protocol,
-        baseUrl: aiProviders.baseUrl,
-        model: aiProviders.model,
-        temperature: aiProviders.temperature,
-        timeoutMs: aiProviders.timeoutMs,
-        apiKeyEnc: aiProviders.apiKeyEnc,
-        keyVersion: aiProviders.keyVersion,
-      })
+      .select(storedColumns)
       .from(aiProviders)
       .where(ofProfile(validWorkspaceId, id));
     if (!stored) throw new NotFoundException();
 
-    const apiKey = decryptProviderKey(this.masterKey(), stored.apiKeyEnc, {
+    const opened = this.openStored(this.masterKey(), validWorkspaceId, stored);
+    const test =
+      'apiKey' in opened
+        ? await this.testWithSample(validWorkspaceId, stored, opened.apiKey)
+        : {
+            outcome: opened.unsent,
+            httpStatus: null,
+            latencyMs: 0,
+            result: null,
+          };
+
+    await this.keepLastCall(validWorkspaceId, stored, test);
+    return test;
+  }
+
+  /**
+   * Reads the items of a parse with the enabled profiles, in chain order, and
+   * the newest corrections of the workspace as examples. Without a master key
+   * nothing is read or sent. No transaction is open while a provider is called.
+   */
+  async parseWithChain(
+    workspaceId: string,
+    context: Omit<ParseContext, 'examples'>,
+  ): Promise<ChainResult<{ id: string; name: string; timeoutMs: number }>> {
+    const validWorkspaceId = toWorkspaceId(workspaceId);
+    const notTried = { success: null, firstFailed: null };
+    const { masterKey } = this.env;
+    if (masterKey === null) return notTried;
+
+    const profiles = await this.db
+      .select({ ...storedColumns, name: aiProviders.name })
+      .from(aiProviders)
+      .where(
+        and(
+          eq(aiProviders.workspaceId, validWorkspaceId),
+          eq(aiProviders.enabled, true),
+        ),
+      )
+      .orderBy(asc(aiProviders.priority));
+    if (profiles.length === 0) return notTried;
+    const examples = await this.db
+      .select({
+        text: correctionExamples.itemText,
+        corrected: correctionExamples.corrected,
+      })
+      .from(correctionExamples)
+      .where(eq(correctionExamples.workspaceId, validWorkspaceId))
+      // The corrections of one save share a time, so the id settles their order.
+      .orderBy(desc(correctionExamples.createdAt), desc(correctionExamples.id))
+      .limit(MAX_EXAMPLES);
+
+    return runChain(profiles, {
+      ask: async (profile, timeoutMs): Promise<LinkAnswer> => {
+        const opened = this.openStored(masterKey, validWorkspaceId, profile);
+        if (!('apiKey' in opened)) {
+          return { outcome: opened.unsent, httpStatus: null, latencyMs: 0 };
+        }
+        const { protocol, baseUrl, model, temperature } = profile;
+        const answer = await callProvider(
+          { protocol, baseUrl, model, temperature, timeoutMs },
+          opened.apiKey,
+          { ...context, examples },
+          { allowedOrigins: this.env.allowedOrigins },
+        );
+        // An item that the record cannot hold is not one that fits the schema.
+        return answer.outcome === 'success' && !canKeepItems(answer.items)
+          ? {
+              outcome: 'schema_mismatch',
+              httpStatus: answer.httpStatus,
+              latencyMs: answer.latencyMs,
+            }
+          : answer;
+      },
+      keep: (profile, answer) =>
+        this.keepLastCall(validWorkspaceId, profile, answer),
+    });
+  }
+
+  /** The stored key, or why nothing may be sent with it. */
+  private openStored(
+    masterKey: Buffer,
+    workspaceId: string,
+    stored: StoredProfile,
+  ): { apiKey: string } | { unsent: 'key_unreadable' | 'refused_address' } {
+    const apiKey = decryptProviderKey(masterKey, stored.apiKeyEnc, {
       keyVersion: stored.keyVersion,
-      workspaceId: validWorkspaceId,
-      providerId: id,
+      workspaceId,
+      providerId: stored.id,
       protocol: stored.protocol,
       baseUrl: stored.baseUrl,
     });
-    let test: AiProviderTest;
-    if (apiKey === null) {
-      test = unsent('key_unreadable');
-    } else if (
-      // The operator's list, or the rules, may have changed since it was saved.
+    if (apiKey === null) return { unsent: 'key_unreadable' };
+    // The operator's list, or the rules, may have changed since it was saved.
+    if (
       checkBaseUrl(stored.baseUrl, this.env.allowedOrigins) !== stored.baseUrl
     ) {
-      test = unsent('refused_address');
-    } else {
-      test = await this.testWithSample(validWorkspaceId, stored, apiKey);
+      return { unsent: 'refused_address' };
     }
+    return { apiKey };
+  }
 
-    await runInWorkspace(this.db, validWorkspaceId, (tx) =>
+  /**
+   * Not when the key was replaced or the profile removed meanwhile: what was
+   * called is then gone.
+   */
+  private async keepLastCall(
+    workspaceId: string,
+    { id, apiKeyEnc }: Pick<StoredProfile, 'id' | 'apiKeyEnc'>,
+    call: {
+      outcome: AiCallOutcome;
+      httpStatus: number | null;
+      latencyMs: number;
+    },
+  ): Promise<void> {
+    await runInWorkspace(this.db, workspaceId, (tx) =>
       tx
         .update(aiProviders)
         .set({
-          lastOutcome: test.outcome,
-          lastHttpStatus: test.httpStatus,
-          lastLatencyMs: test.latencyMs,
+          lastOutcome: call.outcome,
+          lastHttpStatus: call.httpStatus,
+          lastLatencyMs: call.latencyMs,
         })
-        // Not when the key was replaced or the profile removed meanwhile:
-        // what was tested is then gone.
         .where(
-          and(
-            ofProfile(validWorkspaceId, id),
-            eq(aiProviders.apiKeyEnc, stored.apiKeyEnc),
-          ),
+          and(ofProfile(workspaceId, id), eq(aiProviders.apiKeyEnc, apiKeyEnc)),
         ),
     );
-    return test;
   }
 
   /**

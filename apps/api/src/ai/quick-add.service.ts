@@ -30,7 +30,8 @@ import { runInWorkspace } from '../database/workspace-scope.js';
 import { TransactionService } from '../transaction/transaction.service.js';
 import { WalletService } from '../wallet/wallet.service.js';
 import { WorkspaceAccessService } from '../workspace/workspace-access.service.js';
-import { aiParses, correctionExamples } from './ai.schema.js';
+import { AiProviderService } from './ai-provider.service.js';
+import { aiParses, aiProviders, correctionExamples } from './ai.schema.js';
 
 /** A saved item with the parse item it came from, and what the user changed. */
 interface ReviewedItem {
@@ -98,6 +99,7 @@ export class QuickAddService {
     private readonly categoryService: CategoryService,
     private readonly transactionService: TransactionService,
     private readonly workspaceAccess: WorkspaceAccessService,
+    private readonly aiProviderService: AiProviderService,
   ) {}
 
   private async today(timezone: string): Promise<string> {
@@ -122,12 +124,36 @@ export class QuickAddService {
       this.categoryService.listOrdered(validWorkspaceId),
       this.categoryService.listMerchantRules(validWorkspaceId),
     ]);
-    const items = parseItemsWithRules(text, {
+    const ruled = parseItemsWithRules(text, {
       today,
       wallets,
       categories,
       merchantRules,
     });
+    // Only these may leave the server (section 3 of the spec). The rule engine
+    // gives an item a confidence of 1 exactly when it is certain of it.
+    const unsure = ruled.filter(({ parsed }) => parsed.confidence < 1);
+    const chain =
+      unsure.length === 0
+        ? { success: null, firstFailed: null }
+        : await this.aiProviderService.parseWithChain(validWorkspaceId, {
+            items: unsure.map((item) => item.text),
+            wallets,
+            categories,
+            today,
+          });
+    const read = new Map(
+      chain.success?.items.map((parsed, i) => [unsure[i]!, parsed]),
+    );
+    // The text and the pattern stay the rule engine's: learning goes by them.
+    const items = ruled.map((item) => ({
+      ...item,
+      parsed: read.get(item) ?? item.parsed,
+    }));
+    const provider = chain.success && {
+      id: chain.success.profile.id,
+      name: chain.success.profile.name,
+    };
     const latencyMs = Math.round(performance.now() - startedAt);
 
     const id = await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
@@ -138,13 +164,39 @@ export class QuickAddService {
           createdBy: userId,
           inputText: text,
           latencyMs,
+          providerId:
+            provider &&
+            (await this.lockProfile(tx, validWorkspaceId, provider.id)),
+          firstProviderFailed: chain.firstFailed,
           result: z.encode(parseRecordItemsSchema, items),
         })
         .returning({ id: aiParses.id });
       return inserted!.id;
     });
 
-    return { id, items };
+    return { id, items, provider };
+  }
+
+  /**
+   * The id of the profile if it is still there, or null. It cannot be deleted
+   * before the transaction ends, so a record may point to it.
+   */
+  private async lockProfile(
+    tx: Tx,
+    workspaceId: string,
+    providerId: string,
+  ): Promise<string | null> {
+    const [row] = await tx
+      .select({ id: aiProviders.id })
+      .from(aiProviders)
+      .where(
+        and(
+          eq(aiProviders.workspaceId, workspaceId),
+          eq(aiProviders.id, providerId),
+        ),
+      )
+      .for('key share');
+    return row?.id ?? null;
   }
 
   /**

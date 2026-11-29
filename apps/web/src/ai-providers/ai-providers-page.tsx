@@ -183,10 +183,8 @@ function AiProviders({
         timeoutMs: provider.timeoutMs,
         enabled: !provider.enabled,
       });
-      // The list and an open form need it even if the list cannot be read.
-      queryClient.setQueryData<AiProvider[]>(writes.queryKey, (list) =>
-        list?.map((entry) => (entry.id === saved.id ? saved : entry)),
-      );
+      // An open form of this profile follows it, too.
+      writes.keep(saved);
     });
     if (outcome && !outcome.ok) {
       setNotice(describeRowError(outcome.cause, provider.name));

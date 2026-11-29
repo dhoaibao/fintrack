@@ -144,8 +144,15 @@ export function NoProviderNotice({ onAdd }: { onAdd: () => void }) {
   );
 }
 
+const RULES = 'Bộ quy tắc';
+
 /** S-QuickAdd-Desktop.dc.html:64-66. */
-export function ParsingSkeleton() {
+export function ParsingSkeleton({
+  provider,
+}: {
+  /** The profile that is asked first; null when there is none. */
+  provider: string | null;
+}) {
   return (
     <section
       role="status"
@@ -155,9 +162,11 @@ export function ParsingSkeleton() {
         <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-100 text-primary">
           <Sparkle aria-hidden="true" className="size-4.5" strokeWidth={2} />
         </span>
-        <div className="flex flex-col gap-0.5">
+        <div className="flex min-w-0 flex-col gap-0.5">
           <span className="text-body font-bold">Đang phân tích…</span>
-          <span className="text-small text-ink-500">Bộ quy tắc</span>
+          <span className="truncate text-small text-ink-500">
+            {provider ?? RULES}
+          </span>
         </div>
       </div>
       <div aria-hidden="true" className="h-1 rounded-full bg-ink-100">
@@ -179,9 +188,12 @@ export function ParsingSkeleton() {
 
 /** Which reader made the results, and how long the browser waited. */
 export function ResultPill({
+  provider,
   elapsedMs,
   className,
 }: {
+  /** The profile that was used; null for the rule engine. */
+  provider: string | null;
   elapsedMs: number;
   className?: string;
 }) {
@@ -191,15 +203,17 @@ export function ResultPill({
   return (
     <span
       className={cn(
-        'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-ink-100 px-3 text-caption font-semibold whitespace-nowrap text-ink-600',
+        'inline-flex h-7 min-w-0 items-center gap-1.5 rounded-full bg-ink-100 px-3 text-caption font-semibold whitespace-nowrap text-ink-600',
         className,
       )}
     >
       <span
         aria-hidden="true"
-        className="size-2 rounded-full bg-success-border"
+        className="size-2 shrink-0 rounded-full bg-success-border"
       />
-      Bộ quy tắc · {seconds} giây
+      {/* Only the name is cut off, never the time. */}
+      <span className="truncate">{provider ?? RULES}</span>
+      <span className="shrink-0">· {seconds} giây</span>
     </span>
   );
 }

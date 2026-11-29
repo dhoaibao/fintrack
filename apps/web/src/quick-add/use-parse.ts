@@ -4,8 +4,11 @@ import { parseQuickAdd } from '../lib/api.js';
 import { toDraft, type DraftItem } from './draft.js';
 import { describeQuickAddError } from './errors.js';
 
-/** How long a parse waits before it counts as unanswered. */
-const PARSE_TIMEOUT_MS = 20_000;
+/**
+ * How long a parse waits before it counts as unanswered: more than the 45
+ * seconds that the server gives its providers (ADR-021).
+ */
+const PARSE_TIMEOUT_MS = 60_000;
 
 export interface ParsedSentence {
   id: string;
@@ -13,6 +16,8 @@ export interface ParsedSentence {
   text: string;
   drafts: DraftItem[];
   elapsedMs: number;
+  /** The profile that read the sentence; null for the rule engine. */
+  providerName: string | null;
 }
 
 /**
@@ -60,6 +65,7 @@ export function useParse(
         text: input.data.text,
         drafts: response.items.map(toDraft),
         elapsedMs: performance.now() - startedAt,
+        providerName: response.provider?.name ?? null,
       };
       setResult(parsed);
       setParsing(false);

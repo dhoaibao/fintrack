@@ -44,6 +44,15 @@ export const aiParses = pgTable(
     inputText: text('input_text').notNull(),
     status: text('status').$type<AiParseStatus>().notNull().default('parsed'),
     latencyMs: integer('latency_ms').notNull(),
+    /**
+     * The profile whose result was used; null for the rule engine, and once the
+     * profile is deleted. Only an id read from the same workspace is stored.
+     */
+    providerId: uuid('provider_id').references(() => aiProviders.id, {
+      onDelete: 'set null',
+    }),
+    /** Whether the first profile gave no result; null when none was tried. */
+    firstProviderFailed: boolean('first_provider_failed'),
     result: jsonb('result').$type<ParseRecordItemWire[]>().notNull(),
     /** What the user saved, which shows what was corrected or left out. */
     savedItems: jsonb('saved_items').$type<SaveQuickAddItemWire[]>(),

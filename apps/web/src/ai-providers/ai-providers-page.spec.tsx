@@ -11,7 +11,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../app.js';
 import { createAppRouter } from '../routes.js';
-import { BASE_URL_DROPPED, GONE, NOT_USED_YET, STALE_LIST } from './copy.js';
+import { BASE_URL_DROPPED, CHAIN_NOTE, GONE, STALE_LIST } from './copy.js';
 import {
   apiError,
   createAiServer,
@@ -145,11 +145,17 @@ describe('S07, the list', () => {
     expect(screen.getByText('3 / 3 chuẩn API')).toBeTruthy();
   });
 
-  it('says that quick add does not use the chain yet, and claims no switching', async () => {
+  it('tells how a parse goes down the chain, with the limit of the whole', async () => {
     await open();
 
-    expect(document.body.textContent).toContain(NOT_USED_YET);
-    expect(document.body.textContent).not.toContain('tự chuyển sang');
+    expect(document.body.textContent).toContain(
+      `${CHAIN_NOTE} Bộ quy tắc hiểu`,
+    );
+    expect(CHAIN_NOTE).toContain('Cả chuỗi chờ tối đa 45 giây');
+    // Not the fixed 15 seconds of the canvas, nor what quick add did before.
+    expect(document.body.textContent).not.toMatch(
+      /15 giây sau|chỉ dùng bộ quy tắc/,
+    );
     expect(document.body.textContent).not.toContain('đang dùng');
   });
 
@@ -553,6 +559,71 @@ describe('S07, the row switch while the form of that profile is open', () => {
   });
 });
 
+describe('S07, a save from the form when the list cannot be read again', () => {
+  /** The two reads that follow a change both fail. */
+  const loseTheList = () => {
+    server.next('GET /ai-providers', () => apiError('INTERNAL_ERROR', 500));
+    server.next('GET /ai-providers', () => apiError('INTERNAL_ERROR', 500));
+  };
+  const listFailed = () =>
+    screen.findByText(
+      'Không tải được danh sách nhà cung cấp.',
+      {},
+      { timeout: 8000 },
+    );
+
+  it('leaves the list and a reopened form with what was saved', async () => {
+    const user = userEvent.setup();
+    await open(`/settings/ai-providers?provider=${THREE()[0]!.id}`);
+    loseTheList();
+    await user.click(screen.getByRole('switch', { name: 'Bật' }));
+
+    await user.click(button('Lưu'));
+    await listFailed();
+    await waitFor(() => expect(button('Sửa Claude').disabled).toBe(false));
+
+    expect(
+      screen
+        .getByRole('switch', { name: 'Bật Claude' })
+        .getAttribute('aria-checked'),
+    ).toBe('false');
+    await user.click(button('Sửa Claude'));
+    await user.type(
+      await screen.findByRole('textbox', { name: 'Tên hiển thị' }),
+      ' 2',
+    );
+    await user.click(button('Lưu'));
+    await waitFor(() => expect(server.writes()).toHaveLength(2));
+    expect(server.writes()[1]!.body).toMatchObject({
+      name: 'Claude 2',
+      enabled: false,
+    });
+  });
+
+  it('shows a new profile at the end of the chain', async () => {
+    const user = userEvent.setup();
+    server.providers = [profile(1, { name: 'Claude' })];
+    await open('/settings/ai-providers?provider=new');
+    loseTheList();
+    await user.type(
+      screen.getByRole('textbox', { name: 'Tên hiển thị' }),
+      'Mới thêm',
+    );
+    await user.type(screen.getByLabelText('API key'), 'sk-new-0123456789');
+    await user.type(screen.getByRole('textbox', { name: 'Model' }), 'm');
+
+    await user.click(button('Lưu và thêm vào cuối chuỗi'));
+    await listFailed();
+
+    expect(chainNames().map((text) => text!.slice(0, 5))).toEqual([
+      '1Clau',
+      '2Mới ',
+      '3Bộ q',
+    ]);
+    expect(row('Mới thêm').textContent).toContain('•••• 6789');
+  });
+});
+
 describe('S07, testing a saved profile', () => {
   const path = () => `POST /ai-providers/${THREE()[1]!.id}/test`;
 
@@ -698,7 +769,7 @@ describe('S07 on a phone', () => {
       ).getAllByRole('button'),
     ).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Quay lại' })).toBeTruthy();
-    expect(document.body.textContent).toContain(NOT_USED_YET);
+    expect(document.body.textContent).toContain(CHAIN_NOTE);
   });
 
   it('goes to the first screen when there is nothing to go back to', async () => {

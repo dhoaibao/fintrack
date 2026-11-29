@@ -269,6 +269,78 @@ describe('T-A1 sends the request of each protocol', () => {
     },
   );
 
+  it('sends examples in the fields of an answer, and nothing else of them', async () => {
+    const { requests, call } = await provider(reply('openai'));
+    const corrected = {
+      kind: 'expense' as const,
+      amount: '105000',
+      title: 'lẩu',
+      categoryId: FOOD,
+      walletId: CASH,
+      occurredAt: '2026-11-20',
+      split: { totalAmount: '420000', peopleCount: 4 },
+    };
+
+    await call(
+      {},
+      {
+        ...context,
+        examples: [
+          // A row can hold more than the type says.
+          {
+            text: 'lẩu 420k chia 4',
+            corrected: { ...corrected, note: 'riêng tư' } as never,
+            createdBy: 'someone',
+          } as never,
+          { text: 'cf 30k', corrected: { ...corrected, split: null } },
+        ],
+      },
+    );
+
+    const [, message] = requests[0]!.body.messages as { content: string }[];
+    const { split, title, ...rest } = corrected;
+    expect(message!.content).toBe(
+      JSON.stringify({
+        ...JSON.parse(user),
+        examples: [
+          {
+            text: 'lẩu 420k chia 4',
+            corrected: {
+              kind: rest.kind,
+              amount: rest.amount,
+              merchant: title,
+              categoryId: rest.categoryId,
+              walletId: rest.walletId,
+              occurredAt: rest.occurredAt,
+              split,
+            },
+          },
+          {
+            text: 'cf 30k',
+            corrected: {
+              kind: rest.kind,
+              amount: rest.amount,
+              merchant: title,
+              categoryId: rest.categoryId,
+              walletId: rest.walletId,
+              occurredAt: rest.occurredAt,
+              split: null,
+            },
+          },
+        ],
+      }),
+    );
+  });
+
+  it('sends no examples field without an example', async () => {
+    const { requests, call } = await provider(reply('openai'));
+
+    await call({}, { ...context, examples: [] });
+
+    const [, message] = requests[0]!.body.messages as { content: string }[];
+    expect(message!.content).toBe(user);
+  });
+
   it('keeps the schema inside the limits of the strictest protocol', async () => {
     const { requests, call } = await provider(reply('anthropic'));
     await call({ protocol: 'anthropic' });

@@ -103,8 +103,10 @@ function createServer() {
     walletAnswers: [] as Answer[],
     ruleAnswers: [] as Answer[],
     providerAnswers: [] as Answer[],
-    /** The provider profiles, of which only the number matters here. */
+    /** The provider profiles, in chain order. */
     providers: [] as AiProvider[],
+    /** What a parse says read it. */
+    parsedBy: null as { id: string; name: string } | null,
     /** The learned words. */
     rules: [{ pattern: 'cf', categoryId: COFFEE, walletId: null }],
     /** Every request, as its method and path. */
@@ -127,6 +129,7 @@ function createServer() {
             text: texts[index]!,
             parsed: item,
           })),
+          provider: server.parsedBy,
         }),
         201,
       );
@@ -688,7 +691,7 @@ describe('states and errors (AC-5)', () => {
     expect(
       await within(dialog()).findByText('Tách được 1 giao dịch'),
     ).toBeTruthy();
-    expect(within(dialog()).getByText(/^Bộ quy tắc · /)).toBeTruthy();
+    expect(within(dialog()).getByText('Bộ quy tắc')).toBeTruthy();
     expect(dialog().textContent).not.toMatch(/AI tách|Claude/);
     expect(dialog().textContent).not.toContain('khoản đã chắc');
   });
@@ -722,7 +725,7 @@ describe('states and errors (AC-5)', () => {
     expect(within(dialog()).queryByRole('alert')).toBeNull();
   });
 
-  it('gives up on a parse that gets no answer after 20 seconds', async () => {
+  it('gives up on a parse that gets no answer after 60 seconds', async () => {
     const user = userEvent.setup();
     renderApp();
     await openQuickAdd(user);
@@ -733,7 +736,7 @@ describe('states and errors (AC-5)', () => {
     vi.useFakeTimers();
     try {
       fireEvent.click(button('Phân tích'));
-      await act(() => vi.advanceTimersByTimeAsync(19_999));
+      await act(() => vi.advanceTimersByTimeAsync(59_999));
       expect(within(dialog()).queryByRole('alert')).toBeNull();
       await act(() => vi.advanceTimersByTimeAsync(1));
     } finally {
@@ -745,6 +748,98 @@ describe('states and errors (AC-5)', () => {
     );
     expect(field().value).toBe('cf 35k');
   });
+
+  it('shows the answer of a parse that took as long as the whole chain', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await openQuickAdd(user);
+    server.parsedBy = { id: id(900), name: 'Claude' };
+    // 50 seconds: past the 45 that the server gives its providers.
+    server.parseAnswers.push(
+      () =>
+        new Promise<Response>((done) =>
+          setTimeout(() => done(server.parseResponse('cf 35k')), 50_000),
+        ),
+    );
+    await user.type(field(), 'cf 35k');
+    await waitFor(() => expect(button('Phân tích').disabled).toBe(false));
+
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(button('Phân tích'));
+      await act(() => vi.advanceTimersByTimeAsync(50_000));
+      await act(() => vi.advanceTimersByTimeAsync(10));
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(
+      await within(dialog()).findByText('Tách được 1 giao dịch'),
+    ).toBeTruthy();
+    expect(within(dialog()).queryByRole('alert')).toBeNull();
+    expect(within(dialog()).getByText('Claude')).toBeTruthy();
+  });
+
+  it('names the profile that read the sentence, and claims nothing more', async () => {
+    const user = userEvent.setup();
+    const long = 'Nhà cung cấp có cái tên dài đúng sáu mươi ký tự cho trọn đủ';
+    server.parsedBy = { id: id(900), name: long };
+    renderApp();
+    await openQuickAdd(user);
+    await user.type(field(), 'cf 35k');
+    await waitFor(() => expect(button('Phân tích').disabled).toBe(false));
+
+    await user.click(button('Phân tích'));
+
+    expect(
+      await within(dialog()).findByText('Tách được 1 giao dịch'),
+    ).toBeTruthy();
+    const name = within(dialog()).getByText(long);
+    // A long name is cut off, and the time after it is not.
+    expect(name.className).toContain('truncate');
+    expect(name.nextElementSibling!.textContent).toMatch(/^· \d+,\d giây$/);
+    expect(name.nextElementSibling!.className).toContain('shrink-0');
+    expect(dialog().textContent).not.toMatch(/AI tách|Bộ quy tắc/);
+  });
+
+  it.each<[string, AiProvider[], string]>([
+    ['no profile', [], 'Bộ quy tắc'],
+    [
+      'only profiles that are off',
+      [profile(1, { name: 'Tắt', enabled: false })],
+      'Bộ quy tắc',
+    ],
+    [
+      'the first profile that is on',
+      [
+        profile(1, { name: 'Tắt', enabled: false }),
+        profile(2, { name: 'Claude' }),
+        profile(3, { name: 'Gemini' }),
+      ],
+      'Claude',
+    ],
+  ])(
+    'names, while it parses, the one that is asked first with %s',
+    async (_case, providers, shown) => {
+      const user = userEvent.setup();
+      server.providers = providers;
+      renderApp();
+      await openQuickAdd(user);
+      await waitFor(() =>
+        expect(server.requests).toContain('GET /ai-providers'),
+      );
+      server.parseAnswers.push(silent);
+      await user.type(field(), 'cf 35k');
+      await waitFor(() => expect(button('Phân tích').disabled).toBe(false));
+
+      await user.click(button('Phân tích'));
+
+      const waiting = await within(dialog()).findByText('Đang phân tích…');
+      await waitFor(() =>
+        expect(waiting.nextElementSibling!.textContent).toBe(shown),
+      );
+    },
+  );
 
   it('does not send more than it may', async () => {
     const user = userEvent.setup();
@@ -1454,7 +1549,7 @@ describe('command palette: failures (AC-5)', () => {
     vi.useFakeTimers();
     try {
       enter();
-      await act(() => vi.advanceTimersByTimeAsync(19_999));
+      await act(() => vi.advanceTimersByTimeAsync(59_999));
       expect(palette()).not.toBeNull();
       await act(() => vi.advanceTimersByTimeAsync(1));
       await act(() => vi.advanceTimersByTimeAsync(10));

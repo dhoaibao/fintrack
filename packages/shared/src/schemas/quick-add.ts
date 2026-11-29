@@ -21,6 +21,23 @@ function isStorable(text: string): boolean {
 
 const UNSTORABLE = 'has a character that cannot be stored';
 
+/**
+ * Whether a parse record can hold these items. A provider chooses their texts,
+ * which `parsedTxSchema` does not check for this.
+ */
+export function canKeepItems(items: readonly ParsedTx[]): boolean {
+  return items.every(({ merchant, question }) =>
+    [
+      merchant,
+      question?.text,
+      ...(question?.options.flatMap(({ label, values }) => [
+        label,
+        values.merchant,
+      ]) ?? []),
+    ].every((text) => text == null || isStorable(text)),
+  );
+}
+
 export const parseQuickAddInputSchema = z.strictObject({
   text: z
     .string()
@@ -42,6 +59,8 @@ const parseItemSchema = z.object({
 export const quickAddParseSchema = z.object({
   id: idSchema,
   items: z.array(parseItemSchema),
+  /** The profile whose result was used; null for the rule engine. */
+  provider: z.object({ id: idSchema, name: z.string() }).nullable(),
 });
 
 /** The items as a parse record keeps them. */

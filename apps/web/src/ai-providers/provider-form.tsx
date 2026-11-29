@@ -198,14 +198,16 @@ export function ProviderForm({
     setErrors({});
     setFormError(null);
     setSaving(true);
-    const outcome = await writes.write(() =>
-      stored
-        ? updateAiProvider(workspaceId, stored.id, checked.input)
-        : createAiProvider(
-            workspaceId,
-            checked.input as Parameters<typeof createAiProvider>[1],
-          ),
-    );
+    const outcome = await writes.write(async () => {
+      writes.keep(
+        await (stored
+          ? updateAiProvider(workspaceId, stored.id, checked.input)
+          : createAiProvider(
+              workspaceId,
+              checked.input as Parameters<typeof createAiProvider>[1],
+            )),
+      );
+    });
     if (!mounted.current) return;
     setSaving(false);
     if (!outcome) return;

@@ -22,7 +22,7 @@ import type { AiProvider } from '@fintrack/shared';
 import { cn } from '@fintrack/ui';
 import { ArrowRight, GripVertical } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { describeStatus, NOT_USED_YET, RULES_NOTE } from './copy.js';
+import { CHAIN_NOTE, describeStatus, RULES_NOTE } from './copy.js';
 import { moveId } from './order.js';
 import { StatusPill } from './status-pill.js';
 
@@ -332,7 +332,7 @@ export function Chain({
 export function ChainNote() {
   return (
     <p className="text-small leading-[19px] text-ink-600">
-      {NOT_USED_YET} {RULES_NOTE}
+      {CHAIN_NOTE} {RULES_NOTE}
     </p>
   );
 }

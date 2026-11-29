@@ -11,6 +11,7 @@ import {
   compareWithBaseline,
   isCorrectOnFirstTry,
   parseQuickAddInputSchema,
+  canKeepItems,
   quickAddParseSchema,
   saveQuickAddInputSchema,
   savedItemSchema,
@@ -102,16 +103,67 @@ describe('parseQuickAddInputSchema', () => {
 });
 
 describe('quickAddParseSchema', () => {
-  it('sends a parse with a question and reads it back', () => {
-    const parse = {
-      id: id(99),
-      items: [{ text: 'lẩu 420k chia 4', parsed: hotpot }],
-    };
+  const parse = {
+    id: id(99),
+    items: [{ text: 'lẩu 420k chia 4', parsed: hotpot }],
+    provider: null,
+  };
 
-    expect(
-      quickAddParseSchema.parse(z.encode(quickAddParseSchema, parse)),
-    ).toEqual(parse);
+  it.each([null, { id: id(7), name: 'Claude' }])(
+    'sends a parse with a question and reads it back, read by %j',
+    (provider) => {
+      const sent = { ...parse, provider };
+
+      expect(
+        quickAddParseSchema.parse(z.encode(quickAddParseSchema, sent)),
+      ).toEqual(sent);
+    },
+  );
+
+  it('refuses a parse that does not say what read it', () => {
+    const { provider, ...silent } = z.encode(quickAddParseSchema, parse);
+
+    expect(provider).toBeNull();
+    expect(quickAddParseSchema.safeParse(silent).success).toBe(false);
   });
+});
+
+describe('canKeepItems', () => {
+  const question = hotpot.question!;
+  const [first, second] = question.options as [
+    (typeof question.options)[number],
+    (typeof question.options)[number],
+  ];
+  const asking = (changes: Partial<typeof question>): ParsedTx => ({
+    ...hotpot,
+    question: { ...question, ...changes },
+  });
+
+  it('keeps ordinary items, with and without a question', () => {
+    expect(canKeepItems([coffee, hotpot, { ...coffee, merchant: null }])).toBe(
+      true,
+    );
+    // A whole surrogate pair is one character.
+    expect(canKeepItems([{ ...coffee, merchant: 'cf \u{1F375}' }])).toBe(true);
+  });
+
+  it.each(['a\0b', 'a\ud800', '\udc00b'])(
+    'refuses %j in any text of an item',
+    (bad) => {
+      const places: ParsedTx[] = [
+        { ...coffee, merchant: bad },
+        asking({ text: bad }),
+        asking({ options: [{ ...first, label: bad }, second] }),
+        asking({
+          options: [first, { ...second, values: { merchant: bad } }],
+        }),
+      ];
+
+      for (const item of places) {
+        expect(canKeepItems([coffee, item])).toBe(false);
+      }
+    },
+  );
 });
 
 describe('parseItemsWithRules', () => {

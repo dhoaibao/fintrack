@@ -164,8 +164,11 @@ export function QuickAdd({
   const saveMutation = useSaveQuickAddMutation(workspaceId ?? '');
   const saving = useRef(false);
   const navigate = useNavigate();
+  const providers = useAiProvidersQuery(workspaceId).data;
   // The notice is only for a list that was read and has no profile.
-  const noProvider = useAiProvidersQuery(workspaceId).data?.length === 0;
+  const noProvider = providers?.length === 0;
+  // The list is in chain order.
+  const firstAsked = providers?.find(({ enabled }) => enabled)?.name ?? null;
 
   const drafts = result?.drafts ?? [];
   const results = result !== null && !parsing;
@@ -371,7 +374,12 @@ export function QuickAdd({
         <Title className="min-w-0 flex-1 truncate text-h3 font-bold tracking-[-0.02em]">
           {drafts.length} giao dịch
         </Title>
-        <ResultPill elapsedMs={result.elapsedMs} />
+        {/* A long name must leave room for the title. */}
+        <ResultPill
+          provider={result.providerName}
+          elapsedMs={result.elapsedMs}
+          className="max-w-[60%]"
+        />
       </div>
       <Description className="sr-only">
         Kiểm tra và xác nhận từng khoản
@@ -417,16 +425,19 @@ export function QuickAdd({
         canParse={canParse && !parsing}
       />
 
-      {parsing ? <ParsingSkeleton /> : null}
+      {parsing ? <ParsingSkeleton provider={firstAsked} /> : null}
       {failures}
 
       {!isMobile && results ? (
         <>
           <div className="flex items-center justify-between gap-3 px-1 pt-1">
-            <h3 className="text-[16px] font-bold">
+            <h3 className="shrink-0 text-[16px] font-bold">
               Tách được {drafts.length} giao dịch
             </h3>
-            <ResultPill elapsedMs={result.elapsedMs} />
+            <ResultPill
+              provider={result.providerName}
+              elapsedMs={result.elapsedMs}
+            />
           </div>
           {staleNotice}
           <fieldset disabled={locked} className="contents">

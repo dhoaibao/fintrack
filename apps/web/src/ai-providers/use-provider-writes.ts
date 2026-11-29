@@ -1,3 +1,4 @@
+import type { AiProvider } from '@fintrack/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { aiProvidersKey } from './queries.js';
@@ -17,6 +18,20 @@ export function useProviderWrites(userId: string, workspaceId: string) {
   const [busy, setBusy] = useState(false);
 
   const reload = () => queryClient.invalidateQueries({ queryKey });
+
+  /**
+   * Puts a profile that the server saved into the list, so that the screen does
+   * not go on from the old one when the list cannot be read again.
+   */
+  function keep(saved: AiProvider) {
+    queryClient.setQueryData<AiProvider[]>(queryKey, (list) => {
+      if (!list) return list;
+      return list.some(({ id }) => id === saved.id)
+        ? list.map((entry) => (entry.id === saved.id ? saved : entry))
+        : // A new one ends the chain.
+          [...list, saved];
+    });
+  }
 
   /** Null when another change is on its way, and nothing was done. */
   async function write<T>(
@@ -38,7 +53,7 @@ export function useProviderWrites(userId: string, workspaceId: string) {
     return outcome;
   }
 
-  return { busy, write, reload, queryKey };
+  return { busy, write, reload, keep, queryKey };
 }
 
 export type ProviderWrites = ReturnType<typeof useProviderWrites>;

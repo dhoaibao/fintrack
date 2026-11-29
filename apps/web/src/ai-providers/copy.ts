@@ -217,9 +217,9 @@ export const FULL = 'Mỗi không gian có tối đa 5 nhà cung cấp.';
 export const UNKNOWN_CREATE =
   'Chưa rõ đã lưu hay chưa. Danh sách đã được tải lại, kiểm tra trước khi lưu lại.';
 
-/** Until slice 6, quick add does not call a provider. */
-export const NOT_USED_YET =
-  'Hiện nhập nhanh vẫn chỉ dùng bộ quy tắc. Thứ tự này sẽ được dùng khi nhập nhanh bắt đầu gọi AI.';
+/** How a parse goes down the chain, with the server's limit (ADR-021). */
+export const CHAIN_NOTE =
+  'Nếu một nhà cung cấp lỗi, không trả lời trong thời gian chờ của nó hoặc trả sai định dạng, FinTrack chuyển sang cái tiếp theo. Cả chuỗi chờ tối đa 45 giây, sau đó dùng bộ quy tắc.';
 export const RULES_NOTE =
   'Bộ quy tắc hiểu “35k”, “2tr5”, “3 củ” mà không cần AI.';
 
