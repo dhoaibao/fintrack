@@ -28,8 +28,8 @@ The S02 artboards (`S-QuickAdd-Desktop`, `S-QuickAdd-Mobile`) draw quick add wit
 ### Items and saving
 
 - **An item the user completed:** once it has an amount, a category, and a wallet, and no open question, it drops "Cần bạn xác nhận" and its colored ring. The rule engine only says certain or not, so the label would otherwise stay on an item that is ready to save. This narrows the label rule of section 5 of the spec, which applies as written to an item as it was parsed.
-- **Save button on mobile:** it reads "Lưu N giao dịch" on every layout. "Lưu cả 3" (mobile line 67) makes sense only next to the pending-items action, which is not shown until slice 8.
-- **Helper line of a question:** only "Chọn một đáp án là lưu được cả N." shows, and only when that answer is all the save still needs. The rest of the drawn line is about pending items.
+- **Save button on mobile** (superseded for slice 8 by [ADR-031](ADR-031-pending-items.md)): it reads "Lưu N giao dịch" on every layout. "Lưu cả 3" (mobile line 67) makes sense only next to the pending-items action, which is not shown until slice 8.
+- **Helper line of a question** (superseded for slice 8 by [ADR-031](ADR-031-pending-items.md)): only "Chọn một đáp án là lưu được cả N." shows, and only when that answer is all the save still needs. The rest of the drawn line is about pending items.
 
 ## Consequences
 

@@ -116,7 +116,7 @@ References:
 
 #### Pending items (last slice)
 
-- It starts only after the S03 "Cần xác nhận" artboard is in the canvas; the user draws it.
+- The S03 artboard is not required; the screen is built from the existing UI and tokens ([ADR-031](../decisions/ADR-031-pending-items.md)).
 - "Lưu các khoản đã chắc" saves the items that are ready, and the others wait as pending items in the S03 "Cần xác nhận" list.
 - A pending item is not a transaction: it counts in no balance and no total until it is confirmed.
 - Until this slice, S02 shows neither that action nor the text about it.
@@ -149,7 +149,7 @@ Each slice is its own change, built in this order.
 5. **Providers and S07:** profiles, key storage, `base_url` rules, the three adapters, connection test, and chain order.
 6. **AI parsing:** the fallback chain, what is sent and logged, the S02 AI states, and the monthly figures.
 7. **Evaluation.** (dropped by [ADR-030](../decisions/ADR-030-no-ai-evaluation.md))
-8. **Pending items.**
+8. **Pending items:** S03 design and save behavior are decided in [ADR-031](../decisions/ADR-031-pending-items.md).
 
 A slice that adds a route extends the isolation test of AC-8.
 
@@ -161,7 +161,7 @@ A slice that adds a route extends the isolation test of AC-8.
 - **AC-4** (slice 7, dropped by [ADR-030](../decisions/ADR-030-no-ai-evaluation.md), not required): In the evaluation of section 6, at least 90% of the 200 inputs are correct on the first try, and the result section is committed.
 - **AC-5** (slice 2): With no API key, "cf 35k" and "xăng 80k momo" each give an item with the right amount (and the MoMo wallet for the second, when a wallet has that name), which can be saved once its missing fields are chosen.
 - **AC-6** (slice 2): After the category of "cf" is corrected once, "cf 30k" gets the right category and is certain, so no provider is needed.
-- **AC-7** (slice 3): S02 on desktop and mobile matches the canvas artboards, and touch targets on mobile are at least 44px. Exceptions: the pending-items action and text (until slice 8), and the jar line in the toast.
+- **AC-7** (slice 3): S02 on desktop and mobile matches the canvas artboards, and touch targets on mobile are at least 44px. Exceptions: the pending-items action and text (until slice 8), the secondary button tone ([ADR-031](../decisions/ADR-031-pending-items.md)), and the jar line in the toast.
 - **AC-8** (slice 2): On every new route, a non-member gets 403, and references to another workspace are refused.
 - **AC-9** (slice 1): Unit tests cover the rule engine rules, including "hôm qua", "xăng 1500 k" giving 1500000, two separate amounts giving no amount, "100k chia 3" giving a share of 33333 with total 100000 and 3 people, and a certain item only when nothing is missing. They also show that a zero share, from the rule engine or from a `ParsedTx` shaped like a provider's, leaves no split, question, or amount; that "chia N" on an item with an income category does the same; and that a provider-shaped option giving a split to an income fails the schema. For provider-shaped items with a split in the result or only in an option, every choice without a split gets the total whatever amount was sent, and two different totals fail the schema. Every item the tests get from the rule engine passes the `ParsedTx` schema, including "lẩu chia 4" (no question or split) and more than 100 left-over characters (no merchant). A blank merchant, also one set by a question option, becomes null, and such an item, once its missing fields are filled, passes the validation of a manual transaction. With a wallet named "Quỹ 2026", "cf Quỹ 2026" has no amount, so it is not certain, and "cf 35k Quỹ 2026" gives 35000 and that wallet. "cf 1.250 tr", "cf 1.250 trđ", "cf 2000 triệu", "cf 2000 usd", "cf 35000 trà đá", and "cf 2tr rưỡi" give no amount, so they are not certain.
 - **AC-10** (slice 2): A save with one invalid item creates nothing; submitting the same items twice creates each transaction once; undo removes all of them; a batch holding an item with a blank merchant saves.
