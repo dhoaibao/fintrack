@@ -2,9 +2,11 @@
 
 ## Purpose
 
-Write the inputs and labels of the AI quick add evaluation, and check the file offline ([ADR-025](../decisions/ADR-025-evaluation-labels.md)). Nothing is sent anywhere, and `pnpm dev` can stay up.
+Write the inputs and labels of an AI quick add evaluation, and check the file offline ([ADR-025](../decisions/ADR-025-evaluation-labels.md)). Nothing is sent anywhere, and `pnpm dev` can stay up.
 
-The file holds what you really typed. Keep it outside the repository, and leave out sentences with anything sensitive: the evaluation will later send each one to an AI provider.
+The evaluation is no longer part of Phase 2 ([ADR-030](../decisions/ADR-030-no-ai-evaluation.md)). Nothing needs this file; this runbook is for taking the work up again.
+
+The file holds what you really typed. Keep it outside the repository, and leave out sentences with anything sensitive: an evaluation would send each one to an AI provider.
 
 ## Prerequisites
 

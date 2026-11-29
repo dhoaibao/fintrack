@@ -38,7 +38,7 @@ fintrack/
 │  ├─ web/          React + Vite, screens S01–S08
 │  ├─ api/          NestJS: HTTP API + worker (same image, different start command)
 │  ├─ e2e/          Playwright browser tests (pnpm test:e2e) and their test-only API entry (ADR-011)
-│  └─ eval/         offline tools of the AI evaluation: pnpm eval:check (ADR-025)
+│  └─ eval/         offline tools of the AI evaluation: pnpm eval:check (ADR-025; unused, ADR-030)
 ├─ packages/
 │  ├─ shared/       Zod schemas, DTO types, money and date functions, "35k / 2tr5 / 3 củ" parser
 │  ├─ ui/           shadcn components customized per docs/DESIGN.md, Tailwind entry CSS
@@ -110,7 +110,7 @@ Modules call each other only through exported services and never access another 
 | Phase | Spec | Done when |
 | --- | --- | --- |
 | 1. Foundation and bookkeeping | [phase-1-foundation.md](phase-1-foundation.md) | Used daily by its author on a local machine; tests and build pass |
-| 2. AI quick add | [phase-2-ai-quick-add.md](phase-2-ai-quick-add.md) | Correct on the first try for at least 90% of 200 real inputs |
+| 2. AI quick add | [phase-2-ai-quick-add.md](phase-2-ai-quick-add.md) | Slices 1–6 and 8 meet their acceptance criteria; no accuracy target ([ADR-030](../decisions/ADR-030-no-ai-evaluation.md)) |
 | 3. Financial planning | [phase-3-financial-planning.md](phase-3-financial-planning.md) | One full budget period closed on real data |
 | 4. Features for opening to others | [phase-4-public-launch.md](phase-4-public-launch.md), requirements 1–3 | Statement import, PWA, and account and data features pass the checks that need no server |
 | Last: deployment and opening to others | [phase-2-first-deployment.md](phase-2-first-deployment.md) and [phase-4-public-launch.md](phase-4-public-launch.md), requirements 4–5 | Running on the VPS with backups; 5 trial users for 1 month with no data loss |

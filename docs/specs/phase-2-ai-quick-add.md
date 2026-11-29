@@ -124,7 +124,7 @@ References:
 ### 6. Correct on the first try
 
 - The baseline of an item is its parse result with the chosen question option, if any, applied. A saved parse is correct on the first try when every saved item equals its baseline in kind, amount, category, wallet, date, and split, and no item was added or removed. So choosing an option is not an edit, while changing one of those fields afterwards is. Changing only the title is not an edit. A parse that is never saved is not counted.
-- **Evaluation:**
+- **Evaluation** (dropped by [ADR-030](../decisions/ADR-030-no-ai-evaluation.md): the four points below are not required; the definition above stays):
   - 200 real inputs, each with its expected items labeled by the user. The inputs and labels stay outside git.
   - They run through the whole processing order with one reference provider profile that the user chooses then, with the evaluation workspace's wallets and categories and no merchant rules or examples.
   - An input is correct when its items match the labels in the fields above. An item with a question is correct when one of its options gives the expected values.
@@ -148,7 +148,7 @@ Each slice is its own change, built in this order.
 4. **Command palette.**
 5. **Providers and S07:** profiles, key storage, `base_url` rules, the three adapters, connection test, and chain order.
 6. **AI parsing:** the fallback chain, what is sent and logged, the S02 AI states, and the monthly figures.
-7. **Evaluation.**
+7. **Evaluation.** (dropped by [ADR-030](../decisions/ADR-030-no-ai-evaluation.md))
 8. **Pending items.**
 
 A slice that adds a route extends the isolation test of AC-8.
@@ -158,7 +158,7 @@ A slice that adds a route extends the isolation test of AC-8.
 - **AC-1** (slice 6): With mock providers, when provider 1 returns 500, provider 2 is used; when both exceed the timeout, the rule engine's result is used; the UI names what was actually used.
 - **AC-2** (slice 5): No endpoint returns the key given in a profile's key field, and a log scan after profile changes and connection tests finds no key and no provider response body. A mock provider that returns the key in a result field fails the connection test with a schema mismatch. A key shorter than 12 characters is refused, and the error does not repeat it.
 - **AC-3** (slice 5): Tests refuse an IP-address host, a host that resolves to an internal address, and a redirect; allow an operator-listed origin, including http to a loopback or private address; refuse a listed http origin that resolves to a public address; and require the key again after a `base_url` or protocol change.
-- **AC-4** (slice 7): In the evaluation of section 6, at least 90% of the 200 inputs are correct on the first try, and the result section is committed.
+- **AC-4** (slice 7, dropped by [ADR-030](../decisions/ADR-030-no-ai-evaluation.md), not required): In the evaluation of section 6, at least 90% of the 200 inputs are correct on the first try, and the result section is committed.
 - **AC-5** (slice 2): With no API key, "cf 35k" and "xăng 80k momo" each give an item with the right amount (and the MoMo wallet for the second, when a wallet has that name), which can be saved once its missing fields are chosen.
 - **AC-6** (slice 2): After the category of "cf" is corrected once, "cf 30k" gets the right category and is certain, so no provider is needed.
 - **AC-7** (slice 3): S02 on desktop and mobile matches the canvas artboards, and touch targets on mobile are at least 44px. Exceptions: the pending-items action and text (until slice 8), and the jar line in the toast.
