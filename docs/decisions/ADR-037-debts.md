@@ -73,7 +73,11 @@ S06 follows [S-Debts-Desktop](../design-assets/canvas/S-Debts-Desktop.dc.html) a
 - The badge "tháng này" is the total of the payments recorded this calendar month, and is hidden when zero.
 - A debt's priority box: for the first, "Ưu tiên số 1 theo {chiến lược}" with its reason ("lãi cao nhất" or "nhỏ nhất") and, for a card with a due date, the month of interest it avoids; for the others, "Ưu tiên số N theo {chiến lược}".
 - The looks are card (peach), vehicle (mint), book (violet), and gift (pink). A card's bar shows the used part of its limit, a loan's the paid part, rounded down.
-- The chart is inline SVG of the chosen strategy's projection, from this month to the debt-free month, with up to 6 month labels.
+- The chart is inline SVG of the chosen strategy's projection, from this month to the debt-free month, with up to 6 month labels a fixed number of months apart, each under its month; the last month has a label only when the step reaches it, and the badge names it. A phone's chart has no labels.
+- A debt's detail also has "Bên cho vay" when a loan has a lender, which the artboard shows only in the list.
+- On a phone, the line under the first debt's name wraps to a second line beside its tag, so the due date is never cut.
+- Names are shown in full, so the order chips of a strategy are longer than the drawn short names and may wrap.
+- A debt paid in its current cycle is not on the due card, so the card may show another debt than the artboard's.
 - Left out or changed from the canvas: "Nhắc tôi" until slice 5; "Sắp xếp lại", because the order follows the strategy; the "Tự trừ từ" row, because there is no automatic debit (the due day shows, and a card's statement day); the "18 kỳ" and "· 0%" subtitles (the lender shows).
 - States the artboards do not draw: paid debts last with "Đã trả xong" and no rank; a labelled skeleton; "Không tải được khoản nợ. Vui lòng thử lại." with "Thử lại"; an empty screen with words for the owner and for a member; "Không tìm thấy khoản nợ này."; and a line when there is no debt-free month.
 - In 4b no control writes, and the strategy control is off. 4c adds the writes.

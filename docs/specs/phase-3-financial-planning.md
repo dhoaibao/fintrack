@@ -78,8 +78,8 @@ Acceptance criteria of the slice:
 
 Approved on 2026-11-30. [ADR-037](../decisions/ADR-037-debts.md) holds the behavior. It takes requirement 5 and S06; the due reminders come with slice 5.
 
-- **4a:** the debt module, its tables, the API, and the simulation.
-- **4b:** the S06 screens that read.
+- **4a:** the debt module, its tables, the API, and the simulation. Built.
+- **4b:** the S06 screens that read. Built.
 - **4c:** the forms and the money actions.
 
 Acceptance criteria of the slice:
