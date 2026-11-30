@@ -24,12 +24,12 @@ These were open in this draft and are now decided; the rest of the draft stands.
 
 ## Slices
 
-Each slice is its own change, except slices 2 and 3, which are three each. Slices 1 to 3 are approved; the rest are planned in order. Approving a slice approves only what its entry and its section below cover.
+Each slice is its own change, except slices 2 to 4, which are three each. Slices 1 to 4 are approved; the rest are planned in order. Approving a slice approves only what its entry and its section below cover.
 
 1. **Budget by hand, S08 and S04:** the period, the four methods, the mapping, the pace line, covering an envelope from "Khác", and a period close by hand. Built with [ADR-032](../decisions/ADR-032-budget-slice-1.md).
 2. **Recurring transactions and the period job:** RRULE rules, `source` `recurring`, and the jobs that create due transactions and close a period. Approved on 2026-11-30, to be built with [ADR-033](../decisions/ADR-033-recurring-and-period-job.md).
 3. **Goals and funds, S05:** the emergency fund's runway, goals with a deadline, and auto-contribution as a wallet transfer. Approved on 2026-11-30, to be built with [ADR-036](../decisions/ADR-036-goals-and-funds.md).
-4. **Debts, S06:** the three kinds, the repayment order, and recording a payment.
+4. **Debts, S06:** the three kinds, the repayment order, and recording a payment. Approved on 2026-11-30, to be built with [ADR-037](../decisions/ADR-037-debts.md).
 5. **Notifications and the full S01:** the 85% alert, due reminders, the 12-month chart, and one suggestion.
 
 ### Slice 2
@@ -73,6 +73,24 @@ Acceptance criteria of the slice:
 | **S3-AC-4:** repeated or concurrent runs make one transfer for each goal and due date. | 3a | Integration test |
 | **S3-AC-5:** S05 matches its artboards at 1440px and 390px, apart from the deviations in ADR-036. | 3b, 3c | Comparison in a browser |
 | **S3-AC-6:** on both layouts the owner creates, edits, and deletes goals, and adds and withdraws money. | 3c | Component and browser tests |
+
+### Slice 4
+
+Approved on 2026-11-30. [ADR-037](../decisions/ADR-037-debts.md) holds the behavior. It takes requirement 5 and S06; the due reminders come with slice 5.
+
+- **4a:** the debt module, its tables, the API, and the simulation.
+- **4b:** the S06 screens that read.
+- **4c:** the forms and the money actions.
+
+Acceptance criteria of the slice:
+
+| Criterion | Change | Evidence |
+| --- | --- | --- |
+| **S4-AC-1:** on the S06 sample, Avalanche costs less interest than Snowball and is debt-free no later. This covers phase AC-3. | 4a | Unit test |
+| **S4-AC-2:** the amount owed follows the card wallet or the loan's payments, also after one is deleted. | 4a | Integration test |
+| **S4-AC-3:** the owner writes debts and records payments, a member only reads, and another workspace sees nothing. | 4a | Integration test |
+| **S4-AC-4:** S06 matches its artboards at 1440px and 390px, apart from the deviations in ADR-037. | 4b, 4c | Comparison in a browser |
+| **S4-AC-5:** on both layouts the owner adds, edits, pays, and deletes debts, and changes the strategy and the extra amount. | 4c | Component and browser tests |
 
 ## Requirements
 

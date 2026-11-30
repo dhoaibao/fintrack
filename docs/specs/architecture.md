@@ -83,7 +83,9 @@ Modules call each other only through exported services and never access another 
 | `bucket_categories` | bucket_id, category_id |
 | `goals` | workspace_id, kind (emergency, sinking), name, icon, target, deadline (date), months, wallet_id, auto_amount, auto_day, auto_wallet_id, next_contribution_on (date), deleted_at, created_by |
 | `goal_contributions` | workspace_id, goal_id, due_on (date), transaction_id |
-| `debts` | kind, principal, balance, apr_bps, min_payment, due_day |
+| `debts` | workspace_id, kind (credit_card, installment, personal), name, icon, lender, principal, owed_base (signed), apr_bps, min_payment, statement_day, due_day, wallet_id (cards), deleted_at, created_by |
+| `debt_payments` | workspace_id, debt_id, transaction_id |
+| `debt_settings` | workspace_id, strategy, extra_amount |
 | `ai_providers` | protocol, name, base_url, model, api_key_enc, key_last4, key_version, priority, temperature, timeout_ms, enabled |
 | `ai_parses` | input_text, provider_id, latency_ms, status, result, corrections |
 | `merchant_rules` | pattern, category_id, wallet_id, hit_count |
