@@ -75,9 +75,8 @@ describe('AppShell', () => {
     expect(await screen.findByLabelText('Đang tải mục tiêu')).toBeTruthy();
 
     await user.click(within(desktopNav).getByRole('link', { name: 'Nợ' }));
-    expect(
-      await screen.findByText('Theo dõi khoản nợ mở ở giai đoạn 3'),
-    ).toBeTruthy();
+    // The debt screen reads its debts, so it starts on its skeleton.
+    expect(await screen.findByLabelText('Đang tải khoản nợ')).toBeTruthy();
   });
 
   it.each([

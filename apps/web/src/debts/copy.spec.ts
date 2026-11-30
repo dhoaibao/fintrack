@@ -1,0 +1,161 @@
+import { describe, expect, it } from 'vitest';
+import {
+  aprText,
+  chartMonths,
+  dueDebtOf,
+  dueText,
+  extraNote,
+  forecastBadge,
+  minAndDue,
+  paidThisMonthText,
+  phoneSaving,
+  priorityOf,
+  savingLine,
+  sourceLine,
+} from './copy.js';
+import { card, debt, friend, laptop, sampleView } from './test-data.js';
+
+describe('the words of S06', () => {
+  it('writes a rate in percent', () => {
+    expect([2800, 1250, 1205, 5, 0, 10_000].map(aprText)).toEqual([
+      '28%',
+      '12,5%',
+      '12,05%',
+      '0,05%',
+      '0%',
+      '100%',
+    ]);
+  });
+
+  it('shows the badge of this month only when something was paid', () => {
+    expect(paidThisMonthText(3_290_000n)).toBe('−3.290.000 ₫ tháng này');
+    expect(paidThisMonthText(0n)).toBeNull();
+  });
+
+  it('counts the months left to the debt-free month', () => {
+    expect(forecastBadge(sampleView(), '2026-11-20')).toBe(
+      '08/2027 · còn 9 tháng',
+    );
+  });
+
+  it('says what the extra amount saves', () => {
+    const view = sampleView();
+    expect(extraNote(view)).toBe('Thêm 500.000 ₫ → hết nợ sớm 1 tháng');
+    expect(extraNote({ ...view, monthsWithoutExtra: 9 })).toBe(
+      'Thêm 500.000 ₫ chưa rút ngắn được thời gian trả',
+    );
+    expect(extraNote({ ...view, monthsWithoutExtra: null })).toBe(
+      'Thêm 500.000 ₫ → trả hết được nợ',
+    );
+    expect(
+      extraNote({ ...view, plan: { ...view.plan, extraAmount: 0n } }),
+    ).toBe('Trả thêm mỗi tháng giúp hết nợ sớm hơn.');
+  });
+
+  it('compares the interest of the two strategies', () => {
+    const view = sampleView();
+    expect(savingLine(view)).toBe('Avalanche tiết kiệm 231.024 ₫ lãi');
+    expect(phoneSaving(view).compare).toEqual({
+      before: 'So với Snowball, tiết kiệm',
+      amount: '231.024 ₫',
+      after: 'tiền lãi.',
+    });
+    const snowball = {
+      ...view,
+      plan: { ...view.plan, strategy: 'snowball' as const },
+    };
+    expect(phoneSaving(snowball).compare!.before).toBe(
+      'So với Avalanche, tốn thêm',
+    );
+
+    const same = {
+      ...view,
+      strategies: {
+        ...view.strategies,
+        snowball: view.strategies.avalanche,
+      },
+    };
+    expect(savingLine(same)).toBe('Hai cách tốn tiền lãi như nhau');
+    expect(phoneSaving(same).lead).toContain('như nhau');
+
+    const endless = {
+      ...view,
+      strategies: {
+        ...view.strategies,
+        snowball: { ...view.strategies.snowball, totalInterest: null },
+      },
+    };
+    expect(savingLine(endless)).toBeNull();
+    expect(phoneSaving(endless).compare).toBeNull();
+  });
+
+  it('names a debt and what it asks each month', () => {
+    expect(sourceLine(card())).toBe('Hạn mức 30 tr');
+    expect(sourceLine(debt(2))).toBe('FE Credit');
+    expect(sourceLine(friend())).toBe('Vay cá nhân');
+    expect(minAndDue(card())).toBe('640.000 ₫ · 05/12');
+    expect(minAndDue(friend())).toBe('— · Linh hoạt');
+  });
+
+  it('picks the nearest due date that is not paid yet', () => {
+    const debts = [card(), debt(2), laptop(), friend()];
+    expect(dueDebtOf(debts)!.name).toBe('Thẻ tín dụng VIB');
+    expect(dueDebtOf([card({ paidThisCycle: true }), debt(2)])!.name).toBe(
+      'Vay mua xe máy',
+    );
+    expect(dueDebtOf([friend(), card({ rank: null, owed: 0n })])).toBeNull();
+  });
+
+  it('says what the due debt asks, by its kind', () => {
+    expect(dueText(card())).toBe(
+      'Trả đủ 6.420.000 ₫ để không bị tính lãi 28%/năm.',
+    );
+    expect(dueText(card({ aprBps: 0 }))).toBe('Trả đủ 6.420.000 ₫.');
+    expect(dueText(debt(2))).toBe('Trả tối thiểu 1.650.000 ₫.');
+    expect(dueText(debt(2, { owed: 900_000n }))).toBe(
+      'Trả tối thiểu 900.000 ₫.',
+    );
+    expect(dueText(friend({ nextDueOn: '2026-12-01' }))).toBe(
+      'Còn nợ 2.000.000 ₫.',
+    );
+  });
+
+  it('explains the place of a debt in the order', () => {
+    expect(priorityOf(card(), 'avalanche')).toEqual({
+      title: 'Ưu tiên số 1 theo Avalanche',
+      text: 'Lãi cao nhất. Trả đủ trước 05/12 để không mất 149.800 ₫ tiền lãi.',
+    });
+    expect(priorityOf(friend({ rank: 1 }), 'snowball')).toEqual({
+      title: 'Ưu tiên số 1 theo Snowball',
+      text: 'Dư nợ nhỏ nhất.',
+    });
+    expect(priorityOf(debt(2), 'avalanche')).toEqual({
+      title: 'Ưu tiên số 2 theo Avalanche',
+      text: null,
+    });
+    expect(priorityOf(card({ rank: null }), 'avalanche')).toBeNull();
+  });
+
+  it('labels up to six months, evenly apart from the first', () => {
+    const months = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        month: `${2026 + Math.floor((10 + index) / 12)}-${String(((10 + index) % 12) + 1).padStart(2, '0')}`,
+        owed: 0n,
+      }));
+    const labels = (count: number) =>
+      chartMonths(months(count)).map((month) => month.label);
+
+    expect(labels(11)).toEqual(['T11', 'T1', 'T3', 'T5', 'T7', 'T9']);
+    expect(labels(3)).toEqual(['T11', 'T12', 'T1']);
+    expect(labels(1)).toEqual(['T11']);
+    expect(labels(10)).toEqual(['T11', 'T1', 'T3', 'T5', 'T7']);
+    expect(labels(61)).toHaveLength(6);
+    expect(chartMonths(months(10)).map((month) => month.at)).toEqual([
+      0,
+      2 / 9,
+      4 / 9,
+      6 / 9,
+      8 / 9,
+    ]);
+  });
+});

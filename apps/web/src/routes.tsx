@@ -14,13 +14,15 @@ import {
 import { RequireSession } from './auth/require-session.js';
 import { BudgetPage } from './budget/budget-page.js';
 import { SignInPage } from './auth/sign-in-page.js';
+import { DebtDetailPage } from './debts/debt-detail-page.js';
+import { DebtsPage } from './debts/debts-page.js';
+import { DEBT_DETAIL_PATH, DEBTS_PATH } from './debts/path.js';
 import { GoalDetailPage } from './goals/goal-detail-page.js';
 import { GoalsPage } from './goals/goals-page.js';
 import { GOAL_DETAIL_PATH, GOALS_PATH } from './goals/path.js';
 import { SignUpPage } from './auth/sign-up-page.js';
 import { VerifyEmailPage } from './auth/verify-email-page.js';
 import { Redirect } from './lib/redirect.js';
-import { ComingSoonPage } from './pages/coming-soon-page.js';
 import { OverviewPage } from './pages/overview-page.js';
 import { TransactionsPage } from './pages/transactions-page.js';
 import { RECURRING_RULES_PATH } from './recurring/path.js';
@@ -122,8 +124,14 @@ const goalDetailRoute = createRoute({
 
 const debtsRoute = createRoute({
   getParentRoute: () => appShellRoute,
-  path: '/debts',
-  component: ComingSoonPage,
+  path: DEBTS_PATH,
+  component: DebtsPage,
+});
+
+const debtDetailRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: DEBT_DETAIL_PATH,
+  component: DebtDetailPage,
 });
 
 const routeTree = rootRoute.addChildren([
@@ -139,6 +147,7 @@ const routeTree = rootRoute.addChildren([
       goalsRoute,
       goalDetailRoute,
       debtsRoute,
+      debtDetailRoute,
       aiProvidersRoute,
     ]),
   ]),

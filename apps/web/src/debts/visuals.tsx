@@ -1,0 +1,172 @@
+/** The looks of a debt, its bar, and the projection chart of S06. */
+import type { Debt, DebtIcon, DebtsView } from '@fintrack/shared';
+import { cn } from '@fintrack/ui';
+import { BookOpen, Car, CreditCard, Gift, type LucideIcon } from 'lucide-react';
+import { monthText } from '../goals/copy.js';
+import { chartMonths } from './copy.js';
+
+export interface DebtLook {
+  Icon: LucideIcon;
+  bg: string;
+  fg: string;
+  /** The filled part of the debt's bar, in the ink of its tint. */
+  bar: string;
+}
+
+// Whole class names, so that Tailwind finds them.
+export const DEBT_LOOKS: Record<DebtIcon, DebtLook> = {
+  card: {
+    Icon: CreditCard,
+    bg: 'bg-tint-peach-bg',
+    fg: 'text-tint-peach-fg',
+    bar: 'bg-tint-peach-fg',
+  },
+  vehicle: {
+    Icon: Car,
+    bg: 'bg-tint-mint-bg',
+    fg: 'text-tint-mint-fg',
+    bar: 'bg-tint-mint-fg',
+  },
+  book: {
+    Icon: BookOpen,
+    bg: 'bg-tint-violet-bg',
+    fg: 'text-tint-violet-fg',
+    bar: 'bg-tint-violet-fg',
+  },
+  gift: {
+    Icon: Gift,
+    bg: 'bg-tint-pink-bg',
+    fg: 'text-tint-pink-fg',
+    bar: 'bg-tint-pink-fg',
+  },
+};
+
+export function DebtBar({
+  debt,
+  className,
+  trackClassName = 'bg-ink-100',
+}: {
+  debt: Debt;
+  className?: string;
+  trackClassName?: string;
+}) {
+  return (
+    <div
+      role="progressbar"
+      aria-label={
+        debt.kind === 'credit_card'
+          ? `Hạn mức đã dùng của ${debt.name}`
+          : `Phần đã trả của ${debt.name}`
+      }
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={debt.percent}
+      className={cn(
+        'h-2 overflow-hidden rounded-full',
+        trackClassName,
+        className,
+      )}
+    >
+      <div
+        className={cn('h-full rounded-full', DEBT_LOOKS[debt.icon].bar)}
+        style={{ width: `${debt.percent}%` }}
+      />
+    </div>
+  );
+}
+
+/** The drawing boxes of the two artboards. */
+const CHARTS = {
+  desktop: { width: 520, height: 150, top: 10, bottom: 144 },
+  phone: { width: 340, height: 80, top: 10, bottom: 74 },
+} as const;
+
+/** `part` of `whole` as a number from 0 to 1, for drawing only. */
+function ratio(part: bigint, whole: bigint): number {
+  return whole === 0n ? 0 : Number((part * 10_000n) / whole) / 10_000;
+}
+
+/** What the chosen strategy leaves owed, month by month, down to nothing. */
+export function ProjectionChart({
+  projection,
+  size,
+}: {
+  projection: DebtsView['projection'];
+  size: keyof typeof CHARTS;
+}) {
+  const box = CHARTS[size];
+  const most = projection.reduce(
+    (max, point) => (point.owed > max ? point.owed : max),
+    0n,
+  );
+  const step = box.width / Math.max(1, projection.length - 1);
+  const line = projection
+    .map((point, index) => {
+      const x = (index * step).toFixed(1);
+      const y = (
+        box.bottom -
+        ratio(point.owed, most) * (box.bottom - box.top)
+      ).toFixed(1);
+      return `${index === 0 ? 'M' : 'L'}${x},${y}`;
+    })
+    .join(' ');
+  const last = projection.at(-1);
+  if (!last) return null;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="relative">
+        <svg
+          width="100%"
+          height={box.height}
+          viewBox={`0 0 ${box.width} ${box.height}`}
+          preserveAspectRatio="none"
+          role="img"
+          aria-label={`Dư nợ giảm về 0 vào ${monthText(last.month)}`}
+          className="block"
+        >
+          <path
+            d={`${line} L${box.width},${box.height} L0,${box.height} Z`}
+            className="fill-brand-600"
+            fillOpacity={0.12}
+          />
+          <path
+            d={line}
+            fill="none"
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+            className="stroke-brand-600"
+          />
+        </svg>
+        {size === 'desktop' ? (
+          <span
+            aria-hidden="true"
+            className="absolute right-0 bottom-0 size-3 rounded-full bg-brand-600 shadow-[0_0_0_3px_var(--card)]"
+          />
+        ) : null}
+      </div>
+      {size === 'desktop' ? (
+        <div
+          aria-hidden="true"
+          className="relative h-4 text-caption font-semibold text-ink-500"
+        >
+          {chartMonths(projection).map((month) => (
+            // Under its point: the shift keeps both ends inside the chart.
+            <span
+              key={month.key}
+              className="absolute top-0"
+              style={{
+                left: `${month.at * 100}%`,
+                transform: `translateX(${month.at * -100}%)`,
+              }}
+            >
+              {month.label}
+            </span>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}

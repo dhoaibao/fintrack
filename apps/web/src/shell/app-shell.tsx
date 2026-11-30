@@ -4,6 +4,7 @@ import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { Plus, Search, TrendingUp } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { AI_PROVIDERS_PATH } from '../ai-providers/path.js';
+import { DEBTS_PATH } from '../debts/path.js';
 import { GOALS_PATH } from '../goals/path.js';
 import { authClient } from '../lib/auth-client.js';
 import { isApplePlatform } from '../lib/platform.js';
@@ -57,25 +58,24 @@ function AppShellContent() {
   const user = session?.user;
   const initials = getInitials(user?.name, user?.email);
   const displayName = user?.name?.trim() || user?.email || 'Bạn';
-  // One goal of S05 (S-Goals-Mobile 02).
   // `/goals/` is still the list, so something has to follow the slash.
-  const goalDetail =
-    location.pathname.startsWith(`${GOALS_PATH}/`) &&
-    location.pathname.length > GOALS_PATH.length + 1;
+  const isUnder = (list: string) =>
+    location.pathname.startsWith(`${list}/`) &&
+    location.pathname.length > list.length + 1;
+  // One goal of S05 (S-Goals-Mobile 02), or one debt of S06.
+  const detailOf = [GOALS_PATH, DEBTS_PATH].find(isUnder);
   // On a phone, a settings screen has a header of its own and no bottom bar
-  // (S-AI-Mobile.dc.html). The rule screen and a goal do the same (ADR-035,
-  // ADR-036).
+  // (S-AI-Mobile.dc.html). The rule screen, a goal, and a debt do the same
+  // (ADR-035, ADR-036, ADR-037).
   const subPage =
     location.pathname === AI_PROVIDERS_PATH ||
     location.pathname === RECURRING_RULES_PATH ||
-    goalDetail;
-  // The rule screen belongs to the transactions tab, and a goal to its list.
+    detailOf !== undefined;
+  // The rule screen belongs to the transactions tab, and a detail to its list.
   const section =
     location.pathname === RECURRING_RULES_PATH
       ? '/transactions'
-      : goalDetail
-        ? GOALS_PATH
-        : location.pathname;
+      : (detailOf ?? location.pathname);
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -238,7 +238,7 @@ function AppShellContent() {
             // S05 and S06 share one tab on a phone.
             const active =
               section === item.to ||
-              (item.to === GOALS_PATH && section === '/debts');
+              (item.to === GOALS_PATH && section === DEBTS_PATH);
             return (
               <Link
                 key={item.to}

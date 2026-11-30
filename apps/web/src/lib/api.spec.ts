@@ -9,6 +9,7 @@ import {
   deleteGoal,
   deleteRecurringRule,
   discardPendingItem,
+  fetchDebts,
   fetchGoals,
   fetchPendingItems,
   fetchOverview,
@@ -328,6 +329,37 @@ describe('api client', () => {
       split: { totalAmount: '420000', peopleCount: 4 },
     });
     expect(fetchMock.mock.calls.every((call) => call[1].signal)).toBe(true);
+  });
+
+  it('reads the debts view and decodes totals past the cap of one entry', async () => {
+    const total = '1999999999999998';
+    const result = {
+      order: [],
+      debtFreeMonth: null,
+      months: null,
+      totalInterest: null,
+    };
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          debts: [],
+          totals: { owed: total, minPayment: total, paidThisMonth: '0' },
+          plan: { strategy: 'avalanche', extraAmount: '500000' },
+          strategies: { avalanche: result, snowball: result },
+          projection: [{ month: '2026-11', owed: total }],
+          monthsWithoutExtra: null,
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const view = await fetchDebts(WS_ID);
+
+    expect(view.totals.owed).toBe(1_999_999_999_999_998n);
+    expect(view.plan.extraAmount).toBe(500_000n);
+    expect(fetchMock.mock.calls[0]![0]).toBe(`/api/workspaces/${WS_ID}/debts`);
+    expect(fetchMock.mock.calls[0]![1].signal).toBeDefined();
   });
 
   it('reads the goals view and decodes totals past the cap of one entry', async () => {
