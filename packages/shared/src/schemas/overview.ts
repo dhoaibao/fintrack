@@ -1,13 +1,112 @@
 import { z } from 'zod';
-import { vndNonNegativeSchema, vndSignedSchema } from './common.js';
+import { vndSignedTotalSchema, vndTotalSchema } from './budget.js';
+import { idSchema, isoDateSchema } from './common.js';
+import { debtKindSchema } from './debt.js';
+import { goalMonthSchema } from './goal.js';
 import { transactionSchema } from './transaction.js';
 
+// Every figure here is summed or derived, so each travels as a total: a capped
+// codec would make the screen fail once enough entries add up (ADR-039).
+
 export const overviewSchema = z.object({
-  totalAssets: vndSignedSchema,
-  monthIncome: vndNonNegativeSchema,
-  monthExpense: vndNonNegativeSchema,
+  totalAssets: vndSignedTotalSchema,
+  monthIncome: vndTotalSchema,
+  monthExpense: vndTotalSchema,
   todayTransactions: z.array(transactionSchema),
 });
 
 export type Overview = z.output<typeof overviewSchema>;
 export type OverviewWire = z.input<typeof overviewSchema>;
+
+/** What one parent category, with its children, adds up to. */
+export const overviewCategorySchema = z.object({
+  categoryId: idSchema,
+  name: z.string().min(1).max(100),
+  amount: vndTotalSchema,
+});
+
+/** A debt or a recurring expense that comes up in the next days. */
+export const upcomingPaymentSchema = z.object({
+  type: z.enum(['debt', 'recurring']),
+  /** The debt's or the recurring rule's. */
+  id: idSchema,
+  name: z.string().min(1).max(200),
+  dueOn: isoDateSchema,
+  amount: vndTotalSchema,
+});
+
+/** `key` names the subject and its time, so that "Để sau" hides only that. */
+const key = z.string().min(1).max(200);
+
+export const overviewSuggestionSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('debt_due'),
+    key,
+    debtId: idSchema,
+    debtName: z.string().min(1).max(100),
+    kind: debtKindSchema,
+    dueOn: isoDateSchema,
+    amount: vndTotalSchema,
+  }),
+  z.object({
+    type: z.literal('bucket_high'),
+    key,
+    bucketName: z.string().min(1).max(60),
+    spent: vndTotalSchema,
+    limit: vndTotalSchema,
+    percent: z.int().min(0),
+  }),
+  z.object({
+    type: z.literal('goal_behind'),
+    key,
+    goalId: idSchema,
+    goalName: z.string().min(1).max(100),
+    saved: vndSignedTotalSchema,
+    target: vndTotalSchema,
+    deadline: goalMonthSchema,
+    neededPerMonth: vndTotalSchema,
+  }),
+  z.object({
+    type: z.literal('category_up'),
+    key,
+    categoryId: idSchema,
+    categoryName: z.string().min(1).max(100),
+    spent: vndTotalSchema,
+    average: vndTotalSchema,
+    /** How far above the average, rounded down. */
+    percent: z.int().min(0),
+  }),
+]);
+
+/** What S01 shows beyond `/overview` (ADR-039). */
+export const overviewInsightsSchema = z.object({
+  /** The workspace's current month. */
+  month: goalMonthSchema,
+  /** Total assets at the end of each month, oldest first; the last is now. */
+  assets: z
+    .array(z.object({ month: goalMonthSchema, total: vndSignedTotalSchema }))
+    .min(1)
+    .max(12),
+  income: z.object({
+    total: vndTotalSchema,
+    categories: z.array(overviewCategorySchema),
+  }),
+  spending: z.object({
+    total: vndTotalSchema,
+    /** The month before, over the same days. */
+    previousTotal: vndTotalSchema,
+    categories: z.array(overviewCategorySchema),
+  }),
+  upcoming: z.object({
+    /** By date. */
+    payments: z.array(upcomingPaymentSchema),
+    total: vndTotalSchema,
+  }),
+  /** At most one of each type, the most urgent first. */
+  suggestions: z.array(overviewSuggestionSchema).max(4),
+});
+
+export type OverviewCategory = z.output<typeof overviewCategorySchema>;
+export type UpcomingPayment = z.output<typeof upcomingPaymentSchema>;
+export type OverviewSuggestion = z.output<typeof overviewSuggestionSchema>;
+export type OverviewInsights = z.output<typeof overviewInsightsSchema>;

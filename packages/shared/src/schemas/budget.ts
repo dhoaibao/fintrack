@@ -108,6 +108,16 @@ export const vndTotalSchema = z.codec(
 );
 export type VndTotal = z.output<typeof vndTotalSchema>;
 
+/** A balance or a sum of balances: as long as a total, and it may be negative. */
+export const vndSignedTotalSchema = z.codec(
+  z.string().regex(/^(0|-?[1-9][0-9]{0,29})$/),
+  z.bigint().min(-MAX_TOTAL).max(MAX_TOTAL),
+  {
+    decode: (text) => BigInt(text),
+    encode: (amount) => amount.toString(),
+  },
+);
+
 /** The income that a plan is built from, and the method it uses. */
 export const budgetSetupSchema = z.object({
   method: budgetMethodSchema,

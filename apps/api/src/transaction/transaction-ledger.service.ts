@@ -92,8 +92,9 @@ export class TransactionLedgerService {
 
     const [row] = await this.db
       .select({
-        income: sql<string>`coalesce(sum(case when ${transactions.kind} = 'income' then ${transactions.amount} else 0 end), 0)::int8`,
-        expense: sql<string>`coalesce(sum(case when ${transactions.kind} = 'expense' then ${transactions.amount} else 0 end), 0)::int8`,
+        // numeric, so that many entries cannot overflow a sum.
+        income: sql<string>`coalesce(sum(case when ${transactions.kind} = 'income' then ${transactions.amount} else 0 end), 0)`,
+        expense: sql<string>`coalesce(sum(case when ${transactions.kind} = 'expense' then ${transactions.amount} else 0 end), 0)`,
       })
       .from(transactions)
       .where(
@@ -109,5 +110,85 @@ export class TransactionLedgerService {
       income: BigInt(row?.income ?? '0'),
       expense: BigInt(row?.expense ?? '0'),
     };
+  }
+
+  /**
+   * Income minus expense of every month of the workspace's clock from
+   * `firstMonth` (`YYYY-MM`) on, and of all that came before it in one sum.
+   * A transfer changes no total, so it is left out.
+   */
+  async getMonthlyNet(
+    workspaceId: string,
+    firstMonth: string,
+    timezone: string,
+  ): Promise<{ before: bigint; byMonth: Map<string, bigint> }> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    // Null stands for everything before the first month.
+    const month = sql<
+      string | null
+    >`case when ${transactions.occurredAt} < ((${firstMonth} || '-01')::date::timestamp at time zone ${timezone}) then null else to_char(${transactions.occurredAt} at time zone ${timezone}, 'YYYY-MM') end`;
+
+    const rows = await this.db
+      .select({
+        month: month.as('month'),
+        net: sql<string>`sum(case when ${transactions.kind} = 'income' then ${transactions.amount} else -${transactions.amount} end)`,
+      })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.workspaceId, validWorkspaceId),
+          isNull(transactions.deletedAt),
+          or(eq(transactions.kind, 'income'), eq(transactions.kind, 'expense')),
+        ),
+      )
+      // By position: the expression carries parameters, which would not match.
+      .groupBy(sql`1`);
+
+    let before = 0n;
+    const byMonth = new Map<string, bigint>();
+    for (const row of rows) {
+      if (row.month === null) before = BigInt(row.net);
+      else byMonth.set(row.month, BigInt(row.net));
+    }
+    return { before, byMonth };
+  }
+
+  /**
+   * The income of each category over a span of days of the workspace's clock,
+   * both days included. Spending comes from `TransactionService`.
+   */
+  async sumIncomeByCategory(
+    workspaceId: string,
+    span: { start: string; end: string },
+    timezone: string,
+  ): Promise<Map<string, bigint>> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const rows = await this.db
+      .select({
+        categoryId: transactions.categoryId,
+        amount: sql<string>`sum(${transactions.amount})`,
+      })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.workspaceId, validWorkspaceId),
+          eq(transactions.kind, 'income'),
+          isNull(transactions.deletedAt),
+          gte(
+            transactions.occurredAt,
+            sql`(${span.start}::date::timestamp at time zone ${timezone})`,
+          ),
+          lt(
+            transactions.occurredAt,
+            sql`((${span.end}::date + 1)::timestamp at time zone ${timezone})`,
+          ),
+        ),
+      )
+      .groupBy(transactions.categoryId);
+    return new Map(
+      rows.flatMap((row) =>
+        row.categoryId === null ? [] : [[row.categoryId, BigInt(row.amount)]],
+      ),
+    );
   }
 }

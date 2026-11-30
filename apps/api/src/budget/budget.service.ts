@@ -205,6 +205,45 @@ export class BudgetService {
     return recent;
   }
 
+  /**
+   * Spending of each category in the open period up to `today`, and in each of
+   * up to `count` complete periods before it that began on or after `since`.
+   */
+  async recentPeriodsByCategory(
+    workspaceId: string,
+    options: { today: string; since: string; count: number },
+  ): Promise<{
+    current: { start: string; byCategory: Map<string, bigint> };
+    past: { start: string; byCategory: Map<string, bigint> }[];
+  }> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const calendar = await this.workspaceAccess.getCalendar(validWorkspaceId);
+    const changes = await this.changesIn(this.db, validWorkspaceId);
+    const periodOf = (day: string) =>
+      resolveBudgetPeriod(day, changes, calendar.monthStartDay).period;
+    const spendingIn = async (period: { start: string; end: string }) => ({
+      start: period.start,
+      byCategory: await this.transactionService.sumExpensesByCategory(
+        validWorkspaceId,
+        period,
+        calendar.timezone,
+      ),
+    });
+
+    let period = periodOf(options.today);
+    const current = await spendingIn({
+      start: period.start,
+      end: options.today,
+    });
+    const past: (typeof current)[] = [];
+    while (past.length < options.count) {
+      period = periodOf(previousDay(period.start));
+      if (period.start < options.since) break;
+      past.push(await spendingIn(period));
+    }
+    return { current, past };
+  }
+
   /** The day in the workspace, which is how the budget counts days. */
   async localToday(timezone: string): Promise<string> {
     return this.todayIn(this.db, timezone);

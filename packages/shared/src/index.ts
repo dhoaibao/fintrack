@@ -49,6 +49,7 @@ export * from './schemas/category.js';
 export * from './schemas/debt.js';
 export * from './schemas/notification.js';
 export * from './notification.js';
+export * from './insight.js';
 export * from './schemas/goal.js';
 export * from './schemas/overview.js';
 export {
