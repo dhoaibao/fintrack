@@ -8,6 +8,8 @@ export function useDebtsScreen() {
   const debts = useDebtsQuery(userId, workspaceId);
 
   return {
+    userId,
+    workspaceId,
     view: debts.data,
     failed: !debts.data && (debts.isError || workspace.isError),
     retry: () => {

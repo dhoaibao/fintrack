@@ -1,0 +1,949 @@
+import { debtsViewSchema, type DebtsView } from '@fintrack/shared';
+import { QueryClient } from '@tanstack/react-query';
+import { createMemoryHistory } from '@tanstack/react-router';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+import { App } from '../app.js';
+import { createAppRouter } from '../routes.js';
+import { readApr } from './form-copy.js';
+import { card, emptyView, friend, id, sampleView } from './test-data.js';
+
+vi.mock('../lib/auth-client.js', () => ({
+  authClient: {
+    useSession: () => ({
+      data: { user: { id: 'u1', name: 'Minh Anh', email: 'a@example.com' } },
+      isPending: false,
+      isRefetching: false,
+      error: null,
+    }),
+    signUp: { email: vi.fn() },
+    signIn: { email: vi.fn() },
+    signOut: vi.fn(),
+    sendVerificationEmail: vi.fn(),
+  },
+}));
+
+const WS_ID = id(100);
+const CASH = id(1);
+const BANK = id(2);
+const SPARE_CARD = id(3);
+const CARD_WALLET = id(4);
+const FOOD = id(21);
+const SALARY = id(22);
+
+const wallets = [
+  [CASH, 'Tiền mặt', 'cash'],
+  [BANK, 'Vietcombank', 'bank'],
+  [SPARE_CARD, 'Thẻ chưa dùng', 'credit'],
+  [CARD_WALLET, 'VIB Visa', 'credit'],
+].map(([walletId, name, type]) => ({
+  id: walletId,
+  name,
+  type,
+  openingBalance: '0',
+  creditLimit: type === 'credit' ? '30000000' : null,
+  balance: '0',
+}));
+
+const categories = [
+  [FOOD, 'Trả nợ', 'expense'],
+  [SALARY, 'Lương', 'income'],
+].map(([categoryId, name, kind]) => ({
+  id: categoryId,
+  parentId: null,
+  name,
+  kind,
+  icon: 'circle',
+  colorToken: 'blue',
+}));
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status });
+const wire = (view: DebtsView) => z.encode(debtsViewSchema, view);
+const refused = (
+  status: number,
+  code: string,
+  path?: string,
+): (() => Response) => {
+  return () =>
+    json(
+      {
+        code,
+        message: 'refused',
+        ...(path && { details: [{ path: path.split('.'), message: 'bad' }] }),
+      },
+      status,
+    );
+};
+
+interface Write {
+  method: string;
+  path: string;
+  body: unknown;
+}
+
+interface Server {
+  view: DebtsView;
+  role: string;
+  /** What the next writes answer; null lets them succeed. */
+  writeAnswer: (() => Response | Promise<Response>) | null;
+  /** The view that a write which succeeds answers, and later reads give. */
+  after: DebtsView | null;
+  walletsFail: boolean;
+  writes: Write[];
+}
+
+function open(
+  options: Partial<Server> & { path?: string; phone?: boolean } = {},
+) {
+  const server: Server = {
+    view: sampleView(),
+    role: 'owner',
+    writeAnswer: null,
+    after: null,
+    walletsFail: false,
+    writes: [],
+    ...options,
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input.toString();
+      const method = init?.method ?? 'GET';
+      if (url === '/api/workspaces') {
+        return json({
+          workspaces: [
+            {
+              id: WS_ID,
+              name: 'Cá nhân',
+              currency: 'VND',
+              timezone: 'Asia/Ho_Chi_Minh',
+              monthStartDay: 1,
+              role: server.role,
+            },
+          ],
+        });
+      }
+      if (url.endsWith('/wallets')) {
+        return server.walletsFail
+          ? json({ code: 'INTERNAL_ERROR', message: 'no' }, 500)
+          : json({ wallets });
+      }
+      if (url.endsWith('/categories')) return json({ categories });
+      if (url.includes('/debts')) {
+        if (method === 'GET') return json(wire(server.view));
+        server.writes.push({
+          method,
+          path: url.slice(url.indexOf('/debts')),
+          body: init?.body ? JSON.parse(init.body as string) : undefined,
+        });
+        if (server.writeAnswer) return server.writeAnswer();
+        if (server.after) server.view = server.after;
+        return method === 'DELETE'
+          ? new Response(null, { status: 204 })
+          : json(wire(server.view), method === 'POST' ? 201 : 200);
+      }
+      return json({ code: 'NOT_FOUND', message: 'none' }, 404);
+    }),
+  );
+  if (options.phone) {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(max-width: 1023px)',
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+  }
+  const router = createAppRouter(
+    createMemoryHistory({ initialEntries: [options.path ?? '/debts'] }),
+  );
+  render(
+    <App
+      router={router}
+      queryClient={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    />,
+  );
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  return { server, router, user };
+}
+
+type User = ReturnType<typeof userEvent.setup>;
+
+const debtList = () => screen.findByRole('list', { name: 'Các khoản nợ' });
+const pageText = () => document.querySelector('main')!.textContent ?? '';
+const button = (name: string | RegExp) => screen.findByRole('button', { name });
+const form = () => screen.findByRole('dialog');
+const inForm = async () => within(await form());
+
+async function type(user: User, label: string | RegExp, text: string) {
+  const field = (await inForm()).getByLabelText(label);
+  await user.clear(field);
+  if (text) await user.type(field, text);
+}
+
+async function choose(user: User, label: string | RegExp, value: string) {
+  await user.selectOptions((await inForm()).getByLabelText(label), value);
+}
+
+async function press(user: User, name: string) {
+  await user.click((await inForm()).getByRole('button', { name }));
+}
+
+const optionsOf = async (label: string) =>
+  [
+    ...((await inForm()).getByLabelText(label) as HTMLSelectElement).options,
+  ].map((option) => option.textContent);
+
+const noForm = () =>
+  waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.setSystemTime(new Date('2026-11-20T05:00:00Z'));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('a typed rate', () => {
+  it('becomes basis points, or nothing', () => {
+    expect(['28', '12,5', '12.05', '0', ' 100 ', '0,05'].map(readApr)).toEqual([
+      2800, 1250, 1205, 0, 10_000, 5,
+    ]);
+    expect(
+      ['', '101', '100,01', '1,234', '-1', '28%', '1e2', ',5'].map(readApr),
+    ).toEqual(Array(8).fill(null));
+  });
+});
+
+describe('adding a debt (AC-1)', () => {
+  async function fillCommon(user: User, name: string) {
+    await type(user, 'Tên khoản nợ', name);
+    await type(user, 'Dư nợ hiện tại', '6.420.000');
+    await type(user, 'Lãi suất (%/năm)', '12,5');
+  }
+
+  it('adds a card on a new wallet', async () => {
+    const { server, user } = open();
+    await user.click(await button('Thêm khoản nợ'));
+    await fillCommon(user, 'Thẻ mới');
+    await type(user, 'Tên ví thẻ', 'VIB Platinum');
+    await type(user, 'Hạn mức thẻ', '30tr');
+    await type(user, /^Trả tối thiểu/, '640k');
+    await choose(user, 'Ngày sao kê', '20');
+    await choose(user, 'Ngày đến hạn', '5');
+    await press(user, 'Lưu');
+
+    await noForm();
+    expect(server.writes).toEqual([
+      {
+        method: 'POST',
+        path: '/debts',
+        body: {
+          kind: 'credit_card',
+          name: 'Thẻ mới',
+          icon: 'card',
+          aprBps: 1250,
+          owed: '6420000',
+          minPayment: '640000',
+          statementDay: 20,
+          dueDay: 5,
+          newWallet: { name: 'VIB Platinum', creditLimit: '30000000' },
+        },
+      },
+    ]);
+    expect(await screen.findByText('Đã thêm khoản nợ')).toBeTruthy();
+  });
+
+  it('offers only credit wallets that no debt uses, for a card', async () => {
+    const { server, user } = open();
+    await user.click(await button('Thêm khoản nợ'));
+    await waitFor(async () =>
+      expect(await optionsOf('Ví của thẻ')).toEqual([
+        'Ví thẻ mới',
+        'Thẻ chưa dùng',
+      ]),
+    );
+    await fillCommon(user, 'Thẻ cũ');
+    await choose(user, 'Ví của thẻ', SPARE_CARD);
+    expect((await inForm()).queryByLabelText('Hạn mức thẻ')).toBeNull();
+    await type(user, /^Trả tối thiểu/, '640k');
+    await choose(user, 'Ngày sao kê', '20');
+    await choose(user, 'Ngày đến hạn', '5');
+    await press(user, 'Lưu');
+
+    await noForm();
+    expect(server.writes[0]!.body).toMatchObject({ walletId: SPARE_CARD });
+    expect(server.writes[0]!.body).not.toHaveProperty('newWallet');
+  });
+
+  it('adds an installment loan, and says which fields are missing', async () => {
+    const { server, user } = open();
+    await user.click(await button('Thêm khoản nợ'));
+    await choose(user, 'Loại nợ', 'installment');
+    await press(user, 'Lưu');
+
+    for (const message of [
+      'Nhập tên khoản nợ, tối đa 100 ký tự.',
+      'Nhập tên bên cho vay, tối đa 100 ký tự.',
+      'Nhập số tiền vay lớn hơn 0.',
+      'Nhập dư nợ hiện tại, từ 0 trở lên.',
+      'Nhập lãi suất từ 0 đến 100, tối đa 2 chữ số thập phân.',
+      'Nhập mức trả tối thiểu lớn hơn 0.',
+      'Chọn ngày đến hạn.',
+    ]) {
+      expect((await inForm()).getByText(message)).toBeTruthy();
+    }
+    expect(server.writes).toEqual([]);
+
+    await fillCommon(user, 'Vay xe');
+    await type(user, 'Bên cho vay', 'FE Credit');
+    await type(user, 'Số tiền vay ban đầu', '30tr');
+    await type(user, /^Trả tối thiểu/, '1tr65');
+    await choose(user, 'Ngày đến hạn', '15');
+    await press(user, 'Lưu');
+
+    await noForm();
+    expect(server.writes[0]!.body).toEqual({
+      kind: 'installment',
+      name: 'Vay xe',
+      icon: 'vehicle',
+      aprBps: 1250,
+      owed: '6420000',
+      lender: 'FE Credit',
+      principal: '30000000',
+      minPayment: '1650000',
+      dueDay: 15,
+    });
+  });
+
+  it('adds a personal loan with nothing optional, from the phone', async () => {
+    const { server, user } = open({ phone: true });
+    await user.click(await button('Thêm khoản nợ'));
+    await choose(user, 'Loại nợ', 'personal');
+    await fillCommon(user, 'Vay chị Lan');
+    await type(user, 'Dư nợ hiện tại', '0');
+    await type(user, 'Số tiền vay ban đầu', '2tr');
+    await press(user, 'Lưu');
+
+    await noForm();
+    expect(server.writes[0]!.body).toEqual({
+      kind: 'personal',
+      name: 'Vay chị Lan',
+      icon: 'gift',
+      aprBps: 1250,
+      owed: '0',
+      principal: '2000000',
+    });
+  });
+
+  it('keeps a new card possible when the wallets cannot be read', async () => {
+    const { server, user } = open({ walletsFail: true });
+    await user.click(await button('Thêm khoản nợ'));
+
+    expect(
+      await (await inForm()).findByText('Không tải được danh sách ví.'),
+    ).toBeTruthy();
+    expect(await optionsOf('Ví của thẻ')).toEqual(['Ví thẻ mới']);
+    server.walletsFail = false;
+    await press(user, 'Thử lại');
+    await waitFor(async () =>
+      expect(await optionsOf('Ví của thẻ')).toHaveLength(2),
+    );
+  });
+
+  it('starts from the empty screen', async () => {
+    const { user } = open({ view: emptyView() });
+    await screen.findByText('Chưa có khoản nợ nào');
+
+    const [, fromEmpty] = screen.getAllByRole('button', {
+      name: 'Thêm khoản nợ',
+    });
+    await user.click(fromEmpty!);
+
+    expect(await form()).toBeTruthy();
+  });
+});
+
+describe('editing and deleting a debt (AC-2)', () => {
+  const path = `/debts/${id(602)}`;
+
+  it('sends only what changed', async () => {
+    const { server, user } = open({ path });
+    await user.click(await button('Sửa khoản nợ'));
+    await type(user, 'Tên khoản nợ', 'Xe máy');
+    await type(user, 'Lãi suất (%/năm)', '9');
+    await press(user, 'Lưu');
+
+    await noForm();
+    expect(server.writes).toEqual([
+      {
+        method: 'PATCH',
+        path: `/debts/${id(602)}`,
+        body: { name: 'Xe máy', aprBps: 900 },
+      },
+    ]);
+  });
+
+  it('states what is owed, and shows the new figure', async () => {
+    const view = sampleView();
+    const after = sampleView({
+      debts: view.debts.map((debt) =>
+        debt.id === id(602) ? { ...debt, owed: 15_000_000n } : debt,
+      ),
+    });
+    const { server, user } = open({ path, after });
+    await user.click(await button('Sửa khoản nợ'));
+    expect(
+      (await inForm()).getByText('Chép từ sao kê mới nhất để số dư khớp.'),
+    ).toBeTruthy();
+    await type(user, 'Dư nợ hiện tại', '15tr');
+    await press(user, 'Lưu');
+
+    await noForm();
+    expect(server.writes[0]!.body).toEqual({ owed: '15000000' });
+    await waitFor(() => expect(pageText()).toContain('15.000.000₫'));
+  });
+
+  it('sends nothing when nothing changed', async () => {
+    const { server, user } = open({ path });
+    await user.click(await button('Sửa khoản nợ'));
+    await press(user, 'Lưu');
+
+    await noForm();
+    expect(server.writes).toEqual([]);
+  });
+
+  it('clears the due day and minimum of a personal loan', async () => {
+    const view = sampleView({
+      debts: [
+        friend({
+          rank: 1,
+          dueDay: 10,
+          nextDueOn: '2026-12-10',
+          minPayment: 100_000n,
+          lender: 'Tuấn',
+        }),
+      ],
+    });
+    const { server, user } = open({ view, path: `/debts/${id(604)}` });
+    await user.click(await button('Sửa khoản nợ'));
+    await type(user, /^Trả tối thiểu/, '');
+    await type(user, /^Người cho vay/, '');
+    await choose(user, 'Ngày đến hạn', '');
+    await press(user, 'Lưu');
+
+    await noForm();
+    expect(server.writes[0]!.body).toEqual({
+      minPayment: null,
+      lender: null,
+      dueDay: null,
+    });
+  });
+
+  it('deletes after a confirmation, and goes back to the list', async () => {
+    const after = sampleView({
+      debts: sampleView().debts.filter((debt) => debt.id !== id(602)),
+    });
+    const { server, router, user } = open({ path, after });
+    await user.click(await button('Sửa khoản nợ'));
+    await press(user, 'Xóa khoản nợ');
+    const confirm = await screen.findByRole('alertdialog');
+    expect(confirm.textContent).toContain('Xóa khoản nợ “Vay mua xe máy”?');
+    expect(confirm.textContent).toContain(
+      'Ví và các giao dịch đã ghi vẫn giữ nguyên. Không hoàn tác được.',
+    );
+    expect(server.writes).toEqual([]);
+    await user.click(within(confirm).getByRole('button', { name: 'Xóa' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/debts'));
+    expect(server.writes.map((write) => write.method)).toEqual(['DELETE']);
+    expect(await screen.findByText('Đã xóa khoản nợ')).toBeTruthy();
+  });
+});
+
+describe('recording a payment (AC-3)', () => {
+  it('pays a card from the due card with its owed amount', async () => {
+    const after = sampleView({
+      debts: [
+        card({ owed: 5_780_000n, paidThisCycle: true }),
+        ...sampleView().debts.slice(1),
+      ],
+    });
+    const { server, user } = open({ after });
+    await user.click(await button('Ghi nhận đã trả'));
+
+    const dialog = await inForm();
+    const amount = (await dialog.findByLabelText(
+      'Số tiền đã trả',
+    )) as HTMLInputElement;
+    expect(amount.value).toBe('6.420.000');
+    expect(dialog.queryByLabelText('Danh mục chi')).toBeNull();
+    // No credit card pays a debt.
+    expect(await optionsOf('Trả từ ví')).toEqual([
+      'Chọn ví',
+      'Tiền mặt',
+      'Vietcombank',
+    ]);
+
+    await type(user, 'Số tiền đã trả', '6420001');
+    await press(user, 'Ghi nhận');
+    expect(dialog.getByText('Chỉ trả được tối đa 6.420.000 ₫.')).toBeTruthy();
+    expect(server.writes).toEqual([]);
+
+    await type(user, 'Số tiền đã trả', '640k');
+    await press(user, 'Ghi nhận');
+
+    await noForm();
+    expect(server.writes).toEqual([
+      {
+        method: 'POST',
+        path: `/debts/${id(601)}/payments`,
+        body: { amount: '640000', walletId: CASH },
+      },
+    ]);
+    await waitFor(() => expect(pageText()).toContain('5.780.000'));
+    expect(await screen.findByText('Đã ghi nhận trả 640.000 ₫')).toBeTruthy();
+  });
+
+  it('asks a loan for a category, and starts with its minimum', async () => {
+    const { server, user } = open({ path: `/debts/${id(602)}`, phone: true });
+    await user.click(await button('Ghi nhận đã trả'));
+
+    const dialog = await inForm();
+    const amount = (await dialog.findByLabelText(
+      'Số tiền đã trả',
+    )) as HTMLInputElement;
+    expect(amount.value).toBe('1.650.000');
+    expect(await optionsOf('Danh mục chi')).toEqual([
+      'Chọn danh mục',
+      'Trả nợ',
+    ]);
+    await press(user, 'Ghi nhận');
+    expect(dialog.getByText('Chọn danh mục chi.')).toBeTruthy();
+    expect(server.writes).toEqual([]);
+
+    await choose(user, 'Danh mục chi', FOOD);
+    await choose(user, 'Trả từ ví', BANK);
+    await press(user, 'Ghi nhận');
+
+    await noForm();
+    expect(server.writes[0]!.body).toEqual({
+      amount: '1650000',
+      walletId: BANK,
+      categoryId: FOOD,
+    });
+  });
+
+  it('starts a loan with the category of its last payment', async () => {
+    const view = sampleView();
+    view.debts[1] = {
+      ...view.debts[1]!,
+      lastPayment: {
+        amount: 1_650_000n,
+        date: '2026-10-15',
+        categoryId: FOOD,
+      },
+    };
+    const { user } = open({ view, path: `/debts/${id(602)}` });
+    await user.click(await button('Ghi nhận đã trả'));
+
+    const category = (await (
+      await inForm()
+    ).findByLabelText('Danh mục chi')) as HTMLSelectElement;
+    expect(category.value).toBe(FOOD);
+  });
+
+  it('sends one payment, and stays open while it is on its way', async () => {
+    let release: (response: Response) => void = () => {};
+    const { server, user } = open({
+      writeAnswer: () =>
+        new Promise<Response>((resolve) => {
+          release = resolve;
+        }),
+    });
+    await user.click(await button('Ghi nhận đã trả'));
+    const submit = await (
+      await inForm()
+    ).findByRole('button', {
+      name: 'Ghi nhận',
+    });
+    await user.dblClick(submit);
+    await user.keyboard('{Escape}');
+    await user.click((await inForm()).getByRole('button', { name: 'Đóng' }));
+
+    expect(await form()).toBeTruthy();
+    expect(server.writes).toHaveLength(1);
+
+    release(json(wire(sampleView()), 201));
+    await noForm();
+    expect(server.writes).toHaveLength(1);
+  });
+
+  it('offers no payment on a debt that owes nothing', async () => {
+    const view = sampleView({
+      debts: [card({ owed: 0n, percent: 0, rank: null })],
+    });
+    open({ view, path: `/debts/${id(601)}` });
+    await button('Sửa khoản nợ');
+
+    expect(
+      screen.queryByRole('button', { name: 'Ghi nhận đã trả' }),
+    ).toBeNull();
+  });
+});
+
+describe('the strategy and the extra amount (AC-4)', () => {
+  function snowballView(): DebtsView {
+    const view = sampleView();
+    const [first, second, third, fourth] = view.debts;
+    return {
+      ...view,
+      plan: { strategy: 'snowball', extraAmount: 500_000n },
+      debts: [fourth!, third!, first!, second!].map((debt, index) => ({
+        ...debt,
+        rank: index + 1,
+      })),
+    };
+  }
+  const firstRow = async () =>
+    within(await debtList()).getAllByRole('listitem')[0]!.textContent;
+
+  it('switches from a strategy card, and the order follows', async () => {
+    const { server, user } = open({ after: snowballView() });
+    await user.click(await button('Dùng chiến lược Snowball'));
+
+    await waitFor(async () => expect(await firstRow()).toContain('Vay anh'));
+    expect(await firstRow()).toContain('Trả trước · nợ nhỏ nhất');
+    expect(server.writes).toEqual([
+      {
+        method: 'PUT',
+        path: '/debts/plan',
+        body: { strategy: 'snowball', extraAmount: '500000' },
+      },
+    ]);
+    expect(pageText()).toContain('thứ tự trả theo Snowball');
+    expect(
+      screen.queryByRole('button', { name: 'Dùng chiến lược Snowball' }),
+    ).toBeNull();
+  });
+
+  it('switches from the phone segment, and does nothing for the chosen one', async () => {
+    const { server, user } = open({ phone: true, after: snowballView() });
+    await debtList();
+    const segment = () =>
+      within(screen.getByRole('group', { name: 'Chiến lược' }));
+    await user.click(segment().getByRole('button', { name: 'Avalanche' }));
+    expect(server.writes).toEqual([]);
+
+    await user.click(segment().getByRole('button', { name: 'Snowball' }));
+
+    await waitFor(async () => expect(await firstRow()).toContain('Ưu tiên #1'));
+    expect(await firstRow()).toContain('Vay anh Tuấn');
+    expect(server.writes).toHaveLength(1);
+  });
+
+  it.each([
+    [false, 'Đổi số tiền trả thêm mỗi tháng'],
+    [true, 'Trả thêm mỗi tháng · 500.000 ₫'],
+  ])('saves the extra amount (phone: %s)', async (phone, name) => {
+    const after = sampleView({
+      plan: { strategy: 'avalanche', extraAmount: 1_000_000n },
+    });
+    const { server, user } = open({ phone, after });
+    await user.click(await button(name));
+    await type(user, 'Số tiền trả thêm mỗi tháng', '1tr');
+    await press(user, 'Lưu');
+
+    await noForm();
+    expect(server.writes[0]!.body).toEqual({
+      strategy: 'avalanche',
+      extraAmount: '1000000',
+    });
+    await waitFor(() => expect(pageText()).toContain('1.000.000'));
+  });
+
+  it('reads an empty extra amount as none, and refuses other text', async () => {
+    const { server, user } = open();
+    await user.click(await button('Đổi số tiền trả thêm mỗi tháng'));
+    await type(user, 'Số tiền trả thêm mỗi tháng', 'nhiều');
+    await press(user, 'Lưu');
+    expect(
+      (await inForm()).getByText('Nhập số tiền từ 0 trở lên.'),
+    ).toBeTruthy();
+    expect(server.writes).toEqual([]);
+
+    await type(user, 'Số tiền trả thêm mỗi tháng', '');
+    await press(user, 'Lưu');
+    await noForm();
+    expect(server.writes[0]!.body).toMatchObject({ extraAmount: '0' });
+  });
+});
+
+describe('a member (AC-5)', () => {
+  const controls = [
+    'Thêm khoản nợ',
+    'Sửa khoản nợ',
+    'Ghi nhận đã trả',
+    'Đổi số tiền trả thêm mỗi tháng',
+    'Dùng chiến lược Snowball',
+    /^Trả thêm mỗi tháng ·/,
+  ];
+
+  it.each([
+    [false, '/debts'],
+    [true, '/debts'],
+    [false, `/debts/${id(601)}`],
+    [true, `/debts/${id(601)}`],
+  ])('has no control that writes (phone: %s, %s)', async (phone, path) => {
+    open({ role: 'member', phone, path });
+    await waitFor(() => expect(pageText()).toContain('6.420.000'));
+
+    for (const name of controls) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
+    const group = screen.queryByRole('group', { name: 'Chiến lược' });
+    for (const each of group ? within(group).getAllByRole('button') : []) {
+      expect((each as HTMLButtonElement).disabled).toBe(true);
+    }
+  });
+});
+
+describe('a write the API refuses (AC-6)', () => {
+  const openPayment = async (writeAnswer: () => Response, path?: string) => {
+    const opened = open({ writeAnswer, path });
+    await opened.user.click(await button('Ghi nhận đã trả'));
+    await (await inForm()).findByLabelText('Số tiền đã trả');
+    return opened;
+  };
+
+  it('shows a 400 on its field, with the most that is owed by now', async () => {
+    const { server, user } = await openPayment(
+      refused(400, 'VALIDATION_FAILED', 'amount'),
+    );
+    // Someone else has paid in the meantime.
+    server.view = sampleView({
+      debts: [card({ owed: 1_000_000n }), ...sampleView().debts.slice(1)],
+    });
+    await press(user, 'Ghi nhận');
+
+    expect(
+      await (await inForm()).findByText('Chỉ trả được tối đa 1.000.000 ₫.'),
+    ).toBeTruthy();
+    expect(pageText()).toContain('Thẻ tín dụng VIB');
+  });
+
+  it('shows a 403 as a notice and closes the form', async () => {
+    const { user } = await openPayment(refused(403, 'FORBIDDEN'));
+    await press(user, 'Ghi nhận');
+
+    await noForm();
+    expect(await screen.findByRole('button', { name: 'Đã hiểu' })).toBeTruthy();
+    expect(await debtList()).toBeTruthy();
+  });
+
+  it('goes back to the list on a 404, and says so', async () => {
+    const { router, user } = await openPayment(
+      refused(404, 'NOT_FOUND'),
+      `/debts/${id(601)}`,
+    );
+    await press(user, 'Ghi nhận');
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/debts'));
+    expect(
+      (await screen.findAllByText('Không tìm thấy khoản nợ này.'))[0],
+    ).toBeTruthy();
+    expect(await debtList()).toBeTruthy();
+  });
+
+  it('says on a 409 that the wallet is already used', async () => {
+    const { user } = open({ writeAnswer: refused(409, 'CONFLICT') });
+    await user.click(await button('Thêm khoản nợ'));
+    await choose(user, 'Loại nợ', 'personal');
+    await type(user, 'Tên khoản nợ', 'Vay');
+    await type(user, 'Dư nợ hiện tại', '1tr');
+    await type(user, 'Lãi suất (%/năm)', '0');
+    await type(user, 'Số tiền vay ban đầu', '1tr');
+    await press(user, 'Lưu');
+
+    expect(
+      await (
+        await inForm()
+      ).findByText('Ví này đã dùng cho một khoản nợ khác.'),
+    ).toBeTruthy();
+    // The typed values stay.
+    expect(
+      ((await inForm()).getByLabelText('Tên khoản nợ') as HTMLInputElement)
+        .value,
+    ).toBe('Vay');
+  });
+
+  /** A change of strategy that failed, with its retry still on the screen. */
+  async function failedSwitch() {
+    const opened = open({ writeAnswer: refused(500, 'INTERNAL_ERROR') });
+    await opened.user.click(await button('Dùng chiến lược Snowball'));
+    const retry = await button('Thử lại');
+    opened.server.writeAnswer = null;
+    return { ...opened, retry };
+  }
+  const withPlan = (strategy: 'avalanche' | 'snowball', extraAmount: bigint) =>
+    sampleView({ plan: { strategy, extraAmount } });
+
+  it('tries a failed change of strategy again', async () => {
+    const { server, user, retry } = await failedSwitch();
+    expect(await debtList()).toBeTruthy();
+
+    server.after = withPlan('snowball', 500_000n);
+    await user.click(retry);
+
+    expect(await screen.findByText('Đã đổi sang Snowball')).toBeTruthy();
+    expect(server.writes).toHaveLength(2);
+  });
+
+  it('retries with the extra amount saved since the failure (R1-1)', async () => {
+    const { server, user, retry } = await failedSwitch();
+    server.after = withPlan('avalanche', 2_000_000n);
+    await user.click(await button('Đổi số tiền trả thêm mỗi tháng'));
+    await type(user, 'Số tiền trả thêm mỗi tháng', '2tr');
+    await press(user, 'Lưu');
+    await noForm();
+
+    await user.click(retry);
+
+    await waitFor(() => expect(server.writes).toHaveLength(3));
+    expect(server.writes[2]!.body).toEqual({
+      strategy: 'snowball',
+      extraAmount: '2000000',
+    });
+  });
+
+  it('retries nothing when the strategy was chosen in the meantime (R1-1)', async () => {
+    const { server, user, retry } = await failedSwitch();
+    // As another device would leave it.
+    server.view = withPlan('snowball', 700_000n);
+    await user.click(retry);
+
+    expect(await screen.findByText('Đã đổi sang Snowball')).toBeTruthy();
+    expect(server.writes).toHaveLength(1);
+  });
+
+  /** Types a new extra amount while another device has changed the plan. */
+  async function saveExtraAfter(elsewhere: DebtsView, typed: string) {
+    const opened = open();
+    await opened.user.click(await button('Đổi số tiền trả thêm mỗi tháng'));
+    await type(opened.user, 'Số tiền trả thêm mỗi tháng', typed);
+    opened.server.view = elsewhere;
+    await press(opened.user, 'Lưu');
+    await noForm();
+    return opened;
+  }
+
+  it('keeps a strategy chosen elsewhere when the extra amount is saved (R2-1)', async () => {
+    const { server } = await saveExtraAfter(
+      withPlan('snowball', 500_000n),
+      '2tr',
+    );
+
+    expect(server.writes.map((write) => write.body)).toEqual([
+      { strategy: 'snowball', extraAmount: '2000000' },
+    ]);
+  });
+
+  it('writes nothing when the server already holds the typed extra (R2-1)', async () => {
+    const { server } = await saveExtraAfter(
+      withPlan('snowball', 2_000_000n),
+      '2tr',
+    );
+
+    expect(server.writes).toEqual([]);
+  });
+
+  it('writes nothing when the extra amount is saved unchanged (R1-1)', async () => {
+    const { server, user } = open();
+    await user.click(await button('Đổi số tiền trả thêm mỗi tháng'));
+    await press(user, 'Lưu');
+
+    await noForm();
+    expect(server.writes).toEqual([]);
+  });
+
+  it('names the paying wallet when a payment refuses it (R1-2)', async () => {
+    const { user } = await openPayment(
+      refused(400, 'VALIDATION_FAILED', 'walletId'),
+    );
+    await press(user, 'Ghi nhận');
+
+    expect(
+      await (await inForm()).findByText('Chọn ví không phải thẻ tín dụng.'),
+    ).toBeTruthy();
+  });
+});
+
+describe('a write that is still on its way', () => {
+  /** A server whose next write waits until it is released. */
+  function held() {
+    let release: (response: Response) => void = () => {};
+    const writeAnswer = () =>
+      new Promise<Response>((resolve) => {
+        release = resolve;
+      });
+    return { writeAnswer, release: (response: Response) => release(response) };
+  }
+
+  it('keeps the other debt screen from paying again (R1-3)', async () => {
+    const write = held();
+    const { server, router, user } = open({
+      writeAnswer: write.writeAnswer,
+      path: `/debts/${id(601)}`,
+    });
+    await user.click(await button('Ghi nhận đã trả'));
+    await press(user, 'Ghi nhận');
+    // The back button of the browser does not ask the form.
+    await router.navigate({ to: '/debts' });
+    await debtList();
+
+    const again = (await button('Ghi nhận đã trả')) as HTMLButtonElement;
+    expect(again.disabled).toBe(true);
+
+    write.release(json(wire(sampleView()), 201));
+    await waitFor(() => expect(again.disabled).toBe(false));
+    expect(server.writes).toHaveLength(1);
+  });
+
+  it('never says a deleted debt is missing on its way out (R1-4)', async () => {
+    const after = sampleView({
+      debts: sampleView().debts.filter((debt) => debt.id !== id(602)),
+    });
+    const { router, user } = open({ path: `/debts/${id(602)}`, after });
+    await user.click(await button('Sửa khoản nợ'));
+    await press(user, 'Xóa khoản nợ');
+    let missing = false;
+    const observer = new MutationObserver(() => {
+      missing ||= document.body.textContent!.includes(
+        'Không tìm thấy khoản nợ này.',
+      );
+    });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Xóa',
+      }),
+    );
+    await waitFor(() => expect(router.state.location.pathname).toBe('/debts'));
+    await screen.findByText('Đã xóa khoản nợ');
+    observer.disconnect();
+
+    expect(missing).toBe(false);
+  });
+});

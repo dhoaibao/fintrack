@@ -6,9 +6,12 @@ import {
   budgetViewSchema,
   categorySchema,
   confirmPendingItemInputSchema,
+  createDebtInputSchema,
   createGoalInputSchema,
   createRecurringRuleInputSchema,
   createTransactionInputSchema,
+  debtPaymentInputSchema,
+  debtPlanInputSchema,
   debtsViewSchema,
   goalContributionInputSchema,
   goalsViewSchema,
@@ -24,6 +27,7 @@ import {
   saveQuickAddInputSchema,
   transactionListSchema,
   transactionSchema,
+  updateDebtInputSchema,
   updateGoalInputSchema,
   updateRecurringRuleInputSchema,
   updateTransactionInputSchema,
@@ -43,9 +47,12 @@ import {
   type Category,
   type ConfirmPendingItemInput,
   type CreateAiProviderInput,
+  type CreateDebtInput,
   type CreateGoalInput,
   type CreateRecurringRuleInput,
   type CreateTransactionInput,
+  type DebtPaymentInput,
+  type DebtPlanInput,
   type DebtsView,
   type GoalContributionInput,
   type GoalsView,
@@ -60,6 +67,7 @@ import {
   type TransactionFilter,
   type TransactionList,
   type UpdateAiProviderInput,
+  type UpdateDebtInput,
   type UpdateGoalInput,
   type UpdateRecurringRuleInput,
   type UpdateTransactionInput,
@@ -789,6 +797,68 @@ export async function fetchDebts(
     signal: options.signal
       ? AbortSignal.any([options.signal, timeout])
       : timeout,
+  });
+}
+
+export async function createDebt(
+  workspaceId: string,
+  input: CreateDebtInput,
+): Promise<DebtsView> {
+  return requestJson(debtsPath(workspaceId), {
+    method: 'POST',
+    body: z.encode(createDebtInputSchema, input),
+    schema: debtsViewSchema,
+    signal: AbortSignal.timeout(DEBTS_TIMEOUT_MS),
+  });
+}
+
+/** Only the fields in `input` change; `owed` states what is owed today. */
+export async function updateDebt(
+  workspaceId: string,
+  debtId: string,
+  input: UpdateDebtInput,
+): Promise<DebtsView> {
+  return requestJson(debtsPath(workspaceId, `/${debtId}`), {
+    method: 'PATCH',
+    body: z.encode(updateDebtInputSchema, input),
+    schema: debtsViewSchema,
+    signal: AbortSignal.timeout(DEBTS_TIMEOUT_MS),
+  });
+}
+
+export async function deleteDebt(
+  workspaceId: string,
+  debtId: string,
+): Promise<void> {
+  await requestJson(debtsPath(workspaceId, `/${debtId}`), {
+    method: 'DELETE',
+    signal: AbortSignal.timeout(DEBTS_TIMEOUT_MS),
+  });
+}
+
+/** Records one payment as one transaction. */
+export async function payDebt(
+  workspaceId: string,
+  debtId: string,
+  input: DebtPaymentInput,
+): Promise<DebtsView> {
+  return requestJson(debtsPath(workspaceId, `/${debtId}/payments`), {
+    method: 'POST',
+    body: z.encode(debtPaymentInputSchema, input),
+    schema: debtsViewSchema,
+    signal: AbortSignal.timeout(DEBTS_TIMEOUT_MS),
+  });
+}
+
+export async function setDebtPlan(
+  workspaceId: string,
+  input: DebtPlanInput,
+): Promise<DebtsView> {
+  return requestJson(debtsPath(workspaceId, '/plan'), {
+    method: 'PUT',
+    body: z.encode(debtPlanInputSchema, input),
+    schema: debtsViewSchema,
+    signal: AbortSignal.timeout(DEBTS_TIMEOUT_MS),
   });
 }
 

@@ -3,9 +3,11 @@ import {
   ApiRequestError,
   confirmPendingItem,
   contributeToGoal,
+  createDebt,
   createGoal,
   createRecurringRule,
   createTransaction,
+  deleteDebt,
   deleteGoal,
   deleteRecurringRule,
   discardPendingItem,
@@ -18,9 +20,12 @@ import {
   fetchWorkspaces,
   parseQuickAdd,
   pauseRecurringRule,
+  payDebt,
   resumeRecurringRule,
   saveQuickAdd,
+  setDebtPlan,
   undoQuickAdd,
+  updateDebt,
   updateGoal,
   updateRecurringRule,
 } from './api.js';
@@ -442,6 +447,78 @@ describe('api client', () => {
     });
     expect(bodyOf(1)).toEqual({ target: '15000000' });
     expect(bodyOf(2)).toMatchObject({ amount: '1000', direction: 'out' });
+    expect(fetchMock.mock.calls.every((call) => call[1].signal)).toBe(true);
+  });
+
+  it('calls each debt write route with its encoded money', async () => {
+    const result = {
+      order: [],
+      debtFreeMonth: null,
+      months: null,
+      totalInterest: null,
+    };
+    const view = () =>
+      new Response(
+        JSON.stringify({
+          debts: [],
+          totals: { owed: '0', minPayment: '0', paidThisMonth: '0' },
+          plan: { strategy: 'avalanche', extraAmount: '0' },
+          strategies: { avalanche: result, snowball: result },
+          projection: [],
+          monthsWithoutExtra: null,
+        }),
+        { status: 200 },
+      );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(view())
+      .mockResolvedValueOnce(view())
+      .mockResolvedValueOnce(view())
+      .mockResolvedValueOnce(view())
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await createDebt(WS_ID, {
+      kind: 'credit_card',
+      name: 'Thẻ',
+      icon: 'card',
+      aprBps: 2800,
+      owed: 0n,
+      minPayment: 640_000n,
+      statementDay: 20,
+      dueDay: 5,
+      newWallet: { name: 'VIB', creditLimit: 30_000_000n },
+    });
+    await updateDebt(WS_ID, TX_ID, { owed: 15_000_000n, dueDay: null });
+    await payDebt(WS_ID, TX_ID, {
+      amount: 1_000n,
+      walletId: WALLET_ID,
+      categoryId: CAT_ID,
+    });
+    await setDebtPlan(WS_ID, { strategy: 'snowball', extraAmount: 500_000n });
+    await expect(deleteDebt(WS_ID, TX_ID)).resolves.toBeUndefined();
+
+    const base = `/api/workspaces/${WS_ID}/debts`;
+    expect(
+      fetchMock.mock.calls.map((call) => [call[0], call[1].method]),
+    ).toEqual([
+      [base, 'POST'],
+      [`${base}/${TX_ID}`, 'PATCH'],
+      [`${base}/${TX_ID}/payments`, 'POST'],
+      [`${base}/plan`, 'PUT'],
+      [`${base}/${TX_ID}`, 'DELETE'],
+    ]);
+    const bodyOf = (index: number) =>
+      JSON.parse(fetchMock.mock.calls[index]![1].body as string) as unknown;
+    expect(bodyOf(0)).toMatchObject({
+      owed: '0',
+      minPayment: '640000',
+      aprBps: 2800,
+      newWallet: { creditLimit: '30000000' },
+    });
+    expect(bodyOf(1)).toEqual({ owed: '15000000', dueDay: null });
+    expect(bodyOf(2)).toMatchObject({ amount: '1000', categoryId: CAT_ID });
+    expect(bodyOf(3)).toEqual({ strategy: 'snowball', extraAmount: '500000' });
     expect(fetchMock.mock.calls.every((call) => call[1].signal)).toBe(true);
   });
 

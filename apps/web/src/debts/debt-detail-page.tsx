@@ -2,7 +2,7 @@
 import type { Debt, DebtStrategy } from '@fintrack/shared';
 import { AmountText, Button, Card, cn } from '@fintrack/ui';
 import { useNavigate, useParams } from '@tanstack/react-router';
-import { ChevronLeft, TrendingUp } from 'lucide-react';
+import { Check, ChevronLeft, Pencil, TrendingUp } from 'lucide-react';
 import { money } from '../goals/copy.js';
 import {
   aprPerYear,
@@ -12,8 +12,10 @@ import {
   detailUsedLine,
   priorityOf,
 } from './copy.js';
+import { ACTION_COPY } from './form-copy.js';
 import { DEBTS_PATH } from './path.js';
 import { LoadError, Loading } from './states.js';
+import { useDebtActions } from './use-debt-actions.js';
 import { useDebtsScreen } from './use-debts-screen.js';
 import { DEBT_LOOKS, DebtBar } from './visuals.js';
 
@@ -24,6 +26,8 @@ export function DebtDetailPage() {
   const { view } = screen;
   const debt = view?.debts.find((each) => each.id === debtId);
   const toList = () => void navigate({ to: DEBTS_PATH });
+  const { actions, overlay } = useDebtActions(screen);
+  const owner = screen.isOwner && debt ? actions : undefined;
 
   return (
     <section className="mx-auto flex w-full max-w-[560px] flex-col gap-3.5">
@@ -40,6 +44,18 @@ export function DebtDetailPage() {
         <h1 className="min-w-0 flex-1 truncate text-[17px] font-bold lg:text-h2">
           {debt?.name ?? DEBTS_COPY.title}
         </h1>
+        {owner ? (
+          // The artboard draws a pencil here (S-Debts-Mobile 02).
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            aria-label={ACTION_COPY.edit}
+            onClick={() => owner.edit(debt!)}
+            className="size-11 bg-card"
+          >
+            <Pencil aria-hidden="true" strokeWidth={2} />
+          </Button>
+        ) : null}
       </header>
       {!view ? (
         screen.failed ? (
@@ -48,7 +64,24 @@ export function DebtDetailPage() {
           <Loading />
         )
       ) : debt ? (
-        <Detail debt={debt} strategy={view.plan.strategy} />
+        <>
+          <Detail debt={debt} strategy={view.plan.strategy} />
+          {owner && debt.owed > 0n ? (
+            <Button
+              size="lg"
+              disabled={owner.busy}
+              onClick={() => owner.pay(debt)}
+              className="h-14 w-full font-bold"
+            >
+              <Check
+                aria-hidden="true"
+                className="size-4.5"
+                strokeWidth={2.6}
+              />
+              {ACTION_COPY.pay}
+            </Button>
+          ) : null}
+        </>
       ) : (
         <Card className="flex flex-col items-center gap-3 p-6 text-center">
           <p className="text-body font-semibold">{DEBTS_COPY.notFound}</p>
@@ -57,6 +90,7 @@ export function DebtDetailPage() {
           </Button>
         </Card>
       )}
+      {overlay}
     </section>
   );
 }

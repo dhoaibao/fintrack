@@ -156,12 +156,8 @@ describe('S06 on a wide screen (AC-1)', () => {
     expect(
       screen.getByRole('list', { name: 'Thứ tự trả theo Snowball' }),
     ).toBeTruthy();
-    // Nothing on the screen writes yet.
+    // Reading the screen writes nothing.
     expect(server.writes).toEqual([]);
-    expect(screen.queryByRole('button', { name: /Thêm khoản nợ/ })).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: 'Ghi nhận đã trả' }),
-    ).toBeNull();
   });
 
   it('lists the debts in priority order, with the tag on the first', async () => {
@@ -230,8 +226,8 @@ describe('S06 on a phone (AC-2)', () => {
         (button as HTMLButtonElement).disabled,
       ]),
     ).toEqual([
-      ['Avalanche', 'true', true],
-      ['Snowball', 'false', true],
+      ['Avalanche', 'true', false],
+      ['Snowball', 'false', false],
     ]);
 
     const rows = within(list).getAllByRole('listitem').map(textOf);

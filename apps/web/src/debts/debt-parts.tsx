@@ -1,7 +1,8 @@
 /** The blocks of the S06 list: S-Debts-Desktop and S-Debts-Mobile 01. */
 import type { Debt, DebtsView, DebtStrategy } from '@fintrack/shared';
-import { AmountText, cn } from '@fintrack/ui';
+import { AmountText, Button, cn } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
+import { ChevronRight } from 'lucide-react';
 import { Fragment } from 'react';
 import { money, monthText } from '../goals/copy.js';
 import {
@@ -26,7 +27,9 @@ import {
   totalHeading,
   usedLine,
 } from './copy.js';
+import { ACTION_COPY } from './form-copy.js';
 import { DEBT_DETAIL_PATH } from './path.js';
+import type { DebtActions } from './use-debt-actions.js';
 import { DEBT_LOOKS, DebtBar, ProjectionChart } from './visuals.js';
 
 const chosenOf = (view: DebtsView) => view.strategies[view.plan.strategy];
@@ -119,7 +122,14 @@ export function PhoneTotal({ view }: { view: DebtsView }) {
 }
 
 /** The debt whose due date comes next. */
-export function DueCard({ debt }: { debt: Debt }) {
+export function DueCard({
+  debt,
+  actions,
+}: {
+  debt: Debt;
+  /** The owner's; a member has none. */
+  actions?: DebtActions;
+}) {
   const { Icon } = DEBT_LOOKS[debt.icon];
   return (
     <section className="flex flex-1 items-start gap-3.5 rounded-xl bg-warning-bg p-5">
@@ -129,16 +139,75 @@ export function DueCard({ debt }: { debt: Debt }) {
       <div className="flex min-w-0 flex-col gap-1">
         <h2 className="text-body font-semibold">{dueTitle(debt)}</h2>
         <p className="text-body-sm text-ink-700">{dueText(debt)}</p>
+        {actions ? (
+          <Button
+            disabled={actions.busy}
+            onClick={() => actions.pay(debt)}
+            className="mt-2 h-9 self-start bg-warning-fg px-3.5 text-small font-bold text-card not-disabled:hover:bg-warning-fg"
+          >
+            {ACTION_COPY.pay}
+          </Button>
+        ) : null}
       </div>
     </section>
   );
 }
 
-export function ExtraCard({ view }: { view: DebtsView }) {
+/**
+ * A button whose target covers the whole card around it, which is `relative`,
+ * and that takes the card's corners, which a pseudo-element does not inherit.
+ */
+function CardButton({
+  label,
+  className,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  className: string;
+  disabled: boolean;
+  onClick: () => void;
+  children: string;
+}) {
   return (
-    <section className="flex flex-1 flex-col justify-center gap-1 rounded-lg bg-card px-[22px] py-5">
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        'cursor-pointer text-left outline-hidden after:absolute after:inset-0 focus-visible:after:shadow-button-ring disabled:cursor-default',
+        className,
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function ExtraCard({
+  view,
+  actions,
+}: {
+  view: DebtsView;
+  actions?: DebtActions;
+}) {
+  return (
+    <section className="relative flex flex-1 flex-col justify-center gap-1 rounded-lg bg-card px-[22px] py-5">
       <h2 className="text-body-sm font-semibold text-ink-500">
-        {DEBTS_COPY.extraTitle}
+        {actions ? (
+          <CardButton
+            label={ACTION_COPY.extra}
+            disabled={actions.busy}
+            onClick={actions.editExtra}
+            className="after:rounded-lg"
+          >
+            {DEBTS_COPY.extraTitle}
+          </CardButton>
+        ) : (
+          DEBTS_COPY.extraTitle
+        )}
       </h2>
       <span className="truncate">
         <AmountText amount={view.plan.extraAmount} size={30} />
@@ -151,9 +220,11 @@ export function ExtraCard({ view }: { view: DebtsView }) {
 function StrategyCard({
   view,
   strategy,
+  actions,
 }: {
   view: DebtsView;
   strategy: DebtStrategy;
+  actions?: DebtActions;
 }) {
   const words = STRATEGIES[strategy];
   const result = view.strategies[strategy];
@@ -164,7 +235,7 @@ function StrategyCard({
     <li
       aria-current={chosen ? 'true' : undefined}
       className={cn(
-        'flex min-w-0 flex-1 flex-col gap-3 rounded-lg p-5',
+        'relative flex min-w-0 flex-1 flex-col gap-3 rounded-lg p-5',
         chosen ? 'bg-brand-50 inset-ring-2 inset-ring-brand-600' : 'bg-ink-50',
       )}
     >
@@ -179,7 +250,18 @@ function StrategyCard({
           )}
         />
         <h3 className="min-w-0 flex-1 text-[16px] font-semibold">
-          {words.title}
+          {actions && !chosen ? (
+            <CardButton
+              label={ACTION_COPY.choose(strategy)}
+              disabled={actions.busy}
+              onClick={() => actions.choose(strategy)}
+              className="after:rounded-lg"
+            >
+              {words.title}
+            </CardButton>
+          ) : (
+            words.title
+          )}
         </h3>
         {chosen ? (
           <span className="inline-flex h-6 shrink-0 items-center rounded-full bg-brand-600 px-3 text-caption font-bold text-card">
@@ -229,7 +311,13 @@ function StrategyCard({
   );
 }
 
-export function StrategyCompare({ view }: { view: DebtsView }) {
+export function StrategyCompare({
+  view,
+  actions,
+}: {
+  view: DebtsView;
+  actions?: DebtActions;
+}) {
   const line = savingLine(view);
   return (
     <section className="col-span-12 flex flex-col gap-[18px] rounded-xl bg-card p-7">
@@ -243,15 +331,26 @@ export function StrategyCompare({ view }: { view: DebtsView }) {
       </div>
       <ul className="flex gap-4">
         {STRATEGY_KEYS.map((strategy) => (
-          <StrategyCard key={strategy} view={view} strategy={strategy} />
+          <StrategyCard
+            key={strategy}
+            view={view}
+            strategy={strategy}
+            actions={actions}
+          />
         ))}
       </ul>
     </section>
   );
 }
 
-/** The phone's control, which says the chosen strategy. */
-export function PhoneStrategy({ view }: { view: DebtsView }) {
+/** The phone's control of the chosen strategy and of the extra amount. */
+export function PhoneStrategy({
+  view,
+  actions,
+}: {
+  view: DebtsView;
+  actions?: DebtActions;
+}) {
   const { lead, compare } = phoneSaving(view);
   return (
     <section className="flex flex-col gap-2 rounded-lg bg-card px-4 py-3.5">
@@ -266,11 +365,12 @@ export function PhoneStrategy({ view }: { view: DebtsView }) {
             <button
               key={strategy}
               type="button"
-              // Choosing comes with the owner's actions.
-              disabled
+              // A member sees the chosen one, and cannot change it.
+              disabled={!actions || actions.busy}
+              onClick={() => actions?.choose(strategy)}
               aria-pressed={view.plan.strategy === strategy}
               className={cn(
-                'h-11 rounded-full px-4 text-body-sm font-semibold whitespace-nowrap',
+                'h-11 cursor-pointer rounded-full px-4 text-body-sm font-semibold whitespace-nowrap outline-hidden focus-visible:shadow-button-ring disabled:cursor-default',
                 view.plan.strategy === strategy
                   ? 'bg-ink-900 text-card'
                   : 'text-ink-600',
@@ -293,6 +393,21 @@ export function PhoneStrategy({ view }: { view: DebtsView }) {
           </>
         ) : null}
       </p>
+      {actions ? (
+        <button
+          type="button"
+          disabled={actions.busy}
+          onClick={actions.editExtra}
+          className="flex min-h-11 cursor-pointer items-center justify-between gap-2 border-t-2 border-ink-100 pt-2 text-left text-body-sm font-semibold outline-hidden focus-visible:shadow-button-ring disabled:cursor-default"
+        >
+          {ACTION_COPY.extraRow(view.plan.extraAmount)}
+          <ChevronRight
+            aria-hidden="true"
+            className="size-4 shrink-0 text-ink-500"
+            strokeWidth={2.4}
+          />
+        </button>
+      ) : null}
     </section>
   );
 }
