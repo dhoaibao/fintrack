@@ -47,6 +47,8 @@ export * from './schemas/ai-provider.js';
 export * from './schemas/budget.js';
 export * from './schemas/category.js';
 export * from './schemas/debt.js';
+export * from './schemas/notification.js';
+export * from './notification.js';
 export * from './schemas/goal.js';
 export * from './schemas/overview.js';
 export {

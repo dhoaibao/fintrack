@@ -9,6 +9,7 @@ import { DebtModule } from './debt/debt.module.js';
 import { GoalModule } from './goal/goal.module.js';
 import { HealthController } from './health/health.controller.js';
 import { InsightModule } from './insight/insight.module.js';
+import { NotificationCenterModule } from './notification/notification-center.module.js';
 import { TransactionModule } from './transaction/transaction.module.js';
 import { WalletModule } from './wallet/wallet.module.js';
 import { WorkspaceModule } from './workspace/workspace.module.js';
@@ -26,6 +27,7 @@ import { WorkspaceModule } from './workspace/workspace.module.js';
     BudgetModule,
     GoalModule,
     DebtModule,
+    NotificationCenterModule,
     AiModule,
   ],
   controllers: [HealthController],

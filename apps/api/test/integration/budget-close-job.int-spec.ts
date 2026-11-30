@@ -19,7 +19,9 @@ import {
 } from '../../src/budget/budget.schema.js';
 import { categories } from '../../src/category/category.schema.js';
 import { DB } from '../../src/database/tokens.js';
+import { DebtService } from '../../src/debt/debt.service.js';
 import { GoalService } from '../../src/goal/goal.service.js';
+import { NotificationCenterService } from '../../src/notification/notification-center.service.js';
 import { RecurringRuleService } from '../../src/transaction/recurring-rule.service.js';
 import type { Db } from '../../src/database/types.js';
 import { PlanningRunService } from '../../src/worker/planning-run.service.js';
@@ -342,6 +344,8 @@ describe('budget period close job', () => {
       job,
       app.get(RecurringRuleService),
       app.get(GoalService),
+      app.get(DebtService),
+      app.get(NotificationCenterService),
     );
     const logged = vi
       .spyOn(Logger.prototype, 'error')
@@ -361,10 +365,16 @@ describe('budget period close job', () => {
       expect(await snapshotsOf(healthy.workspaceId)).toHaveLength(1);
       expect(await snapshotsOf(broken.workspaceId)).toEqual([]);
       const lines = logged.mock.calls.map((call) => String(call[0]));
-      expect(lines).toHaveLength(1);
-      expect(lines[0]).toContain(broken.workspaceId);
-      // The database's message quotes the value; the log leaves it out.
-      expect(lines[0]).not.toContain('Not/AZone');
+      // The broken calendar stops the close, and the notification check too.
+      expect(lines).toEqual([
+        expect.stringContaining('budget close failed'),
+        expect.stringContaining('notification check failed'),
+      ]);
+      for (const line of lines) {
+        expect(line).toContain(broken.workspaceId);
+        // The database's message quotes the value; the log leaves it out.
+        expect(line).not.toContain('Not/AZone');
+      }
     } finally {
       await setTimezone('Asia/Ho_Chi_Minh');
       logged.mockRestore();

@@ -10,3 +10,6 @@ export interface EmailSender {
 }
 
 export const EMAIL_SENDER = Symbol('EMAIL_SENDER');
+
+/** Whether email settings are there, so that a send can be tried at all. */
+export const EMAIL_ENABLED = Symbol('EMAIL_ENABLED');

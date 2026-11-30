@@ -5,7 +5,9 @@ import {
 } from '@nestjs/common';
 import { BudgetWriteService } from '../budget/budget-write.service.js';
 import { describeForLog } from '../common/errors/describe-for-log.js';
+import { DebtService } from '../debt/debt.service.js';
 import { GoalService } from '../goal/goal.service.js';
+import { NotificationCenterService } from '../notification/notification-center.service.js';
 import { RecurringRuleService } from '../transaction/recurring-rule.service.js';
 import { QueueService } from './queue.service.js';
 
@@ -26,6 +28,8 @@ export class PlanningRunService implements OnApplicationBootstrap {
     private readonly budget: BudgetWriteService,
     private readonly recurringRules: RecurringRuleService,
     private readonly goals: GoalService,
+    private readonly debts: DebtService,
+    private readonly notifications: NotificationCenterService,
   ) {}
 
   // Bootstrap comes after every module init, so pg-boss has started by now.
@@ -47,6 +51,11 @@ export class PlanningRunService implements OnApplicationBootstrap {
         'the start-up run was skipped: a run is already queued or active',
       );
     }
+    if (!this.notifications.emailEnabled) {
+      this.logger.log(
+        'email is off: BREVO_API_KEY and EMAIL_FROM are not both set',
+      );
+    }
     this.logger.log('planning run scheduled every hour');
   }
 
@@ -57,6 +66,8 @@ export class PlanningRunService implements OnApplicationBootstrap {
         this.recurringRules.workspacesWithDueRules(),
         this.goals.workspacesWithDueContributions(),
         this.budget.workspacesWithPlan(),
+        this.debts.workspacesWithDueDebts(),
+        this.notifications.workspacesWithPendingEmail(),
       ]);
       return [...new Set(found.flat())].sort();
     } catch (error) {
@@ -132,11 +143,43 @@ export class PlanningRunService implements OnApplicationBootstrap {
   }
 
   /**
+   * Makes the workspace's notifications, then sends its pending emails. False
+   * when either step broke; a send that fails is counted and waits for a later
+   * run, and fails nothing.
+   */
+  private async notify(
+    workspaceId: string,
+    totals: { notified: number; sent: number; unsent: number },
+  ): Promise<boolean> {
+    let ok = true;
+    try {
+      totals.notified += await this.notifications.checkWorkspace(workspaceId);
+    } catch (error) {
+      this.logger.error(
+        `notification check failed for workspace ${workspaceId}: ${describeForLog(error)}`,
+      );
+      ok = false;
+    }
+    // Earlier runs may have left emails, also when this check failed.
+    try {
+      const emails = await this.notifications.sendPendingEmails(workspaceId);
+      totals.sent += emails.sent;
+      totals.unsent += emails.failed;
+    } catch (error) {
+      this.logger.error(
+        `sending email failed for workspace ${workspaceId}: ${describeForLog(error)}`,
+      );
+      ok = false;
+    }
+    return ok;
+  }
+
+  /**
    * In each workspace the due transactions, then the goal contributions, are
    * created before its periods are closed (ADR-036). A close does not wait for a
-   * contribution, which is not spending. One workspace that fails does not stop
-   * the others. The error thrown
-   * at the end marks the job as failed. pg-boss stores it, so it carries a
+   * contribution, which is not spending. Notifications come last, so they see
+   * what this run created (ADR-038). One workspace that fails does not stop the
+   * others. The error thrown at the end marks the job as failed. pg-boss stores it, so it carries a
    * count only, and the log never carries an error message, which could hold
    * money.
    */
@@ -147,14 +190,32 @@ export class PlanningRunService implements OnApplicationBootstrap {
       throw new Error('The planning run could not find the workspaces');
     }
 
-    const totals = { created: 0, contributed: 0, closed: 0 };
+    const totals = {
+      created: 0,
+      contributed: 0,
+      closed: 0,
+      notified: 0,
+      sent: 0,
+      unsent: 0,
+    };
     let failed = 0;
     for (const workspaceId of workspaceIds) {
       const created = await this.createDue(workspaceId, totals);
       const contributed = await this.contributeDue(workspaceId, totals);
       // Safe after a failure too: a period waits for the dates still owed.
       const closed = await this.closeDue(workspaceId, totals);
-      if (!created || !contributed || !closed) failed += 1;
+      const notified = await this.notify(workspaceId, totals);
+      if (!created || !contributed || !closed || !notified) failed += 1;
+    }
+
+    if (totals.notified > 0) {
+      this.logger.log(`made ${totals.notified} notification(s)`);
+    }
+    if (totals.sent > 0) {
+      this.logger.log(`sent ${totals.sent} notification email(s)`);
+    }
+    if (totals.unsent > 0) {
+      this.logger.warn(`${totals.unsent} notification email(s) were not sent`);
     }
 
     if (totals.created > 0) {

@@ -11,6 +11,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../../src/app.module.js';
 import { createApp } from '../../src/bootstrap.js';
 import { BudgetWriteService } from '../../src/budget/budget-write.service.js';
+import { DebtService } from '../../src/debt/debt.service.js';
+import { NotificationCenterService } from '../../src/notification/notification-center.service.js';
 import { DB } from '../../src/database/tokens.js';
 import type { Db } from '../../src/database/types.js';
 import { goalContributions, goals } from '../../src/goal/goal.schema.js';
@@ -329,6 +331,8 @@ describe('goal contribution job', () => {
         app.get(BudgetWriteService),
         app.get(RecurringRuleService),
         service,
+        app.get(DebtService),
+        app.get(NotificationCenterService),
       );
       await expect(run.run()).rejects.toThrow(
         'The planning run failed for 1 workspace(s)',
@@ -392,6 +396,8 @@ describe('goal contribution job', () => {
         budget,
         rules,
         service,
+        app.get(DebtService),
+        app.get(NotificationCenterService),
       ).run();
     } finally {
       for (const spy of spies) spy.mockRestore();

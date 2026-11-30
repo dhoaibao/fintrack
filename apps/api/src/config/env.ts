@@ -150,6 +150,30 @@ export function loadAuthEnv(source: NodeJS.ProcessEnv = process.env): AuthEnv {
   };
 }
 
+export interface EmailEnv {
+  apiKey: string;
+  fromEmail: string;
+}
+
+/**
+ * What sending email needs, or null when either value is missing or bad. The API
+ * requires both through `loadAuthEnv`; the worker runs without them and then
+ * sends nothing (ADR-038).
+ */
+export function loadEmailEnv(
+  source: NodeJS.ProcessEnv = process.env,
+): EmailEnv | null {
+  const result = authEnvSchema
+    .pick({ BREVO_API_KEY: true, EMAIL_FROM: true })
+    .safeParse(source);
+  return result.success
+    ? {
+        apiKey: result.data.BREVO_API_KEY,
+        fromEmail: result.data.EMAIL_FROM,
+      }
+    : null;
+}
+
 export interface AiEnv {
   /**
    * Encrypts the provider keys (ADR-016). Null when AI_MASTER_KEY is not 64 hex

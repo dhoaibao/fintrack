@@ -1,4 +1,5 @@
 import {
+  amountDue,
   debtPercent,
   idSchema,
   monthOf,
@@ -22,7 +23,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { AppError } from '../common/errors/app-error.js';
 import { DB } from '../database/tokens.js';
 import type { Db, Tx } from '../database/types.js';
@@ -205,36 +206,81 @@ export class DebtService {
     return row ?? DEFAULT_PLAN;
   }
 
-  async view(workspaceId: string): Promise<DebtsView> {
+  /**
+   * The workspaces that may have a reminder due. This is the module's one query
+   * across workspaces (ADR-034), so it reads their ids only.
+   */
+  async workspacesWithDueDebts(): Promise<string[]> {
+    const rows = await this.db
+      .selectDistinct({ workspaceId: debts.workspaceId })
+      .from(debts)
+      .where(and(isNull(debts.deletedAt), isNotNull(debts.dueDay)))
+      .orderBy(asc(debts.workspaceId));
+    return rows.map((row) => row.workspaceId);
+  }
+
+  /** What a reminder needs of each live debt that has a due day (ADR-038). */
+  async dueList(workspaceId: string): Promise<{
+    /** The day of the workspace that the due dates count from. */
+    today: string;
+    debts: {
+      debtId: string;
+      name: string;
+      kind: Debt['kind'];
+      dueOn: string;
+      /** Zero once nothing is owed. */
+      amount: bigint;
+      paid: boolean;
+    }[];
+  }> {
     const validWorkspaceId = idSchema.parse(workspaceId);
-    const timezone = await this.workspaceAccess.getTimezone(validWorkspaceId);
+    const { today, read } = await this.readAll(validWorkspaceId);
+    return {
+      today,
+      debts: read.flatMap(({ debt }) =>
+        debt.nextDueOn === null
+          ? []
+          : [
+              {
+                debtId: debt.id,
+                name: debt.name,
+                kind: debt.kind,
+                dueOn: debt.nextDueOn,
+                amount: amountDue(debt.kind, debt.owed, debt.minPayment),
+                paid: debt.paidThisCycle,
+              },
+            ],
+      ),
+    };
+  }
+
+  /** Every live debt with its figures, in the order of creation. */
+  private async readAll(workspaceId: string) {
+    const timezone = await this.workspaceAccess.getTimezone(workspaceId);
     const today = await this.todayIn(timezone);
-    const [rows, wallets, plan] = await Promise.all([
+    const [rows, wallets] = await Promise.all([
       this.db
         .select()
         .from(debts)
-        .where(
-          and(eq(debts.workspaceId, validWorkspaceId), isNull(debts.deletedAt)),
-        )
+        .where(and(eq(debts.workspaceId, workspaceId), isNull(debts.deletedAt)))
         .orderBy(asc(debts.createdAt), asc(debts.id)),
-      this.walletService.listWithBalances(validWorkspaceId),
-      this.planOf(validWorkspaceId),
+      this.walletService.listWithBalances(workspaceId),
     ]);
 
     const walletById = new Map(wallets.map((wallet) => [wallet.id, wallet]));
     const links = await this.paymentLinks(
       this.db,
-      validWorkspaceId,
+      workspaceId,
       rows.filter((row) => row.walletId === null).map((row) => row.id),
     );
     const [loanPayments, cardPayments] = await Promise.all([
       this.transactionService.listLiveExpensesAmong(
-        validWorkspaceId,
+        workspaceId,
         [...links.keys()],
         timezone,
       ),
       this.transactionService.listTransfersInto(
-        validWorkspaceId,
+        workspaceId,
         rows.flatMap((row) => row.walletId ?? []),
         timezone,
       ),
@@ -253,6 +299,15 @@ export class DebtService {
         today,
       ),
     );
+    return { today, read };
+  }
+
+  async view(workspaceId: string): Promise<DebtsView> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const [{ today, read }, plan] = await Promise.all([
+      this.readAll(validWorkspaceId),
+      this.planOf(validWorkspaceId),
+    ]);
 
     const simulated: SimulatedDebt[] = read.map(({ debt }) => ({
       id: debt.id,

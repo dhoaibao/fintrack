@@ -56,6 +56,8 @@ describe('migrations', () => {
       'goal_contributions',
       'goals',
       'merchant_rules',
+      'notification_settings',
+      'notifications',
       'rate_limits',
       'recurring_rules',
       'sessions',

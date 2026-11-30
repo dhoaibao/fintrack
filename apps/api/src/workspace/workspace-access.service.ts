@@ -1,6 +1,6 @@
 import { idSchema } from '@fintrack/shared';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { DB } from '../database/tokens.js';
 import type { Db } from '../database/types.js';
 import { workspaceMembers, workspaces } from './workspace.schema.js';
@@ -46,6 +46,17 @@ export class WorkspaceAccessService {
       )
       .limit(1);
     return row?.role === 'owner';
+  }
+
+  /** The users who belong to the workspace, in a stable order. */
+  async listMemberIds(workspaceId: string): Promise<string[]> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const rows = await this.db
+      .select({ userId: workspaceMembers.userId })
+      .from(workspaceMembers)
+      .where(eq(workspaceMembers.workspaceId, validWorkspaceId))
+      .orderBy(asc(workspaceMembers.userId));
+    return rows.map((row) => row.userId);
   }
 
   /**

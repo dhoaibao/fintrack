@@ -17,7 +17,9 @@ import {
 import { categories } from '../../src/category/category.schema.js';
 import { DB } from '../../src/database/tokens.js';
 import type { Db } from '../../src/database/types.js';
+import { DebtService } from '../../src/debt/debt.service.js';
 import { GoalService } from '../../src/goal/goal.service.js';
+import { NotificationCenterService } from '../../src/notification/notification-center.service.js';
 import { recurringRules } from '../../src/transaction/recurring-rule.schema.js';
 import {
   CATCH_UP_LIMIT,
@@ -50,6 +52,8 @@ describe('recurring creation job', () => {
       budget,
       rules,
       app.get(GoalService),
+      app.get(DebtService),
+      app.get(NotificationCenterService),
     );
   });
 

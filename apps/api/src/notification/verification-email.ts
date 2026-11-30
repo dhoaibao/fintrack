@@ -1,13 +1,5 @@
 import type { EmailMessage } from './email-sender.js';
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
+import { escapeHtml } from './escape-html.js';
 
 export function buildVerificationEmail(
   to: string,

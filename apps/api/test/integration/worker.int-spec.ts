@@ -7,6 +7,8 @@ import type pg from 'pg';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { PG_POOL } from '../../src/database/tokens.js';
 import type { BudgetWriteService } from '../../src/budget/budget-write.service.js';
+import type { DebtService } from '../../src/debt/debt.service.js';
+import type { NotificationCenterService } from '../../src/notification/notification-center.service.js';
 import type { GoalService } from '../../src/goal/goal.service.js';
 import type { RecurringRuleService } from '../../src/transaction/recurring-rule.service.js';
 import {
@@ -19,9 +21,13 @@ import { WorkerModule } from '../../src/worker/worker.module.js';
 const apiRoot = fileURLToPath(new URL('../../', import.meta.url));
 
 function startWorkerProcess(env: NodeJS.ProcessEnv) {
+  // A spawned worker has no spy on the sender, so it gets no email settings.
+  const withoutEmail = { ...env };
+  delete withoutEmail.BREVO_API_KEY;
+  delete withoutEmail.EMAIL_FROM;
   const child = spawn(process.execPath, ['dist/worker.js'], {
     cwd: apiRoot,
-    env,
+    env: withoutEmail,
   });
   let output = '';
   const collect = (chunk: Buffer) => {
@@ -92,6 +98,8 @@ describe('worker', () => {
           {} as BudgetWriteService,
           {} as RecurringRuleService,
           {} as GoalService,
+          {} as DebtService,
+          { emailEnabled: true } as NotificationCenterService,
         ).onApplicationBootstrap();
 
         const lines = logged.mock.calls.map((call) => String(call[0]));
@@ -140,6 +148,8 @@ describe('worker', () => {
         await expect
           .poll(worker.output, { timeout: 20_000 })
           .toContain('planning run scheduled every hour');
+        // It starts without email settings, and says so (AC-6).
+        expect(worker.output()).toContain('email is off');
         worker.child.kill(signal);
         const [code, exitSignal] = await worker.exited;
 
