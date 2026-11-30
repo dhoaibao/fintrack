@@ -62,6 +62,22 @@ The slice is three changes: 3a the backend, 3b the screens that read, and 3c the
 - Members read. Only the owner writes, and anyone else gets `403`. A goal that is unknown, deleted, or of another workspace is `404`. A refused value is `400`; losing the race for a wallet or for the emergency fund is `409`.
 - The figures are computed by pure functions in `packages/shared`.
 
+### The screens (3b)
+
+S05 follows [S-Goals-Desktop](../design-assets/canvas/S-Goals-Desktop.dc.html) and [S-Goals-Mobile](../design-assets/canvas/S-Goals-Mobile.dc.html).
+
+- One goal has its own route, `/goals/{goalId}`, on both layouts. The artboards draw it for a phone only, so a wide screen shows the same two blocks in a narrow column under the shell. On a phone it has its own header with back, and hides the shell header and the bottom bar.
+- A whole card or row opens its goal. The fund opens from its heading, which covers its block.
+- The subtitle says on which day the goals take their auto-contribution: that day when they share one, "vào ngày đã chọn mỗi tháng" when they differ, and nothing when none is on.
+- The summary cards say the number of goals, and the number with auto-contribution on. The canvas's growth of this month and its source "từ lọ Tiết kiệm" are left out, because a jar holds no money.
+- "Góp gần đây" names the other wallet of each transfer, marks a withdrawal, and has no "Tất cả" link, because no screen lists them all.
+- The detail shows the source wallet where the artboard says "Lọ Tiết kiệm". The fund's detail shows the average spending in place of the needed amount.
+- The suggestion is the goal behind with the nearest deadline. It leaves out "lấy thêm từ lọ Hưởng thụ".
+- A percentage is rounded down, so the canvas samples can show one point less.
+- States that the artboards do not draw: a labelled skeleton; "Không tải được mục tiêu. Vui lòng thử lại." with "Thử lại"; an empty screen, with its own words for a member; a block for a missing fund; "Chưa có mục tiêu nào có hạn."; "Chưa có lần góp nào."; "Cần ít nhất một kỳ chi tiêu trọn vẹn để tính số tháng." for a fund with no average; "Đã đủ {n} tháng" for a full fund; and "Không tìm thấy mục tiêu này." for an unknown goal.
+- Above 6 months, the bar of the fund labels 0, the half, and the end.
+- In 3b the auto switches are drawn but cannot be moved, and no button writes anything. 3c adds them.
+
 ## Consequences
 
 - A user needs one wallet for each goal, and cannot save for a goal in a wallet that is also used for daily spending without it counting as saved.
