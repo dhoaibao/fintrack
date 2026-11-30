@@ -10,6 +10,7 @@ import {
   type BudgetBucketUpdate,
   type BudgetCover,
   type BudgetMethod,
+  type BudgetPeriod,
   type BudgetPlanUpdate,
   type BudgetShares,
   type BudgetSetup,
@@ -48,6 +49,7 @@ import {
 } from './budget.schema.js';
 import {
   BudgetService,
+  duePeriodsToClose,
   endedPeriodsBefore,
   resolveBudgetPeriod,
 } from './budget.service.js';
@@ -269,6 +271,17 @@ export class BudgetWriteService {
     return new Map(rows.map((row) => [row.categoryId, row.bucketId]));
   }
 
+  private async closedStartsIn(
+    tx: Tx,
+    workspaceId: string,
+  ): Promise<Set<string>> {
+    const rows = await tx
+      .select({ start: budgetPeriodSnapshots.periodStart })
+      .from(budgetPeriodSnapshots)
+      .where(eq(budgetPeriodSnapshots.workspaceId, workspaceId));
+    return new Set(rows.map((row) => row.start));
+  }
+
   /**
    * The plan of a period that has ended is its own: once a period has rolled
    * over, the open plan may not change until that period is closed, so a later
@@ -284,11 +297,7 @@ export class BudgetWriteService {
     const { period } = resolveBudgetPeriod(today, changes, fallbackStartDay);
     const ended = endedPeriodsBefore(period, changes, fallbackStartDay);
     if (ended.length === 0) return;
-    const rows = await tx
-      .select({ start: budgetPeriodSnapshots.periodStart })
-      .from(budgetPeriodSnapshots)
-      .where(eq(budgetPeriodSnapshots.workspaceId, workspaceId));
-    const closed = new Set(rows.map((row) => row.start));
+    const closed = await this.closedStartsIn(tx, workspaceId);
     if (ended.some((item) => !closed.has(item.start))) {
       throw conflict(
         'Close every period that has ended before changing the plan',
@@ -1105,9 +1114,106 @@ export class BudgetWriteService {
   }
 
   /**
-   * Freezes the plan and the spending of a period that has ended, read in one
-   * transaction with the mapping it was counted with. It is the one source of a
-   * snapshot in this slice, and the owner asks for it by hand.
+   * Writes the snapshot of an ended period. The close by hand and the close job
+   * both go through here, so they freeze the same image. The caller holds the
+   * budget lock and has checked that the period may close.
+   */
+  private async freezePeriod(
+    tx: Tx,
+    {
+      workspaceId,
+      timezone,
+      categories,
+      plan,
+      period,
+      startDay,
+      closedBy,
+    }: {
+      workspaceId: string;
+      timezone: string;
+      categories: Category[];
+      plan: PlanRow;
+      period: BudgetPeriod;
+      startDay: number;
+      /** Null when the job closes the period (ADR-033). */
+      closedBy: string | null;
+    },
+  ): Promise<void> {
+    const [buckets, mapping, spending] = await Promise.all([
+      this.bucketsIn(tx, workspaceId, plan.method),
+      this.mappingIn(tx, workspaceId, plan.method),
+      this.transactionService.sumExpensesByCategory(
+        workspaceId,
+        period,
+        timezone,
+        tx,
+      ),
+    ]);
+    // The period is over, so the whole of it has passed.
+    const views = bucketViewsOf({
+      income: plan.income,
+      buckets,
+      own: spendingByBucket(mapping, spending),
+      pace: paceOf(period, period.end),
+    });
+    const unmapped = unmappedLinesOf(categories, mapping, spending);
+    const spentTotal =
+      views
+        .filter((bucket) => bucket.parentId === null)
+        .reduce((sum, bucket) => sum + bucket.spent, 0n) +
+      unmapped.reduce((sum, line) => sum + line.spent, 0n);
+
+    const snapshot: BudgetSnapshot = {
+      method: plan.method,
+      status: plan.status,
+      revision: plan.revision,
+      income: plan.income.toString(),
+      startDay,
+      period,
+      spentTotal: spentTotal.toString(),
+      buckets: views.map((bucket) => ({
+        id: bucket.id,
+        parentId: bucket.parentId,
+        key: bucket.key,
+        role: bucket.role,
+        name: bucket.name,
+        shareBps: bucket.shareBps,
+        limit: bucket.limit.toString(),
+        spent: bucket.spent.toString(),
+        expected: bucket.expected.toString(),
+        status: bucket.status,
+      })),
+      mapping: Array.from(mapping, ([categoryId, bucketId]) => ({
+        categoryId,
+        bucketId,
+      })),
+      unmapped: unmapped.map((line) => ({
+        categoryId: line.categoryId,
+        name: line.name,
+        spent: line.spent.toString(),
+      })),
+      unassigned:
+        plan.method === 'zero_based'
+          ? unassignedOf(plan.income, views).toString()
+          : '0',
+    };
+
+    await tx.insert(budgetPeriodSnapshots).values({
+      workspaceId,
+      periodStart: period.start,
+      periodEnd: period.end,
+      method: plan.method,
+      income: plan.income,
+      snapshot,
+      closedBy,
+    });
+    await this.bumpRevision(tx, workspaceId, plan.id);
+  }
+
+  /**
+   * The owner's close by hand: freezes the plan and the spending of a period
+   * that has ended, read in one transaction with the mapping it was counted
+   * with. It may run as soon as the period has ended, without the job's grace.
    */
   async close(
     workspaceId: string,
@@ -1155,79 +1261,15 @@ export class BudgetWriteService {
           .limit(1);
         if (closed) throw conflict('The period is already closed');
 
-        const [buckets, mapping, spending] = await Promise.all([
-          this.bucketsIn(tx, validWorkspaceId, plan.method),
-          this.mappingIn(tx, validWorkspaceId, plan.method),
-          this.transactionService.sumExpensesByCategory(
-            validWorkspaceId,
-            period,
-            calendar.timezone,
-            tx,
-          ),
-        ]);
-        // The period is over, so the whole of it has passed.
-        const views = bucketViewsOf({
-          income: plan.income,
-          buckets,
-          own: spendingByBucket(mapping, spending),
-          pace: paceOf(period, period.end),
-        });
-        const unmapped = unmappedLinesOf(categories, mapping, spending);
-        const spentTotal =
-          views
-            .filter((bucket) => bucket.parentId === null)
-            .reduce((sum, bucket) => sum + bucket.spent, 0n) +
-          unmapped.reduce((sum, line) => sum + line.spent, 0n);
-
-        const snapshot: BudgetSnapshot = {
-          method: plan.method,
-          status: plan.status,
-          revision: plan.revision,
-          income: plan.income.toString(),
-          startDay,
-          period,
-          spentTotal: spentTotal.toString(),
-          buckets: views.map((bucket) => ({
-            id: bucket.id,
-            parentId: bucket.parentId,
-            key: bucket.key,
-            role: bucket.role,
-            name: bucket.name,
-            shareBps: bucket.shareBps,
-            limit: bucket.limit.toString(),
-            spent: bucket.spent.toString(),
-            expected: bucket.expected.toString(),
-            status: bucket.status,
-          })),
-          mapping: Array.from(mapping, ([categoryId, bucketId]) => ({
-            categoryId,
-            bucketId,
-          })),
-          unmapped: unmapped.map((line) => ({
-            categoryId: line.categoryId,
-            name: line.name,
-            spent: line.spent.toString(),
-          })),
-          unassigned:
-            plan.method === 'zero_based'
-              ? unassignedOf(plan.income, views).toString()
-              : '0',
-        };
-
-        await tx.insert(budgetPeriodSnapshots).values({
+        await this.freezePeriod(tx, {
           workspaceId: validWorkspaceId,
-          periodStart: period.start,
-          periodEnd: period.end,
-          method: plan.method,
-          income: plan.income,
-          snapshot,
+          timezone: calendar.timezone,
+          categories,
+          plan,
+          period,
+          startDay,
           closedBy: userId,
         });
-        await this.bumpRevision(
-          tx,
-          validWorkspaceId,
-          (await this.requirePlan(tx, validWorkspaceId)).id,
-        );
       });
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -1237,5 +1279,74 @@ export class BudgetWriteService {
     }
 
     return this.budgetService.getView(validWorkspaceId, { periodStart });
+  }
+
+  /**
+   * The workspaces that have a budget plan, for the close job. This is the one
+   * query across workspaces (ADR-033): it selects ids and nothing else.
+   */
+  async workspacesWithPlan(): Promise<string[]> {
+    const rows = await this.db
+      .select({ workspaceId: budgetPlans.workspaceId })
+      .from(budgetPlans)
+      .orderBy(asc(budgetPlans.workspaceId));
+    return rows.map((row) => row.workspaceId);
+  }
+
+  /**
+   * The close job for one workspace: closes every period past its grace, oldest
+   * first, each in its own transaction, and returns how many it closed. A
+   * failure keeps the periods already closed and leaves the later ones open.
+   */
+  async closeDuePeriods(workspaceId: string): Promise<number> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const calendar = await this.workspaceAccess.getCalendar(validWorkspaceId);
+    const categories = await this.categoryService.listOrdered(validWorkspaceId);
+    let closed = 0;
+    while (
+      await this.closeOldestDuePeriod(validWorkspaceId, calendar, categories)
+    ) {
+      closed += 1;
+    }
+    return closed;
+  }
+
+  /**
+   * Reads what is due under the lock, so a period that was just closed by hand
+   * is skipped. False when nothing is due.
+   */
+  private async closeOldestDuePeriod(
+    workspaceId: string,
+    calendar: { timezone: string; monthStartDay: number },
+    categories: Category[],
+  ): Promise<boolean> {
+    return runInWorkspace(this.db, workspaceId, async (tx) => {
+      await this.lockPlan(tx, workspaceId);
+      const plan = await this.planIn(tx, workspaceId);
+      if (!plan) return false;
+      const changes = await this.changesIn(tx, workspaceId);
+      const today = await this.todayIn(tx, calendar.timezone);
+      const [period] = duePeriodsToClose(
+        today,
+        changes,
+        calendar.monthStartDay,
+        await this.closedStartsIn(tx, workspaceId),
+      );
+      if (!period) return false;
+      await this.freezePeriod(tx, {
+        workspaceId,
+        timezone: calendar.timezone,
+        categories,
+        plan,
+        period,
+        startDay: resolveBudgetPeriod(
+          period.start,
+          changes,
+          calendar.monthStartDay,
+        ).startDay,
+        closedBy: null,
+      });
+      return true;
+    });
   }
 }

@@ -2,7 +2,10 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { NestFactory } from '@nestjs/core';
-import { beforeAll, describe, expect, it } from 'vitest';
+import type pg from 'pg';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { PG_POOL } from '../../src/database/tokens.js';
+import { PLANNING_QUEUE } from '../../src/worker/planning-run.service.js';
 import { QueueService } from '../../src/worker/queue.service.js';
 import { WorkerModule } from '../../src/worker/worker.module.js';
 
@@ -36,7 +39,7 @@ describe('worker', () => {
     }
   });
 
-  it('connects pg-boss, registers no jobs, and closes', async () => {
+  it('connects pg-boss, schedules the planning run every hour, and closes', async () => {
     const app = await NestFactory.createApplicationContext(WorkerModule, {
       logger: false,
       abortOnError: false,
@@ -46,13 +49,42 @@ describe('worker', () => {
     try {
       expect(await boss.isInstalled()).toBe(true);
       const queues = await boss.getQueues();
+      // One run at a time, and a failed one waits for the next.
       expect(
         queues.filter((queue) => !queue.name.startsWith('__pgboss__')),
-      ).toEqual([]);
-      expect(await boss.getSchedules()).toEqual([]);
+      ).toMatchObject([
+        { name: PLANNING_QUEUE, policy: 'exclusive', retryLimit: 0 },
+      ]);
+      expect(await boss.getSchedules()).toMatchObject([
+        { name: PLANNING_QUEUE, cron: '0 * * * *', timezone: 'UTC' },
+      ]);
     } finally {
       await app.close();
     }
+  });
+
+  it('stops pg-boss before it ends the database pool', async () => {
+    const app = await NestFactory.createApplicationContext(WorkerModule, {
+      logger: false,
+      abortOnError: false,
+    });
+    const { boss } = app.get(QueueService);
+    const pool = app.get<pg.Pool>(PG_POOL);
+    const events: string[] = [];
+    const stop = boss.stop.bind(boss);
+    vi.spyOn(boss, 'stop').mockImplementation(async (options) => {
+      await stop(options);
+      events.push('pg-boss stopped');
+    });
+    const end = pool.end.bind(pool);
+    vi.spyOn(pool, 'end').mockImplementation(() => {
+      events.push('pool ending');
+      return end();
+    });
+
+    await app.close();
+
+    expect(events).toEqual(['pg-boss stopped', 'pool ending']);
   });
 
   it.each(['SIGINT', 'SIGTERM'] as const)(
@@ -61,9 +93,10 @@ describe('worker', () => {
       const worker = startWorkerProcess(process.env);
 
       try {
+        // The last line of the start-up: shutdown hooks come right after it.
         await expect
           .poll(worker.output, { timeout: 20_000 })
-          .toContain('pg-boss started');
+          .toContain('planning run scheduled every hour');
         worker.child.kill(signal);
         const [code, exitSignal] = await worker.exited;
 

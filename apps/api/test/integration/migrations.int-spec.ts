@@ -74,6 +74,21 @@ describe('migrations', () => {
     });
   });
 
+  it('lets a closed period have no closer, who must otherwise be a user', async () => {
+    const { columns, constraints } = await describeSchema();
+
+    expect(
+      columns.find(
+        (column) =>
+          column.table_name === 'budget_period_snapshots' &&
+          column.column_name === 'closed_by',
+      ),
+    ).toMatchObject({ udt_name: 'uuid', is_nullable: 'YES' });
+    expect(
+      (constraints as { definition: string }[]).map((item) => item.definition),
+    ).toContain('FOREIGN KEY (closed_by) REFERENCES users(id)');
+  });
+
   it('stores money as int8', async () => {
     const { columns } = await describeSchema();
     const money = columns.filter((column) =>

@@ -130,6 +130,28 @@ function previousDay(date: string): string {
 }
 
 /**
+ * The periods that the close job must close on `today`, the workspace's local
+ * day, oldest first. A period gets one day of grace (ADR-033): it is due once
+ * it ended before yesterday. `closedStarts` holds the starts already closed.
+ */
+export function duePeriodsToClose(
+  today: string,
+  changes: readonly BudgetStartDayChange[],
+  fallbackStartDay: number,
+  closedStarts: ReadonlySet<string>,
+): BudgetPeriod[] {
+  const { period: open } = resolveBudgetPeriod(
+    today,
+    changes,
+    fallbackStartDay,
+  );
+  const yesterday = previousDay(today);
+  return endedPeriodsBefore(open, changes, fallbackStartDay)
+    .filter((item) => item.end < yesterday && !closedStarts.has(item.start))
+    .reverse();
+}
+
+/**
  * The limits and the spending of one period, read for S04 and S08 (ADR-032).
  * A limit never moves money: the ledger and the wallet balances are read, never
  * written. A whole view is one repeatable-read snapshot, so a response can never

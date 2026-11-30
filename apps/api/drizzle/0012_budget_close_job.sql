@@ -1,0 +1,1 @@
+ALTER TABLE "budget_period_snapshots" ALTER COLUMN "closed_by" DROP NOT NULL;

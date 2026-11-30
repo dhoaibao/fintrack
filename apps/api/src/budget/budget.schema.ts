@@ -234,8 +234,8 @@ export const budgetStartDays = pgTable(
 );
 
 /**
- * A period that was closed by hand: its plan and its spending, frozen. Nothing
- * writes to a row once it exists, and reading it never follows the ledger again.
+ * A closed period: its plan and its spending, frozen. Nothing writes to a row
+ * once it exists, and reading it never follows the ledger again.
  */
 export const budgetPeriodSnapshots = pgTable(
   'budget_period_snapshots',
@@ -250,9 +250,8 @@ export const budgetPeriodSnapshots = pgTable(
     income: bigint('income', { mode: 'bigint' }).notNull(),
     /** The limits, the mapping, and the spending that the period closed with. */
     snapshot: jsonb('snapshot').$type<BudgetSnapshot>().notNull(),
-    closedBy: uuid('closed_by')
-      .notNull()
-      .references(() => users.id),
+    /** The owner who closed it by hand, or null when the job did (ADR-033). */
+    closedBy: uuid('closed_by').references(() => users.id),
     ...timestamps(),
   },
   (table) => [
