@@ -343,6 +343,84 @@ export class TransactionService {
   }
 
   /**
+   * A transfer into or out of a goal, in the caller's transaction, with source
+   * `transfer` (ADR-036). It is dated now, or at 00:00 of `due.date` in the
+   * workspace timezone. The caller has checked both wallets. Returns its id.
+   */
+  async createGoalTransfer(
+    tx: Tx,
+    workspaceId: string,
+    transfer: { amount: bigint; walletId: string; toWalletId: string },
+    due?: { date: string; timezone: string },
+  ): Promise<string> {
+    const [inserted] = await tx
+      .insert(transactions)
+      .values({
+        workspaceId: idSchema.parse(workspaceId),
+        kind: 'transfer',
+        amount: transfer.amount,
+        walletId: idSchema.parse(transfer.walletId),
+        toWalletId: idSchema.parse(transfer.toWalletId),
+        occurredAt: due
+          ? sql`(${due.date}::date::timestamp at time zone ${due.timezone})`
+          : sql`now()`,
+        source: 'transfer',
+      })
+      .returning({ id: transactions.id });
+    return inserted!.id;
+  }
+
+  /** The latest non-deleted transfers into or out of any of `walletIds`. */
+  async listLatestTransfersOf(
+    workspaceId: string,
+    walletIds: readonly string[],
+    limit: number,
+    reader: Db | Tx = this.db,
+  ): Promise<
+    {
+      id: string;
+      amount: bigint;
+      walletId: string;
+      toWalletId: string;
+      occurredAt: Date;
+    }[]
+  > {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const ids = walletIds.map((id) => idSchema.parse(id));
+    if (ids.length === 0) return [];
+    const rows = await reader
+      .select({
+        id: transactions.id,
+        amount: transactions.amount,
+        walletId: transactions.walletId,
+        toWalletId: transactions.toWalletId,
+        occurredAt: transactions.occurredAt,
+      })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.workspaceId, validWorkspaceId),
+          eq(transactions.kind, 'transfer'),
+          isNull(transactions.deletedAt),
+          or(
+            inArray(transactions.walletId, ids),
+            inArray(transactions.toWalletId, ids),
+          ),
+        ),
+      )
+      .orderBy(
+        desc(transactions.occurredAt),
+        desc(transactions.createdAt),
+        desc(transactions.id),
+      )
+      .limit(limit);
+    // A transfer always names a target wallet, which the type does not say.
+    return rows.flatMap((row) =>
+      row.toWalletId === null ? [] : [{ ...row, toWalletId: row.toWalletId }],
+    );
+  }
+
+  /**
    * Soft-deletes the transactions of a parse for good: `undo` restores none of
    * them again, also not one that was deleted on its own before.
    */

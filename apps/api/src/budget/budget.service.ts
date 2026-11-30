@@ -167,6 +167,44 @@ export class BudgetService {
     private readonly transactionService: TransactionService,
   ) {}
 
+  /**
+   * The spending of the last complete periods of the workspace's schedule, with
+   * or without a plan, newest first: at most `count` of them, none that began
+   * before `since`. It comes from the ledger, so no closed image is read.
+   */
+  async recentPeriodSpending(
+    workspaceId: string,
+    options: { today: string; since: string; count: number },
+  ): Promise<{ start: string; end: string; spent: bigint }[]> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const calendar = await this.workspaceAccess.getCalendar(validWorkspaceId);
+    const changes = await this.changesIn(this.db, validWorkspaceId);
+    let { period } = resolveBudgetPeriod(
+      options.today,
+      changes,
+      calendar.monthStartDay,
+    );
+
+    const recent: { start: string; end: string; spent: bigint }[] = [];
+    while (recent.length < options.count) {
+      ({ period } = resolveBudgetPeriod(
+        previousDay(period.start),
+        changes,
+        calendar.monthStartDay,
+      ));
+      if (period.start < options.since) break;
+      const byCategory = await this.transactionService.sumExpensesByCategory(
+        validWorkspaceId,
+        period,
+        calendar.timezone,
+      );
+      let spent = 0n;
+      for (const amount of byCategory.values()) spent += amount;
+      recent.push({ start: period.start, end: period.end, spent });
+    }
+    return recent;
+  }
+
   /** The day in the workspace, which is how the budget counts days. */
   async localToday(timezone: string): Promise<string> {
     return this.todayIn(this.db, timezone);

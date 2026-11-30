@@ -17,6 +17,7 @@ export {
   paceOf,
   shareOf,
 } from './budget.js';
+export * from './goal.js';
 export {
   formatRecurrenceRule,
   MAX_RECURRENCE_INTERVAL,
@@ -44,6 +45,7 @@ export {
 export * from './schemas/ai-provider.js';
 export * from './schemas/budget.js';
 export * from './schemas/category.js';
+export * from './schemas/goal.js';
 export * from './schemas/overview.js';
 export {
   parsedTxSchema,

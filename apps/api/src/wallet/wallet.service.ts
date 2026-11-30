@@ -2,6 +2,7 @@ import {
   idSchema,
   type CreateWalletInput,
   type Wallet,
+  type WalletType,
 } from '@fintrack/shared';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, inArray } from 'drizzle-orm';
@@ -82,6 +83,69 @@ export class WalletService {
       ...row,
       balance: row.openingBalance,
     };
+  }
+
+  /** Creates a wallet inside the caller's transaction, and returns its id. */
+  async createIn(
+    tx: Tx,
+    workspaceId: string,
+    input: CreateWalletInput,
+  ): Promise<string> {
+    const [inserted] = await tx
+      .insert(wallets)
+      .values({
+        workspaceId: idSchema.parse(workspaceId),
+        type: input.type,
+        name: input.name,
+        openingBalance: input.openingBalance,
+        creditLimit:
+          input.type === 'credit' ? (input.creditLimit ?? null) : null,
+      })
+      .returning({ id: wallets.id });
+    return inserted!.id;
+  }
+
+  /** The type of each wallet of `walletIds` that the workspace has. */
+  async findTypesInWorkspace(
+    workspaceId: string,
+    walletIds: readonly string[],
+    reader: Db | Tx = this.db,
+  ): Promise<Map<string, WalletType>> {
+    const uniqueIds = Array.from(new Set(walletIds));
+    if (uniqueIds.length === 0) return new Map();
+    const rows = await reader
+      .select({ id: wallets.id, type: wallets.type })
+      .from(wallets)
+      .where(
+        and(
+          eq(wallets.workspaceId, idSchema.parse(workspaceId)),
+          inArray(wallets.id, uniqueIds),
+        ),
+      );
+    return new Map(rows.map((row) => [row.id, row.type]));
+  }
+
+  /** The balance of one wallet of the workspace, as the wallet list counts it. */
+  async balanceOf(
+    workspaceId: string,
+    walletId: string,
+    reader: Db | Tx = this.db,
+  ): Promise<bigint> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const [row] = await reader
+      .select({ openingBalance: wallets.openingBalance })
+      .from(wallets)
+      .where(
+        and(
+          eq(wallets.workspaceId, validWorkspaceId),
+          eq(wallets.id, idSchema.parse(walletId)),
+        ),
+      );
+    if (!row) throw new Error('The wallet is not in the workspace');
+    return (
+      row.openingBalance +
+      (await this.ledger.getNetFlowOf(validWorkspaceId, walletId, reader))
+    );
   }
 
   async findIdsInWorkspace(

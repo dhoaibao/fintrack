@@ -5,6 +5,7 @@ import { BudgetModule } from './budget/budget.module.js';
 import { CategoryModule } from './category/category.module.js';
 import { ErrorsModule } from './common/errors/errors.module.js';
 import { DatabaseModule } from './database/database.module.js';
+import { GoalModule } from './goal/goal.module.js';
 import { HealthController } from './health/health.controller.js';
 import { InsightModule } from './insight/insight.module.js';
 import { TransactionModule } from './transaction/transaction.module.js';
@@ -22,6 +23,7 @@ import { WorkspaceModule } from './workspace/workspace.module.js';
     TransactionModule,
     InsightModule,
     BudgetModule,
+    GoalModule,
     AiModule,
   ],
   controllers: [HealthController],

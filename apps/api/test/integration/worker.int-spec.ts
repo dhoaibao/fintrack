@@ -7,6 +7,7 @@ import type pg from 'pg';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { PG_POOL } from '../../src/database/tokens.js';
 import type { BudgetWriteService } from '../../src/budget/budget-write.service.js';
+import type { GoalService } from '../../src/goal/goal.service.js';
 import type { RecurringRuleService } from '../../src/transaction/recurring-rule.service.js';
 import {
   PLANNING_QUEUE,
@@ -90,6 +91,7 @@ describe('worker', () => {
           { boss } as unknown as QueueService,
           {} as BudgetWriteService,
           {} as RecurringRuleService,
+          {} as GoalService,
         ).onApplicationBootstrap();
 
         const lines = logged.mock.calls.map((call) => String(call[0]));

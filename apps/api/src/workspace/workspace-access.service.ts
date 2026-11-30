@@ -1,6 +1,6 @@
 import { idSchema } from '@fintrack/shared';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { DB } from '../database/tokens.js';
 import type { Db } from '../database/types.js';
 import { workspaceMembers, workspaces } from './workspace.schema.js';
@@ -68,6 +68,22 @@ export class WorkspaceAccessService {
       throw new Error(`Workspace not found: ${validWorkspaceId}`);
     }
     return row;
+  }
+
+  /** The day the workspace was created, in its own timezone. */
+  async getCreatedDay(workspaceId: string): Promise<string> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const [row] = await this.db
+      .select({
+        day: sql<string>`to_char(${workspaces.createdAt} at time zone ${workspaces.timezone}, 'YYYY-MM-DD')`,
+      })
+      .from(workspaces)
+      .where(eq(workspaces.id, validWorkspaceId))
+      .limit(1);
+    if (!row) {
+      throw new Error(`Workspace not found: ${validWorkspaceId}`);
+    }
+    return row.day;
   }
 
   async getTimezone(workspaceId: string): Promise<string> {

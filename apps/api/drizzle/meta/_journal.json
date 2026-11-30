@@ -99,6 +99,13 @@
       "when": 1796012919436,
       "tag": "0013_recurring_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796020229276,
+      "tag": "0014_goals",
+      "breakpoints": true
     }
   ]
 }

@@ -12,7 +12,7 @@ const walletNameSchema = z.string().trim().min(1).max(100);
 
 // Quick add splits its input on these, which would cut such a name in two and
 // could leave the name of another wallet. Names stored before may have them.
-const newWalletNameSchema = walletNameSchema.regex(
+export const newWalletNameSchema = walletNameSchema.regex(
   /^[^,\r\n]*$/,
   'a wallet name cannot hold a comma or a line break',
 );

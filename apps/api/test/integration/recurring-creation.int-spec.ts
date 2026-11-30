@@ -17,6 +17,7 @@ import {
 import { categories } from '../../src/category/category.schema.js';
 import { DB } from '../../src/database/tokens.js';
 import type { Db } from '../../src/database/types.js';
+import { GoalService } from '../../src/goal/goal.service.js';
 import { recurringRules } from '../../src/transaction/recurring-rule.schema.js';
 import {
   CATCH_UP_LIMIT,
@@ -44,7 +45,12 @@ describe('recurring creation job', () => {
     rules = app.get(RecurringRuleService);
     budget = app.get(BudgetWriteService);
     // run() uses no queue, so none is started.
-    planningRun = new PlanningRunService({} as QueueService, budget, rules);
+    planningRun = new PlanningRunService(
+      {} as QueueService,
+      budget,
+      rules,
+      app.get(GoalService),
+    );
   });
 
   afterAll(async () => {

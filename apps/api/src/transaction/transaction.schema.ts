@@ -21,7 +21,12 @@ import { wallets } from '../wallet/wallet.schema.js';
 import { workspaces } from '../workspace/workspace.schema.js';
 import { recurringRules } from './recurring-rule.schema.js';
 
-export const transactionSources = ['manual', 'quick_add', 'recurring'] as const;
+export const transactionSources = [
+  'manual',
+  'quick_add',
+  'recurring',
+  'transfer',
+] as const;
 export type TransactionSource = (typeof transactionSources)[number];
 
 export const transactions = pgTable(

@@ -19,6 +19,7 @@ import {
 } from '../../src/budget/budget.schema.js';
 import { categories } from '../../src/category/category.schema.js';
 import { DB } from '../../src/database/tokens.js';
+import { GoalService } from '../../src/goal/goal.service.js';
 import { RecurringRuleService } from '../../src/transaction/recurring-rule.service.js';
 import type { Db } from '../../src/database/types.js';
 import { PlanningRunService } from '../../src/worker/planning-run.service.js';
@@ -340,6 +341,7 @@ describe('budget period close job', () => {
       {} as QueueService,
       job,
       app.get(RecurringRuleService),
+      app.get(GoalService),
     );
     const logged = vi
       .spyOn(Logger.prototype, 'error')

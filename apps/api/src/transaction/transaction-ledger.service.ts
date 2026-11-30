@@ -1,8 +1,8 @@
 import { idSchema } from '@fintrack/shared';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, gte, isNull, lt, sql } from 'drizzle-orm';
+import { and, eq, gte, isNull, lt, or, sql } from 'drizzle-orm';
 import { DB } from '../database/tokens.js';
-import type { Db } from '../database/types.js';
+import type { Db, Tx } from '../database/types.js';
 import { transactions } from './transaction.schema.js';
 
 @Injectable()
@@ -59,6 +59,28 @@ export class TransactionLedgerService {
     }
 
     return flows;
+  }
+
+  /** The net flow of one wallet, counted as `getWalletNetFlows` counts it. */
+  async getNetFlowOf(
+    workspaceId: string,
+    walletId: string,
+    reader: Db | Tx = this.db,
+  ): Promise<bigint> {
+    const id = idSchema.parse(walletId);
+    const [row] = await reader
+      .select({
+        delta: sql<string>`coalesce(sum(case when ${transactions.toWalletId} = ${id} then ${transactions.amount} when ${transactions.kind} = 'income' then ${transactions.amount} else -${transactions.amount} end), 0)::int8`,
+      })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.workspaceId, idSchema.parse(workspaceId)),
+          isNull(transactions.deletedAt),
+          or(eq(transactions.walletId, id), eq(transactions.toWalletId, id)),
+        ),
+      );
+    return BigInt(row?.delta ?? '0');
   }
 
   async getIncomeAndExpenseInRange(

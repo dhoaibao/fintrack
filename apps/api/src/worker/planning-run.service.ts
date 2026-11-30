@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { BudgetWriteService } from '../budget/budget-write.service.js';
 import { describeForLog } from '../common/errors/describe-for-log.js';
+import { GoalService } from '../goal/goal.service.js';
 import { RecurringRuleService } from '../transaction/recurring-rule.service.js';
 import { QueueService } from './queue.service.js';
 
@@ -24,6 +25,7 @@ export class PlanningRunService implements OnApplicationBootstrap {
     private readonly queue: QueueService,
     private readonly budget: BudgetWriteService,
     private readonly recurringRules: RecurringRuleService,
+    private readonly goals: GoalService,
   ) {}
 
   // Bootstrap comes after every module init, so pg-boss has started by now.
@@ -51,11 +53,12 @@ export class PlanningRunService implements OnApplicationBootstrap {
   /** Null when the search failed, which is logged here. */
   private async findWorkspaces(): Promise<string[] | null> {
     try {
-      const [owing, planned] = await Promise.all([
+      const found = await Promise.all([
         this.recurringRules.workspacesWithDueRules(),
+        this.goals.workspacesWithDueContributions(),
         this.budget.workspacesWithPlan(),
       ]);
-      return [...new Set([...owing, ...planned])].sort();
+      return [...new Set(found.flat())].sort();
     } catch (error) {
       this.logger.error(
         `finding the workspaces failed: ${describeForLog(error)}`,
@@ -91,6 +94,28 @@ export class PlanningRunService implements OnApplicationBootstrap {
     }
   }
 
+  /** False when the workspace or one of its goals failed, which is logged. */
+  private async contributeDue(
+    workspaceId: string,
+    totals: { contributed: number },
+  ): Promise<boolean> {
+    try {
+      const result = await this.goals.contributeDue(workspaceId);
+      totals.contributed += result.created;
+      for (const { goalId, error } of result.failures) {
+        this.logger.error(
+          `goal contribution failed for goal ${goalId} of workspace ${workspaceId}: ${describeForLog(error)}`,
+        );
+      }
+      return result.failures.length === 0;
+    } catch (error) {
+      this.logger.error(
+        `goal contribution failed for workspace ${workspaceId}: ${describeForLog(error)}`,
+      );
+      return false;
+    }
+  }
+
   private async closeDue(
     workspaceId: string,
     totals: { closed: number },
@@ -107,8 +132,10 @@ export class PlanningRunService implements OnApplicationBootstrap {
   }
 
   /**
-   * In each workspace the due transactions are created before its periods are
-   * closed. One workspace that fails does not stop the others. The error thrown
+   * In each workspace the due transactions, then the goal contributions, are
+   * created before its periods are closed (ADR-036). A close does not wait for a
+   * contribution, which is not spending. One workspace that fails does not stop
+   * the others. The error thrown
    * at the end marks the job as failed. pg-boss stores it, so it carries a
    * count only, and the log never carries an error message, which could hold
    * money.
@@ -120,17 +147,21 @@ export class PlanningRunService implements OnApplicationBootstrap {
       throw new Error('The planning run could not find the workspaces');
     }
 
-    const totals = { created: 0, closed: 0 };
+    const totals = { created: 0, contributed: 0, closed: 0 };
     let failed = 0;
     for (const workspaceId of workspaceIds) {
       const created = await this.createDue(workspaceId, totals);
+      const contributed = await this.contributeDue(workspaceId, totals);
       // Safe after a failure too: a period waits for the dates still owed.
       const closed = await this.closeDue(workspaceId, totals);
-      if (!created || !closed) failed += 1;
+      if (!created || !contributed || !closed) failed += 1;
     }
 
     if (totals.created > 0) {
       this.logger.log(`created ${totals.created} recurring transaction(s)`);
+    }
+    if (totals.contributed > 0) {
+      this.logger.log(`made ${totals.contributed} goal contribution(s)`);
     }
     if (totals.closed > 0) {
       this.logger.log(`closed ${totals.closed} budget period(s)`);

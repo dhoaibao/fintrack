@@ -50,6 +50,8 @@ describe('migrations', () => {
       'budget_start_days',
       'categories',
       'correction_examples',
+      'goal_contributions',
+      'goals',
       'merchant_rules',
       'rate_limits',
       'recurring_rules',
@@ -95,11 +97,13 @@ describe('migrations', () => {
     const money = columns.filter((column) =>
       [
         'amount',
+        'auto_amount',
         'credit_limit',
         'income',
         'limit_amount',
         'my_share',
         'opening_balance',
+        'target',
         'total_amount',
       ].includes(column.column_name ?? ''),
     );
@@ -110,6 +114,8 @@ describe('migrations', () => {
       'budget_buckets.limit_amount',
       'budget_period_snapshots.income',
       'budget_plans.income',
+      'goals.auto_amount',
+      'goals.target',
       'recurring_rules.amount',
       'transaction_splits.my_share',
       'transaction_splits.total_amount',

@@ -9,11 +9,15 @@ import {
 
 export const transactionKindSchema = z.enum(['expense', 'income', 'transfer']);
 
-/** Typed in, saved from quick add, or created by a recurring rule. */
+/**
+ * Typed in, saved from quick add, created by a recurring rule, or a transfer
+ * into or out of a goal (ADR-036).
+ */
 export const transactionSourceSchema = z.enum([
   'manual',
   'quick_add',
   'recurring',
+  'transfer',
 ]);
 
 const titleSchema = z.string().trim().min(1).max(100);
