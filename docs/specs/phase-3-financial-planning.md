@@ -24,11 +24,11 @@ These were open in this draft and are now decided; the rest of the draft stands.
 
 ## Slices
 
-Each slice is its own change, except slice 2, which is three. Slices 1 and 2 are approved; the rest are planned in order. Approving a slice approves only what its entry and its section below cover.
+Each slice is its own change, except slices 2 and 3, which are three each. Slices 1 to 3 are approved; the rest are planned in order. Approving a slice approves only what its entry and its section below cover.
 
 1. **Budget by hand, S08 and S04:** the period, the four methods, the mapping, the pace line, covering an envelope from "Khác", and a period close by hand. Built with [ADR-032](../decisions/ADR-032-budget-slice-1.md).
 2. **Recurring transactions and the period job:** RRULE rules, `source` `recurring`, and the jobs that create due transactions and close a period. Approved on 2026-11-30, to be built with [ADR-033](../decisions/ADR-033-recurring-and-period-job.md).
-3. **Goals and funds, S05:** the emergency fund's runway, goals with a deadline, and auto-contribution as a wallet transfer.
+3. **Goals and funds, S05:** the emergency fund's runway, goals with a deadline, and auto-contribution as a wallet transfer. Approved on 2026-11-30, to be built with [ADR-036](../decisions/ADR-036-goals-and-funds.md).
 4. **Debts, S06:** the three kinds, the repayment order, and recording a payment.
 5. **Notifications and the full S01:** the 85% alert, due reminders, the 12-month chart, and one suggestion.
 
@@ -52,6 +52,25 @@ Acceptance criteria of the slice, numbered apart from those of the phase:
 | **S2-AC-6:** one full period of real data closes without editing the database. This is how slice 2 serves phase AC-6. | 2a | The user confirms it on their own data |
 | **S2-AC-7:** a transaction with source `recurring` shows the "Định kỳ" tag as designed. | 2b | Component test, and comparison with `S-Tx-Desktop` and `S-Tx-Mobile` |
 | **S2-AC-8:** on both layouts the owner creates, edits, pauses, resumes, and deletes a rule on the screen of ADR-035, and a member can only read. | 2c | Component and browser tests |
+
+### Slice 3
+
+Approved on 2026-11-30. [ADR-036](../decisions/ADR-036-goals-and-funds.md) holds the behavior. It takes requirement 4, the auto-contribution job of requirement 3, and S05.
+
+- **3a:** the goal module, its tables, API, and contribution job.
+- **3b:** the S05 screens that read.
+- **3c:** the forms and the money actions.
+
+Acceptance criteria of the slice:
+
+| Criterion | Change | Evidence |
+| --- | --- | --- |
+| **S3-AC-1:** the runway of the emergency fund comes from the average spending of up to 3 past periods. This covers phase AC-5. | 3a | Unit and integration tests |
+| **S3-AC-2:** the needed amount per month, the status, and the projected month of a deadline goal follow ADR-036. | 3a | Unit tests |
+| **S3-AC-3:** the owner writes goals and moves money, a member only reads, and another workspace sees nothing. | 3a | Integration test |
+| **S3-AC-4:** repeated or concurrent runs make one transfer for each goal and due date. | 3a | Integration test |
+| **S3-AC-5:** S05 matches its artboards at 1440px and 390px, apart from the deviations in ADR-036. | 3b, 3c | Comparison in a browser |
+| **S3-AC-6:** on both layouts the owner creates, edits, and deletes goals, and adds and withdraws money. | 3c | Component and browser tests |
 
 ## Requirements
 

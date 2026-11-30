@@ -1,0 +1,79 @@
+# ADR-036: Goals and funds
+
+- Status: Accepted
+- Date: 2026-11-30
+- Supersedes: parts of the [architecture spec](../specs/architecture.md#data), in the columns of `goals` and `goal_contributions`.
+
+## Context
+
+Slice 3 of [Phase 3](../specs/phase-3-financial-planning.md) builds requirement 4 and screen S05: the emergency fund, goals with a deadline, and auto-contribution. [ADR-032](ADR-032-budget-slice-1.md) settled that jars and envelopes are limits and never hold money, and the decision of 2026-11-29 settled that a wallet transfer is recorded only when money really moves or the user confirms it.
+
+On 2026-11-30 the user asked for the rest of phase 3 to be built by recommendation, without further questions. Slice 3 is approved and these decisions are accepted under that instruction. The user did not review them item by item.
+
+The slice is three changes: 3a the backend, 3b the screens that read, and 3c the forms and the money actions.
+
+## Decision
+
+### Where the money is
+
+- **Each goal owns one wallet.** The amount saved is the balance of that wallet in the ledger. It is never stored on the goal, so editing or deleting a transfer on the transactions page changes the goal too.
+- The goal wallet is any wallet that is not a credit card and that no other live goal uses. The owner picks one, or the same request creates one with a name, a type (cash, bank, or e-wallet), and an opening balance, which is the money already saved. A goal keeps its wallet for good.
+- A contribution or a withdrawal is one transfer with `source` `transfer`, between the goal wallet and a wallet that the user picks. The budget, its savings jar, the pace, and the closed snapshots do not change. A transfer is not spending.
+- The money of a contribution never comes from a credit card. A withdrawal may go to any wallet but the goal's own.
+- A withdrawal is at most the amount saved, checked under a lock on the goal. A manual entry on the goal wallet is not limited, so the amount saved can fall below zero.
+- Deleting a goal keeps its wallet and every transaction. There is no undo.
+
+### Kinds and figures
+
+- Two kinds: the **emergency fund**, at most one live one in a workspace, named "Quỹ khẩn cấp"; and **deadline goals**. The `long_term` kind of the architecture table is dropped, because no screen needs it.
+- A deadline goal has a name, one of five looks (gift, book, plane, trending, home), a target, and a deadline month. A new or changed deadline is not before the current month.
+- The emergency fund has a number of months, 1 to 12, with 6 as the start.
+- **Average spending** is the average of the expenses of the last up to 3 complete budget periods that start on or after the day the workspace was created. The periods follow the workspace's schedule, with or without a plan, and come from the ledger, not from closed snapshots. A split counts with the part the workspace paid. With no such period, or no spending in them, the fund has no target.
+- **Target** of the fund = months × average. **Runway** = saved ÷ average, rounded down to one decimal, so the screen never promises more than there is. The canvas sample (52 over 14.5) shows "3,6"; this rule shows "3,5".
+- **Needed per month** = the amount left, divided by the months after the current one up to and including the deadline month, rounded up. From the deadline month on it is the whole amount left. The "Du lịch" sample of the canvas fits no formula and is not followed.
+- **Status** of a deadline goal: "Đã đạt" when saved reaches the target; "Đúng hạn" when auto-contribution is on and its amount is at least the needed amount; otherwise "Cần góp thêm".
+- **Projected month:** with auto-contribution on, the month of the last contribution it takes to reach the target, counting from the next one. **Months late** = how far that month is past the deadline.
+- All money is integer đồng. An average and a needed amount are whole numbers.
+- **Sums pass the cap of one entry.** A saved amount, a total, a period's spending, the average, the fund's target, and a needed amount travel as totals of up to 30 digits, as budget totals do ([ADR-032](ADR-032-budget-slice-1.md)), so no accepted entry can make the goals answer fail. The runway stops at 100 years.
+- **Suggestion.** S05 shows one suggestion for a goal that is behind: its words in 3b, and its actions (raise the auto amount, or move the deadline) in 3c.
+
+### Auto-contribution
+
+- A goal may hold an amount, a day of the month (1 to 28), and a source wallet. Off keeps them, so one switch turns it on again. Turning it on is the owner's standing confirmation that the money moves.
+- It makes **one transfer a month**, at 00:00 of that day in the workspace timezone.
+- Turning it on, or changing the day, starts at the first such day of today or later, in a month that has no contribution of this goal yet. So no change makes two in one month, and dates that passed while it was off are skipped.
+- Missed dates of a goal that stayed on are all created, at most 12 for each goal in a run; the next run goes on.
+- One row of `goal_contributions` for each goal and due date makes a repeated or concurrent run create nothing twice, and a deleted transfer is not made again.
+- A deadline goal that is already reached passes its date with no transfer. The emergency fund keeps contributing.
+- The transfer is made even when the source wallet holds less than the amount: the ledger records what the owner set up.
+- It is the goal module's own schedule, not a recurring rule. Recurring transfers stay out ([ADR-033](ADR-033-recurring-and-period-job.md)), and the rule screen of [ADR-035](ADR-035-recurring-rules-screen.md) does not change.
+
+### Jobs and scoping
+
+- The planning run of ADR-033 creates, for each workspace, the recurring transactions, then the contributions, then closes the due periods. A goal that fails does not stop the others.
+- The goal module adds one query across workspaces that selects ids only, as [ADR-034](ADR-034-recurring-rules-backend.md#finding-due-work) allows for each module with due work.
+- The period close does not wait for contributions, because a transfer is not spending and changes no snapshot.
+
+### Module and API
+
+- The `goal` module reads only `goals` and `goal_contributions`. Wallets, transfers, past spending, and the workspace's calendar come through exported services.
+- `goals` holds the workspace, kind, name, look, target, deadline (the first day of its month), months, wallet, auto amount, auto day, auto source wallet, the next contribution date (set only while auto-contribution is on), a soft-delete time, and the creator. `goal_contributions` holds the goal, the due date, and the transaction of an auto-contribution.
+- `GET /api/workspaces/:workspaceId/goals` returns the fund, the deadline goals with their figures, the totals, the basis of the average, and the 10 latest transfers into or out of goal wallets. `POST`, `PATCH /:goalId`, `DELETE /:goalId`, and `POST /:goalId/contributions` write. Every write but the delete answers with the new view.
+- Members read. Only the owner writes, and anyone else gets `403`. A goal that is unknown, deleted, or of another workspace is `404`. A refused value is `400`; losing the race for a wallet or for the emergency fund is `409`.
+- The figures are computed by pure functions in `packages/shared`.
+
+## Consequences
+
+- A user needs one wallet for each goal, and cannot save for a goal in a wallet that is also used for daily spending without it counting as saved.
+- A goal can be created with a new wallet, although the web app has no other form that creates one.
+- A transfer made by hand into a goal wallet counts as a contribution, because the balance is what counts.
+- A new workspace sees no emergency target until one whole budget period has passed since it was created.
+- RLS is still deferred ([ADR-013](ADR-013-workspace-isolation-rls.md)); its policies must cover both goal tables.
+
+## Rejected
+
+- **A contribution ledger for each goal over shared wallets:** it copies facts of money that the ledger already holds, misses transfers made elsewhere, and needs a starting amount.
+- **A virtual amount with no transfer:** the spec asks for a wallet transfer.
+- **Recurring rules for auto-contribution:** it would change the rule model and its screen, and add recurring transfers.
+- **Averages from closed snapshots only:** a workspace without a plan would have none.
+- **Averaging 3 periods whether or not the workspace existed:** empty periods would give a new user a tiny target.
