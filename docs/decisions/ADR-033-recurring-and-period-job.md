@@ -6,7 +6,7 @@
 
 ## Context
 
-Slice 2 of [Phase 3](../specs/phase-3-financial-planning.md) adds recurring transactions and closes budget periods without a person. Today the worker only starts pg-boss. A period closes only by hand, `closed_by` on its snapshot must name a user, and a transaction's `source` has no `recurring` value. The design canvas draws a "Định kỳ" (recurring) tag on transaction rows, but no screen that creates or manages a rule. Nothing here is built yet.
+Slice 2 of [Phase 3](../specs/phase-3-financial-planning.md) adds recurring transactions and closes budget periods without a person. Today the worker only starts pg-boss. A period closes only by hand, `closed_by` on its snapshot must name a user, and a transaction's `source` has no `recurring` value. The design canvas draws a "Định kỳ" (recurring) tag on transaction rows, but no screen that creates or manages a rule. This describes the repository when the decision was made; the [2a amendment](#amendment-what-2a-settled) records what has been built since.
 
 On 2026-11-30 the user approved the jobs in scope, the three changes, the one day of grace, the library, the supported schedules, the behavior of rules, the 00:00 time, pausing an invalid rule, the query across workspaces, and the slice's acceptance criteria. The rest, such as how the job and a manual close work together, the database constraints, the reasons, and the rejected options, follows from those decisions, the current code, or the planning analysis. The user did not decide it item by item.
 
@@ -82,7 +82,7 @@ The jobs may run one query across workspaces to find due work. It selects only i
 
 - The limit of one catch-up run.
 - Where the failure of a paused rule is recorded.
-- If that limit leaves dates uncreated inside a period that is due to close, closing it would freeze a snapshot without them. 2b must settle this before the creation job ships.
+- If the limit of a catch-up run leaves dates uncreated inside a period that is due to close, closing it would freeze a snapshot without them. 2b must settle this before the creation job ships.
 
 ## Rejected
 
@@ -92,3 +92,13 @@ The jobs may run one query across workspaces to find due work. It selects only i
 - **Closing at the first run after a period ends:** an entry made the next day for the last day would miss the snapshot.
 - **A grace of three days:** plan changes would stay blocked longer.
 - **Checking each workspace in turn instead of one query across them:** the number of queries in every run would grow with the number of workspaces.
+
+## Amendment: what 2a settled
+
+On 2026-11-30 the user approved the module wiring, the schedule, the failure handling, and how the criterion on real data is treated. The rest follows from those choices and the code.
+
+- **Wiring.** The worker imports `BudgetModule` as it is. This answers the stop under [Consequences](#consequences): the import loads no sign-in module, registers no global guard, and needs no variable but `DATABASE_URL`. The controllers of the imported modules and `WorkspaceGuard` come along, and serve nothing without an HTTP server. A test starts the built worker with `DATABASE_URL` alone.
+- **Schedule.** The worker runs the planning run every hour, in UTC, and once when it starts. It is one pg-boss queue, `planning-run`, which holds one queued or active run at a time. 2b adds the creation job to the same run, ahead of the close.
+- **Failures.** A workspace that fails does not stop the others. Its periods close oldest first, so its later ones stay open. The log names the workspace and the error without its message. The run then ends as failed, with a count only, because pg-boss stores the error. It is not retried: the next scheduled run tries again.
+- **Start-up.** The shutdown hooks are active once the worker has started. A signal that arrives earlier ends the process without them.
+- **Criterion on real data.** S2-AC-6 is waived for 2a, not met. It stays open until a full period of the user's own data has closed.
