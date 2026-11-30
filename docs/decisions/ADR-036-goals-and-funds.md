@@ -76,7 +76,43 @@ S05 follows [S-Goals-Desktop](../design-assets/canvas/S-Goals-Desktop.dc.html) a
 - A percentage is rounded down, so the canvas samples can show one point less.
 - States that the artboards do not draw: a labelled skeleton; "Không tải được mục tiêu. Vui lòng thử lại." with "Thử lại"; an empty screen, with its own words for a member; a block for a missing fund; "Chưa có mục tiêu nào có hạn."; "Chưa có lần góp nào."; "Cần ít nhất một kỳ chi tiêu trọn vẹn để tính số tháng." for a fund with no average; "Đã đủ {n} tháng" for a full fund; and "Không tìm thấy mục tiêu này." for an unknown goal.
 - Above 6 months, the bar of the fund labels 0, the half, and the end.
-- In 3b the auto switches are drawn but cannot be moved, and no button writes anything. 3c adds them.
+- In 3b the auto switches were drawn but could not be moved, and no button wrote anything. 3c added them.
+- The bar of a fund with no average stays, empty, and its detail draws a ring with no percentage.
+
+### The owner's actions (3c)
+
+**Entry points.** "Tạo mục tiêu" in the header (an add button on a phone). The empty screen offers "Tạo quỹ khẩn cấp", as does the block of a missing fund. On a wide screen the fund card has "Góp thêm" and "Sửa mục tiêu"; the phone's fund block has no button, as drawn. The detail has "Rút ra", "Góp thêm", and a pencil that opens the edit form, on both layouts. A member sees no button, and the switches cannot be moved.
+
+**The goal form** is the bottom sheet of the other forms, on both layouts, titled "Tạo mục tiêu", "Sửa mục tiêu", "Tạo quỹ khẩn cấp", or "Sửa quỹ khẩn cấp".
+
+- A goal has "Tên", "Biểu tượng" (five looks), "Số tiền mục tiêu", and the deadline as a month and a year, because not every browser has a month field. A new goal starts a year ahead. The fund has "Số tháng chi tiêu".
+- "Giữ tiền ở" lists the free wallets and "Ví mới", which asks for a name, a type, and "Số đã có" (empty means none). A saved goal shows its wallet and cannot change it.
+- "Tự góp" is a switch with "Bật nghĩa là bạn xác nhận số tiền này được chuyển thật mỗi tháng.", then the amount, the day, and "Lấy từ ví". Turning it off keeps what was set.
+- Only what changed is sent. "Xóa mục tiêu" asks in a dialog, "Xóa mục tiêu “{tên}”?", "Ví và các giao dịch đã ghi vẫn giữ nguyên.", with no undo.
+
+**Adding and withdrawing.** A sheet with "Số tiền" and "Từ ví" or "Về ví", the auto-contribution's wallet first. The transfer is dated now; the sheet says it can be edited on the transactions page. A withdrawal above the amount saved is refused in the sheet, and an empty goal cannot be withdrawn from.
+
+**One click.** A card's switch turns auto-contribution on or off at once; with nothing set yet, it opens the form with the switch on and the needed amount. "Tăng tự góp" sets the auto amount to the needed amount and turns it on, or opens the form when there is no source wallet yet. "Lùi hạn" sets the deadline to the projected month, and shows only when that is later than the deadline.
+
+**Messages.**
+
+| Case | Message |
+| --- | --- |
+| Name | "Nhập tên mục tiêu, tối đa 100 ký tự." |
+| Target | "Nhập số tiền mục tiêu lớn hơn 0." |
+| Deadline before this month | "Hạn không được trước tháng này." |
+| Goal wallet | "Chọn ví giữ tiền." |
+| New wallet's name | "Nhập tên ví, không có dấu phẩy." |
+| Money already saved | "Số đã có không hợp lệ." |
+| Auto amount | "Nhập số tiền tự góp lớn hơn 0." |
+| Auto source | "Chọn ví để lấy tiền, khác ví giữ tiền." |
+| Amount of a transfer | "Nhập số tiền lớn hơn 0." |
+| Withdrawal above saved | "Chỉ rút được tối đa {số}." |
+| `409` | "Ví này đã dùng cho mục tiêu khác, hoặc quỹ đã có." |
+
+Any other API error uses the message of the other screens. A one-click change that fails shows its message in a notice with "Thử lại".
+
+A card is a little taller than the artboard, because its switch has a 44px target.
 
 ## Consequences
 

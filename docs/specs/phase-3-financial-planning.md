@@ -57,9 +57,11 @@ Acceptance criteria of the slice, numbered apart from those of the phase:
 
 Approved on 2026-11-30. [ADR-036](../decisions/ADR-036-goals-and-funds.md) holds the behavior. It takes requirement 4, the auto-contribution job of requirement 3, and S05.
 
-- **3a:** the goal module, its tables, API, and contribution job.
-- **3b:** the S05 screens that read.
-- **3c:** the forms and the money actions.
+- **3a:** the goal module, its tables, API, and contribution job. Built.
+- **3b:** the S05 screens that read. Built.
+- **3c:** the forms and the money actions. Built.
+
+All the criteria below pass with the evidence named: S3-AC-5 by screenshots of the browser tests against the artboards, with the artboards' figures answered by the test, because a new workspace has no past period.
 
 Acceptance criteria of the slice:
 
