@@ -14,6 +14,9 @@ import {
 import { RequireSession } from './auth/require-session.js';
 import { BudgetPage } from './budget/budget-page.js';
 import { SignInPage } from './auth/sign-in-page.js';
+import { GoalDetailPage } from './goals/goal-detail-page.js';
+import { GoalsPage } from './goals/goals-page.js';
+import { GOAL_DETAIL_PATH, GOALS_PATH } from './goals/path.js';
 import { SignUpPage } from './auth/sign-up-page.js';
 import { VerifyEmailPage } from './auth/verify-email-page.js';
 import { Redirect } from './lib/redirect.js';
@@ -107,14 +110,20 @@ const budgetRoute = createRoute({
 
 const goalsRoute = createRoute({
   getParentRoute: () => appShellRoute,
-  path: '/goals',
-  component: () => <ComingSoonPage kind="goals" />,
+  path: GOALS_PATH,
+  component: GoalsPage,
+});
+
+const goalDetailRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: GOAL_DETAIL_PATH,
+  component: GoalDetailPage,
 });
 
 const debtsRoute = createRoute({
   getParentRoute: () => appShellRoute,
   path: '/debts',
-  component: () => <ComingSoonPage kind="debts" />,
+  component: ComingSoonPage,
 });
 
 const routeTree = rootRoute.addChildren([
@@ -128,6 +137,7 @@ const routeTree = rootRoute.addChildren([
       recurringRulesRoute,
       budgetRoute,
       goalsRoute,
+      goalDetailRoute,
       debtsRoute,
       aiProvidersRoute,
     ]),

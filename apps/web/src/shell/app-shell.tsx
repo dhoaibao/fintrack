@@ -4,6 +4,7 @@ import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { Plus, Search, TrendingUp } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { AI_PROVIDERS_PATH } from '../ai-providers/path.js';
+import { GOALS_PATH } from '../goals/path.js';
 import { authClient } from '../lib/auth-client.js';
 import { isApplePlatform } from '../lib/platform.js';
 import { RECURRING_RULES_PATH } from '../recurring/path.js';
@@ -56,16 +57,22 @@ function AppShellContent() {
   const user = session?.user;
   const initials = getInitials(user?.name, user?.email);
   const displayName = user?.name?.trim() || user?.email || 'Bạn';
+  // One goal of S05 (S-Goals-Mobile 02).
+  const goalDetail = location.pathname.startsWith(`${GOALS_PATH}/`);
   // On a phone, a settings screen has a header of its own and no bottom bar
-  // (S-AI-Mobile.dc.html). The rule screen does the same (ADR-035).
+  // (S-AI-Mobile.dc.html). The rule screen and a goal do the same (ADR-035,
+  // ADR-036).
   const subPage =
     location.pathname === AI_PROVIDERS_PATH ||
-    location.pathname === RECURRING_RULES_PATH;
-  // The rule screen belongs to the transactions tab.
+    location.pathname === RECURRING_RULES_PATH ||
+    goalDetail;
+  // The rule screen belongs to the transactions tab, and a goal to its list.
   const section =
     location.pathname === RECURRING_RULES_PATH
       ? '/transactions'
-      : location.pathname;
+      : goalDetail
+        ? GOALS_PATH
+        : location.pathname;
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -225,9 +232,10 @@ function AppShellContent() {
         >
           {NAV_ITEMS.filter((item) => item.mobile).map((item) => {
             const Icon = item.icon;
+            // S05 and S06 share one tab on a phone.
             const active =
-              location.pathname === item.to ||
-              (item.to === '/goals' && location.pathname === '/debts');
+              section === item.to ||
+              (item.to === GOALS_PATH && section === '/debts');
             return (
               <Link
                 key={item.to}

@@ -8,6 +8,7 @@ import {
   confirmPendingItemInputSchema,
   createRecurringRuleInputSchema,
   createTransactionInputSchema,
+  goalsViewSchema,
   idSchema,
   merchantRulesResponseSchema,
   overviewSchema,
@@ -40,6 +41,7 @@ import {
   type CreateAiProviderInput,
   type CreateRecurringRuleInput,
   type CreateTransactionInput,
+  type GoalsView,
   type MerchantRule,
   type Overview,
   type PendingListItem,
@@ -760,6 +762,25 @@ export async function deleteRecurringRule(
   await requestJson(recurringRulesPath(workspaceId, `/${ruleId}`), {
     method: 'DELETE',
     signal: AbortSignal.timeout(RECURRING_RULE_TIMEOUT_MS),
+  });
+}
+
+/** How long a read or write of goals waits for an answer. */
+export const GOALS_TIMEOUT_MS = 20_000;
+
+const goalsPath = (workspaceId: string, tail = '') =>
+  `/api/workspaces/${workspaceId}/goals${tail}`;
+
+export async function fetchGoals(
+  workspaceId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<GoalsView> {
+  const timeout = AbortSignal.timeout(GOALS_TIMEOUT_MS);
+  return requestJson(goalsPath(workspaceId), {
+    schema: goalsViewSchema,
+    signal: options.signal
+      ? AbortSignal.any([options.signal, timeout])
+      : timeout,
   });
 }
 

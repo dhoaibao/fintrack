@@ -6,6 +6,7 @@ import {
   createTransaction,
   deleteRecurringRule,
   discardPendingItem,
+  fetchGoals,
   fetchPendingItems,
   fetchOverview,
   fetchRecurringRules,
@@ -323,6 +324,35 @@ describe('api client', () => {
       split: { totalAmount: '420000', peopleCount: 4 },
     });
     expect(fetchMock.mock.calls.every((call) => call[1].signal)).toBe(true);
+  });
+
+  it('reads the goals view and decodes totals past the cap of one entry', async () => {
+    const total = '1999999999999998';
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          emergency: null,
+          goals: [],
+          totals: {
+            saved: `-${total}`,
+            count: 0,
+            autoMonthly: total,
+            autoCount: 0,
+          },
+          basis: { periods: [], average: null },
+          recent: [],
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const view = await fetchGoals(WS_ID);
+
+    expect(view.totals.saved).toBe(-1_999_999_999_999_998n);
+    expect(view.totals.autoMonthly).toBe(1_999_999_999_999_998n);
+    expect(fetchMock.mock.calls[0]![0]).toBe(`/api/workspaces/${WS_ID}/goals`);
+    expect(fetchMock.mock.calls[0]![1].signal).toBeDefined();
   });
 
   it('calls each recurring rule route and decodes the rules', async () => {

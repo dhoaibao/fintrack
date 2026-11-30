@@ -71,9 +71,8 @@ describe('AppShell', () => {
     await user.click(
       within(desktopNav).getByRole('link', { name: 'Mục tiêu' }),
     );
-    expect(
-      await screen.findByText('Mục tiêu tiết kiệm mở ở giai đoạn 3'),
-    ).toBeTruthy();
+    // The goals screen reads its goals, so it starts on its skeleton.
+    expect(await screen.findByLabelText('Đang tải mục tiêu')).toBeTruthy();
 
     await user.click(within(desktopNav).getByRole('link', { name: 'Nợ' }));
     expect(

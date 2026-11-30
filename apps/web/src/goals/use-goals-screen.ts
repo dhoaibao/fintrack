@@ -1,0 +1,29 @@
+import { useActiveWorkspace, useWalletsQuery } from '../lib/workspace.js';
+import { useGoalsQuery } from './queries.js';
+
+/** The workspace, its goals, and the names of its wallets, for both screens. */
+export function useGoalsScreen() {
+  const workspace = useActiveWorkspace();
+  const { userId, workspaceId } = workspace;
+  const goals = useGoalsQuery(userId, workspaceId);
+  // A wallet name only labels a line, so the screens do not wait for it.
+  const wallets = useWalletsQuery(workspaceId);
+  const names = new Map(
+    (wallets.data ?? []).map((wallet) => [wallet.id, wallet.name]),
+  );
+
+  return {
+    view: goals.data,
+    failed: !goals.data && (goals.isError || workspace.isError),
+    retry: () => {
+      void workspace.refetch();
+      if (workspaceId) {
+        void goals.refetch();
+        void wallets.refetch();
+      }
+    },
+    isOwner: workspace.workspace?.role === 'owner',
+    timezone: workspace.timezone,
+    walletName: (id: string) => names.get(id),
+  };
+}
