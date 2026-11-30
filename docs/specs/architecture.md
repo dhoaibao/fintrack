@@ -65,7 +65,7 @@ The browser tests start the API through their own entry, never through productio
 | `insight` | Suggestions, overview figures | S01 |
 | `notification` | Due reminders, over-budget jar alerts, email | all |
 
-Modules call each other only through exported services and never access another module's tables. Work that must happen after an event goes through an internal domain event, for example: new transaction → update jars, check alerts.
+Modules call each other only through exported services and never access another module's tables. Work that must happen after an event goes through an internal domain event. The alerts do not: the hourly planning run checks them ([ADR-038](../decisions/ADR-038-notifications.md)).
 
 ### Data
 
@@ -86,6 +86,8 @@ Modules call each other only through exported services and never access another 
 | `debts` | workspace_id, kind (credit_card, installment, personal), name, icon, lender, principal, owed_base (signed), apr_bps, min_payment, statement_day, due_day, wallet_id (cards), deleted_at, created_by |
 | `debt_payments` | workspace_id, debt_id, transaction_id |
 | `debt_settings` | workspace_id, strategy, extra_amount |
+| `notifications` | workspace_id, user_id, type (jar_alert, debt_due), key (unique per user and type), payload, in_app, email_state, email_attempts, read_at |
+| `notification_settings` | workspace_id, user_id, type, in_app, email |
 | `ai_providers` | protocol, name, base_url, model, api_key_enc, key_last4, key_version, priority, temperature, timeout_ms, enabled |
 | `ai_parses` | input_text, provider_id, latency_ms, status, result, corrections |
 | `merchant_rules` | pattern, category_id, wallet_id, hit_count |
