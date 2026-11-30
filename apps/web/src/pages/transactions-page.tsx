@@ -97,13 +97,24 @@ function TransactionRowSubtitle({
   walletById: ReadonlyMap<string, Wallet>;
   includeWallet?: boolean;
 }) {
-  // S-Tx-Mobile.dc.html and S-Tx-Desktop.dc.html mark quick-add rows "AI".
-  const badge =
-    tx.source === 'quick_add' ? (
-      <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-brand-100 px-[7px] text-[11px] font-semibold text-brand-700">
-        AI
-      </span>
-    ) : null;
+  // S-Tx-Mobile.dc.html and S-Tx-Desktop.dc.html mark quick-add rows "AI" and
+  // recurring rows "Định kỳ".
+  const mark =
+    tx.source === 'quick_add'
+      ? { label: 'AI', colors: 'bg-brand-100 text-brand-700' }
+      : tx.source === 'recurring'
+        ? { label: 'Định kỳ', colors: 'bg-ink-100 text-ink-600' }
+        : null;
+  const badge = mark ? (
+    <span
+      className={cn(
+        'inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-full px-[7px] text-[11px] font-semibold',
+        mark.colors,
+      )}
+    >
+      {mark.label}
+    </span>
+  ) : null;
   const line = includeWallet
     ? `${getTransactionCategoryLabel(tx, categoryById)} · ${getTransactionWalletLabel(tx, walletById)}`
     : tx.note;

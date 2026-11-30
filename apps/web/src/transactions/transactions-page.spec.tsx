@@ -251,6 +251,72 @@ describe('S03 TransactionsPage', () => {
     });
   });
 
+  it('tags a recurring row "Định kỳ" and leaves a manual row untagged', async () => {
+    const row = {
+      kind: 'expense',
+      amount: '260000',
+      walletId: BANK_ID,
+      toWalletId: null,
+      categoryId: CAT_FOOD,
+      occurredAt: '2026-11-26T00:00:00+07:00',
+      split: null,
+    };
+    setupApiMock([
+      {
+        date: '2026-11-26',
+        income: '0',
+        expense: '520000',
+        transactions: [
+          {
+            ...row,
+            id: TX_1,
+            title: 'Netflix',
+            note: null,
+            source: 'recurring',
+          },
+          {
+            ...row,
+            id: TX_2,
+            title: 'Tiền điện',
+            note: 'Trả tay',
+            source: 'manual',
+          },
+        ],
+      },
+    ]);
+    const router = createAppRouter(
+      createMemoryHistory({ initialEntries: ['/transactions'] }),
+    );
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(<App router={router} queryClient={queryClient} />);
+
+    await screen.findByText('Netflix');
+    const tags = screen.getAllByText('Định kỳ');
+    expect(tags.length).toBeGreaterThan(0);
+    for (const tag of tags) {
+      // The tag of S-Tx-Desktop and S-Tx-Mobile: 20px, full radius, gray.
+      expect(tag.className.split(' ')).toEqual(
+        expect.arrayContaining([
+          'h-5',
+          'px-[7px]',
+          'rounded-full',
+          'bg-ink-100',
+          'text-ink-600',
+          'text-[11px]',
+          'font-semibold',
+        ]),
+      );
+      expect(tag.closest('button')?.textContent).toContain('Netflix');
+    }
+    expect(
+      screen.getByRole('button', { name: /Tiền điện/ }).textContent,
+    ).not.toContain('Định kỳ');
+    expect(screen.queryByText('AI')).toBeNull();
+  });
+
   it('changes month bounds when clicking Tháng trước', async () => {
     const fetchMock = setupApiMock();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
