@@ -64,7 +64,7 @@ Goal auto-contribution, debt reminders, jar alerts, and recurring transfers are 
 
 ### Workspace scoping
 
-The jobs may run one query across workspaces to find due work. It selects only ids and the markers that say what is due. Every read and write after it is scoped by `workspace_id`. This is the one exception that this ADR makes to the rule that every business-data query is scoped by workspace. The rule is stated in [ADR-002](ADR-002-money-and-tenancy.md), in acceptance criterion AC-2 of the [architecture spec](../specs/architecture.md), and in the project rules in `AGENTS.md`. Workspace isolation between users, which that criterion tests, is unchanged.
+[ADR-034](ADR-034-recurring-rules-backend.md#finding-due-work) changes the number of these queries to one for each module. The jobs may run one query across workspaces to find due work. It selects only ids and the markers that say what is due. Every read and write after it is scoped by `workspace_id`. This is the one exception that this ADR makes to the rule that every business-data query is scoped by workspace. The rule is stated in [ADR-002](ADR-002-money-and-tenancy.md), in acceptance criterion AC-2 of the [architecture spec](../specs/architecture.md), and in the project rules in `AGENTS.md`. Workspace isolation between users, which that criterion tests, is unchanged.
 
 ### Management screen
 
@@ -79,6 +79,8 @@ The jobs may run one query across workspaces to find due work. It selects only i
 - A transaction created by catching up inside a period that is already closed does not change its snapshot, like any late entry.
 
 ## Open for 2b
+
+[ADR-034](ADR-034-recurring-rules-backend.md) answers these questions.
 
 - The limit of one catch-up run.
 - Where the failure of a paused rule is recorded.

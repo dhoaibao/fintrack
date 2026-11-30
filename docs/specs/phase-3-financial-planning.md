@@ -34,10 +34,10 @@ Each slice is its own change, except slice 2, which is three. Slices 1 and 2 are
 
 ### Slice 2
 
-Approved on 2026-11-30. [ADR-033](../decisions/ADR-033-recurring-and-period-job.md) holds the behavior. It takes the recurring and period close parts of requirement 3. None of the automation rules in requirement 2 is in it, and neither are the other jobs of requirement 3 or recurring transfers.
+Approved on 2026-11-30. [ADR-033](../decisions/ADR-033-recurring-and-period-job.md) and [ADR-034](../decisions/ADR-034-recurring-rules-backend.md) hold the behavior. It takes the recurring and period close parts of requirement 3. None of the automation rules in requirement 2 is in it, and neither are the other jobs of requirement 3 or recurring transfers.
 
 - **2a:** the worker and the period close job. Built, with the choices in the [2a amendment of ADR-033](../decisions/ADR-033-recurring-and-period-job.md#amendment-what-2a-settled). S2-AC-6 is still pending: it waits for a full period of the user's own data.
-- **2b:** recurring rules in the backend, their API, the creation job, the `recurring` source, and the "Định kỳ" (recurring) tag.
+- **2b:** recurring rules in the backend, their API, the creation job, the `recurring` source, and the "Định kỳ" (recurring) tag. Built, with the choices in [ADR-034](../decisions/ADR-034-recurring-rules-backend.md).
 - **2c:** the screen that manages rules. It starts only after the ADR for its design is accepted.
 
 Acceptance criteria of the slice, numbered apart from those of the phase:

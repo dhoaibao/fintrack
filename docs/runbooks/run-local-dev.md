@@ -69,7 +69,7 @@ Run every command from the repository root.
    pnpm dev
    ```
 
-The worker closes budget periods ([ADR-033](../decisions/ADR-033-recurring-and-period-job.md)). It runs once when it starts and then every hour, and closes each period of the database in `DATABASE_URL` that ended before yesterday in its workspace's timezone, oldest first. A closed period cannot be opened again.
+The worker creates recurring transactions and closes budget periods ([ADR-033](../decisions/ADR-033-recurring-and-period-job.md), [ADR-034](../decisions/ADR-034-recurring-rules-backend.md)). It runs once when it starts and then every hour, on the database in `DATABASE_URL`. In each workspace it first creates the transactions that recurring rules owe up to today, at most 100 for each rule, and then closes each period that ended before yesterday in the workspace's timezone, oldest first. A period waits while a rule still owes a date in it. A closed period cannot be opened again. Until the screen for rules exists, a rule is created through `POST /api/workspaces/:workspaceId/recurring-rules`.
 
 To check UI components against the design canvas, start the component gallery and open `http://127.0.0.1:5180/gallery.html`. It needs neither Docker nor the API, and it is not part of the production build.
 
@@ -115,7 +115,7 @@ Keep `pnpm dev` running and use a second terminal.
    curl -fsS http://localhost:5173/ | grep '<title>FinTrack</title>'
    ```
 
-4. In the `pnpm dev` output, the worker has logged `pg-boss started` and `planning run scheduled every hour`. When it closes periods, it also logs `closed N budget period(s)`.
+4. In the `pnpm dev` output, the worker has logged `pg-boss started` and `planning run scheduled every hour`. It also logs `created N recurring transaction(s)` and `closed N budget period(s)` when it does either.
 
 5. The tables exist. Expected output: `accounts`, `categories`, `rate_limits`, `sessions`, `transaction_splits`, `transactions`, `users`, `verifications`, `wallets`, `workspace_members`, and `workspaces`, one per line.
 
@@ -173,7 +173,9 @@ Verify:
 - **The API logs `AI_MASTER_KEY is not set to 64 hex characters`, and saving a provider answers `AI_KEYS_UNAVAILABLE`.** Set the variable as in step 3 and restart the API. Everything else works without it.
 - **The API stops with `AI_ALLOWED_ORIGINS must be a comma-separated list of http(s) origin URLs`.** Write each entry as scheme, host, and port only, in lowercase, without a path, a final `/`, or a default port.
 - **A query fails because a relation does not exist.** Run `pnpm db:migrate` (step 4).
-- **The worker logs `budget close failed for workspace <id>` or `finding the workspaces failed`.** The line names the error's type and code, never its message. The other workspaces are still closed, and the next hourly run tries again. If the code is `42P01` (missing table) or `23502` (a required value is missing), run `pnpm db:migrate` (step 4).
+- **The worker logs `budget close failed for workspace <id>`, `recurring creation failed for rule <id>` or `for workspace <id>`, or `finding the workspaces failed`.** The line names the error's type and code, never its message. The other workspaces and rules go on, and the next hourly run tries again. A period stays open while a failing rule owes a date in it; pause or delete the rule, or close the period by hand. If the code is `42P01` (missing table) or `23502` (a required value is missing), run `pnpm db:migrate` (step 4).
+- **The worker logs `paused recurring rule <id>`.** The rule's wallet or category is no longer valid. Reading the rule shows the reason; correct the rule, then resume it.
+- **The worker logs `the start-up run was skipped`.** A run is already queued or active. After a crash this can be an orphaned run, which expires on its own; a later hourly run does the work.
 - **The worker cannot connect.** Check `docker compose -f infra/docker-compose.dev.yml ps`; `postgres` must be `healthy`.
 - **Port 3000 or 5173 is taken.** Free the port. The web proxy expects the API on 3000, so changing `PORT` alone breaks `/api`, and the web server does not move to another port by itself.
 - **`pnpm install` reports `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION`.** `pnpm-workspace.yaml` rejects releases younger than one day. Choose an older version or wait; do not add an exemption.
