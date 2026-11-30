@@ -228,7 +228,7 @@ describe('S05 on a wide screen (AC-1)', () => {
     expect(textOf(cards[1]!)).toContain('Đúng hạn');
     const toggle = within(cards[0]!).getByRole<HTMLButtonElement>('switch');
     expect(toggle.getAttribute('aria-checked')).toBe('true');
-    expect(toggle.disabled).toBe(true);
+    expect(toggle.disabled).toBe(false);
 
     expect(textOf(page)).toContain('Góp gần đây');
     expect(textOf(page)).toContain(
@@ -349,8 +349,49 @@ describe('S05 without its figures (AC-3)', () => {
         'Cần ít nhất một kỳ chi tiêu trọn vẹn để tính số tháng.',
       ),
     ).toBeTruthy();
-    expect(screen.queryByRole('progressbar')).toBeNull();
+    // The bar stays, empty, and claims no number of months.
+    const bar = screen.getByRole('progressbar');
+    expect((bar.firstElementChild as HTMLElement).style.width).toBe('0%');
+    expect(bar.getAttribute('aria-valuenow')).toBeNull();
+    expect(bar.getAttribute('aria-valuetext')).toBe('Chưa tính được');
     expect(document.body.textContent).not.toContain('Đủ 6 tháng vào');
+  });
+
+  it('draws no percentage for a fund with no target', async () => {
+    open({
+      path: `/goals/${id(900)}`,
+      view: {
+        ...sample,
+        emergency: fund({
+          target: null,
+          percent: null,
+          runwayTenths: null,
+          projectedMonth: null,
+        }),
+        basis: { periods: [], average: null },
+      },
+    });
+
+    const ring = await screen.findByRole('img', {
+      name: 'Chưa tính được tiến độ',
+    });
+    expect(ring.textContent).toBe('');
+  });
+
+  it('puts no subtitle over an empty screen', async () => {
+    open({ view: emptyView });
+    await screen.findByText('Chưa có mục tiêu nào');
+
+    expect(document.body.textContent).not.toContain('luôn ở đầu');
+  });
+
+  it('keeps the phone shell on the list with a trailing slash', async () => {
+    open({ path: '/goals/', phone: true });
+    await goalList();
+
+    expect(
+      screen.getByText('Xin chào').closest('header')!.className.split(' '),
+    ).not.toContain('hidden');
   });
 
   it('holds a place for a missing fund and for missing goals', async () => {

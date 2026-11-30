@@ -2,8 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiRequestError,
   confirmPendingItem,
+  contributeToGoal,
+  createGoal,
   createRecurringRule,
   createTransaction,
+  deleteGoal,
   deleteRecurringRule,
   discardPendingItem,
   fetchGoals,
@@ -17,6 +20,7 @@ import {
   resumeRecurringRule,
   saveQuickAdd,
   undoQuickAdd,
+  updateGoal,
   updateRecurringRule,
 } from './api.js';
 
@@ -353,6 +357,60 @@ describe('api client', () => {
     expect(view.totals.autoMonthly).toBe(1_999_999_999_999_998n);
     expect(fetchMock.mock.calls[0]![0]).toBe(`/api/workspaces/${WS_ID}/goals`);
     expect(fetchMock.mock.calls[0]![1].signal).toBeDefined();
+  });
+
+  it('calls each goal write route with its encoded money', async () => {
+    const view = () =>
+      new Response(
+        JSON.stringify({
+          emergency: null,
+          goals: [],
+          totals: { saved: '0', count: 0, autoMonthly: '0', autoCount: 0 },
+          basis: { periods: [], average: null },
+          recent: [],
+        }),
+        { status: 200 },
+      );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(view())
+      .mockResolvedValueOnce(view())
+      .mockResolvedValueOnce(view())
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await createGoal(WS_ID, {
+      kind: 'emergency',
+      months: 6,
+      newWallet: { name: 'Quỹ', type: 'bank', openingBalance: 0n },
+      auto: { enabled: true, amount: 5_000n, day: 5, walletId: WALLET_ID },
+    });
+    await updateGoal(WS_ID, TX_ID, { target: 15_000_000n });
+    await contributeToGoal(WS_ID, TX_ID, {
+      direction: 'out',
+      amount: 1_000n,
+      walletId: WALLET_ID,
+    });
+    await expect(deleteGoal(WS_ID, TX_ID)).resolves.toBeUndefined();
+
+    const base = `/api/workspaces/${WS_ID}/goals`;
+    expect(
+      fetchMock.mock.calls.map((call) => [call[0], call[1].method]),
+    ).toEqual([
+      [base, 'POST'],
+      [`${base}/${TX_ID}`, 'PATCH'],
+      [`${base}/${TX_ID}/contributions`, 'POST'],
+      [`${base}/${TX_ID}`, 'DELETE'],
+    ]);
+    const bodyOf = (index: number) =>
+      JSON.parse(fetchMock.mock.calls[index]![1].body as string) as unknown;
+    expect(bodyOf(0)).toMatchObject({
+      newWallet: { openingBalance: '0' },
+      auto: { amount: '5000' },
+    });
+    expect(bodyOf(1)).toEqual({ target: '15000000' });
+    expect(bodyOf(2)).toMatchObject({ amount: '1000', direction: 'out' });
+    expect(fetchMock.mock.calls.every((call) => call[1].signal)).toBe(true);
   });
 
   it('calls each recurring rule route and decodes the rules', async () => {

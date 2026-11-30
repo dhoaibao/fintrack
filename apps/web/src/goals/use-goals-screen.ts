@@ -13,6 +13,8 @@ export function useGoalsScreen() {
   );
 
   return {
+    userId,
+    workspaceId,
     view: goals.data,
     failed: !goals.data && (goals.isError || workspace.isError),
     retry: () => {
@@ -24,6 +26,8 @@ export function useGoalsScreen() {
     },
     isOwner: workspace.workspace?.role === 'owner',
     timezone: workspace.timezone,
-    walletName: (id: string) => names.get(id),
+    // A dash for a wallet that cannot be named, once the names are read.
+    walletName: (id: string) =>
+      names.get(id) ?? (wallets.isPending ? undefined : '—'),
   };
 }

@@ -88,7 +88,8 @@ export function GoalRing({
   look,
   size,
 }: {
-  percent: number;
+  /** Null while there is no target to count against. */
+  percent: number | null;
   look: GoalLook;
   size: keyof typeof RINGS;
 }) {
@@ -101,7 +102,9 @@ export function GoalRing({
       height={ring.size}
       viewBox={`0 0 ${ring.size} ${ring.size}`}
       role="img"
-      aria-label={`Đạt ${percent}%`}
+      aria-label={
+        percent === null ? 'Chưa tính được tiến độ' : `Đạt ${percent}%`
+      }
       className="shrink-0"
     >
       <circle
@@ -112,7 +115,7 @@ export function GoalRing({
         strokeWidth={ring.width}
         className={look.track}
       />
-      {percent > 0 ? (
+      {percent !== null && percent > 0 ? (
         <circle
           cx={center}
           cy={center}
@@ -133,7 +136,7 @@ export function GoalRing({
         fontWeight={700}
         className="fill-ink-900"
       >
-        {percent}%
+        {percent === null ? '' : `${percent}%`}
       </text>
     </svg>
   );
@@ -151,11 +154,12 @@ export function RunwayBar({
   months,
   compact = false,
 }: {
-  tenths: number;
+  /** Null while there is no average to count with: the bar stays empty. */
+  tenths: number | null;
   months: number;
   compact?: boolean;
 }) {
-  const filled = Math.min(100, (tenths * 10) / months);
+  const filled = Math.min(100, ((tenths ?? 0) * 10) / months);
   return (
     <div className="flex flex-col gap-2">
       <div
@@ -163,7 +167,10 @@ export function RunwayBar({
         aria-label={`Số tháng đủ sống trên ${months} tháng`}
         aria-valuemin={0}
         aria-valuemax={months}
-        aria-valuenow={Math.min(months, tenths / 10)}
+        aria-valuenow={
+          tenths === null ? undefined : Math.min(months, tenths / 10)
+        }
+        aria-valuetext={tenths === null ? 'Chưa tính được' : undefined}
         className={cn(
           'relative overflow-hidden rounded-full bg-card',
           compact ? 'h-3' : 'h-4',

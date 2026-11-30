@@ -2,7 +2,7 @@
 import type { Goal, GoalsView } from '@fintrack/shared';
 import { AmountText, Button, Card, cn } from '@fintrack/ui';
 import { useNavigate, useParams } from '@tanstack/react-router';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Pencil, Plus } from 'lucide-react';
 import {
   GOALS_COPY,
   money,
@@ -10,8 +10,10 @@ import {
   STATUS_LABELS,
   tenthsText,
 } from './copy.js';
+import { ACTION_COPY } from './form-copy.js';
 import { GOALS_PATH } from './path.js';
 import { LoadError, Loading } from './states.js';
+import { useGoalActions } from './use-goal-actions.js';
 import { useGoalsScreen } from './use-goals-screen.js';
 import { GoalRing, lookOf } from './visuals.js';
 
@@ -24,6 +26,12 @@ export function GoalDetailPage() {
     ? [view.emergency, ...view.goals].find((each) => each?.id === goalId)
     : undefined;
   const toList = () => void navigate({ to: GOALS_PATH });
+  const { actions, sheet } = useGoalActions({
+    ...screen,
+    // A deleted goal has no screen of its own left.
+    onRemoved: toList,
+  });
+  const owner = screen.isOwner && goal ? actions : undefined;
 
   return (
     <section className="mx-auto flex w-full max-w-[560px] flex-col gap-3.5">
@@ -40,6 +48,18 @@ export function GoalDetailPage() {
         <h1 className="min-w-0 flex-1 truncate text-[17px] font-bold lg:text-h2">
           {goal?.name ?? GOALS_COPY.phoneTitle}
         </h1>
+        {owner ? (
+          // The artboard draws a pencil here (S-Goals-Mobile 02).
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            aria-label={ACTION_COPY.edit}
+            onClick={() => owner.edit(goal!)}
+            className="size-11 bg-card"
+          >
+            <Pencil aria-hidden="true" strokeWidth={2} />
+          </Button>
+        ) : null}
       </header>
       {!view ? (
         screen.failed ? (
@@ -48,7 +68,33 @@ export function GoalDetailPage() {
           <Loading />
         )
       ) : goal ? (
-        <Detail goal={goal} view={view} walletName={screen.walletName} />
+        <>
+          <Detail goal={goal} view={view} walletName={screen.walletName} />
+          {owner ? (
+            <div className="flex gap-2">
+              <Button
+                variant="secondary"
+                size="lg"
+                onClick={() => owner.move(goal, 'out')}
+                className="h-[52px] bg-card px-[22px] font-bold"
+              >
+                {ACTION_COPY.take}
+              </Button>
+              <Button
+                size="lg"
+                onClick={() => owner.move(goal, 'in')}
+                className="h-[52px] flex-1 font-bold"
+              >
+                <Plus
+                  aria-hidden="true"
+                  className="size-4.5"
+                  strokeWidth={2.6}
+                />
+                {ACTION_COPY.add}
+              </Button>
+            </div>
+          ) : null}
+        </>
       ) : (
         <Card className="flex flex-col items-center gap-3 p-6 text-center">
           <p className="text-body font-semibold">{GOALS_COPY.notFound}</p>
@@ -57,6 +103,7 @@ export function GoalDetailPage() {
           </Button>
         </Card>
       )}
+      {sheet}
     </section>
   );
 }
@@ -119,12 +166,10 @@ function Detail({
   return (
     <>
       <section className="flex flex-col items-center gap-2.5 rounded-xl bg-card p-[22px] text-center">
-        <GoalRing
-          percent={goal.percent ?? 0}
-          look={lookOf(goal)}
-          size="detail"
-        />
-        <AmountText amount={goal.saved} size={30} />
+        <GoalRing percent={goal.percent} look={lookOf(goal)} size="detail" />
+        <span className="max-w-full truncate">
+          <AmountText amount={goal.saved} size={30} />
+        </span>
         <p className="text-body-sm text-ink-500">{targetLine(goal)}</p>
         {state ? (
           <span

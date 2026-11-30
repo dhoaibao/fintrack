@@ -58,7 +58,10 @@ function AppShellContent() {
   const initials = getInitials(user?.name, user?.email);
   const displayName = user?.name?.trim() || user?.email || 'Bạn';
   // One goal of S05 (S-Goals-Mobile 02).
-  const goalDetail = location.pathname.startsWith(`${GOALS_PATH}/`);
+  // `/goals/` is still the list, so something has to follow the slash.
+  const goalDetail =
+    location.pathname.startsWith(`${GOALS_PATH}/`) &&
+    location.pathname.length > GOALS_PATH.length + 1;
   // On a phone, a settings screen has a header of its own and no bottom bar
   // (S-AI-Mobile.dc.html). The rule screen and a goal do the same (ADR-035,
   // ADR-036).

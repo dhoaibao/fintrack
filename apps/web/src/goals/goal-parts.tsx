@@ -1,7 +1,8 @@
 /** The blocks of S05: S-Goals-Desktop and S-Goals-Mobile 01. */
 import type { Goal, GoalsView } from '@fintrack/shared';
-import { AmountText, cn } from '@fintrack/ui';
+import { AmountText, Button, cn } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
+import { Plus } from 'lucide-react';
 import { Switch } from '../ai-providers/switch.js';
 import { toFormDateTimeParts } from '../lib/date.js';
 import {
@@ -18,7 +19,9 @@ import {
   transferLine,
   type Suggestion,
 } from './copy.js';
+import { ACTION_COPY } from './form-copy.js';
 import { GOAL_DETAIL_PATH } from './path.js';
+import type { GoalActions } from './use-goal-actions.js';
 import { GoalRing, lookOf, RunwayBar } from './visuals.js';
 
 export function StatusPill({
@@ -45,7 +48,8 @@ export function StatusPill({
 
 /**
  * A link whose target covers the whole card, so a tap anywhere opens the goal,
- * while the card's own controls stay separate.
+ * while the card's own controls stay separate. `className` gives the target the
+ * card's corners, which a pseudo-element does not take from the card.
  */
 function GoalLink({
   goal,
@@ -53,7 +57,7 @@ function GoalLink({
   children,
 }: {
   goal: Goal;
-  className?: string;
+  className: string;
   children: React.ReactNode;
 }) {
   return (
@@ -61,7 +65,7 @@ function GoalLink({
       to={GOAL_DETAIL_PATH}
       params={{ goalId: goal.id }}
       className={cn(
-        'outline-hidden after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:shadow-button-ring',
+        'outline-hidden after:absolute after:inset-0 focus-visible:after:shadow-button-ring',
         className,
       )}
     >
@@ -74,21 +78,23 @@ export function FundHero({
   fund,
   average,
   phone,
+  actions,
 }: {
   fund: Goal;
   average: bigint | null;
   phone: boolean;
+  /** The owner's; a member has none. */
+  actions?: GoalActions;
 }) {
   const look = lookOf(fund);
   const projection = fundProjection(fund);
-  const bar =
-    fund.runwayTenths === null ? null : (
-      <RunwayBar
-        tenths={fund.runwayTenths}
-        months={fund.months!}
-        compact={phone}
-      />
-    );
+  const bar = (
+    <RunwayBar
+      tenths={fund.runwayTenths}
+      months={fund.months!}
+      compact={phone}
+    />
+  );
   const basis =
     average === null || fund.target === null
       ? GOALS_COPY.noBasis
@@ -99,16 +105,19 @@ export function FundHero({
       <section className="relative flex flex-col gap-3 rounded-xl bg-tint-green-bg p-5">
         <GoalLink
           goal={fund}
-          className="text-body-sm font-semibold text-tint-green-fg"
+          className="text-body-sm font-semibold text-tint-green-fg after:rounded-xl"
         >
           {fundPhoneHeading(fund)}
         </GoalLink>
-        <AmountText amount={fund.saved} size={36} currencyTone="income" />
-        {bar ?? (
+        <span className="truncate">
+          <AmountText amount={fund.saved} size={36} currencyTone="income" />
+        </span>
+        {bar}
+        {fund.runwayTenths === null ? (
           <p className="text-small font-semibold text-tint-green-fg">
             {GOALS_COPY.noBasis}
           </p>
-        )}
+        ) : null}
         {projection ? (
           <p className="text-small font-semibold text-tint-green-fg">
             {projection}
@@ -124,11 +133,13 @@ export function FundHero({
         <div className="flex min-w-0 flex-col gap-1">
           <GoalLink
             goal={fund}
-            className="text-body-sm font-semibold text-tint-green-fg"
+            className="text-body-sm font-semibold text-tint-green-fg after:rounded-2xl"
           >
             {fundHeading(fund)}
           </GoalLink>
-          <AmountText amount={fund.saved} size={52} currencyTone="income" />
+          <span className="truncate">
+            <AmountText amount={fund.saved} size={52} currencyTone="income" />
+          </span>
           <p className="text-body-sm text-ink-700">{basis}</p>
         </div>
         <span
@@ -141,16 +152,45 @@ export function FundHero({
         </span>
       </div>
       {bar}
-      {projection ? (
-        <span className="inline-flex h-7 items-center self-end rounded-full bg-card px-3 text-small font-bold whitespace-nowrap text-tint-green-fg">
-          {projection}
-        </span>
-      ) : null}
+      <div className="flex items-center gap-2.5">
+        {actions ? (
+          // Above the card's link, so that each button does its own thing.
+          <div className="relative z-10 flex gap-2.5">
+            <Button
+              variant="dark"
+              onClick={() => actions.move(fund, 'in')}
+              className="h-11 px-[18px] font-bold"
+            >
+              <Plus aria-hidden="true" className="size-4.5" strokeWidth={2.6} />
+              {ACTION_COPY.add}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => actions.edit(fund)}
+              className="h-11 bg-card px-[18px] font-bold"
+            >
+              {ACTION_COPY.edit}
+            </Button>
+          </div>
+        ) : null}
+        {projection ? (
+          <span className="ml-auto inline-flex h-7 items-center self-start rounded-full bg-card px-3 text-small font-bold whitespace-nowrap text-tint-green-fg">
+            {projection}
+          </span>
+        ) : null}
+      </div>
     </section>
   );
 }
 
-export function NoFund({ className }: { className?: string }) {
+export function NoFund({
+  className,
+  onCreate,
+}: {
+  className?: string;
+  /** The owner's way to set the fund up. */
+  onCreate?: () => void;
+}) {
   return (
     <section
       className={cn(
@@ -162,6 +202,15 @@ export function NoFund({ className }: { className?: string }) {
         {GOALS_COPY.noFund}
       </h2>
       <p className="text-body-sm text-ink-700">{GOALS_COPY.noFundText}</p>
+      {onCreate ? (
+        <Button
+          variant="dark"
+          onClick={onCreate}
+          className="mt-1 h-11 self-start px-[18px] font-bold"
+        >
+          {ACTION_COPY.createFund}
+        </Button>
+      ) : null}
     </section>
   );
 }
@@ -180,7 +229,7 @@ export function SummaryCards({ totals }: { totals: GoalsView['totals'] }) {
     },
   ];
   return (
-    <div className="col-span-4 flex flex-col gap-5">
+    <div className="col-span-4 flex min-w-0 flex-col gap-5">
       {cards.map((card) => (
         <section
           key={card.title}
@@ -189,7 +238,9 @@ export function SummaryCards({ totals }: { totals: GoalsView['totals'] }) {
           <h2 className="text-body-sm font-semibold text-ink-500">
             {card.title}
           </h2>
-          <AmountText amount={card.amount} size={30} />
+          <span className="truncate">
+            <AmountText amount={card.amount} size={30} />
+          </span>
           <p className="text-small font-semibold text-ink-500">{card.note}</p>
         </section>
       ))}
@@ -206,7 +257,13 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function GoalCard({ goal }: { goal: Goal }) {
+export function GoalCard({
+  goal,
+  actions,
+}: {
+  goal: Goal;
+  actions?: GoalActions;
+}) {
   const look = lookOf(goal);
   return (
     <li className="relative col-span-3 flex min-w-0 flex-col gap-3.5 rounded-xl bg-card p-[22px]">
@@ -226,7 +283,9 @@ export function GoalCard({ goal }: { goal: Goal }) {
         <GoalRing percent={goal.percent!} look={look} size="card" />
         <div className="flex min-w-0 flex-col gap-0.5">
           <h3 className="truncate text-[16px] font-semibold">
-            <GoalLink goal={goal}>{goal.name}</GoalLink>
+            <GoalLink goal={goal} className="after:rounded-xl">
+              {goal.name}
+            </GoalLink>
           </h3>
           {/* A long figure scrolls nowhere: it is cut with the card. */}
           <span className="truncate">
@@ -243,13 +302,13 @@ export function GoalCard({ goal }: { goal: Goal }) {
       </dl>
       <div className="flex items-center justify-between gap-2">
         <span className="text-small font-semibold">{autoLine(goal)}</span>
-        {/* Read only here; the owner's switch comes with the actions. */}
+        {/* A member sees how it stands, and cannot move it. */}
         <Switch
           checked={goal.auto?.enabled ?? false}
-          onChange={() => {}}
-          disabled
+          onChange={() => actions?.toggleAuto(goal)}
+          disabled={!actions || actions.busy}
           label={`Tự góp cho ${goal.name}`}
-          className="relative z-10 disabled:cursor-default disabled:opacity-100"
+          className="relative z-10 min-h-11 disabled:cursor-default disabled:opacity-100"
         />
       </div>
     </li>
@@ -264,7 +323,9 @@ export function GoalRow({ goal }: { goal: Goal }) {
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex items-center justify-between gap-1.5">
           <h3 className="truncate text-body font-semibold">
-            <GoalLink goal={goal}>{goal.name}</GoalLink>
+            <GoalLink goal={goal} className="after:rounded-md">
+              {goal.name}
+            </GoalLink>
           </h3>
           <StatusPill status={goal.status!} small />
         </div>
@@ -363,11 +424,19 @@ export function RecentTransfers({
 export function SuggestionCard({
   suggestion,
   className,
+  actions,
 }: {
   suggestion: Suggestion;
   className?: string;
+  actions?: GoalActions;
 }) {
-  const look = lookOf(suggestion.goal);
+  const { goal } = suggestion;
+  const look = lookOf(goal);
+  // Moving the deadline helps only when the auto amount reaches the target later.
+  const canPostpone =
+    goal.auto?.enabled === true &&
+    goal.projectedMonth !== null &&
+    goal.projectedMonth > goal.deadline!;
   return (
     <section
       className={cn(
@@ -384,6 +453,27 @@ export function SuggestionCard({
       <p className="text-body-sm leading-[21px] text-ink-700">
         {suggestion.text}
       </p>
+      {actions ? (
+        <div className="mt-auto flex flex-wrap gap-2 pt-1">
+          <Button
+            disabled={actions.busy}
+            onClick={() => actions.raiseAuto(goal)}
+            className="h-10 bg-warning-fg px-[18px] font-bold text-card not-disabled:hover:bg-warning-fg"
+          >
+            {ACTION_COPY.raise}
+          </Button>
+          {canPostpone ? (
+            <Button
+              variant="secondary"
+              disabled={actions.busy}
+              onClick={() => actions.postpone(goal)}
+              className="h-10 bg-card px-[18px] font-bold"
+            >
+              {ACTION_COPY.postpone}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }

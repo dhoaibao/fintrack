@@ -6,8 +6,10 @@ import {
   budgetViewSchema,
   categorySchema,
   confirmPendingItemInputSchema,
+  createGoalInputSchema,
   createRecurringRuleInputSchema,
   createTransactionInputSchema,
+  goalContributionInputSchema,
   goalsViewSchema,
   idSchema,
   merchantRulesResponseSchema,
@@ -21,6 +23,7 @@ import {
   saveQuickAddInputSchema,
   transactionListSchema,
   transactionSchema,
+  updateGoalInputSchema,
   updateRecurringRuleInputSchema,
   updateTransactionInputSchema,
   walletSchema,
@@ -39,8 +42,10 @@ import {
   type Category,
   type ConfirmPendingItemInput,
   type CreateAiProviderInput,
+  type CreateGoalInput,
   type CreateRecurringRuleInput,
   type CreateTransactionInput,
+  type GoalContributionInput,
   type GoalsView,
   type MerchantRule,
   type Overview,
@@ -53,6 +58,7 @@ import {
   type TransactionFilter,
   type TransactionList,
   type UpdateAiProviderInput,
+  type UpdateGoalInput,
   type UpdateRecurringRuleInput,
   type UpdateTransactionInput,
   type Wallet,
@@ -781,6 +787,56 @@ export async function fetchGoals(
     signal: options.signal
       ? AbortSignal.any([options.signal, timeout])
       : timeout,
+  });
+}
+
+export async function createGoal(
+  workspaceId: string,
+  input: CreateGoalInput,
+): Promise<GoalsView> {
+  return requestJson(goalsPath(workspaceId), {
+    method: 'POST',
+    body: z.encode(createGoalInputSchema, input),
+    schema: goalsViewSchema,
+    signal: AbortSignal.timeout(GOALS_TIMEOUT_MS),
+  });
+}
+
+/** Only the fields in `input` change; `auto: null` forgets it. */
+export async function updateGoal(
+  workspaceId: string,
+  goalId: string,
+  input: UpdateGoalInput,
+): Promise<GoalsView> {
+  return requestJson(goalsPath(workspaceId, `/${goalId}`), {
+    method: 'PATCH',
+    body: z.encode(updateGoalInputSchema, input),
+    schema: goalsViewSchema,
+    signal: AbortSignal.timeout(GOALS_TIMEOUT_MS),
+  });
+}
+
+export async function deleteGoal(
+  workspaceId: string,
+  goalId: string,
+): Promise<void> {
+  await requestJson(goalsPath(workspaceId, `/${goalId}`), {
+    method: 'DELETE',
+    signal: AbortSignal.timeout(GOALS_TIMEOUT_MS),
+  });
+}
+
+/** Records one transfer into or out of a goal. */
+export async function contributeToGoal(
+  workspaceId: string,
+  goalId: string,
+  input: GoalContributionInput,
+): Promise<GoalsView> {
+  return requestJson(goalsPath(workspaceId, `/${goalId}/contributions`), {
+    method: 'POST',
+    body: z.encode(goalContributionInputSchema, input),
+    schema: goalsViewSchema,
+    signal: AbortSignal.timeout(GOALS_TIMEOUT_MS),
   });
 }
 
