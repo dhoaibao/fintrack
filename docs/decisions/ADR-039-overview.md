@@ -46,11 +46,33 @@ S01 follows [S-Overview-Desktop](../design-assets/canvas/S-Overview-Desktop.dc.h
 - On a phone, "Xem thêm" has rows for categories, goals, and upcoming that open in place. There is no screen of categories to link to.
 - The chart is inline SVG: "1N" (12 months) as drawn, or "6T" (6), month labels every 3 months and "Nay", and a dark pill with the month and the amount on hover, focus, or tap. With less history it has fewer points, and with one point a flat line.
 - Chart month labels use `ink-500`, as the debt chart does. This answers the open question in [DESIGN.md](../DESIGN.md).
-- Category colors are bound by name as C-Charts draws them: Ăn uống, Di chuyển, Mua sắm, Hóa đơn, Giải trí, and Học tập take chart colors 1 to 6, Sức khỏe the 7th, other categories a free one in the order of the categories, and what is past the segments is "Khác" in its gray. Every segment has a text label.
+- Category colors are bound by name as C-Charts draws them: Ăn uống, Di chuyển, Mua sắm, Hóa đơn, Giải trí, and Học tập take chart colors 1 to 6, Sức khỏe the 7th, other categories a free one in the order of the categories, and what is past the segments is "Khác" in its gray. Every segment has a text label. C-Charts gives the 7th color to "Thu nhập", which a bar of spending never shows.
 - The suggestion card shows the first suggestion that is not dismissed. "Để sau" hides its key in the browser. With none left, the block is not drawn.
 - A jar tile shows the percent used, rounded down, and what is left, or that it is nearly used up above 85%; a jar to set aside reads as on S04. With no plan the block offers to set one up.
 - The greeting is "Chào buổi sáng" before 12:00, "Chào buổi chiều" until 18:00, and then "Chào buổi tối", on the workspace's clock.
 - Left out: "Quét HĐ", because no spec has receipt scanning. The fund's line follows S05.
+
+### The rows
+
+- Today's rows are those of `/overview`, as before. On a wide screen the days before come from the current month's transaction list, read into a cache of S01's own. Sharing S03's month cache is rejected: a save made on S01 would wait for the list to be read again, and the card could show a row under "Hôm nay" that `/overview` says is gone.
+- The card holds up to six rows, today's first. It lists the current month only, so on the 1st it holds today's rows. A month with no money and no row shows the S08 empty state in place of the card.
+- After a write, the insights, these rows, the budget, and the goals are read again, and no write waits for them.
+
+### Where the screen differs from the artboards
+
+Compared in a browser at 1440px, 1024px, and 390px, with figures from the real API. For the chart of 12 months the months of the artboard were put into one answer, because a new workspace has one month.
+
+- **Phone header:** the shell's header, which every screen shares, keeps "Xin chào" and the user's name. S01 adds no second greeting there, and its heading is for screen readers only. The artboard has "Chào buổi sáng" in that place.
+- **Hero:** no button that hides the total, and no "Quét HĐ", so three actions, which stand at the left on a phone. The pill of the month's change keeps its sign beside the arrow.
+- **Chart:** its tooltip takes the half of the chart that the point is not in. A label right before "Nay" is left out. Labels stand under their months.
+- **Month cards:** income names up to three sources, or two and "khác". The percent of income is rounded down, so the artboard's figures read 54% where it draws 55%. On the last day the card says "ngày cuối tháng".
+- **Jars:** the title names the method, and gives the period's days when it is not a calendar month. "Tự do tài chính" is not shortened. A jar over its limit shows the excess and "vượt kế hoạch", and a jar to set aside that is not full "để dành · chưa đủ". Below 1280px the amount of a tile is 15px.
+- **Rows:** each shows its time, also a recurring one.
+- **Categories:** amounts of the legend and the phone rows are short, "5,2 tr" and "640k". The legend has one column where the block is narrower than 400px. A rise since the month before has a neutral chip, and a change under 1% reads "Gần bằng".
+- **Suggestion:** no "Đặt giới hạn"; the button opens the screen.
+- **Goals:** the ring is S05's row ring of 56px, not 64px.
+- **Upcoming:** a recurring expense names no wallet, and a card has no "Trả đủ để tránh lãi" tag, because the figures carry neither; the suggestion of a card says it. The icon tells a debt from a recurring expense only.
+- **Not drawn:** the "Tùy chỉnh" dialog and sheet use the overlays of [ADR-007](ADR-007-overlay-components.md). The loading, empty, and failed states have no artboard.
 
 ## Consequences
 

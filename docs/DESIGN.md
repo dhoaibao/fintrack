@@ -77,4 +77,4 @@ Screen files in `canvas/` come in `-Desktop` and `-Mobile` pairs. The product wi
 
 These are differences inside the canvas, or between the canvas and the rules above. Resolve each one before building the affected element.
 
-- **`ink-400` text:** F06 appears to use `#94A3B8` for non-highlighted month labels, while the rules above say never to use `ink-400` for text on a light background.
+None is open. The last one, `ink-400` month labels in F06, is settled by [ADR-039](decisions/ADR-039-overview.md#the-screen-5d): chart month labels on a light background use `ink-500`.

@@ -100,7 +100,7 @@ Approved on 2026-11-30. [ADR-038](../decisions/ADR-038-notifications.md) holds t
 - **5a:** the notification module, its tables, the checks in the planning run, email, and the API. Built.
 - **5b:** the bell, the list, and the notification settings. Built.
 - **5c:** the figures and the suggestions of S01 ([ADR-039](../decisions/ADR-039-overview.md)). Built.
-- **5d:** the S01 screens.
+- **5d:** the S01 screens. [ADR-039](../decisions/ADR-039-overview.md) lists where they differ from the artboards. Built.
 
 Acceptance criteria of the slice:
 
