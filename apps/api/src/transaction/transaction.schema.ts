@@ -4,6 +4,7 @@ import {
   bigint,
   boolean,
   check,
+  date,
   foreignKey,
   index,
   pgTable,
@@ -18,8 +19,9 @@ import { categories } from '../category/category.schema.js';
 import { isOneOf, isWithinMaxAmount, timestamps } from '../database/columns.js';
 import { wallets } from '../wallet/wallet.schema.js';
 import { workspaces } from '../workspace/workspace.schema.js';
+import { recurringRules } from './recurring-rule.schema.js';
 
-export const transactionSources = ['manual', 'quick_add'] as const;
+export const transactionSources = ['manual', 'quick_add', 'recurring'] as const;
 export type TransactionSource = (typeof transactionSources)[number];
 
 export const transactions = pgTable(
@@ -48,6 +50,9 @@ export const transactions = pgTable(
     removedByParseUndo: boolean('removed_by_parse_undo')
       .notNull()
       .default(false),
+    /** The rule that a `recurring` transaction came from, and its due date. */
+    recurringRuleId: uuid('recurring_rule_id'),
+    recurringOn: date('recurring_on', { mode: 'string' }),
     ...timestamps(),
   },
   (table) => [
@@ -76,6 +81,18 @@ export const transactions = pgTable(
       columns: [table.workspaceId, table.aiParseId],
       foreignColumns: [aiParses.workspaceId, aiParses.id],
     }),
+    foreignKey({
+      name: 'transactions_recurring_rule_fk',
+      columns: [table.workspaceId, table.recurringRuleId],
+      foreignColumns: [recurringRules.workspaceId, recurringRules.id],
+    }),
+    // One transaction for a rule and a date, deleted ones included, so that a
+    // deleted one is never created again. Rows with no rule do not collide.
+    unique('transactions_workspace_recurring_unique').on(
+      table.workspaceId,
+      table.recurringRuleId,
+      table.recurringOn,
+    ),
     index('transactions_workspace_ai_parse_idx').on(
       table.workspaceId,
       table.aiParseId,
@@ -100,6 +117,14 @@ export const transactions = pgTable(
     check(
       'transactions_source_parse_check',
       sql`(${table.source} = 'quick_add') = (${table.aiParseId} is not null)`,
+    ),
+    check(
+      'transactions_source_recurring_check',
+      sql`(${table.source} = 'recurring') = (${table.recurringRuleId} is not null)`,
+    ),
+    check(
+      'transactions_recurring_date_check',
+      sql`(${table.recurringRuleId} is null) = (${table.recurringOn} is null)`,
     ),
     check(
       'transactions_parse_undo_check',

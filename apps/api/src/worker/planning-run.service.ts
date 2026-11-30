@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { BudgetWriteService } from '../budget/budget-write.service.js';
 import { describeForLog } from '../common/errors/describe-for-log.js';
+import { RecurringRuleService } from '../transaction/recurring-rule.service.js';
 import { QueueService } from './queue.service.js';
 
 export const PLANNING_QUEUE = 'planning-run';
@@ -22,6 +23,7 @@ export class PlanningRunService implements OnApplicationBootstrap {
   constructor(
     private readonly queue: QueueService,
     private readonly budget: BudgetWriteService,
+    private readonly recurringRules: RecurringRuleService,
   ) {}
 
   // Bootstrap comes after every module init, so pg-boss has started by now.
@@ -36,14 +38,24 @@ export class PlanningRunService implements OnApplicationBootstrap {
     await boss.work(PLANNING_QUEUE, async () => {
       await this.run();
     });
-    await boss.send(PLANNING_QUEUE);
+    // Null when a run is already queued or active. After a hard crash that can
+    // be an orphaned one, until pg-boss expires it.
+    if ((await boss.send(PLANNING_QUEUE)) === null) {
+      this.logger.log(
+        'the start-up run was skipped: a run is already queued or active',
+      );
+    }
     this.logger.log('planning run scheduled every hour');
   }
 
   /** Null when the search failed, which is logged here. */
   private async findWorkspaces(): Promise<string[] | null> {
     try {
-      return await this.budget.workspacesWithPlan();
+      const [owing, planned] = await Promise.all([
+        this.recurringRules.workspacesWithDueRules(),
+        this.budget.workspacesWithPlan(),
+      ]);
+      return [...new Set([...owing, ...planned])].sort();
     } catch (error) {
       this.logger.error(
         `finding the workspaces failed: ${describeForLog(error)}`,
@@ -52,10 +64,54 @@ export class PlanningRunService implements OnApplicationBootstrap {
     }
   }
 
+  /** False when the workspace or one of its rules failed, which is logged. */
+  private async createDue(
+    workspaceId: string,
+    totals: { created: number },
+  ): Promise<boolean> {
+    try {
+      const result = await this.recurringRules.createDue(workspaceId);
+      totals.created += result.created;
+      for (const ruleId of result.pausedRuleIds) {
+        this.logger.warn(
+          `paused recurring rule ${ruleId} of workspace ${workspaceId}`,
+        );
+      }
+      for (const { ruleId, error } of result.failures) {
+        this.logger.error(
+          `recurring creation failed for rule ${ruleId} of workspace ${workspaceId}: ${describeForLog(error)}`,
+        );
+      }
+      return result.failures.length === 0;
+    } catch (error) {
+      this.logger.error(
+        `recurring creation failed for workspace ${workspaceId}: ${describeForLog(error)}`,
+      );
+      return false;
+    }
+  }
+
+  private async closeDue(
+    workspaceId: string,
+    totals: { closed: number },
+  ): Promise<boolean> {
+    try {
+      totals.closed += await this.budget.closeDuePeriods(workspaceId);
+      return true;
+    } catch (error) {
+      this.logger.error(
+        `budget close failed for workspace ${workspaceId}: ${describeForLog(error)}`,
+      );
+      return false;
+    }
+  }
+
   /**
-   * One workspace that fails does not stop the others. The error thrown at the
-   * end marks the job as failed. pg-boss stores it, so it carries a count only,
-   * and the log never carries an error message, which could hold money.
+   * In each workspace the due transactions are created before its periods are
+   * closed. One workspace that fails does not stop the others. The error thrown
+   * at the end marks the job as failed. pg-boss stores it, so it carries a
+   * count only, and the log never carries an error message, which could hold
+   * money.
    */
   async run(): Promise<void> {
     const workspaceIds = await this.findWorkspaces();
@@ -64,20 +120,21 @@ export class PlanningRunService implements OnApplicationBootstrap {
       throw new Error('The planning run could not find the workspaces');
     }
 
-    let closed = 0;
+    const totals = { created: 0, closed: 0 };
     let failed = 0;
     for (const workspaceId of workspaceIds) {
-      try {
-        closed += await this.budget.closeDuePeriods(workspaceId);
-      } catch (error) {
-        failed += 1;
-        this.logger.error(
-          `budget close failed for workspace ${workspaceId}: ${describeForLog(error)}`,
-        );
-      }
+      const created = await this.createDue(workspaceId, totals);
+      // Safe after a failure too: a period waits for the dates still owed.
+      const closed = await this.closeDue(workspaceId, totals);
+      if (!created || !closed) failed += 1;
     }
 
-    if (closed > 0) this.logger.log(`closed ${closed} budget period(s)`);
+    if (totals.created > 0) {
+      this.logger.log(`created ${totals.created} recurring transaction(s)`);
+    }
+    if (totals.closed > 0) {
+      this.logger.log(`closed ${totals.closed} budget period(s)`);
+    }
     if (failed > 0) {
       throw new Error(`The planning run failed for ${failed} workspace(s)`);
     }

@@ -69,6 +69,16 @@ function toTransaction(row: JoinedRow): Transaction {
 
 type ErrorPath = (string | number)[];
 
+/** The wallets and the category that an entry or a rule names. */
+export type ReferenceInput =
+  | { kind: 'transfer'; walletId: string; toWalletId: string }
+  | { kind: 'expense' | 'income'; walletId: string; categoryId: string };
+
+export interface InvalidReference {
+  field: 'walletId' | 'toWalletId' | 'categoryId';
+  message: string;
+}
+
 function removedByParseUndoError(): AppError {
   return new AppError(
     'CONFLICT',
@@ -103,13 +113,15 @@ export class TransactionService {
     return parsed.data;
   }
 
-  private async validateReferences(
+  /**
+   * What is wrong with the wallets or the category that `input` names, or null.
+   * `field` is the field of `input` at fault.
+   */
+  async findInvalidReference(
     workspaceId: string,
-    input: CreateTransactionInput,
+    input: ReferenceInput,
     tx: Tx,
-    /** Where `input` is in the request, for the path of an error. */
-    at: ErrorPath = [],
-  ): Promise<void> {
+  ): Promise<InvalidReference | null> {
     const walletIdsToCheck =
       input.kind === 'transfer'
         ? [input.walletId, input.toWalletId]
@@ -121,19 +133,18 @@ export class TransactionService {
     );
 
     if (!foundWallets.has(input.walletId)) {
-      throw validationError(
-        [...at, 'walletId'],
-        'Wallet does not exist in workspace',
-      );
+      return {
+        field: 'walletId',
+        message: 'Wallet does not exist in workspace',
+      };
     }
     if (input.kind === 'transfer') {
-      if (!foundWallets.has(input.toWalletId)) {
-        throw validationError(
-          [...at, 'toWalletId'],
-          'Target wallet does not exist in workspace',
-        );
-      }
-      return;
+      return foundWallets.has(input.toWalletId)
+        ? null
+        : {
+            field: 'toWalletId',
+            message: 'Target wallet does not exist in workspace',
+          };
     }
 
     const category = await this.categoryService.findInWorkspace(
@@ -142,16 +153,30 @@ export class TransactionService {
       tx,
     );
     if (!category) {
-      throw validationError(
-        [...at, 'categoryId'],
-        'Category does not exist in workspace',
-      );
+      return {
+        field: 'categoryId',
+        message: 'Category does not exist in workspace',
+      };
     }
-    if (category.kind !== input.kind) {
-      throw validationError(
-        [...at, 'categoryId'],
-        'Category kind does not match transaction kind',
-      );
+    return category.kind === input.kind
+      ? null
+      : {
+          field: 'categoryId',
+          message: 'Category kind does not match transaction kind',
+        };
+  }
+
+  /** Refuses `input` as a manual entry is refused. */
+  async validateReferences(
+    workspaceId: string,
+    input: ReferenceInput,
+    tx: Tx,
+    /** Where `input` is in the request, for the path of an error. */
+    at: ErrorPath = [],
+  ): Promise<void> {
+    const invalid = await this.findInvalidReference(workspaceId, input, tx);
+    if (invalid) {
+      throw validationError([...at, invalid.field], invalid.message);
     }
   }
 
@@ -270,6 +295,51 @@ export class TransactionService {
       created.push(await this.insert(tx, validWorkspaceId, input, parseId));
     }
     return created;
+  }
+
+  /**
+   * The transaction of one due date of a recurring rule, in the caller's
+   * transaction, at 00:00 of that day in the workspace timezone. The template
+   * must have passed `findInvalidReference`. Returns false when the rule
+   * already has a row for the date, deleted ones included.
+   */
+  async createRecurring(
+    tx: Tx,
+    workspaceId: string,
+    due: { ruleId: string; date: string; timezone: string },
+    template: {
+      kind: 'expense' | 'income';
+      amount: bigint;
+      walletId: string;
+      categoryId: string;
+      title: string | null;
+      note: string | null;
+    },
+  ): Promise<boolean> {
+    const inserted = await tx
+      .insert(transactions)
+      .values({
+        workspaceId: idSchema.parse(workspaceId),
+        kind: template.kind,
+        amount: template.amount,
+        walletId: template.walletId,
+        categoryId: template.categoryId,
+        occurredAt: sql`(${due.date}::date::timestamp at time zone ${due.timezone})`,
+        title: template.title,
+        note: template.note,
+        source: 'recurring',
+        recurringRuleId: idSchema.parse(due.ruleId),
+        recurringOn: due.date,
+      })
+      .onConflictDoNothing({
+        target: [
+          transactions.workspaceId,
+          transactions.recurringRuleId,
+          transactions.recurringOn,
+        ],
+      })
+      .returning({ id: transactions.id });
+    return inserted.length > 0;
   }
 
   /**

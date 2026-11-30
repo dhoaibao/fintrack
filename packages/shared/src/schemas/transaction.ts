@@ -9,8 +9,12 @@ import {
 
 export const transactionKindSchema = z.enum(['expense', 'income', 'transfer']);
 
-/** Whether the user typed the transaction in or saved it from quick add. */
-export const transactionSourceSchema = z.enum(['manual', 'quick_add']);
+/** Typed in, saved from quick add, or created by a recurring rule. */
+export const transactionSourceSchema = z.enum([
+  'manual',
+  'quick_add',
+  'recurring',
+]);
 
 const titleSchema = z.string().trim().min(1).max(100);
 const noteSchema = z.string().trim().max(500);

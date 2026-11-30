@@ -4,8 +4,10 @@ import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { users } from '../../src/auth/auth.schema.js';
 import { categories } from '../../src/category/category.schema.js';
 import type { Db } from '../../src/database/types.js';
+import { recurringRules } from '../../src/transaction/recurring-rule.schema.js';
 import {
   transactionSplits,
   transactions,
@@ -15,6 +17,7 @@ import { workspaces } from '../../src/workspace/workspace.schema.js';
 
 const CHECK_VIOLATION = '23514';
 const FOREIGN_KEY_VIOLATION = '23503';
+const UNIQUE_VIOLATION = '23505';
 
 type Wallet = typeof wallets.$inferInsert;
 type Category = typeof categories.$inferInsert;
@@ -309,6 +312,105 @@ describe('table constraints', () => {
     );
 
     await db.insert(transactionSplits).values(baseSplit);
+  });
+
+  it('keeps one recurring transaction for a rule and date, and checks a rule', async () => {
+    const [source] = await db.insert(wallets).values(wallet()).returning();
+    const [expense] = await db
+      .insert(categories)
+      .values(category())
+      .returning();
+    const [owner] = await db
+      .insert(users)
+      .values({
+        id: randomUUID(),
+        name: 'Chủ',
+        email: `${randomUUID()}@example.com`,
+      })
+      .returning();
+
+    const baseRule: typeof recurringRules.$inferInsert = {
+      workspaceId,
+      kind: 'expense',
+      amount: 35_000n,
+      walletId: source!.id,
+      categoryId: expense!.id,
+      rrule: 'FREQ=DAILY',
+      startsOn: '2026-11-26',
+      nextRunOn: '2026-11-26',
+      createdBy: owner!.id,
+    };
+    const refusedRules: [
+      Partial<typeof recurringRules.$inferInsert>,
+      string,
+    ][] = [
+      [{ amount: 0n }, 'recurring_rules_amount_check'],
+      [{ amount: MAX_VND_AMOUNT + 1n }, 'recurring_rules_amount_max_check'],
+      [{ kind: 'transfer' as 'expense' }, 'recurring_rules_kind_check'],
+      [{ nextRunOn: '2026-11-25' }, 'recurring_rules_next_run_check'],
+      [{ pausedAt: new Date() }, 'recurring_rules_pause_check'],
+      [{ pauseReason: 'owner' }, 'recurring_rules_pause_check'],
+      [
+        { pausedAt: new Date(), pauseReason: 'broken' as 'owner' },
+        'recurring_rules_pause_reason_check',
+      ],
+    ];
+    for (const [values, constraint] of refusedRules) {
+      await expectViolation(
+        db.insert(recurringRules).values({ ...baseRule, ...values }),
+        CHECK_VIOLATION,
+        constraint,
+      );
+    }
+    await expectViolation(
+      db
+        .insert(recurringRules)
+        .values({ ...baseRule, workspaceId: otherWorkspaceId }),
+      FOREIGN_KEY_VIOLATION,
+      'recurring_rules_wallet_fk',
+    );
+    const [rule] = await db.insert(recurringRules).values(baseRule).returning();
+
+    const manual: TransactionInsert = {
+      workspaceId,
+      kind: 'expense',
+      amount: 35_000n,
+      walletId: source!.id,
+      categoryId: expense!.id,
+      occurredAt: new Date('2026-11-25T17:00:00Z'),
+    };
+    const created: TransactionInsert = {
+      ...manual,
+      source: 'recurring',
+      recurringRuleId: rule!.id,
+      recurringOn: '2026-11-26',
+    };
+
+    await expectViolation(
+      db.insert(transactions).values({ ...manual, source: 'recurring' }),
+      CHECK_VIOLATION,
+      'transactions_source_recurring_check',
+    );
+    await expectViolation(
+      db.insert(transactions).values({ ...created, source: 'manual' }),
+      CHECK_VIOLATION,
+      'transactions_source_recurring_check',
+    );
+    await expectViolation(
+      db.insert(transactions).values({ ...created, recurringOn: null }),
+      CHECK_VIOLATION,
+      'transactions_recurring_date_check',
+    );
+
+    await db.insert(transactions).values({ ...created, deletedAt: new Date() });
+    // The deleted row still holds its rule and date.
+    await expectViolation(
+      db.insert(transactions).values(created),
+      UNIQUE_VIOLATION,
+      'transactions_workspace_recurring_unique',
+    );
+    // Rows with no rule never collide with each other.
+    await db.insert(transactions).values([manual, manual]);
   });
 
   it('caps transaction and split amounts at the largest amount', async () => {

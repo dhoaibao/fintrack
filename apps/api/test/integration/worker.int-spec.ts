@@ -1,11 +1,17 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
+import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type pg from 'pg';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { PG_POOL } from '../../src/database/tokens.js';
-import { PLANNING_QUEUE } from '../../src/worker/planning-run.service.js';
+import type { BudgetWriteService } from '../../src/budget/budget-write.service.js';
+import type { RecurringRuleService } from '../../src/transaction/recurring-rule.service.js';
+import {
+  PLANNING_QUEUE,
+  PlanningRunService,
+} from '../../src/worker/planning-run.service.js';
 import { QueueService } from '../../src/worker/queue.service.js';
 import { WorkerModule } from '../../src/worker/worker.module.js';
 
@@ -62,6 +68,41 @@ describe('worker', () => {
       await app.close();
     }
   });
+
+  it.each([
+    [null, true],
+    ['a-job-id', false],
+  ])(
+    'says when the start-up run is skipped (send answers %s)',
+    async (jobId, skipped) => {
+      const boss = {
+        createQueue: vi.fn(),
+        schedule: vi.fn(),
+        work: vi.fn(),
+        send: vi.fn().mockResolvedValue(jobId),
+      };
+      const logged = vi
+        .spyOn(Logger.prototype, 'log')
+        .mockImplementation(() => {});
+
+      try {
+        await new PlanningRunService(
+          { boss } as unknown as QueueService,
+          {} as BudgetWriteService,
+          {} as RecurringRuleService,
+        ).onApplicationBootstrap();
+
+        const lines = logged.mock.calls.map((call) => String(call[0]));
+        expect(
+          lines.includes(
+            'the start-up run was skipped: a run is already queued or active',
+          ),
+        ).toBe(skipped);
+      } finally {
+        logged.mockRestore();
+      }
+    },
+  );
 
   it('stops pg-boss before it ends the database pool', async () => {
     const app = await NestFactory.createApplicationContext(WorkerModule, {

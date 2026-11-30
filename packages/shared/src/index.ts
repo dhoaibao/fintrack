@@ -18,6 +18,16 @@ export {
   shareOf,
 } from './budget.js';
 export {
+  formatRecurrenceRule,
+  MAX_RECURRENCE_INTERVAL,
+  parseRecurrenceRule,
+  recurrenceFrequencies,
+  recurrenceStartProblem,
+  type RecurrenceFrequency,
+  type RecurrenceParse,
+  type RecurrenceRule,
+} from './recurrence.js';
+export {
   parseItemsWithRules,
   parseWithRules,
   type RuleContext,
@@ -42,5 +52,6 @@ export {
   type ParsedTxWire,
 } from './schemas/parsed-tx.js';
 export * from './schemas/quick-add.js';
+export * from './schemas/recurring-rule.js';
 export * from './schemas/transaction.js';
 export * from './schemas/wallet.js';

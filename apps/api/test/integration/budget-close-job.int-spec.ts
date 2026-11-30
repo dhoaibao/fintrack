@@ -19,6 +19,7 @@ import {
 } from '../../src/budget/budget.schema.js';
 import { categories } from '../../src/category/category.schema.js';
 import { DB } from '../../src/database/tokens.js';
+import { RecurringRuleService } from '../../src/transaction/recurring-rule.service.js';
 import type { Db } from '../../src/database/types.js';
 import { PlanningRunService } from '../../src/worker/planning-run.service.js';
 import type { QueueService } from '../../src/worker/queue.service.js';
@@ -335,7 +336,11 @@ describe('budget period close job', () => {
     // The run takes workspaces in id order: the broken one comes first.
     const [broken, healthy] = pair as [(typeof pair)[0], (typeof pair)[0]];
     // run() uses no queue, so none is started.
-    const run = new PlanningRunService({} as QueueService, job);
+    const run = new PlanningRunService(
+      {} as QueueService,
+      job,
+      app.get(RecurringRuleService),
+    );
     const logged = vi
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => {});

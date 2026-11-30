@@ -29,6 +29,7 @@ import { AppError } from '../common/errors/app-error.js';
 import { DB } from '../database/tokens.js';
 import type { Db, Tx } from '../database/types.js';
 import { runInWorkspace } from '../database/workspace-scope.js';
+import { RecurringRuleService } from '../transaction/recurring-rule.service.js';
 import { TransactionService } from '../transaction/transaction.service.js';
 import { WorkspaceAccessService } from '../workspace/workspace-access.service.js';
 import {
@@ -138,6 +139,7 @@ export class BudgetWriteService {
     private readonly categoryService: CategoryService,
     private readonly transactionService: TransactionService,
     private readonly budgetService: BudgetService,
+    private readonly recurringRules: RecurringRuleService,
   ) {}
 
   /** Only the owner sets a workspace up, changes it, and confirms a cover. */
@@ -1313,7 +1315,9 @@ export class BudgetWriteService {
 
   /**
    * Reads what is due under the lock, so a period that was just closed by hand
-   * is skipped. False when nothing is due.
+   * is skipped. A period also waits while a recurring rule still owes a date up
+   * to its end (ADR-034); the close by hand does not. False when nothing is to
+   * be closed now.
    */
   private async closeOldestDuePeriod(
     workspaceId: string,
@@ -1333,6 +1337,8 @@ export class BudgetWriteService {
         await this.closedStartsIn(tx, workspaceId),
       );
       if (!period) return false;
+      const owed = await this.recurringRules.earliestOwedDate(workspaceId, tx);
+      if (owed !== null && owed <= period.end) return false;
       await this.freezePeriod(tx, {
         workspaceId,
         timezone: calendar.timezone,

@@ -30,6 +30,7 @@
     "pg": "^8.23.1",
     "pg-boss": "^12.39.0",
     "reflect-metadata": "^0.2.2",
+    "rrule-temporal": "2.3.0",
     "rxjs": "^7.8.2",
     "zod": "catalog:"
   },
