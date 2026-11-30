@@ -38,7 +38,7 @@ Approved on 2026-11-30. [ADR-033](../decisions/ADR-033-recurring-and-period-job.
 
 - **2a:** the worker and the period close job. Built, with the choices in the [2a amendment of ADR-033](../decisions/ADR-033-recurring-and-period-job.md#amendment-what-2a-settled). S2-AC-6 is still pending: it waits for a full period of the user's own data.
 - **2b:** recurring rules in the backend, their API, the creation job, the `recurring` source, and the "Định kỳ" (recurring) tag. Built, with the choices in [ADR-034](../decisions/ADR-034-recurring-rules-backend.md).
-- **2c:** the screen that manages rules. It starts only after the ADR for its design is accepted.
+- **2c:** the screen that manages rules. Its design is accepted in [ADR-035](../decisions/ADR-035-recurring-rules-screen.md).
 
 Acceptance criteria of the slice, numbered apart from those of the phase:
 
@@ -51,6 +51,7 @@ Acceptance criteria of the slice, numbered apart from those of the phase:
 | **S2-AC-5:** several open periods close oldest first, and plan changes work after the last one. | 2a | Integration test |
 | **S2-AC-6:** one full period of real data closes without editing the database. This is how slice 2 serves phase AC-6. | 2a | The user confirms it on their own data |
 | **S2-AC-7:** a transaction with source `recurring` shows the "Định kỳ" tag as designed. | 2b | Component test, and comparison with `S-Tx-Desktop` and `S-Tx-Mobile` |
+| **S2-AC-8:** on both layouts the owner creates, edits, pauses, resumes, and deletes a rule on the screen of ADR-035, and a member can only read. | 2c | Component and browser tests |
 
 ## Requirements
 
