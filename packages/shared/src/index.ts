@@ -17,6 +17,7 @@ export {
   paceOf,
   shareOf,
 } from './budget.js';
+export * from './debt.js';
 export * from './goal.js';
 export {
   formatRecurrenceRule,
@@ -45,6 +46,7 @@ export {
 export * from './schemas/ai-provider.js';
 export * from './schemas/budget.js';
 export * from './schemas/category.js';
+export * from './schemas/debt.js';
 export * from './schemas/goal.js';
 export * from './schemas/overview.js';
 export {

@@ -370,6 +370,125 @@ export class TransactionService {
     return inserted!.id;
   }
 
+  /**
+   * One payment of a debt, dated now, in the caller's transaction (ADR-037): a
+   * transfer into a card's wallet with source `transfer`, or a loan's expense,
+   * entered as a manual one is. The caller has checked the paying wallet. A bad
+   * category is refused. Returns its id.
+   */
+  async createDebtPayment(
+    tx: Tx,
+    workspaceId: string,
+    payment: { title: string; amount: bigint; walletId: string } & (
+      { toWalletId: string } | { categoryId: string }
+    ),
+  ): Promise<string> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const toCard = 'toWalletId' in payment;
+    if (!toCard) {
+      await this.validateReferences(
+        validWorkspaceId,
+        {
+          kind: 'expense',
+          walletId: payment.walletId,
+          categoryId: payment.categoryId,
+        },
+        tx,
+      );
+    }
+    const [inserted] = await tx
+      .insert(transactions)
+      .values({
+        workspaceId: validWorkspaceId,
+        kind: toCard ? 'transfer' : 'expense',
+        amount: payment.amount,
+        walletId: payment.walletId,
+        toWalletId: toCard ? payment.toWalletId : null,
+        categoryId: toCard ? null : payment.categoryId,
+        occurredAt: sql`now()`,
+        title: payment.title,
+        source: toCard ? 'transfer' : 'manual',
+      })
+      .returning({ id: transactions.id });
+    return inserted!.id;
+  }
+
+  /**
+   * The non-deleted expenses among `transactionIds`, newest first, with the
+   * workspace day of each.
+   */
+  async listLiveExpensesAmong(
+    workspaceId: string,
+    transactionIds: readonly string[],
+    timezone: string,
+    reader: Db | Tx = this.db,
+  ): Promise<
+    { id: string; amount: bigint; categoryId: string | null; day: string }[]
+  > {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const ids = transactionIds.map((id) => idSchema.parse(id));
+    if (ids.length === 0) return [];
+    return reader
+      .select({
+        id: transactions.id,
+        amount: transactions.amount,
+        categoryId: transactions.categoryId,
+        day: sql<string>`to_char(${transactions.occurredAt} at time zone ${timezone}, 'YYYY-MM-DD')`,
+      })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.workspaceId, validWorkspaceId),
+          eq(transactions.kind, 'expense'),
+          isNull(transactions.deletedAt),
+          inArray(transactions.id, ids),
+        ),
+      )
+      .orderBy(
+        desc(transactions.occurredAt),
+        desc(transactions.createdAt),
+        desc(transactions.id),
+      );
+  }
+
+  /**
+   * The non-deleted transfers into any of `walletIds`, newest first, with the
+   * workspace day of each.
+   */
+  async listTransfersInto(
+    workspaceId: string,
+    walletIds: readonly string[],
+    timezone: string,
+    reader: Db | Tx = this.db,
+  ): Promise<{ toWalletId: string; amount: bigint; day: string }[]> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const ids = walletIds.map((id) => idSchema.parse(id));
+    if (ids.length === 0) return [];
+    const rows = await reader
+      .select({
+        toWalletId: transactions.toWalletId,
+        amount: transactions.amount,
+        day: sql<string>`to_char(${transactions.occurredAt} at time zone ${timezone}, 'YYYY-MM-DD')`,
+      })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.workspaceId, validWorkspaceId),
+          eq(transactions.kind, 'transfer'),
+          isNull(transactions.deletedAt),
+          inArray(transactions.toWalletId, ids),
+        ),
+      )
+      .orderBy(
+        desc(transactions.occurredAt),
+        desc(transactions.createdAt),
+        desc(transactions.id),
+      );
+    return rows.flatMap((row) =>
+      row.toWalletId === null ? [] : [{ ...row, toWalletId: row.toWalletId }],
+    );
+  }
+
   /** The latest non-deleted transfers into or out of any of `walletIds`. */
   async listLatestTransfersOf(
     workspaceId: string,
