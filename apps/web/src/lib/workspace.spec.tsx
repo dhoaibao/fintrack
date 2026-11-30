@@ -1164,6 +1164,12 @@ describe('workspace write ledger & query cancellation', () => {
         queryKey: queryKeys.transactionsMonth('user-1', WS_ID, '2026-11'),
       });
     });
+    // The hook renders after the read settles, as in Part 1.
+    await waitFor(() =>
+      expect(result.current.list.data?.days[0]?.transactions[0]?.title).toBe(
+        'Cà phê đã sửa ngoài',
+      ),
+    );
 
     holdPostAckGet = true;
     resolveUndo(jsonResponse(row35k, 200));
