@@ -5,12 +5,19 @@ import {
   Card,
   Chip,
   Skeleton,
+  buttonVariants,
   cn,
   useToast,
 } from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useSearch } from '@tanstack/react-router';
-import { ChevronLeft, ChevronRight, Plus, RotateCcw } from 'lucide-react';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Repeat,
+  RotateCcw,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiRequestError } from '../lib/api.js';
 import {
@@ -38,6 +45,8 @@ import {
   useUndoTransactionMutation,
   useWalletsQuery,
 } from '../lib/workspace.js';
+import { RECURRING_COPY } from '../recurring/copy.js';
+import { RECURRING_RULES_PATH } from '../recurring/path.js';
 import type { TransactionsSearch } from '../routes.js';
 import { useTransactionModal } from '../transactions/add-transaction-context.js';
 import {
@@ -133,6 +142,24 @@ function TransactionRowSubtitle({
         </span>
       ) : null}
     </span>
+  );
+}
+
+/** Not on the artboard: the way to the rule screen (ADR-035). */
+function RecurringRulesLink({ phone = false }: { phone?: boolean }) {
+  return (
+    <Link
+      to={RECURRING_RULES_PATH}
+      aria-label={phone ? RECURRING_COPY.entryLabel : undefined}
+      className={cn(
+        buttonVariants({ variant: 'secondary' }),
+        'h-11 font-bold',
+        phone ? 'gap-2 bg-card px-4' : 'px-5',
+      )}
+    >
+      <Repeat aria-hidden="true" className="size-4.5" strokeWidth={2.4} />
+      {RECURRING_COPY.entry}
+    </Link>
   );
 }
 
@@ -419,6 +446,7 @@ export function TransactionsPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          {isMobile ? null : <RecurringRulesLink />}
           {isMobile ? (
             <div className="inline-flex items-center gap-1 rounded-full bg-card p-1">
               <button
@@ -462,6 +490,13 @@ export function TransactionsPage() {
           </Button>
         </div>
       </div>
+
+      {/* A row of its own: beside the month control it would wrap the title. */}
+      {isMobile ? (
+        <div className="px-1">
+          <RecurringRulesLink phone />
+        </div>
+      ) : null}
 
       {/* Not tied to the month, and shown with the list or without it. */}
       {workspaceId && walletsQuery.data && categoriesQuery.data ? (

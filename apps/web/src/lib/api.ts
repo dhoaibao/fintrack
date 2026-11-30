@@ -6,6 +6,7 @@ import {
   budgetViewSchema,
   categorySchema,
   confirmPendingItemInputSchema,
+  createRecurringRuleInputSchema,
   createTransactionInputSchema,
   idSchema,
   merchantRulesResponseSchema,
@@ -13,10 +14,13 @@ import {
   pendingItemsResponseSchema,
   quickAddFiguresSchema,
   quickAddParseSchema,
+  recurringRuleListSchema,
+  recurringRuleSchema,
   savedQuickAddSchema,
   saveQuickAddInputSchema,
   transactionListSchema,
   transactionSchema,
+  updateRecurringRuleInputSchema,
   updateTransactionInputSchema,
   walletSchema,
   type AiProvider,
@@ -34,17 +38,20 @@ import {
   type Category,
   type ConfirmPendingItemInput,
   type CreateAiProviderInput,
+  type CreateRecurringRuleInput,
   type CreateTransactionInput,
   type MerchantRule,
   type Overview,
   type PendingListItem,
   type QuickAddFigures,
   type QuickAddParse,
+  type RecurringRule,
   type SaveQuickAddInput,
   type Transaction,
   type TransactionFilter,
   type TransactionList,
   type UpdateAiProviderInput,
+  type UpdateRecurringRuleInput,
   type UpdateTransactionInput,
   type Wallet,
 } from '@fintrack/shared';
@@ -675,6 +682,84 @@ export async function closeBudgetPeriod(
     method: 'POST',
     body: { periodStart },
     schema: budgetViewSchema,
+  });
+}
+
+/** How long a read or write of recurring rules waits for an answer. */
+export const RECURRING_RULE_TIMEOUT_MS = 20_000;
+
+const recurringRulesPath = (workspaceId: string, tail = '') =>
+  `/api/workspaces/${workspaceId}/recurring-rules${tail}`;
+
+export async function fetchRecurringRules(
+  workspaceId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<RecurringRule[]> {
+  const timeout = AbortSignal.timeout(RECURRING_RULE_TIMEOUT_MS);
+  const data = await requestJson(recurringRulesPath(workspaceId), {
+    schema: recurringRuleListSchema,
+    signal: options.signal
+      ? AbortSignal.any([options.signal, timeout])
+      : timeout,
+  });
+  return data.rules;
+}
+
+export async function createRecurringRule(
+  workspaceId: string,
+  input: CreateRecurringRuleInput,
+): Promise<RecurringRule> {
+  return requestJson(recurringRulesPath(workspaceId), {
+    method: 'POST',
+    body: z.encode(createRecurringRuleInputSchema, input),
+    schema: recurringRuleSchema,
+    signal: AbortSignal.timeout(RECURRING_RULE_TIMEOUT_MS),
+  });
+}
+
+/** Only the fields in `input` change; null clears a title or a note. */
+export async function updateRecurringRule(
+  workspaceId: string,
+  ruleId: string,
+  input: UpdateRecurringRuleInput,
+): Promise<RecurringRule> {
+  return requestJson(recurringRulesPath(workspaceId, `/${ruleId}`), {
+    method: 'PATCH',
+    body: z.encode(updateRecurringRuleInputSchema, input),
+    schema: recurringRuleSchema,
+    signal: AbortSignal.timeout(RECURRING_RULE_TIMEOUT_MS),
+  });
+}
+
+export async function pauseRecurringRule(
+  workspaceId: string,
+  ruleId: string,
+): Promise<RecurringRule> {
+  return requestJson(recurringRulesPath(workspaceId, `/${ruleId}/pause`), {
+    method: 'POST',
+    schema: recurringRuleSchema,
+    signal: AbortSignal.timeout(RECURRING_RULE_TIMEOUT_MS),
+  });
+}
+
+export async function resumeRecurringRule(
+  workspaceId: string,
+  ruleId: string,
+): Promise<RecurringRule> {
+  return requestJson(recurringRulesPath(workspaceId, `/${ruleId}/resume`), {
+    method: 'POST',
+    schema: recurringRuleSchema,
+    signal: AbortSignal.timeout(RECURRING_RULE_TIMEOUT_MS),
+  });
+}
+
+export async function deleteRecurringRule(
+  workspaceId: string,
+  ruleId: string,
+): Promise<void> {
+  await requestJson(recurringRulesPath(workspaceId, `/${ruleId}`), {
+    method: 'DELETE',
+    signal: AbortSignal.timeout(RECURRING_RULE_TIMEOUT_MS),
   });
 }
 

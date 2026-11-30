@@ -100,6 +100,38 @@ describe('AppShell', () => {
     spy.mockRestore();
   });
 
+  it('keeps the transactions tab on the rule screen, a phone sub page', async () => {
+    render(
+      <App
+        router={createAppRouter(
+          createMemoryHistory({
+            initialEntries: ['/transactions/recurring'],
+          }),
+        )}
+      />,
+    );
+
+    const desktopNav = await screen.findByRole('navigation', {
+      name: 'Điều hướng',
+    });
+    const mobileNav = screen.getByRole('navigation', {
+      name: 'Điều hướng dưới',
+    });
+    for (const nav of [desktopNav, mobileNav]) {
+      const current = within(nav).getByRole('link', { current: 'page' });
+      expect(current.getAttribute('href')).toBe('/transactions');
+    }
+    // The router sets aria-current by itself, so the style is what tells that
+    // the shell treats this screen as part of the tab.
+    expect(
+      within(desktopNav).getByRole('link', { name: 'Giao dịch' }).className,
+    ).toContain('bg-ink-900');
+    expect(mobileNav.parentElement!.className.split(' ')).toContain('hidden');
+    expect(
+      screen.getByText('Xin chào').closest('header')!.className.split(' '),
+    ).toContain('hidden');
+  });
+
   it('signs out and navigates to /sign-in when Đăng xuất is clicked', async () => {
     const user = userEvent.setup();
     const router = createAppRouter(

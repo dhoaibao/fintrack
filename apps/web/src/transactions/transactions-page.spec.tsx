@@ -294,7 +294,8 @@ describe('S03 TransactionsPage', () => {
     render(<App router={router} queryClient={queryClient} />);
 
     await screen.findByText('Netflix');
-    const tags = screen.getAllByText('Định kỳ');
+    // The header link says "Định kỳ" too, so only the spans are tags.
+    const tags = screen.getAllByText('Định kỳ', { selector: 'span' });
     expect(tags.length).toBeGreaterThan(0);
     for (const tag of tags) {
       // The tag of S-Tx-Desktop and S-Tx-Mobile: 20px, full radius, gray.
@@ -315,6 +316,39 @@ describe('S03 TransactionsPage', () => {
       screen.getByRole('button', { name: /Tiền điện/ }).textContent,
     ).not.toContain('Định kỳ');
     expect(screen.queryByText('AI')).toBeNull();
+  });
+
+  it.each([
+    ['a wide screen', false, 'Định kỳ'],
+    ['a phone', true, 'Giao dịch định kỳ'],
+  ])('links to the rule screen on %s', async (_where, phone, name) => {
+    setupApiMock();
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: phone && query === '(max-width: 1023px)',
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const router = createAppRouter(
+      createMemoryHistory({ initialEntries: ['/transactions'] }),
+    );
+    render(
+      <App
+        router={router}
+        queryClient={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      />,
+    );
+
+    const link = await screen.findByRole('link', { name });
+    expect(link.getAttribute('href')).toBe('/transactions/recurring');
+    await user.click(link);
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/transactions/recurring'),
+    );
   });
 
   it('changes month bounds when clicking Tháng trước', async () => {

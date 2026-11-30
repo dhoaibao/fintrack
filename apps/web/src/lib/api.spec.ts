@@ -2,15 +2,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiRequestError,
   confirmPendingItem,
+  createRecurringRule,
   createTransaction,
+  deleteRecurringRule,
   discardPendingItem,
   fetchPendingItems,
   fetchOverview,
+  fetchRecurringRules,
   fetchTransactions,
   fetchWorkspaces,
   parseQuickAdd,
+  pauseRecurringRule,
+  resumeRecurringRule,
   saveQuickAdd,
   undoQuickAdd,
+  updateRecurringRule,
 } from './api.js';
 
 const WS_ID = '11111111-1111-4111-8111-111111111111';
@@ -315,6 +321,75 @@ describe('api client', () => {
     ).toMatchObject({
       amount: '105000',
       split: { totalAmount: '420000', peopleCount: 4 },
+    });
+    expect(fetchMock.mock.calls.every((call) => call[1].signal)).toBe(true);
+  });
+
+  it('calls each recurring rule route and decodes the rules', async () => {
+    const wire = {
+      id: TX_ID,
+      kind: 'expense',
+      amount: '7000000',
+      walletId: WALLET_ID,
+      categoryId: CAT_ID,
+      title: 'Tiền nhà',
+      note: null,
+      rrule: 'FREQ=MONTHLY;BYMONTHDAY=5',
+      startsOn: '2026-12-01',
+      nextRunOn: '2026-12-05',
+      status: 'active',
+      pausedAt: null,
+      pauseReason: null,
+    };
+    const rule = () => new Response(JSON.stringify(wire), { status: 200 });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ rules: [wire] }), { status: 200 }),
+      )
+      .mockResolvedValueOnce(rule())
+      .mockResolvedValueOnce(rule())
+      .mockResolvedValueOnce(rule())
+      .mockResolvedValueOnce(rule())
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const rules = await fetchRecurringRules(WS_ID);
+    expect(rules[0]?.amount).toBe(7_000_000n);
+    await createRecurringRule(WS_ID, {
+      kind: 'expense',
+      amount: 7_000_000n,
+      walletId: WALLET_ID,
+      categoryId: CAT_ID,
+      title: 'Tiền nhà',
+      rrule: 'FREQ=MONTHLY;BYMONTHDAY=5',
+      startsOn: '2026-12-01',
+    });
+    await updateRecurringRule(WS_ID, TX_ID, {
+      amount: 7_500_000n,
+      title: null,
+    });
+    await pauseRecurringRule(WS_ID, TX_ID);
+    await resumeRecurringRule(WS_ID, TX_ID);
+    await expect(deleteRecurringRule(WS_ID, TX_ID)).resolves.toBeUndefined();
+
+    const base = `/api/workspaces/${WS_ID}/recurring-rules`;
+    expect(
+      fetchMock.mock.calls.map((call) => [call[0], call[1].method]),
+    ).toEqual([
+      [base, 'GET'],
+      [base, 'POST'],
+      [`${base}/${TX_ID}`, 'PATCH'],
+      [`${base}/${TX_ID}/pause`, 'POST'],
+      [`${base}/${TX_ID}/resume`, 'POST'],
+      [`${base}/${TX_ID}`, 'DELETE'],
+    ]);
+    expect(
+      JSON.parse(fetchMock.mock.calls[1]![1].body as string),
+    ).toMatchObject({ amount: '7000000', rrule: 'FREQ=MONTHLY;BYMONTHDAY=5' });
+    expect(JSON.parse(fetchMock.mock.calls[2]![1].body as string)).toEqual({
+      amount: '7500000',
+      title: null,
     });
     expect(fetchMock.mock.calls.every((call) => call[1].signal)).toBe(true);
   });

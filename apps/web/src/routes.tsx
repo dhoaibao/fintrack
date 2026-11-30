@@ -20,6 +20,8 @@ import { Redirect } from './lib/redirect.js';
 import { ComingSoonPage } from './pages/coming-soon-page.js';
 import { OverviewPage } from './pages/overview-page.js';
 import { TransactionsPage } from './pages/transactions-page.js';
+import { RECURRING_RULES_PATH } from './recurring/path.js';
+import { RecurringRulesPage } from './recurring/recurring-rules-page.js';
 import { AppShell } from './shell/app-shell.js';
 
 const rootRoute = createRootRoute({
@@ -79,6 +81,12 @@ const transactionsRoute = createRoute({
   component: TransactionsPage,
 });
 
+const recurringRulesRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: RECURRING_RULES_PATH,
+  component: RecurringRulesPage,
+});
+
 const aiProvidersRoute = createRoute({
   getParentRoute: () => appShellRoute,
   path: AI_PROVIDERS_PATH,
@@ -117,6 +125,7 @@ const routeTree = rootRoute.addChildren([
     appShellRoute.addChildren([
       overviewRoute,
       transactionsRoute,
+      recurringRulesRoute,
       budgetRoute,
       goalsRoute,
       debtsRoute,

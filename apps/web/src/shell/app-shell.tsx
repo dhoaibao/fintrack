@@ -6,6 +6,7 @@ import { useCallback, useState } from 'react';
 import { AI_PROVIDERS_PATH } from '../ai-providers/path.js';
 import { authClient } from '../lib/auth-client.js';
 import { isApplePlatform } from '../lib/platform.js';
+import { RECURRING_RULES_PATH } from '../recurring/path.js';
 import {
   AddTransactionProvider,
   useTransactionModal,
@@ -56,8 +57,15 @@ function AppShellContent() {
   const initials = getInitials(user?.name, user?.email);
   const displayName = user?.name?.trim() || user?.email || 'Bạn';
   // On a phone, a settings screen has a header of its own and no bottom bar
-  // (S-AI-Mobile.dc.html).
-  const subPage = location.pathname === AI_PROVIDERS_PATH;
+  // (S-AI-Mobile.dc.html). The rule screen does the same (ADR-035).
+  const subPage =
+    location.pathname === AI_PROVIDERS_PATH ||
+    location.pathname === RECURRING_RULES_PATH;
+  // The rule screen belongs to the transactions tab.
+  const section =
+    location.pathname === RECURRING_RULES_PATH
+      ? '/transactions'
+      : location.pathname;
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -96,7 +104,7 @@ function AppShellContent() {
           <nav aria-label="Điều hướng" className="flex justify-center">
             <div className="flex gap-1 rounded-full bg-card p-[5px]">
               {NAV_ITEMS.map((item) => {
-                const active = location.pathname === item.to;
+                const active = section === item.to;
                 return (
                   <Link
                     key={item.to}
