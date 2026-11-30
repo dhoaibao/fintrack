@@ -80,7 +80,7 @@ Approved on 2026-11-30. [ADR-037](../decisions/ADR-037-debts.md) holds the behav
 
 - **4a:** the debt module, its tables, the API, and the simulation. Built.
 - **4b:** the S06 screens that read. Built.
-- **4c:** the forms and the money actions.
+- **4c:** the forms and the money actions. Built.
 
 Acceptance criteria of the slice:
 
