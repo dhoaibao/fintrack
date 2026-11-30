@@ -24,13 +24,33 @@ These were open in this draft and are now decided; the rest of the draft stands.
 
 ## Slices
 
-Each slice is its own change. Slice 1 is approved; the rest are planned in order.
+Each slice is its own change, except slice 2, which is three. Slices 1 and 2 are approved; the rest are planned in order. Approving a slice approves only what its entry and its section below cover.
 
 1. **Budget by hand, S08 and S04:** the period, the four methods, the mapping, the pace line, covering an envelope from "Khác", and a period close by hand. Built with [ADR-032](../decisions/ADR-032-budget-slice-1.md).
-2. **Recurring transactions and the period job:** RRULE rules, `source` `recurring`, and the jobs that create due transactions and close a period.
+2. **Recurring transactions and the period job:** RRULE rules, `source` `recurring`, and the jobs that create due transactions and close a period. Approved on 2026-11-30, to be built with [ADR-033](../decisions/ADR-033-recurring-and-period-job.md).
 3. **Goals and funds, S05:** the emergency fund's runway, goals with a deadline, and auto-contribution as a wallet transfer.
 4. **Debts, S06:** the three kinds, the repayment order, and recording a payment.
 5. **Notifications and the full S01:** the 85% alert, due reminders, the 12-month chart, and one suggestion.
+
+### Slice 2
+
+Approved on 2026-11-30. [ADR-033](../decisions/ADR-033-recurring-and-period-job.md) holds the behavior. It takes the recurring and period close parts of requirement 3. None of the automation rules in requirement 2 is in it, and neither are the other jobs of requirement 3 or recurring transfers.
+
+- **2a:** the worker and the period close job.
+- **2b:** recurring rules in the backend, their API, the creation job, the `recurring` source, and the "Định kỳ" (recurring) tag.
+- **2c:** the screen that manages rules. It starts only after the ADR for its design is accepted.
+
+Acceptance criteria of the slice, numbered apart from those of the phase:
+
+| Criterion | Change | Evidence |
+| --- | --- | --- |
+| **S2-AC-1:** running the creation job twice, one run after the other or both at once, leaves one transaction for each rule and date. This covers phase AC-4. | 2b | Integration test |
+| **S2-AC-2:** after missed runs, the next ones create every missed date. A paused date and a deleted transaction are not created. | 2b | Integration test |
+| **S2-AC-3:** an RRULE outside the supported parts, a monthly rule without a day, a yearly rule starting on 29 February, or a start date in the past gets a validation error. Month ends and February expand correctly. | 2b | Unit and integration tests |
+| **S2-AC-4:** a period that is due to close gets exactly one snapshot, equal to what a manual close would freeze. A closed period stays as it is, also after a late entry. | 2a | Integration test |
+| **S2-AC-5:** several open periods close oldest first, and plan changes work after the last one. | 2a | Integration test |
+| **S2-AC-6:** one full period of real data closes without editing the database. This is how slice 2 serves phase AC-6. | 2a | The user confirms it on their own data |
+| **S2-AC-7:** a transaction with source `recurring` shows the "Định kỳ" tag as designed. | 2b | Component test, and comparison with `S-Tx-Desktop` and `S-Tx-Mobile` |
 
 ## Requirements
 
