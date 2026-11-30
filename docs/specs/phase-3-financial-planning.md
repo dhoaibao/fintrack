@@ -97,8 +97,8 @@ Acceptance criteria of the slice:
 
 Approved on 2026-11-30. [ADR-038](../decisions/ADR-038-notifications.md) holds the notification behavior. It takes requirements 6 and 7, the 85% alert of requirement 2, and the reminder of requirement 5.
 
-- **5a:** the notification module, its tables, the checks in the planning run, email, and the API.
-- **5b:** the bell, the list, and the notification settings.
+- **5a:** the notification module, its tables, the checks in the planning run, email, and the API. Built.
+- **5b:** the bell, the list, and the notification settings. Built.
 - **5c:** the figures and the suggestions of S01.
 - **5d:** the S01 screens.
 

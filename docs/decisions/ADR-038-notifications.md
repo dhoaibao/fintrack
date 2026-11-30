@@ -58,9 +58,10 @@ The `notification` module reads only its two tables. Plans, debts, members, and 
 - **The bell** is a round button between "Tìm" and the avatar on a wide screen, and before "Đăng xuất" in the phone header, as the shell and overview artboards draw it. A red dot shows while anything is unread, and its label says how many.
 - **The list** is not drawn. It is a dialog on a wide screen and a sheet on a phone ([ADR-007](ADR-007-overlay-components.md)), titled "Thông báo", newest first, up to 30, with "Cài đặt thông báo" at the end. Opening it marks everything read with one request; what was unread stays marked until it closes.
 - A row says "Lọ {tên} đã dùng {p}%" with what was spent against the limit and the period, or "{tên} đến hạn {dd/mm}" with what to pay. A jar row opens `/budget`, a debt row the debt.
-- **The settings screen** `/settings/notifications` is not drawn. It has "Lọ dùng quá 85%" and "Nhắc hạn trả nợ", each with "Trong ứng dụng" and "Email" switches, and a note while the email address is not verified. A change is sent at once. The settings navigation lists "Thông báo".
+- **The settings screen** `/settings/notifications` is not drawn. It has "Lọ dùng quá 85%" and "Nhắc hạn trả nợ", each with "Trong ứng dụng" and "Email" switches, and a note while the email address is not verified. A change is sent at once. Because it carries both switches of its type, the screen reads them again on focus; a change made on another device while the screen stays in front can still be overwritten. The settings navigation lists "Thông báo".
 - "Nhắc tôi" on the S06 due card opens that screen.
 - The bell's list is read again on focus and every 5 minutes.
+- Compared in a browser at 1440px and 390px: the bell and its dot match the artboards. The top bar also holds "Đăng xuất", which the artboards do not draw, so with the bell its right side is a few pixels wider than the left, and the tabs sit that much left of center.
 
 ## Consequences
 
