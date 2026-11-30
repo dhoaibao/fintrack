@@ -17,6 +17,7 @@ import {
   fetchNotificationSettings,
   fetchPendingItems,
   fetchOverview,
+  fetchOverviewInsights,
   fetchRecurringRules,
   fetchTransactions,
   fetchWorkspaces,
@@ -122,6 +123,31 @@ describe('api client', () => {
     const overview = await fetchOverview(WS_ID);
     expect(overview.totalAssets).toBe(-50_000n);
     expect(overview.monthExpense).toBe(50_000n);
+  });
+
+  it('reads the overview insights, with sums past the cap of one entry', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          month: '2026-11',
+          assets: [{ month: '2026-11', total: '-1999999999999998' }],
+          income: { total: '1999999999999998', categories: [] },
+          spending: { total: '0', previousTotal: '0', categories: [] },
+          upcoming: { payments: [], total: '0' },
+          suggestions: [],
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const insights = await fetchOverviewInsights(WS_ID);
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      `/api/workspaces/${WS_ID}/overview/insights`,
+    );
+    expect(insights.assets[0]?.total).toBe(-1_999_999_999_999_998n);
+    expect(insights.income.total).toBe(1_999_999_999_999_998n);
   });
 
   it('encodes bigint money to canonical digit strings on POST', async () => {

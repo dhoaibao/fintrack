@@ -1,0 +1,283 @@
+/** The words of S01, and the ones built from its figures. */
+import {
+  formatVnd,
+  type BudgetBucketView,
+  type BudgetPace,
+  type BudgetPeriod,
+  type Goal,
+  type OverviewCategory,
+  type OverviewSuggestion,
+  type UpcomingPayment,
+} from '@fintrack/shared';
+import { dayLabel } from '../budget/copy.js';
+import {
+  GOALS_COPY,
+  fundHeading,
+  fundProjection,
+  money,
+  monthText,
+} from '../goals/copy.js';
+import { getMonthBounds } from '../lib/date.js';
+import type { OverviewBlock } from './layout-store.js';
+
+export { money };
+
+export const OVERVIEW_COPY = {
+  loading: 'Đang tải tổng quan',
+  loadError: 'Không thể tải dữ liệu tổng quan lúc này.',
+  retry: 'Thử lại',
+  customize: 'Tùy chỉnh',
+  customizeRow: 'Chọn mục hiện trên Tổng quan',
+  customizeTitle: 'Tùy chỉnh Tổng quan',
+  customizeText: 'Lựa chọn được lưu trên trình duyệt này.',
+  customizeDone: 'Xong',
+  addTransaction: 'Thêm giao dịch',
+  totalAssets: 'Tổng tài sản',
+  thisMonth: 'tháng này',
+  add: 'Thêm',
+  transfer: 'Chuyển',
+  quickAdd: 'Nhập AI',
+  chartLoading: 'Đang tải biểu đồ tổng tài sản',
+  chartError: 'Không tải được biểu đồ.',
+  chartRange: 'Khoảng thời gian của biểu đồ',
+  now: 'Nay',
+  jarsTitle: 'Ngân sách',
+  jarsLoading: 'Đang tải ngân sách trên tổng quan',
+  jarsError: 'Không tải được ngân sách.',
+  jarsLink: 'Xem ngân sách',
+  jarsAll: 'Xem tất cả',
+  noPlanTitle: 'Chưa có kế hoạch ngân sách',
+  noPlanText: 'Thiết lập một lần để biết mỗi khoản còn được chi bao nhiêu.',
+  noPlanAction: 'Thiết lập ngân sách',
+  noBuckets: 'Kế hoạch chưa có hạn mức nào.',
+  recentTitle: 'Giao dịch gần đây',
+  recentAll: 'Xem tất cả',
+  todayTitle: 'Giao dịch hôm nay',
+  todayAll: 'Tất cả',
+  today: 'Hôm nay',
+  yesterday: 'Hôm qua',
+  todayEmpty: 'Hôm nay chưa có giao dịch nào.',
+  transactionsLoading: 'Đang tải giao dịch trên tổng quan',
+  transactionsError: 'Không tải được giao dịch.',
+  earlierError: 'Không tải được những ngày trước.',
+  categoriesTitle: 'Chi theo danh mục',
+  categoriesLoading: 'Đang tải chi theo danh mục',
+  categoriesError: 'Không tải được chi theo danh mục.',
+  categoriesEmpty: 'Tháng này chưa chi khoản nào.',
+  otherCategories: 'Khác',
+  suggestionTitle: 'Gợi ý',
+  suggestionError: 'Không tải được gợi ý.',
+  suggestionLater: 'Để sau',
+  goalsTitle: GOALS_COPY.title,
+  goalsLink: 'Tất cả mục tiêu',
+  goalsLoading: 'Đang tải mục tiêu trên tổng quan',
+  goalsError: 'Không tải được mục tiêu.',
+  goalsEmpty: 'Chưa có mục tiêu nào.',
+  goalsCreate: 'Mở mục tiêu & quỹ',
+  upcomingTitle: 'Sắp đến hạn',
+  upcomingLoading: 'Đang tải khoản sắp đến hạn',
+  upcomingError: 'Không tải được khoản sắp đến hạn.',
+  upcomingEmpty: 'Không có khoản nào đến hạn trong 14 ngày tới.',
+  more: 'Xem thêm',
+  rowLoading: 'Đang tải',
+  rowError: 'Không tải được',
+} as const;
+
+export const BLOCK_LABELS: Record<OverviewBlock, string> = {
+  jars: OVERVIEW_COPY.jarsTitle,
+  transactions: 'Giao dịch',
+  categories: OVERVIEW_COPY.categoriesTitle,
+  suggestion: OVERVIEW_COPY.suggestionTitle,
+  goals: OVERVIEW_COPY.goalsTitle,
+  upcoming: OVERVIEW_COPY.upcomingTitle,
+};
+
+/** By the hour on the workspace's clock. */
+export function greeting(hour: number): string {
+  if (hour < 12) return 'Chào buổi sáng';
+  return hour < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
+}
+
+/**
+ * "5,2 tr" and "640k" as the legends and summary rows write amounts: rounded to
+ * the nearest 10.000 ₫ from a million on, and to the nearest 1.000 ₫ below.
+ * Only for a glance: a row or the pill beside it says the exact figure.
+ */
+export function compactMoney(amount: bigint): string {
+  if (amount < 1_000n) return money(amount);
+  const thousands = (amount + 500n) / 1_000n;
+  if (thousands < 1_000n) return `${thousands}k`;
+  const hundredths = (amount + 5_000n) / 10_000n;
+  const decimals = (hundredths % 100n)
+    .toString()
+    .padStart(2, '0')
+    .replace(/0+$/, '');
+  const whole = formatVnd(hundredths / 100n);
+  return `${whole}${decimals && `,${decimals}`} tr`;
+}
+
+/** The days of the month after today. */
+export function daysLeftText(today: string): string {
+  const last = Number(getMonthBounds(today.slice(0, 7)).to.slice(8));
+  const left = last - Number(today.slice(8));
+  return left === 0 ? 'ngày cuối tháng' : `còn ${left} ngày`;
+}
+
+/** "Lương 28 tr · Freelance 2,5 tr · khác 1,5 tr", the largest first. */
+export function incomeBreakdown(
+  categories: readonly OverviewCategory[],
+): string {
+  const part = (name: string, amount: bigint) =>
+    `${name} ${compactMoney(amount)}`;
+  if (categories.length <= 3) {
+    return categories.map((each) => part(each.name, each.amount)).join(' · ');
+  }
+  const rest = categories.slice(2).reduce((sum, each) => sum + each.amount, 0n);
+  return [
+    ...categories.slice(0, 2).map((each) => part(each.name, each.amount)),
+    part('khác', rest),
+  ].join(' · ');
+}
+
+/** `YYYY-MM-DD` as "05/12". */
+export function shortDay(date: string): string {
+  const [, month, day] = date.split('-');
+  return `${day}/${month}`;
+}
+
+function daysFrom(from: string, to: string): number {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+}
+
+export function upcomingLine(payment: UpcomingPayment, today: string): string {
+  const day = shortDay(payment.dueOn);
+  if (payment.type === 'recurring') return `Tự trừ ${day}`;
+  const left = daysFrom(today, payment.dueOn);
+  return left <= 0 ? `Hạn hôm nay · ${day}` : `Hạn ${day} · còn ${left} ngày`;
+}
+
+/** "tháng 11" for a calendar month, and the two days for any other period. */
+export function periodText(period: BudgetPeriod): string {
+  const month = period.start.slice(0, 7);
+  const bounds = getMonthBounds(month);
+  return period.start === bounds.from && period.end === bounds.to
+    ? `tháng ${Number(month.slice(5))}`
+    : `${dayLabel(period.start)} – ${dayLabel(period.end)}`;
+}
+
+export interface JarState {
+  /** Percent of the limit used, rounded down; it may pass 100. */
+  percent: bigint;
+  amount: bigint;
+  caption: string;
+  urgent: boolean;
+}
+
+/**
+ * What a jar tile says. Above 85% a paced jar is nearly used up, the line that
+ * the suggestion of a full jar also draws. A jar to set aside has no pace and
+ * says what is in it, as on S04.
+ */
+export function jarState(bucket: BudgetBucketView, pace: BudgetPace): JarState {
+  const { spent, limit } = bucket;
+  const percent = limit > 0n ? (spent * 100n) / limit : spent > 0n ? 100n : 0n;
+  const state = (amount: bigint, caption: string, urgent = false) => ({
+    percent,
+    amount,
+    caption,
+    urgent,
+  });
+  if (bucket.status === null) {
+    return state(
+      spent,
+      limit > 0n && spent >= limit ? 'đã để dành đủ' : 'để dành · chưa đủ',
+    );
+  }
+  if (spent > limit) return state(spent - limit, 'vượt kế hoạch', true);
+  if (limit === 0n) return state(0n, 'chưa có hạn mức');
+  if (spent * 100n > limit * 85n) {
+    const days = pace.totalDays - pace.elapsedDays;
+    return state(
+      limit - spent,
+      days > 0 ? `sắp hết · ${days} ngày` : 'sắp hết · ngày cuối kỳ',
+      true,
+    );
+  }
+  return state(limit - spent, 'còn lại để tiêu');
+}
+
+/** The third line of a goal; the fund's one follows S05. */
+export function goalLine(goal: Goal): string {
+  if (goal.kind === 'emergency') {
+    const projection = fundProjection(goal);
+    if (projection !== null) return projection;
+    return goal.runwayTenths === null ? GOALS_COPY.noBasis : fundHeading(goal);
+  }
+  if (goal.status === 'behind' && goal.neededPerMonth !== null) {
+    return `Cần ${money(goal.neededPerMonth)} mỗi tháng`;
+  }
+  return `Hạn ${monthText(goal.deadline!)}`;
+}
+
+/** How spending compares with the month before over the same days. */
+export function spendingChange(
+  total: bigint,
+  previous: bigint,
+  month: string,
+): { text: string; lower: boolean } | null {
+  if (previous === 0n) return null;
+  const before = `T${((Number(month.slice(5)) + 10) % 12) + 1}`;
+  // Toward zero, so that a change under 1% reads as none.
+  const percent = ((total - previous) * 100n) / previous;
+  if (percent === 0n) return { text: `Gần bằng ${before}`, lower: false };
+  const sign = percent < 0n ? '−' : '+';
+  const size = formatVnd(percent < 0n ? -percent : percent);
+  return { text: `${sign}${size}% so với ${before}`, lower: percent < 0n };
+}
+
+/** A share of a total in whole percent, rounded to the nearest. */
+export function sharePercent(amount: bigint, total: bigint): bigint {
+  return total > 0n ? (amount * 200n + total) / (total * 2n) : 0n;
+}
+
+export interface SuggestionWords {
+  title: string;
+  text: string;
+  action: string;
+}
+
+export function suggestionWords(
+  suggestion: OverviewSuggestion,
+): SuggestionWords {
+  switch (suggestion.type) {
+    case 'debt_due': {
+      const day = shortDay(suggestion.dueOn);
+      return {
+        title: `${suggestion.debtName} đến hạn ${day}`,
+        text:
+          suggestion.kind === 'credit_card'
+            ? `Trả đủ ${money(suggestion.amount)} trước hạn để tránh lãi.`
+            : `Cần trả ${money(suggestion.amount)} trước hạn.`,
+        action: 'Xem khoản nợ',
+      };
+    }
+    case 'bucket_high':
+      return {
+        title: `${suggestion.bucketName} đã dùng ${suggestion.percent}%`,
+        text: `Đã chi ${money(suggestion.spent)} trên hạn mức ${money(suggestion.limit)}.`,
+        action: 'Xem ngân sách',
+      };
+    case 'goal_behind':
+      return {
+        title: `${suggestion.goalName} cần góp thêm`,
+        text: `Đã có ${money(suggestion.saved)} trên ${money(suggestion.target)}, hạn ${monthText(suggestion.deadline)}. Cần góp ${money(suggestion.neededPerMonth)} mỗi tháng.`,
+        action: 'Xem mục tiêu',
+      };
+    case 'category_up':
+      return {
+        title: `${suggestion.categoryName} kỳ này nhiều hơn ${suggestion.percent}%`,
+        text: `Đã chi ${money(suggestion.spent)}. Trung bình các kỳ trước là ${money(suggestion.average)}.`,
+        action: 'Xem ngân sách',
+      };
+  }
+}

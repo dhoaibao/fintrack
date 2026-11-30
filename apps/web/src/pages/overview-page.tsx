@@ -1,71 +1,155 @@
-import { AmountText, Button, Card, Skeleton, cn } from '@fintrack/ui';
+/**
+ * S01, the full overview (ADR-039): S-Overview-Desktop on a wide screen and
+ * S-Overview-Mobile on a phone. Each block reads, loads, and fails by itself.
+ */
+import { Button, Card, Skeleton, cn } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
 import {
-  ArrowDownLeft,
-  ArrowDownRight,
-  ArrowLeftRight,
-  ArrowUpRight,
+  CalendarDays,
+  ChartPie,
   ChevronRight,
+  Pencil,
   Plus,
   RotateCcw,
-  Sparkle,
+  Target,
 } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { useBudgetQuery } from '../budget/queries.js';
+import { GOALS_PATH } from '../goals/path.js';
+import { useGoalsQuery } from '../goals/queries.js';
 import { ApiRequestError } from '../lib/api.js';
+import { authClient } from '../lib/auth-client.js';
 import {
   formatFullDateInZone,
-  formatMonthChipLabel,
   formatMonthTitle,
-  formatShortMonth,
   formatTimeInZone,
   getCurrentYearMonth,
+  getTodayIsoDate,
 } from '../lib/date.js';
-import { authClient } from '../lib/auth-client.js';
 import {
   useActiveWorkspace,
   useCategoriesQuery,
+  useOverviewInsightsQuery,
   useOverviewQuery,
+  useRecentTransactionsQuery,
   useWalletsQuery,
 } from '../lib/workspace.js';
-import { useTransactionModal } from '../transactions/add-transaction-context.js';
 import {
-  getTransactionCategoryLabel,
-  getTransactionDisplayTitle,
-  getTransactionVisual,
-  getTransactionWalletLabel,
-} from '../transactions/category-visuals.js';
+  BLOCK_TITLE,
+  BlockError,
+  BlockSkeleton,
+  MORE_LINK,
+  MoreLinkText,
+  blockData,
+  type BlockData,
+} from '../overview/block-parts.js';
+import { CategoriesBody, monthTitle } from '../overview/categories-block.js';
+import {
+  OVERVIEW_COPY,
+  compactMoney,
+  greeting,
+  sharePercent,
+  shortDay,
+} from '../overview/copy.js';
+import { CustomizeOverlay } from '../overview/customize-overlay.js';
+import { Hero, MonthCards } from '../overview/figures.js';
+import { GoalsBody, allGoals } from '../overview/goals-block.js';
+import { JarsBlock } from '../overview/jars-block.js';
+import { useOverviewLayout } from '../overview/layout-store.js';
+import { MoreRows, type MoreRow } from '../overview/more-rows.js';
+import { SuggestionCard } from '../overview/suggestion-card.js';
+import {
+  RecentBlock,
+  TodayBlock,
+  type RowNames,
+} from '../overview/transactions-block.js';
+import { UpcomingBody, upcomingSummary } from '../overview/upcoming-block.js';
+import {
+  categoryColors,
+  categorySegments,
+  weight,
+} from '../overview/visuals.js';
+import { useTransactionModal } from '../transactions/add-transaction-context.js';
+import { useIsMobileViewport } from '../transactions/transaction-detail.js';
 import { EmptyTransactions } from '../transactions/empty-transactions.js';
 
-function OverviewSkeleton() {
+function OverviewSkeleton({ phone }: { phone: boolean }) {
   return (
     <div
-      aria-label="Đang tải tổng quan"
-      className="flex flex-col gap-4 lg:gap-5"
+      aria-label={OVERVIEW_COPY.loading}
+      className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5"
     >
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
-        <Skeleton className="h-[220px] rounded-2xl lg:col-span-8 lg:h-[260px]" />
-        <div className="grid grid-cols-2 gap-2.5 lg:col-span-4 lg:grid-cols-1 lg:gap-5">
-          <Skeleton className="h-[90px] rounded-xl lg:h-[120px]" />
-          <Skeleton className="h-[90px] rounded-xl lg:h-[120px]" />
-        </div>
+      <Skeleton
+        className={cn(
+          'rounded-2xl lg:col-span-8',
+          phone ? 'h-[220px]' : 'h-[260px]',
+        )}
+      />
+      <div className="grid grid-cols-2 gap-2.5 lg:col-span-4 lg:grid-cols-1 lg:gap-5">
+        <Skeleton className="h-[90px] rounded-xl lg:h-[120px]" />
+        <Skeleton className="h-[90px] rounded-xl lg:h-[120px]" />
       </div>
-      <Skeleton className="h-[220px] rounded-xl" />
     </div>
+  );
+}
+
+/** A white card of the lower rows, which fills its place in the row. */
+function BlockCard({
+  title,
+  aside,
+  className,
+  children,
+}: {
+  title: string;
+  aside?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-label={title} className={cn('flex flex-col', className)}>
+      <Card padding="none" className="flex min-w-0 flex-1 flex-col gap-2 p-7">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className={BLOCK_TITLE}>{title}</h2>
+          {aside}
+        </div>
+        {children}
+      </Card>
+    </section>
   );
 }
 
 export function OverviewPage() {
   const { data: session } = authClient.useSession();
-  const { openAddTransaction, openQuickAdd } = useTransactionModal();
+  const { openAddTransaction } = useTransactionModal();
   const displayName = session?.user?.name?.trim() || 'bạn';
+  const phone = useIsMobileViewport();
+  const [customizing, setCustomizing] = useState(false);
 
-  const workspaceQuery = useActiveWorkspace();
-  const workspaceId = workspaceQuery.workspaceId;
-  const timezone = workspaceQuery.timezone;
+  const workspace = useActiveWorkspace();
+  const { userId, workspaceId, timezone } = workspace;
+  const layout = useOverviewLayout(userId, workspaceId);
 
   const overviewQuery = useOverviewQuery(workspaceId, timezone);
+  const insightsQuery = useOverviewInsightsQuery(workspaceId);
   const walletsQuery = useWalletsQuery(workspaceId);
   const categoriesQuery = useCategoriesQuery(workspaceId);
+  const budgetQuery = useBudgetQuery(workspaceId ?? undefined);
+  const goalsQuery = useGoalsQuery(userId, workspaceId);
+  const currentMonth = getCurrentYearMonth(timezone);
+  // The phone shows today's rows only, which `/overview` already holds.
+  const recentQuery = useRecentTransactionsQuery(
+    phone ? null : workspaceId,
+    currentMonth,
+  );
+
+  const today = getTodayIsoDate(timezone);
+  const hour = Number(
+    formatTimeInZone(new Date().toISOString(), timezone).slice(0, 2),
+  );
+
+  const insights = blockData(insightsQuery);
+  const categories = blockData(categoriesQuery);
+  const goals = blockData(goalsQuery);
 
   const walletById = useMemo(
     () => new Map((walletsQuery.data ?? []).map((w) => [w.id, w])),
@@ -75,111 +159,440 @@ export function OverviewPage() {
     () => new Map((categoriesQuery.data ?? []).map((c) => [c.id, c])),
     [categoriesQuery.data],
   );
+  const names: BlockData<RowNames> = {
+    data:
+      walletsQuery.data && categoriesQuery.data
+        ? { categoryById, walletById, timezone }
+        : undefined,
+    failed:
+      (!walletsQuery.data && walletsQuery.isError) ||
+      (!categoriesQuery.data && categoriesQuery.isError),
+    retry: () => {
+      if (!walletsQuery.data) void walletsQuery.refetch();
+      if (!categoriesQuery.data) void categoriesQuery.refetch();
+    },
+  };
 
-  const currentMonthKey = getCurrentYearMonth(timezone);
-  const monthTitle = formatMonthTitle(currentMonthKey);
-  const monthChip = formatMonthChipLabel(currentMonthKey).toLowerCase();
-  const shortMonth = formatShortMonth(currentMonthKey);
-  const todayLabel = formatFullDateInZone(timezone);
-
-  const isLoading =
-    workspaceQuery.isLoading ||
-    (workspaceId !== null &&
-      (overviewQuery.isLoading ||
-        (overviewQuery.isStale && overviewQuery.isFetching) ||
-        walletsQuery.isLoading ||
-        categoriesQuery.isLoading));
-
-  const queryError =
-    workspaceQuery.error ??
-    overviewQuery.error ??
-    walletsQuery.error ??
-    categoriesQuery.error;
-
-  const errorMessage =
-    queryError instanceof ApiRequestError
-      ? queryError.userMessage
-      : queryError
-        ? 'Không thể tải dữ liệu tổng quan lúc này.'
-        : null;
-
+  // Rows of an older read are never shown as today's while a new one runs.
+  const overviewLoading =
+    overviewQuery.isLoading ||
+    (overviewQuery.isStale && overviewQuery.isFetching);
   const overview = overviewQuery.data;
-
-  const monthNet = overview ? overview.monthIncome - overview.monthExpense : 0n;
-  const expenseRatioPct =
-    overview && overview.monthIncome > 0n
-      ? ((overview.monthExpense * 100n) / overview.monthIncome).toString()
-      : null;
-
-  const todaySummary = useMemo(() => {
-    if (!overview) {
-      return { absAmount: 0n, kind: 'balance' as const };
-    }
-    let income = 0n;
-    let expense = 0n;
-    for (const tx of overview.todayTransactions) {
-      if (tx.kind === 'income') income += tx.amount;
-      else if (tx.kind === 'expense') expense += tx.amount;
-    }
-    const net = income - expense;
-    if (net > 0n) {
-      return { absAmount: net, kind: 'income' as const };
-    }
-    if (net < 0n) {
-      return { absAmount: -net, kind: 'expense' as const };
-    }
-    return { absAmount: 0n, kind: 'balance' as const };
-  }, [overview]);
-
-  const isMonthEmpty =
+  const monthEmpty =
     overview !== undefined &&
     overview.monthIncome === 0n &&
     overview.monthExpense === 0n &&
     overview.todayTransactions.length === 0;
 
+  const suggestion = insights.data?.suggestions.find(
+    (each) => !layout.dismissed.includes(each.key),
+  );
+  const suggestionBlock = !layout.isShown('suggestion') ? null : suggestion ? (
+    <SuggestionCard
+      suggestion={suggestion}
+      phone={phone}
+      onLater={() => layout.dismiss(suggestion.key)}
+    />
+  ) : insights.failed ? (
+    <BlockError
+      message={OVERVIEW_COPY.suggestionError}
+      onRetry={insights.retry}
+      className="flex-none p-4"
+    />
+  ) : null;
+
+  const goalsLink = (
+    <Link to={GOALS_PATH} className={MORE_LINK}>
+      <MoreLinkText>{OVERVIEW_COPY.goalsLink}</MoreLinkText>
+    </Link>
+  );
+  const upcomingBadge = insights.data?.upcoming.payments.length ? (
+    <span className="inline-flex h-7 items-center rounded-full bg-ink-100 px-3 text-small font-bold whitespace-nowrap text-ink-900 tabular-nums">
+      {upcomingSummary(insights.data.upcoming)}
+    </span>
+  ) : null;
+
+  /** The transactions block, which both layouts fill from `/overview`. */
+  function transactionsBlock() {
+    if (overviewLoading) {
+      return (
+        <BlockSkeleton
+          label={OVERVIEW_COPY.transactionsLoading}
+          className={phone ? undefined : 'min-h-[420px]'}
+        />
+      );
+    }
+    if (!overview) {
+      return (
+        <BlockError
+          message={OVERVIEW_COPY.transactionsError}
+          onRetry={() => void overviewQuery.refetch()}
+        />
+      );
+    }
+    if (!phone) {
+      return (
+        <RecentBlock
+          todays={overview.todayTransactions}
+          list={blockData({
+            // As with today's rows, an older read is not shown meanwhile.
+            data:
+              recentQuery.isStale && recentQuery.isFetching
+                ? undefined
+                : recentQuery.data,
+            isError: recentQuery.isError,
+            refetch: recentQuery.refetch,
+          })}
+          names={names}
+          today={today}
+          monthEmpty={monthEmpty}
+        />
+      );
+    }
+    return monthEmpty ? (
+      <EmptyTransactions />
+    ) : (
+      <TodayBlock transactions={overview.todayTransactions} names={names} />
+    );
+  }
+
+  function figures() {
+    if (overviewLoading) return <OverviewSkeleton phone={phone} />;
+    if (!overview) {
+      const cause = overviewQuery.error;
+      return (
+        <BlockError
+          message={
+            cause instanceof ApiRequestError
+              ? cause.userMessage
+              : OVERVIEW_COPY.loadError
+          }
+          onRetry={() => void overviewQuery.refetch()}
+        />
+      );
+    }
+    return (
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
+        <Hero
+          overview={overview}
+          insights={insights}
+          phone={phone}
+          className="lg:col-span-8"
+        />
+        <MonthCards
+          overview={overview}
+          insights={insights.data}
+          month={currentMonth}
+          today={today}
+          phone={phone}
+          className="lg:col-span-4 lg:gap-5"
+        />
+      </div>
+    );
+  }
+
+  function phoneRows(): MoreRow[] {
+    const rows: MoreRow[] = [];
+    const pending = (failed: boolean) =>
+      failed ? OVERVIEW_COPY.rowError : OVERVIEW_COPY.rowLoading;
+
+    if (layout.isShown('categories')) {
+      const spending = insights.data?.spending;
+      const segments =
+        spending && categories.data
+          ? categorySegments(
+              spending.categories,
+              categoryColors(categories.data),
+            )
+          : [];
+      const failed =
+        (!insights.data && insights.failed) ||
+        (!categories.data && categories.failed);
+      const top = segments[0];
+      rows.push({
+        id: 'categories',
+        title: OVERVIEW_COPY.categoriesTitle,
+        Icon: ChartPie,
+        tint: 'bg-tint-blue-bg text-tint-blue-fg',
+        summary: !spending
+          ? pending(failed)
+          : top
+            ? `${top.name} nhiều nhất · ${sharePercent(top.amount, spending.total)}%`
+            : OVERVIEW_COPY.categoriesEmpty,
+        value: spending ? compactMoney(spending.total) : '',
+        extra:
+          spending && segments.length > 0 ? (
+            <span aria-hidden="true" className="flex h-2.5 w-full gap-[3px]">
+              {segments.map((each) => (
+                <span
+                  key={each.key}
+                  className={cn('min-w-1 rounded-[4px]', each.color)}
+                  style={{
+                    flex: `${weight(each.amount, spending.total)} 1 0`,
+                  }}
+                />
+              ))}
+            </span>
+          ) : null,
+        failed,
+        body: (
+          <CategoriesBody
+            insights={insights}
+            categories={categories}
+            withTotal={false}
+          />
+        ),
+      });
+    }
+
+    if (layout.isShown('goals')) {
+      const list = goals.data ? allGoals(goals.data) : [];
+      const behind = list.filter((each) => each.status === 'behind').length;
+      rows.push({
+        id: 'goals',
+        title: OVERVIEW_COPY.goalsTitle,
+        Icon: Target,
+        tint: 'bg-tint-green-bg text-tint-green-fg',
+        summary: !goals.data
+          ? pending(goals.failed)
+          : list.length === 0
+            ? OVERVIEW_COPY.goalsEmpty
+            : `${list.length} mục tiêu${behind > 0 ? ` · ${behind} cần góp thêm` : ''}`,
+        value:
+          goals.data && list.length > 0
+            ? compactMoney(
+                goals.data.totals.saved < 0n ? 0n : goals.data.totals.saved,
+              )
+            : '',
+        failed: goals.failed,
+        body: (
+          <>
+            <GoalsBody goals={goals} />
+            {goalsLink}
+          </>
+        ),
+      });
+    }
+
+    if (layout.isShown('upcoming')) {
+      const upcoming = insights.data?.upcoming;
+      const first = upcoming?.payments[0];
+      rows.push({
+        id: 'upcoming',
+        title: OVERVIEW_COPY.upcomingTitle,
+        Icon: CalendarDays,
+        tint: 'bg-tint-amber-bg text-tint-amber-fg',
+        summary: !upcoming
+          ? pending(insights.failed)
+          : first
+            ? `${first.name} · ${shortDay(first.dueOn)}`
+            : 'Không có khoản nào trong 14 ngày',
+        value: upcoming && first ? compactMoney(upcoming.total) : '',
+        failed: !insights.data && insights.failed,
+        body: <UpcomingBody insights={insights} today={today} />,
+      });
+    }
+    return rows;
+  }
+
+  function phoneLayout() {
+    const rows = phoneRows();
+    return (
+      <>
+        {figures()}
+        {layout.isShown('jars') ? (
+          <JarsBlock budget={blockData(budgetQuery)} phone />
+        ) : null}
+        {suggestionBlock}
+        {layout.isShown('transactions') ? transactionsBlock() : null}
+        {rows.length > 0 ? <MoreRows rows={rows} /> : null}
+        <button
+          type="button"
+          onClick={() => setCustomizing(true)}
+          className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg bg-card p-4 text-left outline-hidden focus-visible:shadow-button-ring"
+        >
+          <span className="flex size-11 flex-none items-center justify-center rounded-full bg-ink-100 text-ink-900">
+            <Pencil
+              aria-hidden="true"
+              className="size-[18px]"
+              strokeWidth={2}
+            />
+          </span>
+          <span className="flex-1 text-body-sm text-ink-700">
+            {OVERVIEW_COPY.customizeRow}
+          </span>
+          <ChevronRight
+            aria-hidden="true"
+            className="size-[18px] text-ink-500"
+            strokeWidth={2.4}
+          />
+        </button>
+      </>
+    );
+  }
+
+  function desktopLayout() {
+    const transactions = layout.isShown('transactions');
+    const side = layout.isShown('categories') || suggestionBlock !== null;
+    const showGoals = layout.isShown('goals');
+    const showUpcoming = layout.isShown('upcoming');
+
+    return (
+      <>
+        {figures()}
+        {layout.isShown('jars') ? (
+          <div className="pt-2">
+            <JarsBlock budget={blockData(budgetQuery)} phone={false} />
+          </div>
+        ) : null}
+
+        {transactions || side ? (
+          <div className="grid grid-cols-12 items-stretch gap-5">
+            {transactions ? (
+              <div
+                data-block="transactions"
+                className={cn(
+                  'flex min-w-0 flex-col',
+                  side ? 'col-span-7' : 'col-span-12',
+                )}
+              >
+                {transactionsBlock()}
+              </div>
+            ) : null}
+            {side ? (
+              <div
+                data-block="side"
+                className={cn(
+                  'flex min-w-0 flex-col gap-5',
+                  transactions ? 'col-span-5' : 'col-span-12',
+                )}
+              >
+                {layout.isShown('categories') ? (
+                  <section
+                    aria-label={OVERVIEW_COPY.categoriesTitle}
+                    className="flex flex-1 flex-col"
+                  >
+                    <Card
+                      padding="none"
+                      className="flex min-w-0 flex-1 flex-col gap-1 p-7"
+                    >
+                      <h2 className="text-body-sm font-semibold text-ink-500">
+                        {monthTitle(insights.data?.month)}
+                      </h2>
+                      <CategoriesBody
+                        insights={insights}
+                        categories={categories}
+                      />
+                    </Card>
+                  </section>
+                ) : null}
+                {suggestionBlock}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {showGoals || showUpcoming ? (
+          <div className="grid grid-cols-12 items-stretch gap-5">
+            {showGoals ? (
+              <div
+                data-block="goals"
+                className={cn(
+                  'flex min-w-0 flex-col',
+                  showUpcoming ? 'col-span-7' : 'col-span-12',
+                )}
+              >
+                <BlockCard
+                  title={OVERVIEW_COPY.goalsTitle}
+                  aside={goalsLink}
+                  className="flex-1"
+                >
+                  <GoalsBody goals={goals} />
+                </BlockCard>
+              </div>
+            ) : null}
+            {showUpcoming ? (
+              <div
+                data-block="upcoming"
+                className={cn(
+                  'flex min-w-0 flex-col',
+                  showGoals ? 'col-span-5' : 'col-span-12',
+                )}
+              >
+                <BlockCard
+                  title={OVERVIEW_COPY.upcomingTitle}
+                  aside={upcomingBadge}
+                  className="flex-1"
+                >
+                  <UpcomingBody insights={insights} today={today} />
+                </BlockCard>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </>
+    );
+  }
+
+  const title = `${greeting(hour)}, ${displayName}`;
+
   return (
     <section className="flex flex-col gap-4 lg:gap-5">
-      {/* Header: S-Overview-Desktop:22 */}
-      <div className="flex flex-wrap items-end justify-between gap-4 px-1">
-        <div className="flex flex-col gap-0.5">
-          <span className="text-body-sm font-semibold text-ink-600">
-            {todayLabel}
-          </span>
-          <h1 className="text-[28px] leading-9 font-bold tracking-[-0.03em] lg:text-h1">
-            Xin chào, {displayName}
-          </h1>
+      {phone ? (
+        // The shell's header greets on a phone, for every screen.
+        <h1 className="sr-only">{title}</h1>
+      ) : (
+        <div className="flex flex-wrap items-end justify-between gap-4 px-1">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-body-sm font-semibold text-ink-600">
+              {formatFullDateInZone(timezone)}
+            </span>
+            <h1 className="text-h1 font-bold tracking-[-0.03em] break-words">
+              {title}
+            </h1>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCustomizing(true)}
+              className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full bg-card px-[18px] text-body-sm font-bold whitespace-nowrap text-ink-900 outline-hidden hover:bg-ink-50 focus-visible:shadow-button-ring"
+            >
+              <Pencil
+                aria-hidden="true"
+                className="size-4.5"
+                strokeWidth={2.6}
+              />
+              {OVERVIEW_COPY.customize}
+            </button>
+            <span className="inline-flex h-11 items-center rounded-full bg-card px-[18px] text-body-sm font-bold whitespace-nowrap text-ink-900">
+              {formatMonthTitle(currentMonth)}
+            </span>
+            <Button
+              variant="primary"
+              size="md"
+              onClick={() => openAddTransaction('expense')}
+              className="h-11 px-5 font-bold"
+            >
+              <Plus aria-hidden="true" className="size-4.5" strokeWidth={2.6} />
+              {OVERVIEW_COPY.addTransaction}
+            </Button>
+          </div>
         </div>
+      )}
 
-        <div className="hidden items-center gap-2 lg:flex">
-          <span className="inline-flex h-11 items-center rounded-full bg-card px-[18px] text-body-sm font-bold text-ink-900">
-            {monthTitle}
-          </span>
-          <Button
-            variant="primary"
-            size="md"
-            onClick={() => openAddTransaction('expense')}
-            className="h-11 px-5 font-bold"
-          >
-            <Plus aria-hidden="true" className="size-4.5" strokeWidth={2.6} />
-            Thêm giao dịch
-          </Button>
-        </div>
-      </div>
-
-      {isLoading ? (
-        <OverviewSkeleton />
-      ) : errorMessage ? (
+      {workspace.isLoading ? (
+        <OverviewSkeleton phone={phone} />
+      ) : workspace.error && !workspaceId ? (
         <Card className="flex flex-col items-center gap-3 p-6 text-center">
-          <p className="text-body font-semibold text-ink-900">{errorMessage}</p>
+          <p role="alert" className="text-body font-semibold text-ink-900">
+            {workspace.error instanceof ApiRequestError
+              ? workspace.error.userMessage
+              : OVERVIEW_COPY.loadError}
+          </p>
           <Button
             variant="secondary"
             size="md"
-            onClick={() => {
-              void workspaceQuery.refetch();
-              void overviewQuery.refetch();
-              void walletsQuery.refetch();
-              void categoriesQuery.refetch();
-            }}
+            onClick={() => void workspace.refetch()}
             className="h-11"
           >
             <RotateCcw
@@ -187,321 +600,22 @@ export function OverviewPage() {
               className="size-4"
               strokeWidth={2.2}
             />
-            Thử lại
+            {OVERVIEW_COPY.retry}
           </Button>
         </Card>
-      ) : overview ? (
-        <>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
-            {/* Hero Tổng tài sản: S-Overview-Desktop:27, S-Overview-Mobile:23 */}
-            <Card
-              tone="hero"
-              padding="none"
-              className="flex flex-col justify-between gap-5 rounded-xl px-5 py-[22px] lg:col-span-8 lg:rounded-2xl lg:px-9 lg:py-8"
-            >
-              <div className="flex flex-col gap-2">
-                <span className="text-body font-semibold text-hero-label">
-                  Tổng tài sản
-                </span>
-                <AmountText
-                  amount={overview.totalAssets}
-                  kind="balance"
-                  currencyTone="hero"
-                  size={36}
-                  className="lg:hidden"
-                />
-                <AmountText
-                  amount={overview.totalAssets}
-                  kind="balance"
-                  currencyTone="hero"
-                  size={52}
-                  className="hidden lg:inline"
-                />
-                <span className="inline-flex h-8 items-center gap-1.5 self-start rounded-full bg-card px-3.5 text-small font-bold text-brand-700 tabular-nums">
-                  {monthNet >= 0n ? (
-                    <ArrowUpRight
-                      aria-hidden="true"
-                      className="size-3.5"
-                      strokeWidth={2.6}
-                    />
-                  ) : (
-                    <ArrowDownRight
-                      aria-hidden="true"
-                      className="size-3.5"
-                      strokeWidth={2.6}
-                    />
-                  )}
-                  <AmountText
-                    amount={monthNet < 0n ? -monthNet : monthNet}
-                    kind={
-                      monthNet > 0n
-                        ? 'income'
-                        : monthNet < 0n
-                          ? 'expense'
-                          : 'balance'
-                    }
-                    currencyTone="muted"
-                    size={15}
-                    className="text-small font-bold text-brand-700"
-                  />
-                  <span>tháng này</span>
-                </span>
-              </div>
+      ) : !workspaceId ? null : phone ? (
+        phoneLayout()
+      ) : (
+        desktopLayout()
+      )}
 
-              <div className="flex items-center gap-6">
-                <button
-                  type="button"
-                  onClick={() => openAddTransaction('expense')}
-                  className="flex cursor-pointer flex-col items-center gap-2 outline-hidden focus-visible:shadow-button-ring"
-                >
-                  <span className="flex size-13 items-center justify-center rounded-full bg-card text-primary lg:size-14">
-                    <Plus
-                      aria-hidden="true"
-                      className="size-[22px]"
-                      strokeWidth={2.2}
-                    />
-                  </span>
-                  <span className="text-small font-semibold text-hero-foreground">
-                    Thêm
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => openAddTransaction('transfer')}
-                  className="flex cursor-pointer flex-col items-center gap-2 outline-hidden focus-visible:shadow-button-ring"
-                >
-                  <span className="flex size-13 items-center justify-center rounded-full bg-brand-700 text-hero-foreground lg:size-14">
-                    <ArrowLeftRight
-                      aria-hidden="true"
-                      className="size-[22px]"
-                      strokeWidth={2.2}
-                    />
-                  </span>
-                  <span className="text-small font-semibold text-hero-foreground">
-                    Chuyển
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => openQuickAdd()}
-                  className="flex cursor-pointer flex-col items-center gap-2 outline-hidden focus-visible:shadow-button-ring"
-                >
-                  <span className="flex size-13 items-center justify-center rounded-full bg-brand-700 text-hero-foreground lg:size-14">
-                    <Sparkle
-                      aria-hidden="true"
-                      className="size-[22px]"
-                      strokeWidth={2.2}
-                    />
-                  </span>
-                  <span className="text-small font-semibold text-hero-foreground">
-                    Nhập AI
-                  </span>
-                </button>
-              </div>
-            </Card>
-
-            {/* Thu / Chi tháng: S-Overview-Desktop:42-50, S-Overview-Mobile:29-33 */}
-            <div className="grid grid-cols-2 gap-2.5 lg:col-span-4 lg:grid-cols-1 lg:gap-5">
-              <Card
-                tone="income"
-                padding="none"
-                className="flex flex-col justify-between gap-1 rounded-lg px-4 py-3.5 lg:rounded-xl lg:p-6"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-small font-bold text-tint-green-fg lg:text-body-sm">
-                    <span className="lg:hidden">Thu {shortMonth}</span>
-                    <span className="hidden lg:inline">Thu {monthChip}</span>
-                  </span>
-                  <span className="hidden size-10 items-center justify-center rounded-full bg-card text-success-fg lg:flex">
-                    <ArrowUpRight
-                      aria-hidden="true"
-                      className="size-[18px]"
-                      strokeWidth={2.4}
-                    />
-                  </span>
-                </div>
-                <AmountText
-                  amount={overview.monthIncome}
-                  kind="balance"
-                  currencyTone="income"
-                  size={20}
-                  className="lg:hidden"
-                />
-                <AmountText
-                  amount={overview.monthIncome}
-                  kind="balance"
-                  currencyTone="income"
-                  size={30}
-                  className="hidden lg:inline"
-                />
-              </Card>
-
-              <Card
-                padding="none"
-                className="flex flex-col justify-between gap-1.5 rounded-lg px-4 py-3.5 lg:rounded-xl lg:p-6"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-small font-bold text-ink-600 lg:text-body-sm">
-                    <span className="lg:hidden">Chi {shortMonth}</span>
-                    <span className="hidden lg:inline">Chi {monthChip}</span>
-                  </span>
-                  <span className="hidden size-10 items-center justify-center rounded-full bg-ink-100 text-ink-900 lg:flex">
-                    <ArrowDownLeft
-                      aria-hidden="true"
-                      className="size-[18px]"
-                      strokeWidth={2.4}
-                    />
-                  </span>
-                </div>
-                <AmountText
-                  amount={overview.monthExpense}
-                  kind="balance"
-                  currencyTone="muted"
-                  size={20}
-                  className="lg:hidden"
-                />
-                <AmountText
-                  amount={overview.monthExpense}
-                  kind="balance"
-                  currencyTone="muted"
-                  size={30}
-                  className="hidden lg:inline"
-                />
-                {expenseRatioPct !== null ? (
-                  <span className="hidden text-small font-semibold text-ink-500 lg:inline">
-                    {expenseRatioPct}% thu nhập
-                  </span>
-                ) : null}
-              </Card>
-            </div>
-          </div>
-
-          {isMonthEmpty ? (
-            <EmptyTransactions />
-          ) : (
-            <Card className="flex flex-col gap-1 px-4 pt-4 pb-2 lg:p-7">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-h3 font-bold tracking-[-0.02em] text-ink-900">
-                  Giao dịch hôm nay
-                </h2>
-                <Link
-                  to="/transactions"
-                  search={{}}
-                  className="inline-flex min-h-[44px] items-center gap-0.5 rounded-full px-2 text-body-sm font-semibold text-primary outline-hidden hover:underline focus-visible:shadow-button-ring"
-                >
-                  <span>Tất cả</span>
-                  <ChevronRight
-                    aria-hidden="true"
-                    className="size-4"
-                    strokeWidth={2.4}
-                  />
-                </Link>
-              </div>
-
-              {overview.todayTransactions.length === 0 ? (
-                <div className="flex flex-col items-center gap-3 py-8 text-center">
-                  <p className="text-body-sm text-ink-500">
-                    Hôm nay chưa có giao dịch nào.
-                  </p>
-                  <Button
-                    variant="secondary"
-                    size="md"
-                    onClick={() => openAddTransaction('expense')}
-                    className="h-11"
-                  >
-                    <Plus
-                      aria-hidden="true"
-                      className="size-4"
-                      strokeWidth={2.4}
-                    />
-                    Thêm giao dịch
-                  </Button>
-                </div>
-              ) : (
-                <div className="flex flex-col">
-                  <div className="flex items-baseline justify-between pt-3 pb-1.5">
-                    <span className="text-body font-bold text-ink-900">
-                      Hôm nay
-                    </span>
-                    <AmountText
-                      amount={todaySummary.absAmount}
-                      kind={todaySummary.kind}
-                      currencyTone="muted"
-                      size={15}
-                      className="text-small font-semibold text-ink-500"
-                    />
-                  </div>
-
-                  {overview.todayTransactions.map((tx) => {
-                    const { Icon, tint } = getTransactionVisual(
-                      tx,
-                      categoryById,
-                    );
-                    const title = getTransactionDisplayTitle(tx, categoryById);
-                    const categoryLabel = getTransactionCategoryLabel(
-                      tx,
-                      categoryById,
-                    );
-                    const walletLabel = getTransactionWalletLabel(
-                      tx,
-                      walletById,
-                    );
-                    const timeLabel = formatTimeInZone(tx.occurredAt, timezone);
-
-                    return (
-                      <Link
-                        key={tx.id}
-                        to="/transactions"
-                        search={{ tx: tx.id }}
-                        className="flex min-h-[64px] items-center gap-3.5 rounded-md py-1.5 outline-hidden hover:bg-ink-50 focus-visible:shadow-button-ring"
-                      >
-                        <span
-                          className={cn(
-                            'flex size-11 shrink-0 items-center justify-center rounded-full',
-                            tint.bg,
-                            tint.fg,
-                          )}
-                        >
-                          <Icon
-                            aria-hidden="true"
-                            className="size-5"
-                            strokeWidth={2}
-                          />
-                        </span>
-                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                          <span className="truncate text-body font-semibold text-ink-900">
-                            {title}
-                          </span>
-                          <span className="truncate text-small text-ink-600">
-                            {categoryLabel} · {walletLabel} · {timeLabel}
-                          </span>
-                        </span>
-                        <span className="shrink-0">
-                          <AmountText
-                            amount={tx.amount}
-                            kind={tx.kind}
-                            currencyTone={
-                              tx.kind === 'income' ? 'income' : 'muted-on-tint'
-                            }
-                            className={
-                              tx.kind === 'transfer'
-                                ? 'text-ink-600'
-                                : undefined
-                            }
-                            size={15}
-                          />
-                        </span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              )}
-            </Card>
-          )}
-        </>
-      ) : null}
+      <CustomizeOverlay
+        open={customizing}
+        phone={phone}
+        isShown={layout.isShown}
+        onChange={layout.setShown}
+        onClose={() => setCustomizing(false)}
+      />
     </section>
   );
 }

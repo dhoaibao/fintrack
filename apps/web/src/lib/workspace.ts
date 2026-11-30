@@ -21,6 +21,7 @@ import {
   fetchCategories,
   fetchMerchantRules,
   fetchOverview,
+  fetchOverviewInsights,
   fetchPendingItems,
   fetchTransactions,
   fetchWallets,
@@ -37,6 +38,8 @@ import {
   getTodayIsoDate,
   toFormDateTimeParts,
 } from './date.js';
+import { budgetQueryKey } from '../budget/queries.js';
+import { goalsQueryKey } from '../goals/queries.js';
 
 export const DEFAULT_TIMEZONE = 'Asia/Ho_Chi_Minh';
 
@@ -59,6 +62,18 @@ export const queryKeys = {
     ] as const,
   overview: (userId: string, workspaceId: string) =>
     ['user', userId, 'workspaces', workspaceId, 'overview'] as const,
+  // Under the overview, so that what refreshes it after a write refreshes this.
+  overviewInsights: (userId: string, workspaceId: string) =>
+    [
+      'user',
+      userId,
+      'workspaces',
+      workspaceId,
+      'overview',
+      'insights',
+    ] as const,
+  overviewRecent: (userId: string, workspaceId: string) =>
+    ['user', userId, 'workspaces', workspaceId, 'overview', 'recent'] as const,
   merchantRules: (userId: string, workspaceId: string) =>
     ['user', userId, 'workspaces', workspaceId, 'merchant-rules'] as const,
   pendingItems: (userId: string, workspaceId: string) =>
@@ -901,6 +916,47 @@ export function useOverviewQuery(
   });
 }
 
+export function useOverviewInsightsQuery(workspaceId: string | null) {
+  const userId = useSessionUserId();
+  return useQuery({
+    queryKey:
+      userId && workspaceId
+        ? queryKeys.overviewInsights(userId, workspaceId)
+        : ['overview-insights', 'idle'],
+    queryFn: ({ signal }) => fetchOverviewInsights(workspaceId!, { signal }),
+    enabled: userId !== null && workspaceId !== null,
+    // The worker changes what comes up and what is suggested.
+    staleTime: 0,
+  });
+}
+
+/**
+ * The month's rows as S01 lists them under today's. It has a cache of its own:
+ * S03's month and the bookkeeping of its writes stay as they are, and a write
+ * does not wait for what S01 shows beside today's rows.
+ */
+export function useRecentTransactionsQuery(
+  workspaceId: string | null,
+  monthKey: string,
+) {
+  const userId = useSessionUserId();
+  const bounds = getMonthBounds(monthKey);
+  return useQuery({
+    queryKey:
+      userId && workspaceId
+        ? [...queryKeys.overviewRecent(userId, workspaceId), monthKey]
+        : ['recent-transactions', 'idle', monthKey],
+    queryFn: ({ signal }) =>
+      fetchTransactions(
+        workspaceId!,
+        { from: bounds.from, to: bounds.to },
+        { signal },
+      ),
+    enabled: userId !== null && workspaceId !== null,
+    staleTime: 0,
+  });
+}
+
 function useBookkeepingSync(workspaceId: string) {
   const userId = useSessionUserId();
   const queryClient = useQueryClient();
@@ -922,12 +978,23 @@ function useBookkeepingSync(workspaceId: string) {
 
   const invalidate = () => {
     if (!userId) return Promise.resolve();
+    // What S01 shows beside the rows and the figures is read again too, but no
+    // write waits for it.
+    for (const queryKey of [
+      queryKeys.overviewInsights(userId, workspaceId),
+      queryKeys.overviewRecent(userId, workspaceId),
+      budgetQueryKey(workspaceId),
+      goalsQueryKey(userId, workspaceId),
+    ]) {
+      void queryClient.invalidateQueries({ queryKey });
+    }
     return Promise.all([
       queryClient.invalidateQueries({
         queryKey: queryKeys.transactionsRoot(userId, workspaceId),
       }),
       queryClient.invalidateQueries({
         queryKey: queryKeys.overview(userId, workspaceId),
+        exact: true,
       }),
       queryClient.invalidateQueries({
         queryKey: queryKeys.wallets(userId, workspaceId),

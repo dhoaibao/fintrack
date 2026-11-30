@@ -175,7 +175,10 @@ describe('Auth pages', () => {
       expect(router.state.location.pathname).toBe('/');
     });
     expect(
-      await screen.findByRole('heading', { name: 'Xin chào, Bảo' }),
+      // S01 greets by the hour on the workspace's clock.
+      await screen.findByRole('heading', {
+        name: /^Chào buổi (sáng|chiều|tối), Bảo$/,
+      }),
     ).toBeTruthy();
   });
 });

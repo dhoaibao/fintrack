@@ -19,6 +19,7 @@ import {
   merchantRulesResponseSchema,
   notificationListSchema,
   notificationSettingsSchema,
+  overviewInsightsSchema,
   overviewSchema,
   pendingItemsResponseSchema,
   quickAddFiguresSchema,
@@ -63,6 +64,7 @@ import {
   type NotificationSettings,
   type NotificationType,
   type Overview,
+  type OverviewInsights,
   type PendingListItem,
   type QuickAddFigures,
   type QuickAddParse,
@@ -342,6 +344,16 @@ export async function fetchOverview(
 ): Promise<Overview> {
   return requestJson(`/api/workspaces/${workspaceId}/overview`, {
     schema: overviewSchema,
+    signal: options.signal,
+  });
+}
+
+export async function fetchOverviewInsights(
+  workspaceId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<OverviewInsights> {
+  return requestJson(`/api/workspaces/${workspaceId}/overview/insights`, {
+    schema: overviewInsightsSchema,
     signal: options.signal,
   });
 }
