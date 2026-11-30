@@ -1,0 +1,316 @@
+import { expect, test, type Page } from '@playwright/test';
+import { signUp } from './sign-up.js';
+
+const DESKTOP = { width: 1440, height: 900 };
+const MOBILE = { width: 390, height: 844 };
+const DAY = 86_400_000;
+
+// A phone offers touch; without it a tap is a mouse click.
+test.use({ hasTouch: true });
+
+/** `YYYY-MM-DD` on the workspace's clock. */
+function localDay(at: Date): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+  }).format(at);
+}
+
+async function read<T>(page: Page, path: string): Promise<T> {
+  const response = await page.request.get(path);
+  expect(response.ok(), path).toBe(true);
+  return (await response.json()) as T;
+}
+
+async function create(page: Page, path: string, data: object) {
+  const response = await page.request.post(path, { data });
+  expect(response.status(), await response.text()).toBe(201);
+}
+
+/** A plan, rows of today and before, a goal, and a debt due in two days. */
+async function seed(page: Page) {
+  const { workspaces } = await read<{ workspaces: { id: string }[] }>(
+    page,
+    '/api/workspaces',
+  );
+  const base = `/api/workspaces/${workspaces[0]!.id}`;
+  const { wallets } = await read<{ wallets: { id: string }[] }>(
+    page,
+    `${base}/wallets`,
+  );
+  const walletId = wallets[0]!.id;
+  const { categories } = await read<{
+    categories: { id: string; name: string }[];
+  }>(page, `${base}/categories`);
+  const categoryId = (name: string) =>
+    categories.find((each) => each.name === name)!.id;
+
+  await create(page, `${base}/budget`, {
+    method: 'jars',
+    income: '20000000',
+    startDay: 1,
+  });
+
+  const now = new Date();
+  const entry = (
+    kind: 'income' | 'expense',
+    amount: string,
+    category: string,
+    title: string,
+    at = now,
+  ) =>
+    create(page, `${base}/transactions`, {
+      kind,
+      amount,
+      walletId,
+      categoryId: categoryId(category),
+      occurredAt: at.toISOString(),
+      title,
+    });
+  await entry('income', '20000000', 'Lương', 'Lương e2e');
+  await entry('expense', '85000', 'Ăn uống', 'Cơm trưa');
+  await entry('expense', '1250000', 'Hóa đơn', 'Tiền điện');
+  await entry('expense', '640000', 'Di chuyển', 'Đổ xăng');
+  const yesterday = new Date(now.getTime() - DAY);
+  // On the 1st, yesterday is another month, which the card does not list.
+  const hasEarlier =
+    localDay(yesterday).slice(0, 7) === localDay(now).slice(0, 7);
+  await entry('expense', '52000', 'Mua sắm', 'Bách hóa hôm qua', yesterday);
+
+  const later = new Date(now.getTime() + 70 * DAY);
+  await create(page, `${base}/goals`, {
+    kind: 'sinking',
+    name: 'Tết e2e',
+    icon: 'gift',
+    target: '15000000',
+    deadline: localDay(later).slice(0, 7),
+    newWallet: { name: 'Để dành', type: 'bank', openingBalance: '8500000' },
+  });
+
+  const dueOn = localDay(new Date(now.getTime() + 2 * DAY));
+  await create(page, `${base}/debts`, {
+    kind: 'installment',
+    name: 'Vay xe e2e',
+    icon: 'vehicle',
+    aprBps: 1200,
+    owed: '17800000',
+    principal: '30000000',
+    lender: 'FE',
+    minPayment: '1650000',
+    dueDay: Number(dueOn.slice(8)),
+  });
+
+  return { dueOn, hasEarlier };
+}
+
+async function expectNoSidewaysScroll(page: Page) {
+  expect(
+    // As text: these tests are typed without the DOM library.
+    await page.evaluate(
+      'document.documentElement.scrollWidth - document.documentElement.clientWidth',
+    ),
+    'horizontal overflow',
+  ).toBe(0);
+}
+
+const shot = (path: string) => ({
+  path,
+  animations: 'disabled' as const,
+  fullPage: true,
+});
+
+test('the overview shows the seeded figures on a desktop', async ({
+  page,
+  request,
+}, testInfo) => {
+  await page.setExtraHTTPHeaders({ 'x-forwarded-for': '198.51.100.151' });
+  await signUp(page, request);
+  await page.setViewportSize(DESKTOP);
+  const { dueOn, hasEarlier } = await seed(page);
+  await page.goto('/');
+
+  await expect(
+    page.getByRole('heading', { name: /^Chào buổi (sáng|chiều|tối), / }),
+  ).toBeVisible();
+  await expect(page.getByText('Tổng tài sản')).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Tổng tài sản/ })).toBeVisible();
+
+  const jars = page.getByRole('region', { name: /^Ngân sách .* 6 chiếc lọ$/ });
+  await expect(jars.getByRole('listitem')).toHaveCount(6);
+
+  const recent = page.getByRole('region', { name: 'Giao dịch gần đây' });
+  await expect(recent.getByText('Cơm trưa')).toBeVisible();
+  if (hasEarlier) {
+    await expect(recent.getByText('Bách hóa hôm qua')).toBeVisible();
+  }
+
+  const categories = page.getByRole('region', { name: 'Chi theo danh mục' });
+  await expect(
+    categories.getByRole('img', { name: /Hóa đơn \d+%/ }),
+  ).toBeVisible();
+
+  const [, month, day] = dueOn.split('-');
+  await expect(
+    page
+      .getByRole('region', { name: 'Gợi ý' })
+      .getByText(`Vay xe e2e đến hạn ${day}/${month}`),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Mục tiêu & quỹ' }).getByText('Tết e2e'),
+  ).toBeVisible();
+  const upcoming = page.getByRole('region', { name: 'Sắp đến hạn' });
+  await expect(upcoming.getByText('1 khoản · 1.650.000 ₫')).toBeVisible();
+
+  // The two cards of a row share its height.
+  for (const [left, right] of [
+    ['transactions', 'side'],
+    ['goals', 'upcoming'],
+  ]) {
+    const first = await page.locator(`[data-block="${left}"]`).boundingBox();
+    const second = await page.locator(`[data-block="${right}"]`).boundingBox();
+    expect(Math.abs(first!.height - second!.height)).toBeLessThan(1);
+  }
+  await expectNoSidewaysScroll(page);
+  await page.screenshot(shot(testInfo.outputPath('desktop.png')));
+
+  await page
+    .getByRole('button', { name: /^Tháng \d+\/\d{4}:/ })
+    .last()
+    .hover();
+  await expect(page.getByTestId('chart-tooltip')).toBeVisible();
+  await page.screenshot(shot(testInfo.outputPath('desktop-tooltip.png')));
+
+  // Every legend row keeps room for its name.
+  const names = categories.getByRole('button').locator('span:nth-child(2)');
+  const expectWholeNames = async () => {
+    for (const name of await names.all()) {
+      expect(
+        await name.evaluate((node: unknown) => {
+          const box = node as { scrollWidth: number; clientWidth: number };
+          return box.scrollWidth - box.clientWidth;
+        }),
+        await name.innerText(),
+      ).toBeLessThanOrEqual(0);
+    }
+  };
+  await expectWholeNames();
+
+  // A year of history, which a new workspace cannot have: the answer of the API
+  // with the months of the artboard put in.
+  await page.route('**/overview/insights', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { month: string };
+    const [year, month] = body.month.split('-').map(Number);
+    const totals = [
+      142_000, 148_300, 145_900, 151_200, 155_800, 158_100, 163_400, 166_000,
+      171_500, 175_200, 178_900, 186_400,
+    ];
+    await route.fulfill({
+      response,
+      json: {
+        ...body,
+        assets: totals.map((total, index) => ({
+          month: new Date(Date.UTC(year!, month! - 12 + index, 1))
+            .toISOString()
+            .slice(0, 7),
+          total: `${total}000`,
+        })),
+      },
+    });
+  });
+  await page.reload();
+  const months = page.getByRole('button', { name: /^Tháng \d+\/\d{4}:/ });
+  await expect(months).toHaveCount(12);
+  await months.nth(8).hover();
+  await expect(page.getByTestId('chart-tooltip')).toContainText(
+    '171.500.000 ₫',
+  );
+  await expectNoSidewaysScroll(page);
+  await page.screenshot(shot(testInfo.outputPath('desktop-year.png')));
+
+  // The narrowest wide screen keeps every block inside the page.
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await expect(jars).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await expect(months).toHaveCount(12);
+  await expectWholeNames();
+  await page.screenshot(shot(testInfo.outputPath('desktop-1024.png')));
+});
+
+test('the overview fits a phone and opens its rows', async ({
+  page,
+  request,
+}, testInfo) => {
+  await page.setExtraHTTPHeaders({ 'x-forwarded-for': '198.51.100.152' });
+  await signUp(page, request);
+  await page.setViewportSize(MOBILE);
+  await seed(page);
+  await page.goto('/');
+
+  await expect(page.getByText('Tổng tài sản')).toBeVisible();
+  const jars = page.getByRole('region', { name: 'Ngân sách · 6 chiếc lọ' });
+  await expect(jars.getByRole('link', { name: 'Cả 6 lọ' })).toBeVisible();
+  await expect(page.getByTestId('jar-dots')).toBeVisible();
+  const todays = page.getByRole('region', { name: 'Giao dịch hôm nay' });
+  await expect(todays.getByText('Cơm trưa')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Gợi ý' })).toBeVisible();
+
+  const more = page.getByRole('region', { name: 'Xem thêm' });
+  await expect(more.getByText('1 mục tiêu')).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await page.screenshot(shot(testInfo.outputPath('mobile.png')));
+
+  for (const name of [/Chi theo danh mục/, /Mục tiêu & quỹ/, /Sắp đến hạn/]) {
+    await more.getByRole('button', { name }).first().tap();
+  }
+  await expect(
+    more.getByRole('img', { name: /^Chi theo danh mục:/ }),
+  ).toBeVisible();
+  await expect(more.getByText('Tết e2e')).toBeVisible();
+  await expect(more.getByText('Vay xe e2e', { exact: true })).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await page.screenshot(shot(testInfo.outputPath('mobile-open.png')));
+
+  await page
+    .getByRole('button', { name: 'Chọn mục hiện trên Tổng quan' })
+    .tap();
+  const sheet = page.getByRole('dialog', { name: 'Tùy chỉnh Tổng quan' });
+  await expect(sheet.getByRole('switch')).toHaveCount(6);
+  await page.screenshot({
+    path: testInfo.outputPath('mobile-customize.png'),
+    animations: 'disabled',
+  });
+});
+
+test('a new workspace keeps its layout after a reload', async ({
+  page,
+  request,
+}, testInfo) => {
+  await page.setExtraHTTPHeaders({ 'x-forwarded-for': '198.51.100.153' });
+  await signUp(page, request);
+  await page.setViewportSize(DESKTOP);
+  await page.goto('/');
+
+  await expect(page.getByText('Chưa có kế hoạch ngân sách')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Chưa có giao dịch nào' }),
+  ).toBeVisible();
+  await expect(page.getByText('Chưa có mục tiêu nào.')).toBeVisible();
+  await page.screenshot(shot(testInfo.outputPath('desktop-empty.png')));
+
+  await page.getByRole('button', { name: 'Tùy chỉnh' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Tùy chỉnh Tổng quan' });
+  await dialog.getByRole('switch', { name: 'Sắp đến hạn' }).click();
+  await page.screenshot({
+    path: testInfo.outputPath('desktop-customize.png'),
+    animations: 'disabled',
+  });
+  await dialog.getByRole('button', { name: 'Xong' }).click();
+
+  await page.reload();
+  await expect(page.getByText('Chưa có mục tiêu nào.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Sắp đến hạn' })).toHaveCount(
+    0,
+  );
+  const goals = await page.locator('[data-block="goals"]').boundingBox();
+  expect(goals!.width).toBeGreaterThan(1190);
+});
