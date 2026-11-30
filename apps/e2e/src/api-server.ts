@@ -93,6 +93,8 @@ const { runMigrations } =
   await import('@fintrack/api/dist/database/run-migrations.js');
 const { EMAIL_SENDER } =
   await import('@fintrack/api/dist/notification/email-sender.js');
+const { NotificationCenterService } =
+  await import('@fintrack/api/dist/notification/notification-center.service.js');
 
 async function runOn(
   connectionString: string,
@@ -229,6 +231,27 @@ async function start() {
         response.status(500).json({ ok: false });
       },
     );
+  });
+
+  // What the worker's hourly run does for one workspace: no worker runs here,
+  // and no test can wait an hour. Its emails land in the capture above.
+  const center = app.get(NotificationCenterService);
+  server.get('/__e2e/notifications-run', (request, response) => {
+    const { workspaceId } = request.query;
+    if (typeof workspaceId !== 'string') {
+      response.status(400).json({ error: 'workspaceId' });
+      return;
+    }
+    center
+      .checkWorkspace(workspaceId)
+      .then(async (made) => {
+        const emails = await center.sendPendingEmails(workspaceId);
+        response.json({ made, ...emails });
+      })
+      .catch((error: unknown) => {
+        console.error(error);
+        response.status(500).json({ ok: false });
+      });
   });
 
   // Before listening: the health check on HOST tells Playwright to go on.
