@@ -23,6 +23,8 @@ import { GOAL_DETAIL_PATH, GOALS_PATH } from './goals/path.js';
 import { SignUpPage } from './auth/sign-up-page.js';
 import { VerifyEmailPage } from './auth/verify-email-page.js';
 import { Redirect } from './lib/redirect.js';
+import { NOTIFICATION_SETTINGS_PATH } from './notifications/path.js';
+import { NotificationSettingsPage } from './notifications/settings-page.js';
 import { OverviewPage } from './pages/overview-page.js';
 import { TransactionsPage } from './pages/transactions-page.js';
 import { RECURRING_RULES_PATH } from './recurring/path.js';
@@ -104,6 +106,12 @@ const aiProvidersRoute = createRoute({
   component: AiProvidersPage,
 });
 
+const notificationSettingsRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: NOTIFICATION_SETTINGS_PATH,
+  component: NotificationSettingsPage,
+});
+
 const budgetRoute = createRoute({
   getParentRoute: () => appShellRoute,
   path: '/budget',
@@ -149,6 +157,7 @@ const routeTree = rootRoute.addChildren([
       debtsRoute,
       debtDetailRoute,
       aiProvidersRoute,
+      notificationSettingsRoute,
     ]),
   ]),
 ]);

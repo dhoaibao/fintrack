@@ -8,6 +8,8 @@ import { DEBTS_PATH } from '../debts/path.js';
 import { GOALS_PATH } from '../goals/path.js';
 import { authClient } from '../lib/auth-client.js';
 import { isApplePlatform } from '../lib/platform.js';
+import { BellButton, useNotificationCenter } from '../notifications/bell.js';
+import { NOTIFICATION_SETTINGS_PATH } from '../notifications/path.js';
 import { RECURRING_RULES_PATH } from '../recurring/path.js';
 import {
   AddTransactionProvider,
@@ -54,6 +56,7 @@ function AppShellContent() {
   const [searching, setSearching] = useState(false);
   const openPalette = useCallback(() => setSearching(true), []);
   usePaletteShortcuts(openPalette);
+  const notifications = useNotificationCenter();
 
   const user = session?.user;
   const initials = getInitials(user?.name, user?.email);
@@ -69,6 +72,7 @@ function AppShellContent() {
   // (ADR-035, ADR-036, ADR-037).
   const subPage =
     location.pathname === AI_PROVIDERS_PATH ||
+    location.pathname === NOTIFICATION_SETTINGS_PATH ||
     location.pathname === RECURRING_RULES_PATH ||
     detailOf !== undefined;
   // The rule screen belongs to the transactions tab, and a detail to its list.
@@ -94,6 +98,7 @@ function AppShellContent() {
       {searching ? (
         <CommandPalette onClose={() => setSearching(false)} />
       ) : null}
+      {notifications.overlay}
       {/* Desktop top bar (>= 1024px): C-Shell.dc.html:18-27 */}
       <header className="hidden h-[76px] w-full lg:block">
         <div className="mx-auto flex h-full w-full max-w-[1200px] items-center gap-5">
@@ -139,7 +144,7 @@ function AppShellContent() {
             <button
               type="button"
               onClick={openPalette}
-              className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full bg-card pr-2 pl-4 font-semibold text-ink-500 outline-hidden hover:text-ink-900 focus-visible:shadow-button-ring"
+              className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full bg-card pr-2 pl-4 font-semibold whitespace-nowrap text-ink-500 outline-hidden hover:text-ink-900 focus-visible:shadow-button-ring"
             >
               <Search
                 aria-hidden="true"
@@ -154,6 +159,10 @@ function AppShellContent() {
                 {isApplePlatform() ? '⌘K' : 'Ctrl K'}
               </kbd>
             </button>
+            <BellButton
+              unread={notifications.unread}
+              onClick={notifications.open}
+            />
             <Link
               to={AI_PROVIDERS_PATH}
               aria-label="Cài đặt"
@@ -166,7 +175,7 @@ function AppShellContent() {
               type="button"
               disabled={signingOut}
               onClick={handleSignOut}
-              className="inline-flex h-11 cursor-pointer items-center justify-center rounded-full bg-secondary px-4 text-small font-semibold text-secondary-foreground whitespace-nowrap outline-hidden hover:bg-ink-300 focus-visible:shadow-button-ring disabled:opacity-40"
+              className="inline-flex h-11 cursor-pointer items-center justify-center rounded-full bg-secondary px-3 text-small font-semibold text-secondary-foreground whitespace-nowrap outline-hidden hover:bg-ink-300 focus-visible:shadow-button-ring disabled:opacity-40"
             >
               Đăng xuất
             </button>
@@ -196,14 +205,20 @@ function AppShellContent() {
             <span className="text-body font-bold">{displayName}</span>
           </div>
         </div>
-        <button
-          type="button"
-          disabled={signingOut}
-          onClick={handleSignOut}
-          className="inline-flex h-11 cursor-pointer items-center justify-center rounded-full bg-secondary px-4 text-small font-semibold text-secondary-foreground whitespace-nowrap outline-hidden hover:bg-ink-300 focus-visible:shadow-button-ring disabled:opacity-40"
-        >
-          Đăng xuất
-        </button>
+        <div className="flex items-center gap-2">
+          <BellButton
+            unread={notifications.unread}
+            onClick={notifications.open}
+          />
+          <button
+            type="button"
+            disabled={signingOut}
+            onClick={handleSignOut}
+            className="inline-flex h-11 cursor-pointer items-center justify-center rounded-full bg-secondary px-4 text-small font-semibold text-secondary-foreground whitespace-nowrap outline-hidden hover:bg-ink-300 focus-visible:shadow-button-ring disabled:opacity-40"
+          >
+            Đăng xuất
+          </button>
+        </div>
       </header>
 
       <main

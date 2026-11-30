@@ -27,6 +27,7 @@ import {
   totalHeading,
   usedLine,
 } from './copy.js';
+import { NOTIFICATION_SETTINGS_PATH } from '../notifications/path.js';
 import { ACTION_COPY } from './form-copy.js';
 import { DEBT_DETAIL_PATH } from './path.js';
 import type { DebtActions } from './use-debt-actions.js';
@@ -139,15 +140,24 @@ export function DueCard({
       <div className="flex min-w-0 flex-col gap-1">
         <h2 className="text-body font-semibold">{dueTitle(debt)}</h2>
         <p className="text-body-sm text-ink-700">{dueText(debt)}</p>
-        {actions ? (
-          <Button
-            disabled={actions.busy}
-            onClick={() => actions.pay(debt)}
-            className="mt-2 h-9 self-start bg-warning-fg px-3.5 text-small font-bold text-card not-disabled:hover:bg-warning-fg"
+        <div className="flex flex-wrap gap-2 pt-2">
+          {actions ? (
+            <Button
+              disabled={actions.busy}
+              onClick={() => actions.pay(debt)}
+              className="h-9 bg-warning-fg px-3.5 text-small font-bold text-card not-disabled:hover:bg-warning-fg"
+            >
+              {ACTION_COPY.pay}
+            </Button>
+          ) : null}
+          {/* Reminders are each member's own, so a member has it too. */}
+          <Link
+            to={NOTIFICATION_SETTINGS_PATH}
+            className="inline-flex h-9 items-center rounded-full bg-card px-3.5 text-small font-bold text-ink-900 outline-hidden hover:bg-ink-100 focus-visible:shadow-button-ring"
           >
-            {ACTION_COPY.pay}
-          </Button>
-        ) : null}
+            {DEBTS_COPY.remindMe}
+          </Link>
+        </div>
       </div>
     </section>
   );

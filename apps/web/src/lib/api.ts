@@ -17,6 +17,8 @@ import {
   goalsViewSchema,
   idSchema,
   merchantRulesResponseSchema,
+  notificationListSchema,
+  notificationSettingsSchema,
   overviewSchema,
   pendingItemsResponseSchema,
   quickAddFiguresSchema,
@@ -57,6 +59,9 @@ import {
   type GoalContributionInput,
   type GoalsView,
   type MerchantRule,
+  type NotificationList,
+  type NotificationSettings,
+  type NotificationType,
   type Overview,
   type PendingListItem,
   type QuickAddFigures,
@@ -69,6 +74,7 @@ import {
   type UpdateAiProviderInput,
   type UpdateDebtInput,
   type UpdateGoalInput,
+  type UpdateNotificationSettingInput,
   type UpdateRecurringRuleInput,
   type UpdateTransactionInput,
   type Wallet,
@@ -860,6 +866,65 @@ export async function setDebtPlan(
     schema: debtsViewSchema,
     signal: AbortSignal.timeout(DEBTS_TIMEOUT_MS),
   });
+}
+
+/** How long a read or write of notifications waits for an answer. */
+export const NOTIFICATIONS_TIMEOUT_MS = 20_000;
+
+const workspacePath = (workspaceId: string, tail: string) =>
+  `/api/workspaces/${workspaceId}${tail}`;
+
+export async function fetchNotifications(
+  workspaceId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<NotificationList> {
+  const timeout = AbortSignal.timeout(NOTIFICATIONS_TIMEOUT_MS);
+  return requestJson(workspacePath(workspaceId, '/notifications'), {
+    schema: notificationListSchema,
+    signal: options.signal
+      ? AbortSignal.any([options.signal, timeout])
+      : timeout,
+  });
+}
+
+/** Marks every notification of this member read, and answers the list. */
+export async function markNotificationsRead(
+  workspaceId: string,
+): Promise<NotificationList> {
+  return requestJson(workspacePath(workspaceId, '/notifications/read'), {
+    method: 'POST',
+    schema: notificationListSchema,
+    signal: AbortSignal.timeout(NOTIFICATIONS_TIMEOUT_MS),
+  });
+}
+
+export async function fetchNotificationSettings(
+  workspaceId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<NotificationSettings> {
+  const timeout = AbortSignal.timeout(NOTIFICATIONS_TIMEOUT_MS);
+  return requestJson(workspacePath(workspaceId, '/notification-settings'), {
+    schema: notificationSettingsSchema,
+    signal: options.signal
+      ? AbortSignal.any([options.signal, timeout])
+      : timeout,
+  });
+}
+
+export async function setNotificationSetting(
+  workspaceId: string,
+  type: NotificationType,
+  input: UpdateNotificationSettingInput,
+): Promise<NotificationSettings> {
+  return requestJson(
+    workspacePath(workspaceId, `/notification-settings/${type}`),
+    {
+      method: 'PUT',
+      body: input,
+      schema: notificationSettingsSchema,
+      signal: AbortSignal.timeout(NOTIFICATIONS_TIMEOUT_MS),
+    },
+  );
 }
 
 /** How long a read or write of goals waits for an answer. */

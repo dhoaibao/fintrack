@@ -49,6 +49,7 @@ export const DEBTS_COPY = {
   notFound: 'Không tìm thấy khoản nợ này.',
   backToList: 'Về danh sách nợ',
   back: 'Quay lại danh sách nợ',
+  remindMe: 'Nhắc tôi',
 } as const;
 
 export const STRATEGIES: Record<

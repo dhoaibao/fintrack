@@ -3,7 +3,7 @@ import { MAX_AI_PROVIDERS, type AiProvider } from '@fintrack/shared';
 import { Button, Skeleton } from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
-import { ChevronLeft, Plus, Sparkle } from 'lucide-react';
+import { ChevronLeft, Plus } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   reorderAiProviders,
@@ -11,6 +11,7 @@ import {
   updateAiProvider,
 } from '../lib/api.js';
 import { useActiveWorkspace } from '../lib/workspace.js';
+import { SettingsNav } from '../settings/settings-nav.js';
 import { useIsMobileViewport } from '../transactions/transaction-detail.js';
 import { Chain, ChainNote } from './chain.js';
 import { describeNextInLine, GONE } from './copy.js';
@@ -331,22 +332,7 @@ function AiProviders({
   return (
     // S-AI-Desktop.dc.html:23-63.
     <div className="grid grid-cols-12 gap-5">
-      <nav
-        aria-label="Cài đặt"
-        className="col-span-3 flex flex-col gap-0.5 self-start rounded-xl bg-card p-3"
-      >
-        <span className="px-3.5 pt-2.5 pb-2 text-small font-semibold text-ink-500">
-          Cài đặt
-        </span>
-        {/* The other sections of the canvas show once they exist. */}
-        <span
-          aria-current="page"
-          className="flex h-12 items-center gap-3 rounded-md bg-ink-900 px-3.5 text-body-sm font-semibold text-card"
-        >
-          <Sparkle aria-hidden="true" className="size-4.5" strokeWidth={2} />
-          {TITLE}
-        </span>
-      </nav>
+      <SettingsNav current="ai" className="col-span-3" />
       <div className="col-span-9 flex min-w-0 flex-col gap-5">
         <header className="flex items-end justify-between gap-6">
           <div className="flex flex-col gap-1">

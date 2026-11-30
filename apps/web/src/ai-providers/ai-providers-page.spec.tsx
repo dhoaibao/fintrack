@@ -173,11 +173,14 @@ describe('S07, the list', () => {
     expect(document.body.textContent).not.toContain('đang dùng');
   });
 
-  it('shows only the settings section that exists', async () => {
+  it('shows only the settings sections that exist', async () => {
     await open();
 
     const settings = screen.getByRole('navigation', { name: 'Cài đặt' });
-    expect(settings.textContent).toBe('Cài đặtNhà cung cấp AI');
+    expect(settings.textContent).toBe('Cài đặtNhà cung cấp AIThông báo');
+    expect(settings.querySelector('[aria-current="page"]')!.textContent).toBe(
+      'Nhà cung cấp AI',
+    );
   });
 
   it('says so when there is no profile, and keeps the rule engine', async () => {

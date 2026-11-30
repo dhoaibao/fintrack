@@ -1,0 +1,462 @@
+import {
+  debtsViewSchema,
+  notificationListSchema,
+  type NotificationList,
+  type NotificationSetting,
+} from '@fintrack/shared';
+import { focusManager, QueryClient } from '@tanstack/react-query';
+import { createMemoryHistory } from '@tanstack/react-router';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+import { App } from '../app.js';
+import { id, sampleView } from '../debts/test-data.js';
+import { createAppRouter } from '../routes.js';
+
+const session = { emailVerified: true };
+
+vi.mock('../lib/auth-client.js', () => ({
+  authClient: {
+    useSession: () => ({
+      data: {
+        user: {
+          id: 'u1',
+          name: 'Minh Anh',
+          email: 'a@example.com',
+          emailVerified: session.emailVerified,
+        },
+      },
+      isPending: false,
+      isRefetching: false,
+      error: null,
+    }),
+    signUp: { email: vi.fn() },
+    signIn: { email: vi.fn() },
+    signOut: vi.fn(),
+    sendVerificationEmail: vi.fn(),
+  },
+}));
+
+const WS_ID = id(100);
+
+const sample = (): NotificationList => ({
+  notifications: [
+    {
+      id: id(1),
+      payload: {
+        type: 'debt_due',
+        debtId: id(601),
+        debtName: 'Thẻ VIB',
+        kind: 'credit_card',
+        dueOn: '2026-12-05',
+        amount: 6_420_000n,
+      },
+      createdAt: '2026-12-02T01:00:00.000Z',
+      read: false,
+    },
+    {
+      id: id(2),
+      payload: {
+        type: 'jar_alert',
+        bucketName: 'Thiết yếu',
+        periodStart: '2026-11-01',
+        periodEnd: '2026-11-30',
+        spent: 15_840_000n,
+        limit: 17_600_000n,
+        percent: 90,
+      },
+      createdAt: '2026-11-28T10:30:00.000Z',
+      read: true,
+    },
+  ],
+  unread: 1,
+});
+
+const allOn: NotificationSetting[] = [
+  { type: 'jar_alert', inApp: true, email: true },
+  { type: 'debt_due', inApp: true, email: false },
+];
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status });
+
+interface Server {
+  list: NotificationList;
+  settings: NotificationSetting[];
+  listFails: boolean;
+  /** While set, these reads never answer. */
+  listHangs: boolean;
+  settingsHang: boolean;
+  /** While set, a settings write answers this. */
+  writeAnswer: (() => Response | Promise<Response>) | null;
+  writes: { method: string; path: string; body: unknown }[];
+}
+
+function open(
+  options: Partial<Server> & { path?: string; phone?: boolean } = {},
+) {
+  const server: Server = {
+    list: sample(),
+    settings: allOn,
+    listFails: false,
+    listHangs: false,
+    settingsHang: false,
+    writeAnswer: null,
+    writes: [],
+    ...options,
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input.toString();
+      const method = init?.method ?? 'GET';
+      const path = url.replace(`/api/workspaces/${WS_ID}`, '');
+      const body = init?.body ? JSON.parse(init.body as string) : undefined;
+      if (method !== 'GET') server.writes.push({ method, path, body });
+      if (url === '/api/workspaces') {
+        return json({
+          workspaces: [
+            {
+              id: WS_ID,
+              name: 'Cá nhân',
+              currency: 'VND',
+              timezone: 'Asia/Ho_Chi_Minh',
+              monthStartDay: 1,
+              role: 'owner',
+            },
+          ],
+        });
+      }
+      if (path === '/notifications' || path === '/notifications/read') {
+        if (server.listHangs) return new Promise<Response>(() => {});
+        if (server.listFails) {
+          return json({ code: 'INTERNAL_ERROR', message: 'no' }, 500);
+        }
+        if (method === 'POST') {
+          server.list = {
+            notifications: server.list.notifications.map((row) => ({
+              ...row,
+              read: true,
+            })),
+            unread: 0,
+          };
+        }
+        return json(z.encode(notificationListSchema, server.list));
+      }
+      if (path.startsWith('/notification-settings')) {
+        if (method === 'PUT') {
+          if (server.writeAnswer) return server.writeAnswer();
+          const type = path.split('/').at(-1);
+          server.settings = server.settings.map((setting) =>
+            setting.type === type ? { ...setting, ...body } : setting,
+          );
+        }
+        if (server.settingsHang) return new Promise<Response>(() => {});
+        return json({ settings: server.settings });
+      }
+      if (path === '/debts') {
+        return json(z.encode(debtsViewSchema, sampleView()));
+      }
+      return json({ code: 'NOT_FOUND', message: 'none' }, 404);
+    }),
+  );
+  if (options.phone) {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(max-width: 1023px)',
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+  }
+  const router = createAppRouter(
+    createMemoryHistory({ initialEntries: [options.path ?? '/debts'] }),
+  );
+  render(
+    <App
+      router={router}
+      queryClient={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    />,
+  );
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  return { server, router, user };
+}
+
+/** The two headers of the shell each draw a bell; this takes the first. */
+const bell = async (name: string) =>
+  (await screen.findAllByRole('button', { name }))[0]!;
+const dialog = () => screen.findByRole('dialog', { name: 'Thông báo' });
+const list = async () =>
+  within(await dialog()).findByRole('list', { name: 'Thông báo' });
+
+beforeEach(() => {
+  session.emailVerified = true;
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.setSystemTime(new Date('2026-12-02T05:00:00Z'));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('the bell (AC-1)', () => {
+  it('counts what is unread, on both headers', async () => {
+    open();
+
+    const bells = await screen.findAllByRole('button', {
+      name: 'Thông báo, 1 chưa đọc',
+    });
+
+    expect(bells).toHaveLength(2);
+    for (const each of bells) {
+      expect(each.querySelector('.bg-danger-solid')).toBeTruthy();
+    }
+  });
+
+  it('shows no dot when everything is read', async () => {
+    open({ list: { notifications: [], unread: 0 } });
+
+    const bells = await screen.findAllByRole('button', { name: 'Thông báo' });
+
+    expect(bells).toHaveLength(2);
+    expect(bells[0]!.querySelector('.bg-danger-solid')).toBeNull();
+  });
+});
+
+describe('the list (AC-2, AC-3)', () => {
+  it.each([false, true])(
+    'lists the rows and marks them read once (phone: %s)',
+    async (phone) => {
+      const { server, user } = open({ phone });
+      await user.click(await bell('Thông báo, 1 chưa đọc'));
+
+      const rows = within(await list()).getAllByRole('listitem');
+      expect(rows.map((row) => row.textContent)).toEqual([
+        'Thẻ VIB đến hạn 05/12Trả đủ 6.420.000 ₫ để không bị tính lãi.02/12 · 08:00Chưa đọc',
+        'Lọ Thiết yếu đã dùng 90%Đã chi 15.840.000 ₫ / 17.600.000 ₫ trong kỳ 01/11–30/11.28/11 · 17:30',
+      ]);
+      await waitFor(() =>
+        expect(server.writes).toEqual([
+          { method: 'POST', path: '/notifications/read', body: undefined },
+        ]),
+      );
+      // The dot goes, and the mark stays while the list is open.
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('button', {
+            name: 'Thông báo, 1 chưa đọc',
+            hidden: true,
+          }),
+        ).toBeNull(),
+      );
+      expect(rows[0]!.textContent).toContain('Chưa đọc');
+
+      await user.keyboard('{Escape}');
+      await user.click(await bell('Thông báo'));
+      const again = within(await list()).getAllByRole('listitem');
+      await waitFor(() =>
+        expect(again[0]!.textContent).not.toContain('Chưa đọc'),
+      );
+      expect(server.writes).toHaveLength(1);
+    },
+  );
+
+  it('shows a labelled skeleton while the first read is on its way (R1-2)', async () => {
+    const { user } = open({ listHangs: true });
+    await user.click(await bell('Thông báo'));
+
+    expect(
+      await within(await dialog()).findByRole('status', {
+        name: 'Đang tải thông báo',
+      }),
+    ).toBeTruthy();
+  });
+
+  it('marks cached unread rows from the first moment (R1-3)', async () => {
+    const { server, user } = open();
+    const button = await bell('Thông báo, 1 chưa đọc');
+    // The read of the opening never answers: only the cache can draw.
+    server.listHangs = true;
+    await user.click(button);
+
+    const rows = within(await list()).getAllByRole('listitem');
+
+    expect(rows[0]!.textContent).toContain('Chưa đọc');
+    expect(rows[1]!.textContent).not.toContain('Chưa đọc');
+  });
+
+  it('says when there is nothing', async () => {
+    const { server, user } = open({ list: { notifications: [], unread: 0 } });
+    await user.click(await bell('Thông báo'));
+
+    expect(
+      await within(await dialog()).findByText('Chưa có thông báo nào.'),
+    ).toBeTruthy();
+    expect(server.writes).toEqual([]);
+  });
+
+  it('shows a failed read with a way to try again', async () => {
+    const { server, user } = open({ listFails: true });
+    await user.click(await bell('Thông báo'));
+    const within_ = within(await dialog());
+    expect((await within_.findByRole('alert')).textContent).toBe(
+      'Không tải được thông báo.',
+    );
+
+    server.listFails = false;
+    await user.click(within_.getByRole('button', { name: 'Thử lại' }));
+
+    expect(await list()).toBeTruthy();
+  });
+
+  it.each([
+    ['Lọ Thiết yếu đã dùng 90%', '/budget'],
+    ['Thẻ VIB đến hạn 05/12', `/debts/${id(601)}`],
+    ['Cài đặt thông báo', '/settings/notifications'],
+  ])('follows "%s" to %s and closes', async (name, path) => {
+    const { router, user } = open();
+    await user.click(await bell('Thông báo, 1 chưa đọc'));
+    await list();
+
+    await user.click(
+      within(await dialog()).getByRole('link', { name: new RegExp(name) }),
+    );
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(path));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+});
+
+describe('the notification settings (AC-4)', () => {
+  const path = '/settings/notifications';
+  const toggle = (name: string) => screen.findByRole('switch', { name });
+  const checked = (element: HTMLElement) =>
+    element.getAttribute('aria-checked');
+
+  it('shows the saved switches, and lists itself in the settings', async () => {
+    open({ path });
+
+    expect(checked(await toggle('Lọ dùng quá 85%: Email'))).toBe('true');
+    expect(checked(await toggle('Nhắc hạn trả nợ: Email'))).toBe('false');
+    expect(checked(await toggle('Nhắc hạn trả nợ: Trong ứng dụng'))).toBe(
+      'true',
+    );
+    const nav = screen.getByRole('navigation', { name: 'Cài đặt' });
+    expect(nav.querySelector('[aria-current="page"]')!.textContent).toBe(
+      'Thông báo',
+    );
+    expect(
+      within(nav).getByRole('link', { name: 'Nhà cung cấp AI' }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/chưa được xác thực/)).toBeNull();
+  });
+
+  it('sends a change at once, with both switches of its type', async () => {
+    const { server, user } = open({ path, phone: true });
+    await user.click(await toggle('Nhắc hạn trả nợ: Email'));
+
+    await waitFor(async () =>
+      expect(checked(await toggle('Nhắc hạn trả nợ: Email'))).toBe('true'),
+    );
+    expect(server.writes).toEqual([
+      {
+        method: 'PUT',
+        path: '/notification-settings/debt_due',
+        body: { inApp: true, email: true },
+      },
+    ]);
+  });
+
+  it('puts a switch back when the save fails', async () => {
+    const { user } = open({
+      path,
+      writeAnswer: () => json({ code: 'INTERNAL_ERROR', message: 'no' }, 500),
+    });
+    await user.click(await toggle('Lọ dùng quá 85%: Email'));
+
+    expect(await screen.findByRole('button', { name: 'Đã hiểu' })).toBeTruthy();
+    await waitFor(async () => {
+      const email = (await toggle(
+        'Lọ dùng quá 85%: Email',
+      )) as HTMLButtonElement;
+      expect([checked(email), email.disabled]).toEqual(['true', false]);
+    });
+  });
+
+  it('says when the address is not verified', async () => {
+    session.emailVerified = false;
+    open({ path });
+
+    expect(await screen.findByText(/chưa được xác thực/)).toBeTruthy();
+  });
+
+  it('reads the switches again on focus, before a change (R1-1)', async () => {
+    const { server, user } = open({ path });
+    expect(checked(await toggle('Lọ dùng quá 85%: Email'))).toBe('true');
+    // Switched off on another device while this screen stays open.
+    server.settings = [
+      { type: 'jar_alert', inApp: true, email: false },
+      allOn[1]!,
+    ];
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await waitFor(async () =>
+      expect(checked(await toggle('Lọ dùng quá 85%: Email'))).toBe('false'),
+    );
+
+    await user.click(await toggle('Lọ dùng quá 85%: Trong ứng dụng'));
+
+    await waitFor(() => expect(server.writes).toHaveLength(1));
+    expect(server.writes[0]!.body).toEqual({ inApp: false, email: false });
+    focusManager.setFocused(undefined);
+  });
+
+  it('shows the switch as stored while a failed save is read again (R1-4)', async () => {
+    const { server, user } = open({ path });
+    const email = await toggle('Lọ dùng quá 85%: Email');
+    server.writeAnswer = () => {
+      server.settingsHang = true;
+      return json({ code: 'INTERNAL_ERROR', message: 'no' }, 500);
+    };
+    await user.click(email);
+
+    await screen.findByRole('button', { name: 'Đã hiểu' });
+    expect(checked(email)).toBe('true');
+    expect((email as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('shows a labelled skeleton while the switches load (R1-2)', async () => {
+    const { server } = open({ path, settingsHang: true });
+
+    expect(
+      await screen.findByRole('status', {
+        name: 'Đang tải cài đặt thông báo',
+      }),
+    ).toBeTruthy();
+    expect(server.writes).toEqual([]);
+  });
+
+  it('hides the phone header and bottom bar', async () => {
+    open({ path, phone: true });
+    await toggle('Lọ dùng quá 85%: Email');
+
+    expect(
+      screen.getByText('Xin chào').closest('header')!.className.split(' '),
+    ).toContain('hidden');
+  });
+});
+
+describe('"Nhắc tôi" on S06 (AC-5)', () => {
+  it('opens the notification settings', async () => {
+    const { router, user } = open();
+
+    await user.click(await screen.findByRole('link', { name: 'Nhắc tôi' }));
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/settings/notifications'),
+    );
+  });
+});

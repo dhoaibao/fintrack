@@ -13,17 +13,21 @@ import {
   discardPendingItem,
   fetchDebts,
   fetchGoals,
+  fetchNotifications,
+  fetchNotificationSettings,
   fetchPendingItems,
   fetchOverview,
   fetchRecurringRules,
   fetchTransactions,
   fetchWorkspaces,
+  markNotificationsRead,
   parseQuickAdd,
   pauseRecurringRule,
   payDebt,
   resumeRecurringRule,
   saveQuickAdd,
   setDebtPlan,
+  setNotificationSetting,
   undoQuickAdd,
   updateDebt,
   updateGoal,
@@ -447,6 +451,71 @@ describe('api client', () => {
     });
     expect(bodyOf(1)).toEqual({ target: '15000000' });
     expect(bodyOf(2)).toMatchObject({ amount: '1000', direction: 'out' });
+    expect(fetchMock.mock.calls.every((call) => call[1].signal)).toBe(true);
+  });
+
+  it('calls the notification routes and decodes their money', async () => {
+    const list = () =>
+      new Response(
+        JSON.stringify({
+          notifications: [
+            {
+              id: TX_ID,
+              payload: {
+                type: 'debt_due',
+                debtId: CAT_ID,
+                debtName: 'VIB',
+                kind: 'credit_card',
+                dueOn: '2026-12-05',
+                amount: '1999999999999998',
+              },
+              createdAt: '2026-12-02T01:00:00.000Z',
+              read: false,
+            },
+          ],
+          unread: 1,
+        }),
+        { status: 200 },
+      );
+    const settings = () =>
+      new Response(
+        JSON.stringify({
+          settings: [{ type: 'debt_due', inApp: true, email: false }],
+        }),
+        { status: 200 },
+      );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(list())
+      .mockResolvedValueOnce(list())
+      .mockResolvedValueOnce(settings())
+      .mockResolvedValueOnce(settings());
+    vi.stubGlobal('fetch', fetchMock);
+
+    const read = await fetchNotifications(WS_ID);
+    await markNotificationsRead(WS_ID);
+    await fetchNotificationSettings(WS_ID);
+    await setNotificationSetting(WS_ID, 'debt_due', {
+      inApp: true,
+      email: false,
+    });
+
+    expect(read.notifications[0]!.payload).toMatchObject({
+      amount: 1_999_999_999_999_998n,
+    });
+    const base = `/api/workspaces/${WS_ID}`;
+    expect(
+      fetchMock.mock.calls.map((call) => [call[0], call[1].method]),
+    ).toEqual([
+      [`${base}/notifications`, 'GET'],
+      [`${base}/notifications/read`, 'POST'],
+      [`${base}/notification-settings`, 'GET'],
+      [`${base}/notification-settings/debt_due`, 'PUT'],
+    ]);
+    expect(JSON.parse(fetchMock.mock.calls[3]![1].body as string)).toEqual({
+      inApp: true,
+      email: false,
+    });
     expect(fetchMock.mock.calls.every((call) => call[1].signal)).toBe(true);
   });
 
