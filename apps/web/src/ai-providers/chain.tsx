@@ -19,7 +19,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { AiProvider } from '@fintrack/shared';
-import { cn } from '@fintrack/ui';
+import { Card, cn } from '@fintrack/ui';
 import { ArrowRight, GripVertical } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { CHAIN_NOTE, describeStatus, RULES_NOTE } from './copy.js';
@@ -50,23 +50,9 @@ export function announcements(providers: readonly AiProvider[]): Announcements {
   };
 }
 
-function Place({
-  position,
-  className,
-}: {
-  position: number;
-  className?: string;
-}) {
+function Place({ position }: { position: number }) {
   return (
-    <span
-      className={cn(
-        'flex size-[26px] shrink-0 items-center justify-center rounded-full text-small font-semibold',
-        position === 1
-          ? 'bg-brand-600 text-primary-foreground'
-          : 'text-ink-600',
-        position !== 1 && className,
-      )}
-    >
+    <span className="flex size-5.5 shrink-0 items-center justify-center rounded-badge bg-surface-2 text-caption font-bold text-text-2">
       {position}
     </span>
   );
@@ -76,8 +62,8 @@ function Grip() {
   return (
     <GripVertical
       aria-hidden="true"
-      className="size-4 shrink-0 text-ink-400"
-      strokeWidth={3}
+      className="size-4 shrink-0 text-text-muted"
+      strokeWidth={2}
     />
   );
 }
@@ -128,9 +114,15 @@ function SortableEntry({
 
 // A press and hold starts a drag, so it must not select text or open a menu.
 const HANDLE =
-  'touch-manipulation select-none outline-hidden [-webkit-touch-callout:none] focus-visible:shadow-button-ring aria-disabled:cursor-default';
+  'touch-manipulation select-none outline-hidden [-webkit-touch-callout:none] focus-visible:shadow-halo-button aria-disabled:cursor-default';
 
-/** S-AI-Desktop.dc.html:26-34. */
+function badgeOf(provider: AiProvider) {
+  if (!provider.enabled) return { tone: 'neutral' as const, label: 'Đã tắt' };
+  const { tone, compactLabel } = describeStatus(provider.lastCall);
+  return { tone, label: compactLabel };
+}
+
+/** A profile as a tile of the row from 768px, with the arrow to the next. */
 function CardEntry({
   provider,
   position,
@@ -140,13 +132,11 @@ function CardEntry({
   position: number;
   disabled: boolean;
 }) {
-  const status = describeStatus(provider.lastCall);
   return (
     <SortableEntry
       id={provider.id}
       disabled={disabled}
-      // 28px wider than the rule card, for the arrow: so the cards are equal.
-      className="flex min-w-0 grow basis-[208px] items-center gap-2.5"
+      className="flex min-w-0 grow basis-60 items-center gap-2.5"
     >
       {({ ref, props, dragging }) => (
         <>
@@ -155,35 +145,24 @@ function CardEntry({
             {...props}
             className={cn(
               HANDLE,
-              'flex min-w-0 flex-1 cursor-grab flex-col gap-2.5 self-stretch rounded-lg px-3 py-4',
-              provider.enabled ? 'bg-ink-50' : 'bg-ink-100',
-              provider.enabled &&
-                status.tone === 'danger' &&
-                'inset-ring-2 inset-ring-danger-border',
-              dragging && 'cursor-grabbing shadow-legacy-overlay',
+              'flex min-h-12 min-w-0 flex-1 cursor-grab flex-wrap items-center gap-x-2.5 gap-y-1 self-stretch rounded-[12px] border border-border bg-surface-2 px-3.5 py-3',
+              dragging && 'cursor-grabbing shadow-overlay',
             )}
           >
-            <span className="flex items-center gap-2">
-              <Place position={position} className="bg-card" />
-              <Grip />
+            <Grip />
+            <span className="flex size-5.5 shrink-0 items-center justify-center rounded-badge bg-surface text-caption font-bold text-text-2">
+              {position}
             </span>
-            <span className="truncate text-legacy-body font-semibold">
+            {/* Its own width first, so that the badge wraps before it. */}
+            <span className="min-w-0 flex-auto text-body font-semibold [overflow-wrap:anywhere] text-text">
               {provider.name}
             </span>
-            {provider.enabled ? (
-              <StatusPill {...status} className="self-start px-2.5" />
-            ) : (
-              <StatusPill
-                tone="neutral"
-                label="Đã tắt"
-                className="self-start px-2.5"
-              />
-            )}
+            <StatusPill {...badgeOf(provider)} />
           </div>
           <ArrowRight
             aria-hidden="true"
-            className="size-[18px] shrink-0 text-ink-400"
-            strokeWidth={2.4}
+            className="size-4 shrink-0 text-text-muted"
+            strokeWidth={2}
           />
         </>
       )}
@@ -191,7 +170,7 @@ function CardEntry({
   );
 }
 
-/** S-AI-Mobile.dc.html:21. */
+/** A profile as a row of a phone. */
 function RowEntry({
   provider,
   position,
@@ -201,12 +180,11 @@ function RowEntry({
   position: number;
   disabled: boolean;
 }) {
-  const status = describeStatus(provider.lastCall);
   return (
     <SortableEntry
       id={provider.id}
       disabled={disabled}
-      className="border-b-2 border-ink-100"
+      className="border-b border-border"
     >
       {({ ref, props, dragging }) => (
         <div
@@ -214,27 +192,18 @@ function RowEntry({
           {...props}
           className={cn(
             HANDLE,
-            'flex h-12 items-center gap-3 bg-card',
-            dragging && 'rounded-md shadow-legacy-overlay',
+            'flex min-h-13 items-center gap-3 bg-surface py-2',
+            dragging && 'rounded-icon-sm shadow-overlay',
           )}
         >
-          <Place position={position} className="bg-ink-100" />
-          <span className="min-w-0 flex-1 truncate text-body-sm font-semibold">
+          <span className="flex shrink-0 items-center gap-2">
+            <Grip />
+            <Place position={position} />
+          </span>
+          <span className="min-w-0 flex-1 text-body font-semibold [overflow-wrap:anywhere]">
             {provider.name}
           </span>
-          <span
-            className={cn(
-              'shrink-0 text-caption font-semibold',
-              !provider.enabled || status.tone === 'neutral'
-                ? 'text-ink-500'
-                : status.tone === 'success'
-                  ? 'text-success-fg'
-                  : 'text-danger-fg',
-            )}
-          >
-            {provider.enabled ? status.shortLabel : 'Đã tắt'}
-          </span>
-          <Grip />
+          <StatusPill {...badgeOf(provider)} className="max-w-1/2" />
         </div>
       )}
     </SortableEntry>
@@ -251,7 +220,7 @@ export function Chain({
   providers: readonly AiProvider[];
   /** While a write is on its way. */
   disabled: boolean;
-  /** The list of a phone, in place of the row of cards. */
+  /** The rows of a phone, in place of the row of tiles. */
   compact: boolean;
   onReorder: (ids: string[]) => void;
 }) {
@@ -275,7 +244,6 @@ export function Chain({
       disabled={disabled}
     />
   ));
-  const rules = providers.length + 1;
 
   return (
     <DndContext
@@ -295,35 +263,33 @@ export function Chain({
         strategy={compact ? verticalListSortingStrategy : rectSortingStrategy}
       >
         {compact ? (
-          <section className="rounded-xl bg-card px-4 py-1">
+          <Card padding="none" className="px-4 py-0.5">
             <ol aria-label="Thứ tự dự phòng">
               {entries}
-              <li className="flex h-12 items-center gap-3">
-                <Place position={rules} className="bg-ink-100" />
-                <span className="flex-1 text-body-sm font-semibold">
+              <li className="flex min-h-13 items-center gap-3 py-2">
+                <span className="flex shrink-0 items-center gap-2">
+                  <span aria-hidden="true" className="size-4" />
+                  <Place position={providers.length + 1} />
+                </span>
+                <span className="flex-1 text-body font-semibold">
                   Bộ quy tắc
                 </span>
-                <span className="text-caption font-semibold text-ink-500">
+                <span className="text-caption font-semibold text-text-muted">
                   Luôn có
                 </span>
               </li>
             </ol>
-          </section>
+          </Card>
         ) : (
           <ol aria-label="Thứ tự dự phòng" className="flex flex-wrap gap-2.5">
             {entries}
-            <li className="flex min-w-0 grow basis-[180px] flex-col gap-2.5 rounded-lg bg-ink-100 px-3 py-4">
-              <span className="flex items-center">
-                <Place position={rules} className="bg-card" />
-              </span>
-              <span className="text-legacy-body font-semibold">
+            <li className="flex min-h-12 flex-col justify-center rounded-badge bg-surface-2 px-3.5 py-2">
+              <span className="text-caption font-semibold text-text-2">
                 Bộ quy tắc có sẵn
               </span>
-              <StatusPill
-                tone="neutral"
-                label="Luôn chạy được"
-                className="self-start px-2.5"
-              />
+              <span className="text-caption font-medium text-text-muted">
+                Luôn chạy được
+              </span>
             </li>
           </ol>
         )}
@@ -332,10 +298,10 @@ export function Chain({
   );
 }
 
-/** What stands under the chain, in place of the sentence on the canvas. */
+/** What stands under the chain. */
 export function ChainNote() {
   return (
-    <p className="text-small leading-[19px] text-ink-600">
+    <p className="text-caption leading-[18px] font-medium text-text-muted">
       {CHAIN_NOTE} {RULES_NOTE}
     </p>
   );

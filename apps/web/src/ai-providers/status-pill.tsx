@@ -1,16 +1,13 @@
 import { cn } from '@fintrack/ui';
 import type { StatusTone } from './copy.js';
 
-const TONES: Record<StatusTone, { pill: string; dot: string | null }> = {
-  success: {
-    pill: 'bg-success-bg text-success-fg',
-    dot: 'bg-success-border',
-  },
-  danger: { pill: 'bg-danger-bg text-danger-fg', dot: 'bg-danger-solid' },
-  neutral: { pill: 'bg-card text-ink-600', dot: null },
+const TONES: Record<StatusTone, string> = {
+  success: 'bg-success-soft text-success',
+  danger: 'bg-danger-soft text-danger',
+  neutral: 'bg-surface-2 text-text-2',
 };
 
-/** S-AI-Desktop.dc.html:28. */
+/** How a profile stands, as a badge with a dot (ADR-054). */
 export function StatusPill({
   tone,
   label,
@@ -20,22 +17,19 @@ export function StatusPill({
   label: string;
   className?: string;
 }) {
-  const { pill, dot } = TONES[tone];
   return (
     <span
       className={cn(
-        'inline-flex h-[26px] max-w-full items-center gap-1.5 rounded-full px-3 text-caption font-bold whitespace-nowrap',
-        pill,
+        'inline-flex min-h-5.5 max-w-full items-center gap-1 rounded-badge px-2 py-0.5 text-caption font-semibold',
+        TONES[tone],
         className,
       )}
     >
-      {dot ? (
-        <span
-          aria-hidden="true"
-          className={cn('size-2 shrink-0 rounded-full', dot)}
-        />
-      ) : null}
-      <span className="truncate">{label}</span>
+      <span
+        aria-hidden="true"
+        className="size-1.5 shrink-0 rounded-full bg-current"
+      />
+      <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
     </span>
   );
 }

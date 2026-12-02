@@ -28,16 +28,16 @@ const orderSaved = (page: Page) =>
 async function addProfile(
   page: Page,
   name: string,
-  protocol: 'OpenAI-compatible' | 'Anthropic',
+  protocol: 'OpenAI' | 'Anthropic',
   key: string,
 ) {
-  await page.getByRole('button', { name: 'Thêm nhà cung cấp' }).click();
-  const form = page.getByRole('region', { name: 'Thêm nhà cung cấp' });
-  // The radio itself is hidden; its label is the tab that is pressed.
-  await form.getByText(protocol, { exact: true }).click();
+  // The header's button; an empty screen offers it a second time.
+  await page.getByRole('button', { name: 'Thêm nhà cung cấp' }).first().click();
+  const form = page.getByRole('dialog', { name: 'Thêm nhà cung cấp' });
+  await form.getByRole('radio', { name: protocol }).click();
   await form.getByLabel('Tên hiển thị').fill(name);
   await form.getByLabel('API key', { exact: true }).fill(key);
-  await form.getByLabel('Model').fill('model-thu');
+  await form.getByLabel('Model', { exact: true }).fill('model-thu');
   await form
     .getByRole('button', { name: 'Lưu và thêm vào cuối chuỗi' })
     .click();
@@ -60,12 +60,13 @@ test('provider profiles are added, reordered, and deleted', async ({
   const addFromQuickAdd = quickAdd.getByRole('button', {
     name: 'Thêm nhà cung cấp AI',
   });
+  const nothing = page.getByRole('heading', { name: 'Chưa kết nối AI' });
 
   await test.step('the account menu opens S07', async () => {
     await page.getByRole('button', { name: 'Tài khoản' }).click();
     await page.getByRole('menuitem', { name: 'Cài đặt' }).click();
     await expect(page).toHaveURL('/settings/ai-providers');
-    await expect(page.getByText('Chưa có nhà cung cấp nào.')).toBeVisible();
+    await expect(nothing).toBeVisible();
   });
 
   await test.step('S02 offers to add one while there is none', async () => {
@@ -79,7 +80,7 @@ test('provider profiles are added, reordered, and deleted', async ({
   });
 
   await test.step('two profiles show only the end of their keys', async () => {
-    await addProfile(page, 'Hồ sơ Một', 'OpenAI-compatible', keys[0]);
+    await addProfile(page, 'Hồ sơ Một', 'OpenAI', keys[0]);
     await addProfile(page, 'Hồ sơ Hai', 'Anthropic', keys[1]);
 
     await expect(page.getByText('•••• q1w2')).toBeVisible();
@@ -185,6 +186,19 @@ test('provider profiles are added, reordered, and deleted', async ({
     await expect
       .poll(() => chainOrder(screen))
       .toEqual(['Hồ sơ Một', 'Hồ sơ Hai']);
+    await screen.getByRole('button', { name: /Hồ sơ Một.*model-thu/ }).tap();
+    const sheet = screen.getByRole('dialog', { name: 'Sửa nhà cung cấp' });
+    await expect(
+      sheet.getByRole('button', { name: 'Kiểm tra kết nối' }),
+    ).toBeVisible();
+    await screen.goBack();
+    await expect(sheet).toBeHidden();
+    await expect(screen).toHaveURL('/settings/ai-providers');
+    expect(
+      await screen.evaluate<number>(
+        'document.documentElement.scrollWidth - document.documentElement.clientWidth',
+      ),
+    ).toBe(0);
     await phone.close();
   });
 
@@ -203,13 +217,13 @@ test('provider profiles are added, reordered, and deleted', async ({
       await page.getByRole('button', { name: 'Xóa nhà cung cấp' }).click();
       await page
         .getByRole('alertdialog')
-        .getByRole('button', { name: 'Xóa', exact: true })
+        .getByRole('button', { name: 'Xóa nhà cung cấp' })
         .click();
       await expect(
         page.getByRole('button', { name: `Sửa ${name}` }),
       ).toHaveCount(0);
     }
-    await expect(page.getByText('Chưa có nhà cung cấp nào.')).toBeVisible();
+    await expect(nothing).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 

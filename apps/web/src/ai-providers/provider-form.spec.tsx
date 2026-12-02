@@ -103,16 +103,24 @@ async function open(search = '') {
     }),
   );
   render(<App router={router} />);
-  await screen.findByRole('list', { name: 'Thứ tự dự phòng' });
+  // By label, as an open form hides the page behind it.
+  await screen.findByLabelText('Thứ tự dự phòng');
   return { user, router };
 }
 
 const button = (name: string, within_: HTMLElement = document.body) =>
   within(within_).getByRole('button', { name }) as HTMLButtonElement;
 const form = (name = 'Thêm nhà cung cấp') =>
-  screen.getByRole('region', { name });
+  screen.getByRole('dialog', { name });
 const queryForm = () =>
-  screen.queryByRole('region', { name: /(Thêm|Sửa) nhà cung cấp/ });
+  screen.queryByRole('dialog', { name: /(Thêm|Sửa) nhà cung cấp/ });
+/** The button that stands for the dropdown of the time limit. */
+const timeoutTrigger = () =>
+  within(queryForm()!).getByRole('button', { name: /^Chờ tối đa / });
+async function pickTimeout(user: UserEvent, option: string) {
+  await user.click(timeoutTrigger());
+  await user.click(await screen.findByRole('option', { name: option }));
+}
 const field = (label: string) =>
   screen.getByLabelText(label, {
     selector: 'input, select',
@@ -203,7 +211,7 @@ describe('S07, adding a profile', () => {
       'https://generativelanguage.googleapis.com',
     );
     type('Base URL', '');
-    await user.click(screen.getByRole('radio', { name: 'OpenAI-compatible' }));
+    await user.click(screen.getByRole('radio', { name: 'OpenAI' }));
     expect(field('Base URL').value).toBe('https://api.openai.com/v1');
     type('Base URL', 'https://llm.example.com/v1');
     await user.click(screen.getByRole('radio', { name: 'Anthropic' }));
@@ -499,11 +507,13 @@ describe('S07, changing a profile', () => {
   });
 
   it('offers a stored timeout that is not a usual one', async () => {
-    await openEdit('OpenRouter');
+    const { user } = await openEdit('OpenRouter');
 
-    const options = Array.from(
-      (field('Chờ tối đa') as unknown as HTMLSelectElement).options,
-    ).map((option) => option.text);
+    expect(timeoutTrigger().textContent).toContain('1,5 giây');
+    await user.click(timeoutTrigger());
+    const options = (await screen.findAllByRole('option')).map(
+      (option) => option.textContent,
+    );
     expect(options).toEqual([
       '1,5 giây',
       '5 giây',
@@ -512,7 +522,6 @@ describe('S07, changing a profile', () => {
       '20 giây',
       '30 giây',
     ]);
-    expect(field('Chờ tối đa').value).toBe('1500');
   });
 
   it('lists each timeout once', () => {
@@ -550,14 +559,21 @@ describe('S07, changing a profile', () => {
   });
 
   it('starts each profile with nothing typed for another', async () => {
-    const { user } = await openEdit('Claude');
+    await openEdit('Claude');
     type('API key', KEY);
 
-    await user.click(button('Sửa OpenRouter'));
+    // The dialog covers the rows; the address can still move to another one.
+    const openRow = async (name: string) => {
+      fireEvent.click(
+        screen.getByRole('button', { name: `Sửa ${name}`, hidden: true }),
+      );
+      await screen.findByDisplayValue(name);
+    };
+    await openRow('OpenRouter');
 
     expect(field('Tên hiển thị').value).toBe('OpenRouter');
     expect(field('API key').value).toBe('');
-    await user.click(button('Sửa Claude'));
+    await openRow('Claude');
     expect(field('API key').value).toBe('');
   });
 
@@ -604,22 +620,22 @@ describe('S07, leaving the form', () => {
 
   it.each<[string, string]>([
     ['a save', 'Lưu'],
-    ['a delete', 'Xóa'],
+    ['a delete', 'Xóa nhà cung cấp'],
   ])(
     'stays on the screen that the user went to while %s was on its way',
     async (_case, action) => {
       const answer = held(() => json(CLAUDE()));
       const method = action === 'Lưu' ? 'PUT' : 'DELETE';
+      const removing = action !== 'Lưu';
       server.next(`${method} /ai-providers/${CLAUDE().id}`, answer.answer);
       const { user, router } = await openFromBudget();
-      if (action === 'Xóa') await user.click(button('Xóa nhà cung cấp'));
-      await user.click(button(action));
-
+      if (removing) await user.click(button('Xóa nhà cung cấp'));
       await user.click(
-        within(
-          screen.getByRole('navigation', { name: 'Điều hướng' }),
-        ).getByRole('link', { name: 'Tổng quan' }),
+        button(action, removing ? screen.getByRole('alertdialog') : undefined),
       );
+
+      // The dialog covers the sidebar; the browser can still go elsewhere.
+      await act(() => router.navigate({ to: '/' }));
       await waitFor(() => expect(router.state.location.pathname).toBe('/'));
       await act(async () => answer.release());
       await settle();
@@ -654,7 +670,7 @@ describe('S07, deleting a profile', () => {
   it('removes it after the confirmation, once', async () => {
     const { user, dialog } = await askToDelete();
 
-    await user.click(button('Xóa', dialog));
+    await user.click(button('Xóa nhà cung cấp', dialog));
 
     await waitFor(() => expect(queryForm()).toBeNull());
     expect(server.writes()).toEqual([{ call: path(), body: undefined }]);
@@ -666,7 +682,7 @@ describe('S07, deleting a profile', () => {
     const { user, dialog } = await askToDelete();
     server.providers = [ROUTER()];
 
-    await user.click(button('Xóa', dialog));
+    await user.click(button('Xóa nhà cung cấp', dialog));
 
     await waitFor(() => expect(queryForm()).toBeNull());
     expect(screen.queryByRole('alert')).toBeNull();
@@ -676,7 +692,7 @@ describe('S07, deleting a profile', () => {
     server.next(path(), () => Promise.reject(new TypeError('offline')));
     const { user, dialog } = await askToDelete();
 
-    await user.click(button('Xóa', dialog));
+    await user.click(button('Xóa nhà cung cấp', dialog));
 
     expect((await formAlert()).textContent).toBe(OFFLINE);
     expect(button('Xóa nhà cung cấp').disabled).toBe(false);
@@ -841,7 +857,7 @@ describe('S07, the connection test', () => {
     const asked = vi.spyOn(AbortSignal, 'timeout');
     const { user } = await openNew();
     fillNew();
-    fireEvent.change(field('Chờ tối đa'), { target: { value: '30000' } });
+    await pickTimeout(user, '30 giây');
     asked.mockClear();
 
     await user.click(testButton());
@@ -892,24 +908,24 @@ describe('S07, the connection test', () => {
 describe('S07 on a phone, the form', () => {
   beforeEach(() => {
     vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === '(max-width: 1023px)',
+      matches: query.startsWith('(max-width:'),
       media: query,
       addEventListener: () => {},
       removeEventListener: () => {},
     }));
   });
 
-  it('is a page of its own, opened by the plus button', async () => {
+  it('is a bottom sheet, opened by the plus button', async () => {
     const { user } = await openNew();
 
     expect(form()).toBeTruthy();
     expect(screen.queryByRole('list', { name: 'Thứ tự dự phòng' })).toBeNull();
     expect(screen.getByRole('radio', { name: 'OpenAI' })).toBeTruthy();
-    expect(button('Kiểm tra')).toBeTruthy();
+    expect(button('Kiểm tra kết nối')).toBeTruthy();
     expect(button('Lưu')).toBeTruthy();
     expect(form().textContent).toContain(FREE_TEXT_NOTE);
 
-    await user.click(button('Quay lại'));
+    await user.click(button('Đóng'));
     expect(
       await screen.findByRole('list', { name: 'Thứ tự dự phòng' }),
     ).toBeTruthy();
@@ -922,7 +938,9 @@ describe('S07 on a phone, the form', () => {
     );
 
     await user.click(button('Xóa nhà cung cấp'));
-    await user.click(button('Xóa', screen.getByRole('alertdialog')));
+    await user.click(
+      button('Xóa nhà cung cấp', screen.getByRole('alertdialog')),
+    );
 
     await screen.findByRole('list', { name: 'Thứ tự dự phòng' });
     expect(screen.queryByText('Claude')).toBeNull();

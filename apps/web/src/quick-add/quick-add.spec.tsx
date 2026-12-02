@@ -688,12 +688,16 @@ describe('the way from S02 to the providers', () => {
       }),
     );
 
+    const form = await screen.findByRole('dialog', {
+      name: 'Thêm nhà cung cấp',
+    });
     expect(
-      await screen.findByRole('region', { name: 'Thêm nhà cung cấp' }),
-    ).toBeTruthy();
-    expect(screen.queryByRole('dialog')).toBeNull();
+      screen.queryByRole('dialog', { name: 'Nhập nhanh bằng AI' }),
+    ).toBeNull();
     expect(router.state.location.pathname).toBe('/settings/ai-providers');
     expect(router.state.location.search).toEqual({ provider: 'new' });
+    await user.click(within(form).getByRole('button', { name: 'Đóng' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await user.click(
       within(screen.getByRole('navigation', { name: 'Điều hướng' })).getByRole(
         'link',
@@ -716,8 +720,10 @@ describe('states and errors (AC-5)', () => {
       'Thêm API key để AI đọc những khoản bộ quy tắc chưa chắc và tự chia tiền.',
     );
     expect(button('Thêm nhà cung cấp AI')).toBeTruthy();
-    expect(button('Nhập bằng giọng nói · Sắp có').disabled).toBe(true);
-    expect(button('Quét hóa đơn · Sắp có').disabled).toBe(true);
+    // What comes later is said, with nothing to press.
+    for (const later of ['Giọng nói · sắp có', 'Quét hóa đơn · sắp có']) {
+      expect(within(dialog()).getByText(later).closest('button')).toBeNull();
+    }
 
     await user.click(button('xăng 80k'));
     expect(field().value).toBe('xăng 80k');
@@ -726,7 +732,7 @@ describe('states and errors (AC-5)', () => {
     await user.click(button('Phân tích'));
 
     expect(
-      await within(dialog()).findByText('Tách được 1 giao dịch'),
+      await within(dialog()).findByText('1 khoản đã nhận ra'),
     ).toBeTruthy();
     expect(within(dialog()).getByText('Bộ quy tắc')).toBeTruthy();
     expect(dialog().textContent).not.toMatch(/AI tách|Claude/);
@@ -811,7 +817,7 @@ describe('states and errors (AC-5)', () => {
     }
 
     expect(
-      await within(dialog()).findByText('Tách được 1 giao dịch'),
+      await within(dialog()).findByText('1 khoản đã nhận ra'),
     ).toBeTruthy();
     expect(within(dialog()).queryByRole('alert')).toBeNull();
     expect(within(dialog()).getByText('Claude')).toBeTruthy();
@@ -829,14 +835,61 @@ describe('states and errors (AC-5)', () => {
     await user.click(button('Phân tích'));
 
     expect(
-      await within(dialog()).findByText('Tách được 1 giao dịch'),
+      await within(dialog()).findByText('1 khoản đã nhận ra'),
     ).toBeTruthy();
     const name = within(dialog()).getByText(long);
-    // A long name is cut off, and the time after it is not.
-    expect(name.className).toContain('truncate');
+    // A long name wraps, and the time after it stays whole.
+    expect(name.className).toContain('[overflow-wrap:anywhere]');
     expect(name.nextElementSibling!.textContent).toMatch(/^· \d+,\d giây$/);
-    expect(name.nextElementSibling!.className).toContain('shrink-0');
+    expect(name.nextElementSibling!.className).toContain('whitespace-nowrap');
     expect(dialog().textContent).not.toMatch(/AI tách|Bộ quy tắc/);
+  });
+
+  it.each<[string, AiProvider[], string]>([
+    ['no profile', [], 'Đang dùng bộ quy tắc'],
+    [
+      'one profile on',
+      [profile(1, { name: 'Claude' })],
+      'Claude · dự phòng: bộ quy tắc',
+    ],
+    [
+      'two profiles on',
+      [profile(1, { name: 'Claude' }), profile(2, { name: 'Gemini' })],
+      'Claude · dự phòng: Gemini',
+    ],
+  ])(
+    'names the chain under its title with %s',
+    async (_case, providers, line) => {
+      const user = userEvent.setup();
+      server.providers = providers;
+      renderApp();
+      await openQuickAdd(user);
+
+      expect(await within(dialog()).findByText(line)).toBeTruthy();
+    },
+  );
+
+  it('shows the split, parses again, and leaves with Hủy', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await parseSentence(user, 'lẩu 420k chia 4');
+    await user.click(
+      card('lẩu').getByRole('button', { name: 'Phần tôi 105.000 ₫' }),
+    );
+
+    expect(card('lẩu').getByText('Chia 4 người · tổng 420.000 ₫')).toBeTruthy();
+    expect(
+      card('lẩu').getByText('Phần của bạn được ghi là khoản chi'),
+    ).toBeTruthy();
+    expect(within(dialog()).getByText('Tổng chi')).toBeTruthy();
+
+    await user.click(button('Phân tích lại'));
+    await waitFor(() => expect(server.parsed).toHaveLength(2));
+    await within(dialog()).findByRole('list');
+
+    await user.click(button('Hủy'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(server.saved).toEqual([]);
   });
 
   it.each<[string, AiProvider[], string]>([
@@ -1114,7 +1167,10 @@ describe('on mobile (AC-2)', () => {
     renderApp();
     await parseSentence(user, 'cf 35k, trà 5k');
 
-    const sheet = screen.getByRole('dialog', { name: '2 giao dịch' });
+    const sheet = screen.getByRole('dialog', { name: 'Nhập nhanh bằng AI' });
+    expect(
+      within(sheet).getByRole('heading', { name: '2 khoản đã nhận ra' }),
+    ).toBeTruthy();
     expect(
       within(sheet)
         .getAllByRole('listitem')
@@ -2111,7 +2167,7 @@ describe('every provider failed (ADR-023)', () => {
     await pickCategory(user, 'cf', 'Cà phê');
     server.saveAnswers.push(silent);
 
-    await user.click(button('Lưu 1 giao dịch'));
+    await user.click(button(/^Lưu 1 giao dịch · −/));
     await waitFor(() => expect(server.saved).toHaveLength(1));
 
     expect(button('Thử lại AI').matches(':disabled')).toBe(true);
@@ -2134,7 +2190,7 @@ describe('every provider failed (ADR-023)', () => {
     await parseSentence(user, 'cf 35k');
 
     const title = within(dialog()).getByRole('heading', {
-      name: '1 giao dịch',
+      name: '1 khoản đã nhận ra',
     });
     // jsdom lays nothing out, so this holds the rules that keep the width.
     expect(title.className).toContain('shrink-0');
@@ -2440,6 +2496,7 @@ describe('saving the ready items and leaving the rest (AC-6)', () => {
     expect(
       within(dialog()).queryByRole('button', { name: 'Lưu 1 khoản' }),
     ).toBeNull();
-    expect(button('Lưu 2 giao dịch').disabled).toBe(false);
+    // The one save of a phone says what it writes.
+    expect(button(/^Lưu 2 giao dịch · −[\d.]+ ₫$/).disabled).toBe(false);
   });
 });

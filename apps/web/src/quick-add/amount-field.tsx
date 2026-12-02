@@ -28,13 +28,18 @@ export function AmountField({
         type="button"
         aria-label={amount === null ? 'Nhập số tiền' : 'Sửa số tiền'}
         onClick={() => setText(amount?.toString() ?? '')}
-        className="flex min-h-11 min-w-11 cursor-pointer items-center justify-end rounded-md outline-hidden focus-visible:shadow-button-ring lg:min-h-0"
+        className="flex min-h-11 min-w-11 cursor-pointer items-center justify-end rounded-badge outline-hidden focus-visible:shadow-halo-button md:min-h-0"
       >
         {amount === null ? (
-          <span className="text-[20px] font-bold text-danger-fg">?</span>
+          <span className="text-[16px] leading-[23px] font-bold text-danger">
+            ?
+          </span>
         ) : (
-          // S-QuickAdd-Desktop.dc.html:39.
-          <AmountText amount={amount} kind={kind} size={20} />
+          <AmountText
+            amount={amount}
+            kind={kind}
+            className="text-[16px] leading-[23px] tracking-[-0.02em]"
+          />
         )}
       </button>
     );
@@ -66,8 +71,9 @@ export function AmountField({
         if (event.key === 'Enter' && !unreadable) setText(null);
       }}
       className={cn(
-        'h-11 w-36 rounded-md border-2 border-input bg-card px-3 text-right text-[16px] font-bold text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring',
-        (unreadable || error !== null) && 'border-danger-solid',
+        'h-11 w-32 rounded-control border border-border bg-surface px-3 text-right text-[16px] font-bold text-text tabular-nums outline-hidden focus:border-primary focus:shadow-halo-field md:h-9',
+        (unreadable || error !== null) &&
+          'border-danger focus:border-danger focus:shadow-halo-error',
       )}
     />
   );

@@ -1,16 +1,16 @@
 /** The words and formats of screen S07 (ADR-020). */
-import type {
-  AiLastCall,
-  AiProtocol,
-  AiProvider,
-  AiProviderTest,
-  QuickAddFigures,
+import {
+  MAX_AI_PROVIDERS,
+  type AiLastCall,
+  type AiProtocol,
+  type AiProvider,
+  type AiProviderTest,
+  type QuickAddFigures,
 } from '@fintrack/shared';
 
 export interface ProtocolInfo {
   value: AiProtocol;
-  /** On the protocol tabs: S-AI-Desktop and S-AI-Mobile. */
-  label: string;
+  /** On the protocol segments. */
   shortLabel: string;
   /** On the badge of a profile. */
   badge: string;
@@ -26,16 +26,14 @@ const BARE_ORIGIN_HINT = 'Chỉ tên miền, không thêm /v1.';
 export const PROTOCOLS: readonly ProtocolInfo[] = [
   {
     value: 'openai',
-    label: 'OpenAI-compatible',
     shortLabel: 'OpenAI',
     badge: 'OpenAI-compatible',
-    tint: 'bg-tint-mint-bg text-tint-mint-fg',
+    tint: 'bg-tint-violet-bg text-tint-violet-fg',
     baseUrl: 'https://api.openai.com/v1',
     baseUrlHint: 'Gồm cả phần phiên bản, ví dụ /v1.',
   },
   {
     value: 'anthropic',
-    label: 'Anthropic',
     shortLabel: 'Anthropic',
     badge: 'Anthropic Messages',
     tint: 'bg-tint-peach-bg text-tint-peach-fg',
@@ -44,7 +42,6 @@ export const PROTOCOLS: readonly ProtocolInfo[] = [
   },
   {
     value: 'gemini',
-    label: 'Gemini',
     shortLabel: 'Gemini',
     badge: 'Google Gemini',
     tint: 'bg-tint-sky-bg text-tint-sky-fg',
@@ -121,6 +118,91 @@ export function describeFigures(figures: QuickAddFigures): Figure[] {
     },
   ];
 }
+
+/** The three figures in the one card of a phone, in fewer words. */
+export function describeCompactFigures(figures: QuickAddFigures) {
+  const { saved, correctFirstTry, averageLatencyMs } = figures;
+  return {
+    title: `Tháng ${Number(figures.month.slice(5))}`,
+    columns: [
+      {
+        title: 'Lượt phân tích',
+        value: formatCount(figures.parses),
+        note: `${formatCount(saved)} thành công`,
+      },
+      {
+        title: 'Đúng ngay',
+        value: formatShare(correctFirstTry, saved) ?? NO_VALUE,
+        note:
+          saved === 0
+            ? 'Chưa lưu lượt nào'
+            : `${formatCount(saved - correctFirstTry)} lượt phải sửa`,
+      },
+      {
+        title: 'Trung bình',
+        value:
+          averageLatencyMs === null
+            ? NO_VALUE
+            : formatAverage(averageLatencyMs),
+        note: `${formatCount(figures.firstProviderFailed)} lần dự phòng`,
+      },
+    ] satisfies Figure[],
+  };
+}
+
+/** The line under the name of a profile in the list from 768px. */
+export function providerLine(provider: AiProvider): string {
+  return [
+    protocolInfo(provider.protocol).badge,
+    provider.model,
+    `•••• ${provider.keyLast4}`,
+    provider.baseUrl,
+  ].join(' · ');
+}
+
+/** The words of the screen itself (ADR-054). */
+export const PAGE = {
+  title: 'Nhà cung cấp AI',
+  settings: 'Cài đặt',
+  line: 'Dùng API key của bạn để AI hiểu câu nhập nhanh.',
+  lineProtocols:
+    'Dùng API key của bạn để AI hiểu câu nhập nhanh. Hỗ trợ OpenAI-compatible, Anthropic Messages và Google Gemini.',
+  add: 'Thêm nhà cung cấp',
+  back: 'Quay lại',
+  retry: 'Thử lại',
+  loading: 'Đang tải',
+  loadFailed: 'Không tải được danh sách nhà cung cấp.',
+  figuresFailed: 'Không tải được số liệu của tháng.',
+  fullList: `Tối đa ${MAX_AI_PROVIDERS} nhà cung cấp`,
+  chain: 'Thứ tự dự phòng',
+  chainWide: 'Thứ tự dự phòng khi nhập nhanh',
+  drag: 'Kéo để đổi thứ tự',
+  hold: 'Giữ và kéo',
+  list: 'Nhà cung cấp đã thêm',
+  listCount: (count: number) =>
+    `Đang dùng ${count} trên tối đa ${MAX_AI_PROVIDERS} nhà cung cấp`,
+  listShort: (count: number) => `Đã thêm · ${count}/${MAX_AI_PROVIDERS}`,
+  emptyTitle: 'Chưa kết nối AI',
+  emptyWide:
+    'Nhập nhanh vẫn chạy bằng bộ quy tắc có sẵn (“35k”, “2tr5”, “3 củ”). Thêm API key để AI đọc những câu khó và tự chia tiền.',
+  emptyPhone:
+    'Nhập nhanh vẫn chạy bằng bộ quy tắc. Thêm API key để AI đọc những câu khó.',
+  steps: [
+    {
+      title: 'Lấy API key',
+      text: 'Từ Google AI Studio, OpenAI, Anthropic hoặc dịch vụ cùng chuẩn.',
+    },
+    {
+      title: 'Thêm nhà cung cấp',
+      text: 'Dán key, chọn model, bấm Kiểm tra kết nối.',
+    },
+    {
+      title: 'Gõ như nhắn tin',
+      text: '“cf 35k momo” sẽ thành giao dịch Cà phê · MoMo.',
+    },
+  ],
+  step: (index: number) => `Bước ${index + 1}`,
+} as const;
 
 export type StatusTone = 'success' | 'danger' | 'neutral';
 

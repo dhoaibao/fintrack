@@ -6,7 +6,6 @@ import { describeFailure, describeSample, describeStatus } from './copy.js';
 // A server can send any number.
 const MAX_SHOWN_MS = 999_999;
 
-/** S-AI-Desktop.dc.html:63. */
 export function TestBanner({
   test,
   timeoutMs,
@@ -30,24 +29,29 @@ export function TestBanner({
       role="status"
       aria-label="Kết quả kiểm tra"
       className={cn(
-        'flex items-center gap-3 rounded-[20px] px-4 py-3.5',
-        passed ? 'bg-success-bg' : 'bg-danger-bg',
+        'flex items-start gap-3 rounded-notice border px-4 py-3.5',
+        passed
+          ? 'border-success/30 bg-success-soft'
+          : 'border-danger/30 bg-danger-soft',
       )}
     >
       <span
+        aria-hidden="true"
         className={cn(
-          'flex size-8 shrink-0 items-center justify-center rounded-full bg-card',
-          passed ? 'text-success-fg' : 'text-danger-fg',
+          'flex size-7.5 shrink-0 items-center justify-center rounded-icon-sm bg-surface',
+          passed ? 'text-success' : 'text-danger',
         )}
       >
-        <Icon aria-hidden="true" className="size-4" strokeWidth={2.6} />
+        <Icon className="size-4" strokeWidth={2.2} />
       </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-body-sm font-semibold">
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-body font-semibold">
           {title} · {Math.min(test.latencyMs, MAX_SHOWN_MS)} ms
         </span>
         {text ? (
-          <span className="text-small break-words text-ink-700">{text}</span>
+          <span className="text-small leading-[19px] [overflow-wrap:anywhere] text-text-2">
+            {text}
+          </span>
         ) : null}
       </span>
     </div>

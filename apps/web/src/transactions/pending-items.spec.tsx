@@ -227,10 +227,10 @@ describe('the Cần xác nhận section of the transactions screen (AC-7)', () =
     ).toBeTruthy();
     expect(card(list, 'trà').getByText('Cần bạn xác nhận')).toBeTruthy();
     expect(card(list, 'cơm')).toBeTruthy();
-    // The cards keep their old ink on the redesigned page, in Dark too.
-    expect(within(list).getByRole('list').className.split(' ')).toContain(
-      'text-foreground',
-    );
+    // The cards take the look of the redesigned page (ADR-054).
+    expect(
+      within(list).getByRole('listitem', { name: 'trà' }).className.split(' '),
+    ).toEqual(expect.arrayContaining(['rounded-card', 'bg-surface']));
     // The month is empty, and its notice comes after the section.
     const empty = await screen.findByText(/Chưa có giao dịch/);
     expect(

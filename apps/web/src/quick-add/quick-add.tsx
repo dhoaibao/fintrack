@@ -6,27 +6,27 @@ import type {
 } from '@fintrack/shared';
 import {
   AmountText,
+  BottomSheet,
   Button,
+  Checkbox,
   Dialog,
   DialogCloseButton,
   DialogContent,
   DialogDescription,
   DialogTitle,
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetTitle,
+  RedesignScope,
   cn,
 } from '@fintrack/ui';
+import { formatVnd } from '@fintrack/shared';
 import { useNavigate } from '@tanstack/react-router';
-import { Check, ChevronLeft, Sparkle } from 'lucide-react';
+import { Check, ChevronLeft, RotateCcw, Sparkle } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { AI_PROVIDERS_PATH } from '../ai-providers/path.js';
 import { useAiProvidersQuery } from '../ai-providers/queries.js';
 import { ApiRequestError, fetchPendingItems } from '../lib/api.js';
 import { getTodayIsoDate } from '../lib/date.js';
+import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { useSaveQuickAddMutation } from '../lib/workspace.js';
-import { useIsMobileViewport } from '../transactions/transaction-detail.js';
 import {
   confirmationFirst,
   isLastQuestion,
@@ -42,6 +42,7 @@ import {
   saveMayHaveHappened,
   UNKNOWN_SAVE,
 } from './errors.js';
+import { chainLine } from './fallback-copy.js';
 import { ItemCard } from './item-card.js';
 import {
   NoProviderNotice,
@@ -109,15 +110,15 @@ function ErrorNotice({
   return (
     <div
       role="alert"
-      className="flex items-center justify-between gap-3 rounded-lg bg-danger-bg px-4 py-3 text-small font-semibold text-danger-fg"
+      className="flex shrink-0 items-center justify-between gap-3 rounded-notice border border-danger/30 bg-danger-soft px-4 py-3 text-small font-semibold text-danger"
     >
-      <span>{message}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{message}</span>
       {onRetry ? (
         <Button
           variant="secondary"
           size="sm"
           onClick={onRetry}
-          className="shrink-0 max-lg:h-11"
+          className="shrink-0 max-md:h-11"
         >
           Thử lại
         </Button>
@@ -158,7 +159,7 @@ export function QuickAdd({
   prepareError,
   onRetryPrepare,
 }: QuickAddProps) {
-  const isMobile = useIsMobileViewport();
+  const phone = useMediaQuery(PHONE_QUERY);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const handed =
     !unknownSave && handover && 'result' in handover ? handover : null;
@@ -191,10 +192,11 @@ export function QuickAdd({
   const noProvider = providers?.length === 0;
   // The list is in chain order.
   const firstAsked = providers?.find(({ enabled }) => enabled)?.name ?? null;
+  const chain = chainLine(providers);
 
   const drafts = result?.drafts ?? [];
   const results = result !== null && !parsing;
-  const mobileResults = isMobile && results && showingResults;
+  const phoneResults = phone && results && showingResults;
   const canParse =
     workspaceId !== null &&
     !preparing &&
@@ -313,18 +315,22 @@ export function QuickAdd({
   }
 
   const items = (
-    <ul className="flex flex-col gap-3.5 lg:gap-4">
-      {(isMobile ? confirmationFirst(drafts) : drafts).map((draft) => (
+    <ul
+      className={cn(
+        'grid shrink-0 grid-cols-1 items-stretch gap-3',
+        !phone && drafts.length > 1 && 'grid-cols-2',
+      )}
+    >
+      {(phone ? confirmationFirst(drafts) : drafts).map((draft) => (
         <ItemCard
           key={`${result?.id}:${draft.index}`}
           draft={draft}
           today={today}
           categories={categories}
           wallets={wallets}
-          compact={isMobile}
           hint={
             drafts.length > 1 && isLastQuestion(draft, drafts)
-              ? // S-QuickAdd-Desktop.dc.html:53 (ADR-031).
+              ? // ADR-031.
                 `Chọn một đáp án là lưu được cả ${drafts.length}. Hoặc lưu ${ready} khoản chắc trước, khoản này chờ ở mục Cần xác nhận.`
               : null
           }
@@ -350,54 +356,49 @@ export function QuickAdd({
   );
 
   const learnBox = (
-    <label className="flex min-h-11 cursor-pointer items-center gap-2.5 px-1 text-body-sm font-semibold text-ink-900 lg:min-h-0 lg:py-0.5">
-      <span className="relative flex size-[22px] shrink-0">
-        <input
-          type="checkbox"
-          checked={learn}
-          onChange={(event) => setLearn(event.target.checked)}
-          className="peer size-full cursor-pointer appearance-none rounded-xs border-2 border-ink-300 bg-card outline-hidden checked:border-brand-600 checked:bg-brand-600 focus-visible:shadow-button-ring"
-        />
-        <Check
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 m-auto hidden size-3.5 text-card peer-checked:block"
-          strokeWidth={3}
-        />
-      </span>
+    <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 text-small font-semibold text-text md:min-h-0">
+      <Checkbox
+        checked={learn}
+        onChange={(event) => setLearn(event.target.checked)}
+      />
       Ghi nhớ cách tôi sửa để lần sau đoán đúng hơn
     </label>
   );
 
+  const savingAll = saveMutation.isPending && !partialPressed;
+  const total =
+    phone && !showPartial && expense > 0n ? ` · −${formatVnd(expense)} ₫` : '';
   const saveButton = (
     <Button
-      size={isMobile ? 'lg' : 'md'}
+      size={phone ? 'lg' : 'md'}
       onClick={() => void handleSave()}
       disabled={!canSave}
-      loading={saveMutation.isPending && !partialPressed}
-      className={cn('font-bold', isMobile && 'w-full')}
+      loading={savingAll}
+      className={cn(phone && 'min-w-0 whitespace-normal')}
     >
-      {saveMutation.isPending && !partialPressed ? null : (
-        <Check aria-hidden="true" className="size-4.5" strokeWidth={2.6} />
-      )}
-      {isMobile && showPartial
+      {phone && showPartial
         ? `Lưu cả ${drafts.length}`
-        : `Lưu ${drafts.length} giao dịch`}
+        : `Lưu ${drafts.length} giao dịch${total}`}
+      {savingAll ? null : (
+        <Check aria-hidden="true" className="size-4" strokeWidth={2.2} />
+      )}
     </Button>
   );
 
-  // The tone is --secondary, not the lighter one that the canvas draws (ADR-031).
+  const partialCount = partialUnsettled
+    ? (unsettled?.input.items.length ?? ready)
+    : ready;
   const partialButton = showPartial ? (
     <Button
       variant="secondary"
-      size={isMobile ? 'lg' : 'md'}
+      size={phone ? 'lg' : 'md'}
       onClick={() => void handleSave(true)}
       disabled={!canSavePartial}
       loading={saveMutation.isPending && partialPressed}
-      className={cn('font-bold', isMobile && 'shrink-0')}
     >
-      {isMobile
-        ? `Lưu ${partialUnsettled ? (unsettled?.input.items.length ?? ready) : ready} khoản`
-        : `Lưu ${partialUnsettled ? (unsettled?.input.items.length ?? ready) : ready} khoản đã chắc`}
+      {phone
+        ? `Lưu ${partialCount} khoản`
+        : `Lưu ${partialCount} khoản đã chắc`}
     </Button>
   ) : null;
 
@@ -427,80 +428,23 @@ export function QuickAdd({
   const staleNotice = stale ? (
     <p
       role="status"
-      className="rounded-lg bg-warning-bg px-4 py-3 text-small font-semibold text-warning-fg"
+      className="shrink-0 rounded-notice bg-warning-soft px-4 py-3 text-small font-semibold text-warning"
     >
       Câu đã sửa. Kết quả bên dưới là của câu trước.
     </p>
   ) : null;
 
-  const Title = isMobile ? SheetTitle : DialogTitle;
-  const Description = isMobile ? SheetDescription : DialogDescription;
+  const countTitle = `${drafts.length} khoản đã nhận ra`;
+  const found = results ? (
+    <fieldset disabled={locked} className="contents">
+      {fallbackNotice}
+      {items}
+      {learnBox}
+    </fieldset>
+  ) : null;
 
-  const body = mobileResults ? (
-    // S-QuickAdd-Mobile.dc.html:46-67.
+  const entry = (
     <>
-      <div className="flex items-center gap-2.5">
-        {/* Not on the canvas (ADR-017). */}
-        <Button
-          variant="secondary"
-          size="icon-sm"
-          aria-label="Quay lại câu đã nhập"
-          onClick={() => setShowingResults(false)}
-          disabled={locked}
-          className="size-11 shrink-0"
-        >
-          <ChevronLeft aria-hidden="true" strokeWidth={2.4} />
-        </Button>
-        {/* The title keeps its width; the name in the pill gives way. */}
-        <Title className="shrink-0 text-h3 font-bold tracking-[-0.02em]">
-          {drafts.length} giao dịch
-        </Title>
-        <ResultPill
-          provider={result.providerName}
-          elapsedMs={result.elapsedMs}
-          className="ml-auto"
-        />
-      </div>
-      <Description className="sr-only">
-        Kiểm tra và xác nhận từng khoản
-      </Description>
-      {/* The field is not on this view, which can open after an edit. */}
-      {staleNotice}
-      <fieldset disabled={locked} className="contents">
-        {fallbackNotice}
-        {items}
-        {learnBox}
-      </fieldset>
-      {failures}
-      <div className="sticky bottom-0 -mx-4 mt-auto flex gap-2.5 bg-linear-to-b from-transparent to-background to-35% px-4 pt-10 pb-6">
-        {partialButton}
-        <div className={cn(partialButton ? 'min-w-0 flex-1' : 'w-full')}>
-          {saveButton}
-        </div>
-      </div>
-    </>
-  ) : (
-    <>
-      <div className="flex items-center gap-2.5 lg:gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-600 text-primary-foreground lg:size-11">
-          <Sparkle aria-hidden="true" className="size-5" strokeWidth={2} />
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <Title className="text-h3 font-bold tracking-[-0.02em] lg:text-[20px]">
-            {TITLE}
-          </Title>
-          <Description
-            className={cn(
-              'text-small font-medium text-ink-600',
-              isMobile && 'sr-only',
-            )}
-          >
-            {DESCRIPTION}
-          </Description>
-        </div>
-        <DialogCloseButton className="lg:size-10" />
-      </div>
-
       <SentenceInput
         ref={inputRef}
         value={text}
@@ -508,63 +452,50 @@ export function QuickAdd({
         onParse={() => void handleParse()}
         canParse={canParse && !parsing}
       />
-
       {parsing ? <ParsingSkeleton provider={firstAsked} /> : null}
       {failures}
+    </>
+  );
 
-      {!isMobile && results ? (
-        <>
-          <div className="flex items-center justify-between gap-3 px-1 pt-1">
-            <h3 className="shrink-0 text-[16px] font-bold">
-              Tách được {drafts.length} giao dịch
-            </h3>
-            <ResultPill
-              provider={result.providerName}
-              elapsedMs={result.elapsedMs}
-            />
-          </div>
-          {staleNotice}
-          <fieldset disabled={locked} className="contents">
-            {fallbackNotice}
-            {items}
-            {learnBox}
-          </fieldset>
-          <div className="flex items-center justify-between gap-3 rounded-lg bg-card px-5 py-4">
-            <div className="flex flex-col gap-0.5">
-              <span className="text-body-sm font-semibold text-ink-500">
-                Tổng chi sẽ ghi
-              </span>
-              <span className="flex items-baseline gap-2">
-                <AmountText amount={expense} kind="balance" size={24} />
-                {waiting > 0 ? (
-                  <span className="text-small font-semibold text-danger-fg">
-                    +{waiting} khoản chờ chọn
-                  </span>
-                ) : null}
-              </span>
-            </div>
-            <div className="flex shrink-0 items-center gap-2.5">
-              {partialButton}
-              {saveButton}
-            </div>
-          </div>
-        </>
-      ) : (
-        <>
-          {/* Before the first result: S-QuickAdd-Mobile.dc.html:33-35. */}
-          {!parsing ? <Samples onPick={pickSample} /> : null}
-          {!parsing && result === null && noProvider ? (
-            <NoProviderNotice onAdd={addProvider} />
-          ) : null}
-          <div className="mt-auto pt-1">
-            <ParseButton
-              onClick={() => void handleParse()}
-              disabled={!canParse || parsing}
-              loading={parsing}
-            />
-          </div>
-        </>
+  /** Under the field, until a result stands there. */
+  const before = (
+    <>
+      {!parsing ? <Samples onPick={pickSample} /> : null}
+      {!parsing && result === null && noProvider ? (
+        <NoProviderNotice onAdd={addProvider} />
+      ) : null}
+    </>
+  );
+
+  const parseButton = (
+    <ParseButton
+      onClick={() => void handleParse()}
+      disabled={!canParse || parsing}
+      loading={parsing}
+    />
+  );
+
+  const icon = (
+    <span
+      aria-hidden="true"
+      className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-primary text-on-primary"
+    >
+      <Sparkle className="size-5" strokeWidth={2} />
+    </span>
+  );
+  const lineClass =
+    'flex min-w-0 items-center gap-1.5 text-caption leading-[17px] font-medium text-text-muted';
+  const line = (
+    <>
+      {chain === null ? null : (
+        <span
+          aria-hidden="true"
+          className="size-1.75 shrink-0 rounded-full bg-text-muted"
+        />
       )}
+      <span className="min-w-0 [overflow-wrap:anywhere]">
+        {chain ?? DESCRIPTION}
+      </span>
     </>
   );
 
@@ -580,33 +511,163 @@ export function QuickAdd({
   }
 
   const focusInput = (event: Event) => {
+    // The results of a phone have no field; the sheet then takes the focus.
+    if (!inputRef.current) return;
     event.preventDefault();
-    inputRef.current?.focus();
+    inputRef.current.focus();
   };
 
-  return isMobile ? (
-    <Sheet open onOpenChange={handleOpenChange}>
-      <SheetContent
-        onOpenAutoFocus={focusInput}
-        className={cn(
-          'w-[min(460px,100%)] gap-3.5 bg-background px-4 *:shrink-0',
-          mobileResults
-            ? 'h-[calc(100dvh-64px)] pb-0'
-            : 'min-h-[calc(100dvh-150px)]',
-        )}
-      >
-        {body}
-      </SheetContent>
-    </Sheet>
-  ) : (
-    <Dialog open onOpenChange={handleOpenChange}>
-      <DialogContent
-        onOpenAutoFocus={focusInput}
-        // S-QuickAdd-Desktop.dc.html:26.
-        className="w-[min(720px,calc(100%-2rem))] items-stretch gap-4 bg-background p-6 text-left *:shrink-0"
-      >
-        {body}
-      </DialogContent>
-    </Dialog>
+  if (phone) {
+    return (
+      <RedesignScope>
+        <BottomSheet
+          open
+          onOpenChange={handleOpenChange}
+          onOpenAutoFocus={focusInput}
+          title={TITLE}
+          head={{ icon, line: <span className={lineClass}>{line}</span> }}
+          ground="bg"
+          footer={
+            phoneResults ? (
+              <>
+                {partialButton}
+                {saveButton}
+              </>
+            ) : (
+              parseButton
+            )
+          }
+        >
+          <div className="flex flex-col gap-3.5">
+            {phoneResults ? (
+              <>
+                <div className="flex items-center gap-2.5">
+                  {/* Not on the board (ADR-017). */}
+                  <Button
+                    variant="secondary"
+                    size="icon-lg"
+                    aria-label="Quay lại câu đã nhập"
+                    onClick={() => setShowingResults(false)}
+                    disabled={locked}
+                    className="shrink-0 [&_svg]:size-[17px]"
+                  >
+                    <ChevronLeft aria-hidden="true" strokeWidth={2.2} />
+                  </Button>
+                  <h3 className="shrink-0 text-[15px] leading-[21px] font-bold">
+                    {countTitle}
+                  </h3>
+                  <ResultPill
+                    provider={result.providerName}
+                    elapsedMs={result.elapsedMs}
+                    className="ml-auto"
+                  />
+                </div>
+                {/* The field is not on this view, which can open after an edit. */}
+                {staleNotice}
+                {found}
+                {failures}
+              </>
+            ) : (
+              <>
+                {entry}
+                {before}
+              </>
+            )}
+          </div>
+        </BottomSheet>
+      </RedesignScope>
+    );
+  }
+
+  return (
+    <RedesignScope>
+      <Dialog open onOpenChange={handleOpenChange}>
+        <DialogContent
+          onOpenAutoFocus={focusInput}
+          className="w-[min(760px,calc(100%-2rem))] gap-4 rounded-[20px] bg-bg p-5 *:shrink-0 dark:bg-bg"
+        >
+          <div className="flex items-center gap-3">
+            {icon}
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <DialogTitle>{TITLE}</DialogTitle>
+              <DialogDescription className={cn('mt-0', lineClass)}>
+                {line}
+              </DialogDescription>
+            </div>
+            <DialogCloseButton />
+          </div>
+
+          {entry}
+
+          {results ? (
+            <>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                  <h3 className="text-[15px] leading-[21px] font-bold">
+                    {countTitle}
+                  </h3>
+                  <ResultPill
+                    provider={result.providerName}
+                    elapsedMs={result.elapsedMs}
+                  />
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={!canParse}
+                  onClick={() => void handleParse()}
+                  className="shrink-0"
+                >
+                  <RotateCcw
+                    aria-hidden="true"
+                    className="size-4"
+                    strokeWidth={2.2}
+                  />
+                  Phân tích lại
+                </Button>
+              </div>
+              {staleNotice}
+              {found}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-border bg-surface px-4 py-3.5">
+                <div className="flex min-w-0 flex-col">
+                  <span className="text-caption font-medium text-text-muted">
+                    Tổng chi
+                  </span>
+                  <span className="flex flex-wrap items-baseline gap-x-2">
+                    <AmountText
+                      amount={expense}
+                      kind={expense > 0n ? 'expense' : 'balance'}
+                      size={24}
+                      className="text-amount"
+                    />
+                    {waiting > 0 ? (
+                      <span className="text-caption font-semibold text-danger">
+                        +{waiting} khoản chờ chọn
+                      </span>
+                    ) : null}
+                  </span>
+                </div>
+                <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+                  <Button
+                    variant="secondary"
+                    disabled={saveMutation.isPending}
+                    onClick={() => handleOpenChange(false)}
+                  >
+                    Hủy
+                  </Button>
+                  {partialButton}
+                  {saveButton}
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              {before}
+              {parseButton}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </RedesignScope>
   );
 }

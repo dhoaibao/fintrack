@@ -79,13 +79,16 @@ test('every route sits in the shell at 1440, 1024, and 390px', async ({
           ).toHaveCount(width < 1280 && path.startsWith('/settings') ? 0 : 1);
         }
 
-        // The transactions, their rules, the budget, the goals, and the debts
-        // draw headers of their own (ADR-049 to ADR-053): no bell from 768px,
-        // and on a phone only the shell's row and the overview hold the account.
+        // The transactions, their rules, the budget, the goals, the debts, and
+        // the AI providers draw headers of their own (ADR-049 to ADR-054): no
+        // bell from 768px, and on a phone only the shell's row and the overview
+        // hold the account.
         const bare = ['/transactions', '/budget', '/goals', '/debts'].includes(
           path,
         );
-        const ownHeader = bare || path === '/transactions/recurring';
+        const ownHeader =
+          bare ||
+          ['/transactions/recurring', '/settings/ai-providers'].includes(path);
         if (headed) await useSearchAndBell(page, phone || !ownHeader);
         await expect(
           page.getByRole('button', { name: 'Tài khoản' }),
@@ -124,7 +127,13 @@ test('every route sits in the shell at 1440, 1024, and 390px', async ({
     // Between the phone and the old wide screens, a screen with its own header
     // keeps the button.
     await page.setViewportSize({ width: 900, height: 900 });
-    for (const path of ['/debts', '/goals', '/budget']) {
+    // The phone step below stays on the last screen, which keeps its bar.
+    for (const path of [
+      '/debts',
+      '/goals',
+      '/settings/ai-providers',
+      '/budget',
+    ]) {
       await page.goto(path);
       await page.getByRole('button', { name: 'Thêm giao dịch' }).click();
       await expectForm(page);

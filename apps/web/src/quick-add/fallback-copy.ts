@@ -24,3 +24,13 @@ export function describeFallback(attempts: readonly QuickAddAttempt[]): {
       : 'Đã dùng bộ quy tắc có sẵn.';
   return { title, text: `${then} Kết quả có thể kém chính xác hơn.` };
 }
+
+/** The chain that the next parse asks, in words (ADR-054); null while unread. */
+export function chainLine(
+  providers: readonly { name: string; enabled: boolean }[] | undefined,
+): string | null {
+  if (!providers) return null;
+  const [first, second] = providers.filter(({ enabled }) => enabled);
+  if (!first) return 'Đang dùng bộ quy tắc';
+  return `${first.name} · dự phòng: ${second?.name ?? 'bộ quy tắc'}`;
+}

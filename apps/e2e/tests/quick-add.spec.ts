@@ -51,7 +51,7 @@ test('quick add saves a sentence, marks the row, and undoes it', async ({
     await expect(field).toBeFocused();
     await field.fill('cf 35k');
     await field.press('Control+Enter');
-    await expect(dialog.getByText('Tách được 1 giao dịch')).toBeVisible();
+    await expect(dialog.getByText('1 khoản đã nhận ra')).toBeVisible();
   });
 
   await test.step('choose the missing category and save', async () => {
@@ -132,7 +132,7 @@ test('quick add saves a sentence, marks the row, and undoes it', async ({
     await expect(palette.getByText('↵ Kiểm tra')).toBeVisible();
     await search.press('Enter');
     // The development build runs each effect twice: still one parse.
-    await expect(dialog.getByText('Tách được 1 giao dịch')).toBeVisible();
+    await expect(dialog.getByText('1 khoản đã nhận ra')).toBeVisible();
     await expect(palette).toBeHidden();
     await expect(
       dialog.getByRole('textbox', { name: 'Câu cần nhập' }),
@@ -168,7 +168,7 @@ test('quick add saves a sentence, marks the row, and undoes it', async ({
     await page.keyboard.press('Control+k');
     await search.fill('grab 52k');
     await search.press('Enter');
-    await expect(dialog.getByText('Tách được 1 giao dịch')).toBeVisible();
+    await expect(dialog.getByText('1 khoản đã nhận ra')).toBeVisible();
     await dialog.getByRole('button', { name: 'Đóng' }).click();
     await expect(dialog).toBeHidden();
     await expect(page).toHaveURL('/settings/ai-providers');

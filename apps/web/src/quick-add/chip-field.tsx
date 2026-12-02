@@ -2,39 +2,45 @@ import { cn } from '@fintrack/ui';
 import { ChevronDown, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-// A chip over a native control: S-QuickAdd-Desktop.dc.html:41, and 44px high on
-// mobile (S-QuickAdd-Mobile.dc.html:53). The control is invisible and covers the
-// chip, so that the platform's own picker opens.
+// A chip over a native control. The control is invisible and covers the chip,
+// so that the platform's own picker opens; on a phone it reaches 44px (ADR-054).
 function ChipFrame({
   Icon,
   value,
+  missing = false,
   children,
 }: {
   Icon: LucideIcon;
   value: string;
+  /** Nothing is chosen yet, and a save needs it. */
+  missing?: boolean;
   children: ReactNode;
 }) {
   return (
-    <span className="relative inline-flex h-11 max-w-full items-center gap-1.5 rounded-full bg-ink-100 pr-2.5 pl-3 text-small text-ink-900 has-focus-visible:shadow-button-ring lg:h-9">
-      <Icon
-        aria-hidden="true"
-        className="size-3.5 shrink-0 text-ink-600"
-        strokeWidth={2.2}
-      />
-      <strong aria-hidden="true" className="truncate font-bold">
+    <span
+      className={cn(
+        'relative inline-flex min-h-7.5 max-w-full items-center gap-1.5 rounded-icon-sm border px-2.5 py-1 text-caption font-semibold has-focus-visible:shadow-halo-button',
+        missing
+          ? 'border-warning/30 bg-warning-soft text-warning'
+          : 'border-border bg-surface-2 text-text-2',
+      )}
+    >
+      <Icon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2} />
+      <span aria-hidden="true" className="min-w-0 [overflow-wrap:anywhere]">
         {value}
-      </strong>
+      </span>
       <ChevronDown
         aria-hidden="true"
-        className="size-3.5 shrink-0 text-ink-400"
-        strokeWidth={2.4}
+        className="size-3.25 shrink-0"
+        strokeWidth={2}
       />
       {children}
     </span>
   );
 }
 
-const CONTROL = 'absolute inset-0 size-full cursor-pointer opacity-0';
+const CONTROL =
+  'absolute inset-x-0 top-0 h-full w-full cursor-pointer opacity-0 max-md:-top-1.75 max-md:h-11';
 
 export function SelectChip({
   Icon,
@@ -64,7 +70,11 @@ export function SelectChip({
       ));
 
   return (
-    <ChipFrame Icon={Icon} value={selected?.name ?? placeholder}>
+    <ChipFrame
+      Icon={Icon}
+      value={selected?.name ?? placeholder}
+      missing={!selected}
+    >
       <select
         aria-label={label}
         value={selected?.id ?? ''}

@@ -11,17 +11,11 @@ import {
   DialogIcon,
   DialogTitle,
   Input,
+  SegmentedControl,
+  Select,
   Switch,
 } from '@fintrack/ui';
-import {
-  Check,
-  ChevronLeft,
-  Eye,
-  EyeOff,
-  ShieldCheck,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { Check, Eye, EyeOff, Lock, ShieldCheck, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import {
   ApiRequestError,
@@ -31,11 +25,13 @@ import {
   testAiProviderDraft,
   updateAiProvider,
 } from '../lib/api.js';
+import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { useCategoriesQuery, useWalletsQuery } from '../lib/workspace.js';
 import {
   describeQuickAddError,
   saveMayHaveHappened,
 } from '../quick-add/errors.js';
+import { FormOverlay } from '../transactions/transaction-form-sheet.js';
 import {
   BASE_URL_DROPPED,
   FIELD_ERRORS,
@@ -72,9 +68,11 @@ const SAVE_BEFORE_TEST = 'Lưu trước rồi kiểm tra, hoặc nhập lại AP
 // The test does not use the name, so a profile can be tested before it has one.
 const UNNAMED = 'Chưa đặt tên';
 
-// The size of the labels of the shared field, so that all of them match.
-const LABEL = 'text-small font-semibold';
-const HINT = 'text-small text-ink-600';
+// The labels and hints of the shared fields, so that all of them match.
+const LABEL = 'text-small font-semibold text-text-2';
+const HINT = 'text-caption font-medium text-text-muted';
+/** What a screen reader alone hears of the form. */
+const DESCRIPTION = 'Chuẩn API, địa chỉ, key và model của nhà cung cấp';
 
 type TestState =
   | { status: 'idle' }
@@ -96,7 +94,6 @@ export function ProviderForm({
   workspaceId,
   stored,
   writes,
-  compact,
   onClose,
   onDeleting,
 }: {
@@ -104,8 +101,6 @@ export function ProviderForm({
   /** The profile that is edited, as the list holds it; null for a new one. */
   stored: AiProvider | null;
   writes: ProviderWrites;
-  /** The full page of a phone, in place of a section of the desktop page. */
-  compact: boolean;
   onClose: () => void;
   /** So that the screen does not report the profile as gone. */
   onDeleting: (providerId: string) => void;
@@ -122,7 +117,10 @@ export function ProviderForm({
   const version = useRef(0);
   const testingVersion = useRef<number | null>(null);
   const mounted = useRef(false);
-  const heading = useRef<HTMLHeadingElement>(null);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  // As the overlay, settled when the form opens.
+  const narrow = useMediaQuery(PHONE_QUERY);
+  const [phone] = useState(narrow);
   const categories = useCategoriesQuery(workspaceId).data ?? [];
   const wallets = useWalletsQuery(workspaceId).data ?? [];
 
@@ -136,8 +134,6 @@ export function ProviderForm({
 
   useEffect(() => {
     mounted.current = true;
-    heading.current?.focus({ preventScroll: true });
-    heading.current?.scrollIntoView?.({ block: 'nearest' });
     return () => {
       mounted.current = false;
     };
@@ -277,37 +273,27 @@ export function ProviderForm({
   }
 
   const protocolField = (
-    <fieldset className="flex flex-col gap-1.5">
-      <legend className={cn(LABEL, 'mb-1.5')}>Chuẩn API</legend>
-      <div className="flex gap-1 rounded-full bg-ink-100 p-1">
-        {PROTOCOLS.map((protocol) => (
-          <label
-            key={protocol.value}
-            className={cn(
-              'flex h-11 flex-1 cursor-pointer items-center justify-center rounded-full text-body-sm font-semibold whitespace-nowrap has-focus-visible:shadow-button-ring',
-              values.protocol === protocol.value
-                ? 'bg-ink-900 text-card'
-                : 'text-ink-600',
-            )}
-          >
-            <input
-              type="radio"
-              name={`${ids}-protocol`}
-              value={protocol.value}
-              checked={values.protocol === protocol.value}
-              onChange={() => change({ protocol: protocol.value })}
-              className="sr-only"
-            />
-            {compact ? protocol.shortLabel : protocol.label}
-          </label>
-        ))}
-      </div>
+    <div className="flex flex-col gap-1.5">
+      <span aria-hidden="true" className={LABEL}>
+        Chuẩn API
+      </span>
+      <SegmentedControl
+        label="Chuẩn API"
+        size="md"
+        stretch
+        options={PROTOCOLS.map((protocol) => ({
+          value: protocol.value,
+          label: protocol.shortLabel,
+        }))}
+        value={values.protocol}
+        onValueChange={(next) =>
+          change({ protocol: next as FormValues['protocol'] })
+        }
+      />
       {values.protocol === 'openai' ? (
-        <span className={HINT}>
-          {compact ? OPENAI_NOTE_SHORT : OPENAI_NOTE}
-        </span>
+        <span className={HINT}>{phone ? OPENAI_NOTE_SHORT : OPENAI_NOTE}</span>
       ) : null}
-    </fieldset>
+    </div>
   );
 
   const nameField = (
@@ -335,7 +321,6 @@ export function ProviderForm({
         error={errors.baseUrl}
         aria-describedby={`${ids}-url-hint`}
         onChange={(event) => change({ baseUrl: event.target.value })}
-        className="font-mono text-body-sm"
       />
       <span id={`${ids}-url-hint`} className={HINT}>
         {info.baseUrlHint}
@@ -368,17 +353,17 @@ export function ProviderForm({
         data-bwignore=""
         error={errors.apiKey}
         onChange={(event) => change({ apiKey: event.target.value })}
-        className="pr-14 font-mono text-body-sm"
+        className="pr-11"
       />
-      {/* 28px: the label and its gap, then centered in the 48px field. */}
+      {/* 25px: the label and its gap; 40px, and 44px to touch on a phone. */}
       <button
         type="button"
         aria-label={showKey ? 'Ẩn API key' : 'Hiện API key'}
         aria-pressed={showKey}
         onClick={() => setShowKey(!showKey)}
-        className="absolute top-[28px] right-1.5 flex size-11 cursor-pointer items-center justify-center rounded-full text-ink-500 outline-hidden focus-visible:shadow-button-ring"
+        className="absolute top-6.25 right-0 flex size-10 cursor-pointer items-center justify-center rounded-control text-text-muted outline-hidden focus-visible:shadow-halo-button max-md:after:absolute max-md:after:-inset-0.5"
       >
-        <Reveal aria-hidden="true" className="size-4.5" strokeWidth={2} />
+        <Reveal aria-hidden="true" className="size-4" strokeWidth={2} />
       </button>
     </div>
   );
@@ -393,19 +378,18 @@ export function ProviderForm({
       spellCheck={false}
       error={errors.model}
       onChange={(event) => change({ model: event.target.value })}
-      className="font-mono text-body-sm"
     />
   );
 
   // Anthropic is sent no temperature (ADR-019). The value is kept.
   const temperatureField =
     values.protocol === 'anthropic' ? null : (
-      <div className="flex flex-col gap-2">
+      <div className="flex min-w-0 flex-col gap-1.5">
         <span className="flex justify-between gap-3">
           <label htmlFor={`${ids}-temperature`} className={LABEL}>
             Độ sáng tạo
           </label>
-          <span aria-hidden="true" className="text-body-sm text-ink-600">
+          <span aria-hidden="true" className="text-small text-text-muted">
             {String(values.temperature).replace('.', ',')}
           </span>
         </span>
@@ -419,226 +403,194 @@ export function ProviderForm({
           onChange={(event) =>
             change({ temperature: Number(event.target.value) })
           }
-          className="h-12 w-full cursor-pointer accent-brand-600 outline-hidden focus-visible:shadow-button-ring"
+          className="h-10 w-full cursor-pointer rounded-control accent-primary outline-hidden focus-visible:shadow-halo-button max-md:h-11"
         />
       </div>
     );
 
   const timeoutField = (
-    <div className="flex flex-col gap-2">
-      <label htmlFor={`${ids}-timeout`} className={LABEL}>
-        Chờ tối đa
-      </label>
-      <select
-        id={`${ids}-timeout`}
-        value={values.timeoutMs}
-        onChange={(event) => change({ timeoutMs: Number(event.target.value) })}
-        className="h-12 w-full cursor-pointer rounded-md border-2 border-input bg-card px-3.5 text-legacy-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring"
-      >
-        {timeoutChoices(stored?.timeoutMs ?? values.timeoutMs).map((ms) => (
-          <option key={ms} value={ms}>
-            {formatSeconds(ms)} giây
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-
-  const rest = (
-    <>
-      {stored ? (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Switch
-            checked={values.enabled}
-            onChange={(enabled) => change({ enabled }, false)}
-            className="min-h-11"
-          >
-            Bật
-          </Switch>
-          <Button
-            variant="danger"
-            size="sm"
-            disabled={writes.busy}
-            onClick={() => setConfirming(true)}
-            className="max-lg:h-11"
-          >
-            <Trash2 aria-hidden="true" className="size-4" strokeWidth={2} />
-            Xóa nhà cung cấp
-          </Button>
-        </div>
-      ) : null}
-      {test.status === 'done' ? (
-        <TestBanner
-          test={test.test}
-          timeoutMs={test.timeoutMs}
-          categories={categories}
-          wallets={wallets}
-        />
-      ) : null}
-      <div className="flex items-start gap-3 rounded-[20px] bg-ink-50 px-4 py-3.5 max-lg:bg-card">
-        <ShieldCheck
-          aria-hidden="true"
-          className="size-5 shrink-0 text-ink-600"
-          strokeWidth={2}
-        />
-        <div className="flex flex-col gap-2 text-small leading-[19px] text-ink-600">
-          <p>{KEY_NOTE}</p>
-          <p>{FREE_TEXT_NOTE}</p>
-        </div>
-      </div>
-      {formError ? (
-        <div
-          role="alert"
-          className="rounded-lg bg-danger-bg px-4 py-3 text-small font-semibold break-words text-danger-fg"
-        >
-          {formError}
-        </div>
-      ) : null}
-      {testBlocked ? (
-        <p id={`${ids}-test-hint`} className={HINT}>
-          {SAVE_BEFORE_TEST}
-        </p>
-      ) : null}
-    </>
+    <Select
+      label="Chờ tối đa"
+      options={timeoutChoices(stored?.timeoutMs ?? values.timeoutMs).map(
+        (ms) => ({ value: String(ms), label: `${formatSeconds(ms)} giây` }),
+      )}
+      value={String(values.timeoutMs)}
+      onValueChange={(next) => change({ timeoutMs: Number(next) })}
+    />
   );
 
   const testButton = (
     <Button
       variant="secondary"
-      size={compact ? 'lg' : 'md'}
+      size={phone ? 'lg' : 'md'}
       disabled={testBlocked || saving}
       loading={test.status === 'running'}
       aria-describedby={testBlocked ? `${ids}-test-hint` : undefined}
       onClick={() => void runTest()}
-      className={cn('shrink-0 font-bold', compact ? 'bg-card' : 'bg-ink-100')}
+      className={phone ? 'w-full' : undefined}
     >
-      {compact ? 'Kiểm tra' : 'Kiểm tra kết nối'}
+      Kiểm tra kết nối
+      {test.status === 'running' ? null : (
+        <ShieldCheck aria-hidden="true" className="size-4" strokeWidth={2.2} />
+      )}
+    </Button>
+  );
+
+  const cancelButton = (
+    <Button
+      variant="secondary"
+      size={phone ? 'lg' : 'md'}
+      onClick={onClose}
+      className={phone ? 'flex-1' : undefined}
+    >
+      Hủy
     </Button>
   );
 
   const saveButton = (
     <Button
-      size={compact ? 'lg' : 'md'}
+      size={phone ? 'lg' : 'md'}
       disabled={writes.busy}
       loading={saving}
       onClick={() => void save()}
-      className={cn('font-bold', compact && 'flex-1')}
+      className={phone ? 'flex-1' : undefined}
     >
+      {phone || stored ? 'Lưu' : 'Lưu và thêm vào cuối chuỗi'}
       {saving ? null : (
-        <Check aria-hidden="true" className="size-4.5" strokeWidth={2.6} />
+        <Check aria-hidden="true" className="size-4" strokeWidth={2.2} />
       )}
-      {compact || stored ? 'Lưu' : 'Lưu và thêm vào cuối chuỗi'}
     </Button>
   );
 
   const confirmDelete = stored ? (
     <Dialog open={confirming} onOpenChange={setConfirming}>
-      <DialogContent alert>
+      <DialogContent
+        alert
+        onCloseAutoFocus={(event) => {
+          const target = removeButton.current;
+          if (!target?.isConnected || target.disabled) return;
+          event.preventDefault();
+          target.focus();
+        }}
+      >
         <DialogIcon>
           <Trash2 />
         </DialogIcon>
-        <DialogTitle className="break-words">Xóa {stored.name}?</DialogTitle>
+        <DialogTitle className="[overflow-wrap:anywhere]">
+          Xóa {stored.name}?
+        </DialogTitle>
         <DialogDescription>Key đã lưu cũng bị xóa.</DialogDescription>
-        <DialogActions>
-          <Button variant="danger-solid" onClick={() => void remove()}>
-            Xóa
-          </Button>
+        <DialogActions className="max-md:*:h-11">
           <DialogCancel asChild>
             <Button variant="secondary">Hủy</Button>
           </DialogCancel>
+          <Button variant="danger-solid" onClick={() => void remove()}>
+            Xóa nhà cung cấp
+          </Button>
         </DialogActions>
       </DialogContent>
     </Dialog>
   ) : null;
 
-  const headingElement = (
-    <h2
-      ref={heading}
-      id={`${ids}-title`}
-      tabIndex={-1}
-      className={cn(
-        'flex-1 font-bold outline-hidden',
-        compact ? 'text-[17px]' : 'text-h3 tracking-[-0.02em]',
-      )}
+  return (
+    <FormOverlay
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={title}
+      hint={null}
+      description={DESCRIPTION}
     >
-      {title}
-    </h2>
-  );
-
-  if (compact) {
-    return (
-      // S-AI-Mobile.dc.html:27-36.
-      <section
-        aria-labelledby={`${ids}-title`}
-        className="flex min-h-[calc(100dvh-2.5rem)] flex-col gap-3.5"
-      >
-        <header className="flex items-center gap-2.5 pt-2 pb-1">
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            aria-label="Quay lại"
-            onClick={onClose}
-            className="size-11 bg-card"
-          >
-            <ChevronLeft aria-hidden="true" strokeWidth={2.4} />
-          </Button>
-          {headingElement}
-        </header>
+      {/* No form element: nothing here may submit or keep the key. */}
+      <div className="flex flex-col gap-4">
         {protocolField}
         {nameField}
         {baseUrlField}
-        {keyField}
-        {modelField}
-        {temperatureField}
-        {timeoutField}
-        {rest}
-        <div className="sticky bottom-0 -mx-4 mt-auto flex gap-2 bg-linear-to-b from-transparent to-background to-35% px-4 pt-10 pb-6">
-          {testButton}
-          {saveButton}
-        </div>
-        {confirmDelete}
-      </section>
-    );
-  }
-
-  return (
-    // S-AI-Desktop.dc.html:60-63.
-    <section
-      aria-labelledby={`${ids}-title`}
-      className="flex flex-col gap-4 rounded-xl bg-card p-7"
-    >
-      <div className="flex items-center gap-3">
-        {headingElement}
-        <Button
-          variant="secondary"
-          size="icon-sm"
-          aria-label="Đóng"
-          onClick={onClose}
-          className="bg-ink-100 [&_svg]:size-4"
+        {/* The placeholder of a stored key needs the whole width. */}
+        <div
+          className={cn(
+            'grid items-start gap-3',
+            stored ? 'grid-cols-1' : 'grid-cols-2',
+          )}
         >
-          <X aria-hidden="true" strokeWidth={2.4} />
-        </Button>
-      </div>
-      {protocolField}
-      <div className="grid grid-cols-2 items-start gap-3.5">
-        {nameField}
-        {baseUrlField}
-        {keyField}
-        {modelField}
-        {temperatureField}
-        {timeoutField}
-      </div>
-      {rest}
-      <div className="flex items-center justify-between gap-3 pt-1">
-        {testButton}
-        <div className="flex gap-2">
-          <Button variant="ghost" onClick={onClose} className="font-bold">
-            Hủy
-          </Button>
-          {saveButton}
+          {keyField}
+          {modelField}
         </div>
+        <div className="grid grid-cols-2 items-start gap-3">
+          {temperatureField}
+          {timeoutField}
+        </div>
+        {stored ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Switch
+              checked={values.enabled}
+              onChange={(enabled) => change({ enabled }, false)}
+            >
+              Bật
+            </Switch>
+            <Button
+              ref={removeButton}
+              variant="danger"
+              disabled={writes.busy}
+              onClick={() => setConfirming(true)}
+              className="max-md:h-11"
+            >
+              Xóa nhà cung cấp
+              <Trash2 aria-hidden="true" className="size-4" strokeWidth={2.2} />
+            </Button>
+          </div>
+        ) : null}
+        {test.status === 'done' ? (
+          <TestBanner
+            test={test.test}
+            timeoutMs={test.timeoutMs}
+            categories={categories}
+            wallets={wallets}
+          />
+        ) : null}
+        <div className="flex items-start gap-2 text-caption font-medium text-text-muted">
+          <Lock
+            aria-hidden="true"
+            className="mt-0.5 size-3.5 shrink-0"
+            strokeWidth={2}
+          />
+          <div className="flex min-w-0 flex-col gap-1">
+            <p>{KEY_NOTE}</p>
+            <p>{FREE_TEXT_NOTE}</p>
+          </div>
+        </div>
+        {formError ? (
+          <div
+            role="alert"
+            className="rounded-notice border border-danger/30 bg-danger-soft px-4 py-3 text-small font-semibold [overflow-wrap:anywhere] text-danger"
+          >
+            {formError}
+          </div>
+        ) : null}
+        {testBlocked ? (
+          <p id={`${ids}-test-hint`} className={HINT}>
+            {SAVE_BEFORE_TEST}
+          </p>
+        ) : null}
+        {phone ? (
+          <div className="flex flex-col gap-2.5 pt-1">
+            {testButton}
+            <div className="flex gap-2.5">
+              {cancelButton}
+              {saveButton}
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4 dark:border-border-strong">
+            {testButton}
+            <span className="flex-1" />
+            {cancelButton}
+            {saveButton}
+          </div>
+        )}
       </div>
       {confirmDelete}
-    </section>
+    </FormOverlay>
   );
 }

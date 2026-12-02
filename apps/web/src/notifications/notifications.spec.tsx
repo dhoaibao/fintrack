@@ -181,9 +181,9 @@ function open(
       removeEventListener: () => {},
     }));
   }
-  // A screen with the shell's bell from 768px is a settings page; on a phone
-  // the debts draw a bell of their own.
-  const stand = options.phone ? '/debts' : '/settings/ai-providers';
+  // From 768px only the notification settings keep the shell's bell; on a
+  // phone the debts draw a bell of their own.
+  const stand = options.phone ? '/debts' : '/settings/notifications';
   const router = createAppRouter(
     createMemoryHistory({ initialEntries: [options.path ?? stand] }),
   );

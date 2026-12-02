@@ -44,7 +44,7 @@ test('quick add saves what is ready, and the rest is confirmed or discarded in S
     await expect(field).toBeFocused();
     await field.fill(text);
     await field.press('Control+Enter');
-    await expect(dialog.getByText('Tách được 2 giao dịch')).toBeVisible();
+    await expect(dialog.getByText('2 khoản đã nhận ra')).toBeVisible();
   }
 
   await test.step('parse two items and save the one that is ready', async () => {
@@ -100,7 +100,7 @@ test('quick add saves what is ready, and the rest is confirmed or discarded in S
     const field = dialog.getByRole('textbox', { name: 'Câu cần nhập' });
     await field.fill('cf 30k, trà 5k');
     await field.press('Control+Enter');
-    await expect(dialog.getByText('Tách được 2 giao dịch')).toBeVisible();
+    await expect(dialog.getByText('2 khoản đã nhận ra')).toBeVisible();
     await dialog.getByRole('button', { name: 'Lưu 1 khoản đã chắc' }).click();
     await expect(dialog).toBeHidden();
     await expect(pending.getByRole('listitem', { name: 'trà' })).toBeVisible();

@@ -97,9 +97,9 @@ test('toasts keep off the buttons of a sheet, and the keys are named for the dev
       search,
       page.getByRole('navigation', { name: 'Điều hướng', exact: true }),
     );
-    // The finance screens have no bell from 768px; a screen with the shell's
-    // row holds both.
-    await page.goto('/settings/ai-providers');
+    // The redesigned screens have no bell from 768px; a screen with the
+    // shell's row holds both.
+    await page.goto('/settings/notifications');
     await expect(search.locator('kbd')).toHaveText(PALETTE_KEYS);
     await expectApart(search, page.getByRole('button', { name: /^Thông báo/ }));
   });
@@ -112,7 +112,8 @@ test('toasts keep off the buttons of a sheet, and the keys are named for the dev
     const hint = page.getByRole('button', { name: text });
     await expect(hint).toBeVisible();
     // The tests have no DOM types, so the page gets its code as text. It
-    // counts the lines that the words of the button stand on.
+    // counts the lines that the words and the key caps of the button stand on:
+    // a cap is taller than the words, so lines are told apart by their middles.
     const lines: unknown = await page.evaluate(
       `(() => {
         const button = Array.from(document.querySelectorAll('button')).find(
@@ -120,9 +121,12 @@ test('toasts keep off the buttons of a sheet, and the keys are named for the dev
         );
         const range = document.createRange();
         range.selectNodeContents(button);
-        return new Set(
-          Array.from(range.getClientRects(), (rect) => Math.round(rect.top)),
-        ).size;
+        const middles = Array.from(
+          range.getClientRects(),
+          (rect) => rect.top + rect.height / 2,
+        ).sort((a, b) => a - b);
+        return middles.filter((middle, at) => at === 0 || middle - middles[at - 1] > 8)
+          .length;
       })()`,
     );
     expect(lines).toBe(1);

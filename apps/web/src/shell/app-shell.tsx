@@ -30,6 +30,7 @@ const REDESIGNED: readonly string[] = [
   '/budget',
   GOALS_PATH,
   DEBTS_PATH,
+  AI_PROVIDERS_PATH,
 ];
 
 /** Where the phone bar gives way to the sidebar, and old screens to wide ones. */
@@ -218,6 +219,8 @@ function AppShellContent() {
   const notifications = useNotificationCenter();
   useAppliedTheme();
 
+  // A trailing slash names the same screen.
+  const path = location.pathname.replace(/(?<=.)\/$/, '');
   // `/goals/` is still the list, so something has to follow the slash.
   const isUnder = (list: string) =>
     location.pathname.startsWith(`${list}/`) &&
@@ -228,7 +231,7 @@ function AppShellContent() {
   // (S-AI-Mobile.dc.html). The rule screen, a goal, and a debt do the same
   // (ADR-035, ADR-036, ADR-037).
   const subPage =
-    location.pathname === AI_PROVIDERS_PATH ||
+    path === AI_PROVIDERS_PATH ||
     location.pathname === NOTIFICATION_SETTINGS_PATH ||
     location.pathname === RECURRING_RULES_PATH ||
     detailOf !== undefined;
@@ -236,10 +239,8 @@ function AppShellContent() {
   const current = detailOf ?? location.pathname;
   const section =
     location.pathname === RECURRING_RULES_PATH ? '/transactions' : current;
-  const redesigned =
-    // `/goals/` is the list too, and one goal or one debt is of its list.
-    REDESIGNED.includes(location.pathname.replace(/(?<=.)\/$/, '')) ||
-    detailOf !== undefined;
+  // One goal or one debt is of its list.
+  const redesigned = REDESIGNED.includes(path) || detailOf !== undefined;
   const actions = useMemo(
     () => ({
       openSearch: openPalette,

@@ -78,7 +78,8 @@ async function open(path = '/settings/ai-providers') {
     createMemoryHistory({ initialEntries: [path] }),
   );
   render(<App router={router} />);
-  await screen.findByRole('list', { name: 'Thứ tự dự phòng' });
+  // By label, as an open form hides the page behind it.
+  await screen.findByLabelText('Thứ tự dự phòng');
   return router;
 }
 
@@ -138,7 +139,7 @@ describe('S07, the list', () => {
       '1ClaudeChưa kiểm tra',
       '2GeminiChưa kiểm tra',
       '3OpenRouterChưa kiểm tra',
-      '4Bộ quy tắc có sẵnLuôn chạy được',
+      'Bộ quy tắc có sẵnLuôn chạy được',
     ]);
     const rules = entries[3]!;
     expect(within(rules).queryAllByRole('button')).toEqual([]);
@@ -156,7 +157,9 @@ describe('S07, the list', () => {
     expect(claude.textContent).toContain('model-1');
     expect(claude.textContent).toContain('•••• 0001');
     expect(claude.textContent).toContain('https://api.openai.com/v1');
-    expect(screen.getByText('3 / 3 chuẩn API')).toBeTruthy();
+    expect(
+      screen.getByText('Đang dùng 3 trên tối đa 5 nhà cung cấp'),
+    ).toBeTruthy();
   });
 
   it('tells how a parse goes down the chain, with the limit of the whole', async () => {
@@ -170,26 +173,75 @@ describe('S07, the list', () => {
     expect(document.body.textContent).not.toMatch(
       /15 giây sau|chỉ dùng bộ quy tắc/,
     );
-    expect(document.body.textContent).not.toContain('đang dùng');
   });
 
-  it('shows only the settings sections that exist', async () => {
+  it('holds its own header, without the settings card or the bell', async () => {
     await open();
 
-    const settings = screen.getByRole('navigation', { name: 'Cài đặt' });
-    expect(settings.textContent).toBe('Cài đặtNhà cung cấp AIThông báo');
-    expect(settings.querySelector('[aria-current="page"]')!.textContent).toBe(
-      'Nhà cung cấp AI',
-    );
+    const main = within(screen.getByRole('main'));
+    expect(
+      main.getByRole('heading', { level: 1, name: 'Nhà cung cấp AI' }),
+    ).toBeTruthy();
+    expect(main.getByRole('button', { name: /^Tìm kiếm/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Thông báo/ })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Cài đặt' })).toBeNull();
+    expect(screen.getByRole('main').textContent).toContain('Google Gemini.');
   });
 
-  it('says so when there is no profile, and keeps the rule engine', async () => {
+  it('adds a transaction from its header below 1024px', async () => {
+    vi.stubGlobal('innerWidth', 900);
+    await open();
+
+    expect(
+      within(screen.getByRole('main')).getByRole('button', {
+        name: 'Thêm giao dịch',
+      }),
+    ).toBeTruthy();
+  });
+
+  it('offers a profile and tells the way when there is none', async () => {
     server.providers = [];
-    await open();
+    const router = createAppRouter(
+      createMemoryHistory({ initialEntries: ['/settings/ai-providers'] }),
+    );
+    render(<App router={router} />);
 
-    expect(screen.getByText('Chưa có nhà cung cấp nào.')).toBeTruthy();
-    expect(chainNames()).toEqual(['1Bộ quy tắc có sẵnLuôn chạy được']);
-    expect(screen.getByText('0 / 3 chuẩn API')).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { name: 'Chưa kết nối AI' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Thứ tự dự phòng' })).toBeNull();
+    for (const step of ['Lấy API key', 'Gõ như nhắn tin']) {
+      expect(screen.getByRole('heading', { name: step })).toBeTruthy();
+    }
+    await figuresShown();
+
+    const adds = screen.getAllByRole('button', { name: 'Thêm nhà cung cấp' });
+    expect(adds).toHaveLength(2);
+    await userEvent.setup().click(adds[1]!);
+    expect(
+      await screen.findByRole('dialog', { name: 'Thêm nhà cung cấp' }),
+    ).toBeTruthy();
+  });
+
+  it('keeps its header, with add off, from loading to loaded', async () => {
+    const waiting = held(() => json({ providers: server.providers }));
+    server.next('GET /ai-providers', waiting.answer);
+    const router = createAppRouter(
+      createMemoryHistory({ initialEntries: ['/settings/ai-providers'] }),
+    );
+    render(<App router={router} />);
+    await figuresShown();
+    const title = screen.getByRole('heading', { level: 1 });
+    const add = button('Thêm nhà cung cấp');
+    expect(add.disabled).toBe(true);
+    expect(screen.getByRole('status', { name: 'Đang tải' })).toBeTruthy();
+
+    waiting.release();
+
+    await screen.findByRole('list', { name: 'Thứ tự dự phòng' });
+    expect(title.isConnected).toBe(true);
+    expect(add.isConnected).toBe(true);
+    expect(add.disabled).toBe(false);
   });
 
   it('allows five profiles and no more', async () => {
@@ -250,7 +302,7 @@ describe('S07, the order of the chain', () => {
       '1Gemini',
       '2Claude',
       '3OpenRo',
-      '4Bộ quy',
+      'Bộ quy ',
     ]);
   });
 
@@ -328,7 +380,7 @@ describe('S07, the order of the chain', () => {
         '2Gemi',
         '3Open',
         '4Mới ',
-        '5Bộ q',
+        'Bộ qu',
       ]);
     },
   );
@@ -444,9 +496,26 @@ describe('S07, turning a profile on and off', () => {
 
 describe('S07, the row switch while the form of that profile is open', () => {
   const claudePath = () => `PUT /ai-providers/${THREE()[0]!.id}`;
-  const edit = () => open(`/settings/ai-providers?provider=${THREE()[0]!.id}`);
+  async function edit() {
+    const router = createAppRouter(
+      createMemoryHistory({
+        initialEntries: [`/settings/ai-providers?provider=${THREE()[0]!.id}`],
+      }),
+    );
+    render(<App router={router} />);
+    await screen.findByRole('switch', { name: 'Bật' });
+  }
+  // The dialog covers the list; a change of a row still reaches the form, as
+  // one from another device does.
   const rowSwitch = (name = 'Claude') =>
-    screen.getByRole('switch', { name: `Bật ${name}` }) as HTMLButtonElement;
+    screen.getByRole('switch', {
+      name: `Bật ${name}`,
+      hidden: true,
+    }) as HTMLButtonElement;
+  const pressRow = async (name?: string) => {
+    fireEvent.click(rowSwitch(name));
+    await tick();
+  };
   const formSwitch = () => screen.getByRole('switch', { name: 'Bật' });
   const nameField = () =>
     screen.getByRole('textbox', { name: 'Tên hiển thị' }) as HTMLInputElement;
@@ -478,7 +547,7 @@ describe('S07, the row switch while the form of that profile is open', () => {
       await user.clear(nameField());
       await user.type(nameField(), 'Claude mới');
 
-      await user.click(rowSwitch());
+      await pressRow();
 
       await shows(formSwitch, !wasOn);
       await settled();
@@ -495,10 +564,10 @@ describe('S07, the row switch while the form of that profile is open', () => {
     await edit();
 
     await user.click(formSwitch());
-    await user.click(rowSwitch());
+    await pressRow();
     await shows(rowSwitch, false);
     await settled();
-    await user.click(rowSwitch());
+    await pressRow();
     await shows(rowSwitch, true);
     await settled();
 
@@ -507,12 +576,11 @@ describe('S07, the row switch while the form of that profile is open', () => {
   });
 
   it('is not undone by a save when the list cannot be read again', async () => {
-    const user = userEvent.setup();
     await edit();
     server.next('GET /ai-providers', () => apiError('INTERNAL_ERROR', 500));
     server.next('GET /ai-providers', () => apiError('INTERNAL_ERROR', 500));
 
-    await user.click(rowSwitch());
+    await pressRow();
 
     await screen.findByText(
       'Không tải được danh sách nhà cung cấp.',
@@ -529,14 +597,16 @@ describe('S07, the row switch while the form of that profile is open', () => {
     [
       'a test reads the list again',
       async () => {
-        await userEvent.setup().click(button('Kiểm tra Claude'));
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Kiểm tra Claude', hidden: true }),
+        );
         await waitFor(() => expect(server.reads()).toBe(2));
       },
     ],
     [
       'another profile is switched',
       async () => {
-        await userEvent.setup().click(rowSwitch('Gemini'));
+        await pressRow('Gemini');
         await shows(() => rowSwitch('Gemini'), false);
       },
     ],
@@ -544,7 +614,7 @@ describe('S07, the row switch while the form of that profile is open', () => {
       'the row switch is refused',
       async () => {
         server.next(claudePath(), () => apiError('INTERNAL_ERROR', 500));
-        await userEvent.setup().click(rowSwitch());
+        await pressRow();
         await screen.findByRole('alert');
       },
     ],
@@ -561,14 +631,15 @@ describe('S07, the row switch while the form of that profile is open', () => {
   });
 
   it('is followed when the change was made somewhere else', async () => {
-    const user = userEvent.setup();
     await edit();
     server.providers = server.providers.map((entry, index) =>
       index === 0 ? { ...entry, enabled: false } : entry,
     );
 
     // Anything that reads the list again.
-    await user.click(button('Kiểm tra Gemini'));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Kiểm tra Gemini', hidden: true }),
+    );
 
     await shows(formSwitch, false);
     await settled();
@@ -635,7 +706,7 @@ describe('S07, a save from the form when the list cannot be read again', () => {
     expect(chainNames().map((text) => text!.slice(0, 5))).toEqual([
       '1Clau',
       '2Mới ',
-      '3Bộ q',
+      'Bộ qu',
     ]);
     expect(row('Mới thêm').textContent).toContain('•••• 6789');
   });
@@ -792,7 +863,7 @@ describe('S07, a failed profile', () => {
 });
 
 describe('S07, the figures of the month', () => {
-  it('shows the three cards between the chain and the list', async () => {
+  it('shows the three cards before the chain and the list', async () => {
     await open();
     const region = await figuresShown();
 
@@ -805,10 +876,10 @@ describe('S07, the figures of the month', () => {
       ],
       ['Thời gian trung bình', '1,1 giây', 'Dự phòng được dùng 7 lần'],
     ]);
-    expect(follows(chain(), region)).toBe(true);
+    expect(follows(region, chain())).toBe(true);
     expect(
       follows(
-        region,
+        chain(),
         screen.getByRole('list', { name: 'Nhà cung cấp đã thêm' }),
       ),
     ).toBe(true);
@@ -900,7 +971,7 @@ describe('S07, the figures of the month', () => {
 describe('S07 on a phone', () => {
   beforeEach(() => {
     vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === '(max-width: 1023px)',
+      matches: query.startsWith('(max-width:'),
       media: query,
       addEventListener: () => {},
       removeEventListener: () => {},
@@ -915,7 +986,7 @@ describe('S07 on a phone', () => {
     await open();
 
     expect(chainNames()).toEqual([
-      '1Claude1,2s',
+      '1ClaudeHoạt động · 1,2s',
       '2GeminiLỗi 401',
       '3Bộ quy tắcLuôn có',
     ]);
@@ -932,21 +1003,25 @@ describe('S07 on a phone', () => {
     expect(document.body.textContent).toContain(CHAIN_NOTE);
   });
 
-  it('stacks the figures at the end, after the list and its notice', async () => {
+  it('puts one card of three figures first, then the notice and the chain', async () => {
     server.providers = [
       profile(1, { name: 'Claude', lastCall: lastCall('http_error', 401) }),
     ];
     await open();
     const region = await figuresShown();
 
-    expect(cardsOf(region)).toHaveLength(3);
     expect(
-      follows(
-        screen.getByRole('region', { name: 'Nhà cung cấp đang lỗi' }),
-        region,
-      ),
-    ).toBe(true);
-    expect(region.nextElementSibling).toBeNull();
+      within(region)
+        .getAllByRole('heading')
+        .map((heading) => heading.textContent),
+    ).toEqual(['Tháng 11', 'Lượt phân tích', 'Đúng ngay', 'Trung bình']);
+    expect(region.textContent).toContain('100 thành công');
+    const notice = screen.getByRole('region', {
+      name: 'Nhà cung cấp đang lỗi',
+    });
+    expect(follows(region, notice)).toBe(true);
+    expect(follows(notice, chain())).toBe(true);
+    expect(screen.getByRole('heading', { name: 'Đã thêm · 1/5' })).toBeTruthy();
   });
 
   it('goes to the first screen when there is nothing to go back to', async () => {

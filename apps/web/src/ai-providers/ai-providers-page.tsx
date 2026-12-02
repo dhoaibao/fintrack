@@ -1,23 +1,29 @@
-/** Screen S07: S-AI-Desktop and S-AI-Mobile, as ADR-020 reads them. */
+/** Screen S07, as its boards draw it (ADR-020, ADR-054). */
 import { MAX_AI_PROVIDERS, type AiProvider } from '@fintrack/shared';
-import { Button, Skeleton } from '@fintrack/ui';
+import { Button, Card, RedesignScope, Skeleton } from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
-import { ChevronLeft, Plus } from 'lucide-react';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { Plus, Sparkle } from 'lucide-react';
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   reorderAiProviders,
   testAiProvider,
   updateAiProvider,
 } from '../lib/api.js';
+import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { useActiveWorkspace } from '../lib/workspace.js';
-import { SettingsNav } from '../settings/settings-nav.js';
-import { useIsMobileViewport } from '../transactions/transaction-detail.js';
 import { Chain, ChainNote } from './chain.js';
-import { describeNextInLine, GONE } from './copy.js';
+import { describeNextInLine, GONE, PAGE } from './copy.js';
 import { describeOrderError, describeRowError } from './errors.js';
 import { FigureCards, FiguresLoading } from './figures.js';
 import { inOrder } from './order.js';
+import { AiHeader, type AddProvider } from './page-header.js';
 import { AI_PROVIDERS_PATH, type AiProvidersSearch } from './path.js';
 import { ProviderForm } from './provider-form.js';
 import {
@@ -29,13 +35,6 @@ import {
 import { useAiFiguresQuery, useAiProvidersQuery } from './queries.js';
 import { useProviderWrites } from './use-provider-writes.js';
 
-const TITLE = 'Nhà cung cấp AI';
-const DESCRIPTION =
-  'Dùng API key của bạn để AI hiểu câu nhập nhanh. Hỗ trợ 3 chuẩn: OpenAI-compatible, Anthropic Messages và Google Gemini.';
-const LOAD_FAILED = 'Không tải được danh sách nhà cung cấp.';
-const FIGURES_FAILED = 'Không tải được số liệu của tháng.';
-const FULL_LIST = `Tối đa ${MAX_AI_PROVIDERS} nhà cung cấp`;
-
 function Alert({
   message,
   onRetry,
@@ -46,34 +45,143 @@ function Alert({
   return (
     <div
       role="alert"
-      className="flex items-center justify-between gap-3 rounded-lg bg-danger-bg px-4 py-3 text-small font-semibold text-danger-fg"
+      className="flex items-center justify-between gap-3 rounded-notice border border-danger/30 bg-danger-soft px-4 py-3 text-small font-semibold text-danger"
     >
-      <span className="min-w-0 break-words">{message}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{message}</span>
       {onRetry ? (
         <Button
           variant="secondary"
           size="sm"
           onClick={onRetry}
-          className="shrink-0 max-lg:h-11"
+          className="shrink-0 max-md:h-11"
         >
-          Thử lại
+          {PAGE.retry}
         </Button>
       ) : null}
     </div>
   );
 }
 
-function Loading() {
+/** The places of the chain and of the list. */
+function ListLoading() {
   return (
-    <div role="status" aria-label="Đang tải" className="flex flex-col gap-3">
-      <Skeleton className="h-36 w-full rounded-xl" />
-      <Skeleton className="h-24 w-full rounded-xl" />
+    <div
+      role="status"
+      aria-label={PAGE.loading}
+      className="flex flex-col gap-3"
+    >
+      <Skeleton className="h-36 w-full rounded-card" />
+      <Skeleton className="h-60 w-full rounded-card" />
     </div>
   );
 }
 
+function SectionHead({ title, line }: { title: string; line: string }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <h2 className="text-card-title text-text">{title}</h2>
+      <p className="text-small leading-[19px] text-text-muted">{line}</p>
+    </div>
+  );
+}
+
+/** No profile yet: the one thing to do, and from 768px how it goes. */
+function Empty({
+  phone,
+  disabled,
+  onAdd,
+}: {
+  phone: boolean;
+  disabled: boolean;
+  onAdd: () => void;
+}) {
+  return (
+    <>
+      <Card padding="none" className="px-5 py-2">
+        <div className="flex flex-col items-center gap-2.5 px-4 py-8 text-center">
+          <span
+            aria-hidden="true"
+            className="flex size-13 items-center justify-center rounded-card bg-primary-soft text-primary"
+          >
+            <Sparkle className="size-6" strokeWidth={2} />
+          </span>
+          <h2 className="text-[16px] leading-[23px] font-semibold text-text">
+            {PAGE.emptyTitle}
+          </h2>
+          <p className="max-w-90 text-small leading-5 text-text-muted">
+            {phone ? PAGE.emptyPhone : PAGE.emptyWide}
+          </p>
+          <Button disabled={disabled} onClick={onAdd} className="max-md:h-11">
+            {PAGE.add}
+            <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
+          </Button>
+        </div>
+      </Card>
+      {phone ? null : (
+        <ol className="grid grid-cols-3 gap-3">
+          {PAGE.steps.map((step, index) => (
+            <li key={step.title} className="flex">
+              <Card padding="none" className="flex w-full flex-col gap-1 p-4">
+                <span className="text-caption leading-[17px] font-bold text-primary">
+                  {PAGE.step(index)}
+                </span>
+                <h3 className="text-body font-semibold text-text">
+                  {step.title}
+                </h3>
+                <p className="text-caption leading-[17px] font-medium text-text-muted">
+                  {step.text}
+                </p>
+              </Card>
+            </li>
+          ))}
+        </ol>
+      )}
+    </>
+  );
+}
+
+function useBack() {
+  const router = useRouter();
+  const navigate = useNavigate();
+  return () => {
+    if (router.history.canGoBack()) router.history.back();
+    else void navigate({ to: '/' });
+  };
+}
+
+/** The screen's frame, with the header that every state of it has. */
+function Frame({
+  phone,
+  line,
+  add,
+  children,
+}: {
+  phone: boolean;
+  line: string;
+  add: AddProvider;
+  children: ReactNode;
+}) {
+  const back = useBack();
+  return (
+    <RedesignScope>
+      <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-4 max-md:pb-8 md:gap-5">
+        <AiHeader phone={phone} line={line} add={add} onBack={back} />
+        {phone ? (
+          <p className="text-small leading-[19px] text-text-muted">
+            {PAGE.line}
+          </p>
+        ) : null}
+        {children}
+      </section>
+    </RedesignScope>
+  );
+}
+
+const NO_ADD: AddProvider = { disabled: true, full: false, onAdd: () => {} };
+
 export function AiProvidersPage() {
   const { userId, workspaceId, isError, refetch } = useActiveWorkspace();
+  const phone = useMediaQuery(PHONE_QUERY);
   if (userId && workspaceId) {
     return (
       <AiProviders
@@ -84,13 +192,16 @@ export function AiProvidersPage() {
     );
   }
   return (
-    <div className="pt-4">
+    <Frame phone={phone} line={PAGE.lineProtocols} add={NO_ADD}>
       {isError ? (
-        <Alert message={LOAD_FAILED} onRetry={() => void refetch()} />
+        <Alert message={PAGE.loadFailed} onRetry={() => void refetch()} />
       ) : (
-        <Loading />
+        <>
+          <FiguresLoading phone={phone} />
+          <ListLoading />
+        </>
       )}
-    </div>
+    </Frame>
   );
 }
 
@@ -101,7 +212,7 @@ function AiProviders({
   userId: string;
   workspaceId: string;
 }) {
-  const isMobile = useIsMobileViewport();
+  const phone = useMediaQuery(PHONE_QUERY);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const router = useRouter();
@@ -212,190 +323,114 @@ function AiProviders({
   }
 
   const failing = firstFailing(providers);
-  const alerts = (
-    <>
-      {query.isError ? (
-        <Alert message={LOAD_FAILED} onRetry={() => void query.refetch()} />
-      ) : null}
-      {notice ? <Alert message={notice} /> : null}
-    </>
-  );
-  const failureNotice = failing ? (
-    <FailureNotice
-      provider={failing}
-      next={describeNextInLine(providers, failing)}
-      busy={writes.busy}
-      compact={isMobile}
-      onFix={({ id }) => openForm(id)}
-    />
-  ) : null;
-  // Apart from the list: a slow or a failed read of these holds nothing up.
-  const monthFigures = (
-    <>
-      {figures.isError ? (
-        <Alert
-          message={FIGURES_FAILED}
-          onRetry={() => void figures.refetch()}
-        />
-      ) : null}
-      {figures.data ? <FigureCards figures={figures.data} /> : null}
-      {figures.isPending ? <FiguresLoading /> : null}
-    </>
-  );
+  const empty = loaded !== undefined && loaded.length === 0;
+  const addOff = !loaded || full || writes.busy;
+  const edited = providers.find(({ id }) => id === target) ?? null;
   const chain = (
     <Chain
       providers={providers}
       disabled={writes.busy}
-      compact={isMobile}
+      compact={phone}
       onReorder={(ids) => void reorder(ids)}
     />
   );
-  const edited = providers.find(({ id }) => id === target) ?? null;
-  const form =
-    loaded && target !== undefined && (target === 'new' || edited) ? (
-      // The key makes each profile's form its own, with nothing typed in it.
-      <ProviderForm
-        key={target}
-        workspaceId={workspaceId}
-        stored={edited}
-        writes={writes}
-        compact={isMobile}
-        onClose={closeForm}
-        onDeleting={(id) => deletedHere.current.add(id)}
-      />
-    ) : null;
-
-  if (isMobile) {
-    if (form) return form;
-    return (
-      // S-AI-Mobile.dc.html:18-24.
-      <div className="flex flex-col gap-3.5">
-        <header className="flex items-center gap-2.5 pt-2 pb-1">
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            aria-label="Quay lại"
-            onClick={() => {
-              if (router.history.canGoBack()) router.history.back();
-              else void navigate({ to: '/' });
-            }}
-            className="size-11 bg-card"
-          >
-            <ChevronLeft aria-hidden="true" strokeWidth={2.4} />
-          </Button>
-          <h1 className="flex-1 text-[17px] font-bold">{TITLE}</h1>
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            aria-label="Thêm nhà cung cấp"
-            title={full ? FULL_LIST : undefined}
-            disabled={!loaded || full || writes.busy}
-            onClick={() => openForm('new')}
-            className="size-11 bg-card"
-          >
-            <Plus aria-hidden="true" strokeWidth={2} />
-          </Button>
-        </header>
-        {alerts}
-        {query.isPending ? <Loading /> : null}
-        {loaded ? (
-          <>
-            <div className="flex items-center justify-between gap-3 px-1 pt-1.5">
-              <h2 className="text-h3 font-bold tracking-[-0.02em]">
-                Thứ tự dự phòng
-              </h2>
-              <span className="text-small text-ink-600">Giữ và kéo</span>
-            </div>
-            {chain}
-            <div className="px-1">
-              <ChainNote />
-            </div>
-            <h2 className="px-1 pt-1.5 text-h3 font-bold tracking-[-0.02em]">
-              Đã thêm
-            </h2>
-            <CompactProviderList
-              providers={providers}
-              busy={writes.busy}
-              onEdit={({ id }) => openForm(id)}
-            />
-            {full ? (
-              <p className="px-1 text-small text-ink-600">{FULL_LIST}</p>
-            ) : null}
-            {failureNotice}
-            {monthFigures}
-          </>
-        ) : null}
-      </div>
-    );
-  }
 
   return (
-    // S-AI-Desktop.dc.html:23-63.
-    <div className="grid grid-cols-12 gap-5">
-      <SettingsNav current="ai" className="col-span-3" />
-      <div className="col-span-9 flex min-w-0 flex-col gap-5">
-        <header className="flex items-end justify-between gap-6">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-legacy-h2 font-bold tracking-[-0.03em]">
-              {TITLE}
-            </h1>
-            <p className="text-legacy-body text-ink-600">{DESCRIPTION}</p>
-          </div>
-          <div className="flex shrink-0 flex-col items-end gap-1.5">
-            <Button
-              disabled={!loaded || full || writes.busy}
-              onClick={() => openForm('new')}
-              className="h-11 px-[18px] font-bold"
-            >
-              <Plus aria-hidden="true" className="size-4.5" strokeWidth={2.6} />
-              Thêm nhà cung cấp
-            </Button>
-            {full ? (
-              <span className="text-small text-ink-600">{FULL_LIST}</span>
-            ) : null}
-          </div>
-        </header>
-        {alerts}
-        {query.isPending ? <Loading /> : null}
-        {loaded ? (
-          <>
-            <section className="flex flex-col gap-4 rounded-xl bg-card p-7">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-h3 font-bold tracking-[-0.02em]">
-                  Thứ tự dự phòng khi nhập nhanh
-                </h2>
-                <span className="text-small text-ink-500">
-                  Kéo để đổi thứ tự
+    <Frame
+      phone={phone}
+      line={empty ? PAGE.line : PAGE.lineProtocols}
+      add={{ disabled: addOff, full, onAdd: () => openForm('new') }}
+    >
+      {notice ? <Alert message={notice} /> : null}
+      {/* Apart from the list: a slow or a failed read of these holds nothing
+          up. */}
+      {figures.isError ? (
+        <Alert
+          message={PAGE.figuresFailed}
+          onRetry={() => void figures.refetch()}
+        />
+      ) : null}
+      {figures.data ? (
+        <FigureCards figures={figures.data} phone={phone} />
+      ) : null}
+      {figures.isPending ? <FiguresLoading phone={phone} /> : null}
+      {query.isError ? (
+        <Alert message={PAGE.loadFailed} onRetry={() => void query.refetch()} />
+      ) : null}
+      {query.isPending ? <ListLoading /> : null}
+      {empty ? (
+        <Empty phone={phone} disabled={addOff} onAdd={() => openForm('new')} />
+      ) : null}
+      {loaded && !empty ? (
+        <>
+          {failing ? (
+            <FailureNotice
+              provider={failing}
+              next={describeNextInLine(providers, failing)}
+              busy={writes.busy}
+              onFix={({ id }) => openForm(id)}
+            />
+          ) : null}
+          {phone ? (
+            <>
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <h2 className="text-h2 text-text">{PAGE.chain}</h2>
+                <span className="text-caption font-medium text-text-muted">
+                  {PAGE.hold}
                 </span>
               </div>
               {chain}
               <ChainNote />
-            </section>
-            {monthFigures}
-            <section className="flex flex-col gap-1.5 rounded-xl bg-card p-7">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-h3 font-bold tracking-[-0.02em]">
-                  Nhà cung cấp đã thêm
-                </h2>
-                <span className="inline-flex h-7 items-center rounded-full bg-ink-100 px-3 text-small font-bold">
-                  {new Set(providers.map(({ protocol }) => protocol)).size} / 3
-                  chuẩn API
-                </span>
-              </div>
-              <ProviderList
+              <h2 className="pt-1 text-h2 text-text">
+                {PAGE.listShort(providers.length)}
+              </h2>
+              <CompactProviderList
                 providers={providers}
                 busy={writes.busy}
-                testing={testing}
-                onTest={(provider) => void test(provider)}
                 onEdit={({ id }) => openForm(id)}
-                onToggle={(provider) => void toggle(provider)}
               />
-              {failureNotice}
-            </section>
-            {form}
-          </>
-        ) : null}
-      </div>
-    </div>
+              {full ? (
+                <p className="text-caption font-medium text-text-muted">
+                  {PAGE.fullList}
+                </p>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <Card className="flex flex-col gap-3.5">
+                <SectionHead title={PAGE.chainWide} line={PAGE.drag} />
+                {chain}
+                <ChainNote />
+              </Card>
+              <Card className="flex flex-col gap-1.5">
+                <SectionHead
+                  title={PAGE.list}
+                  line={PAGE.listCount(providers.length)}
+                />
+                <ProviderList
+                  providers={providers}
+                  busy={writes.busy}
+                  testing={testing}
+                  onTest={(provider) => void test(provider)}
+                  onEdit={({ id }) => openForm(id)}
+                  onToggle={(provider) => void toggle(provider)}
+                />
+              </Card>
+            </>
+          )}
+        </>
+      ) : null}
+      {loaded && target !== undefined && (target === 'new' || edited) ? (
+        // The key makes each profile's form its own, with nothing typed in it.
+        <ProviderForm
+          key={target}
+          workspaceId={workspaceId}
+          stored={edited}
+          writes={writes}
+          onClose={closeForm}
+          onDeleting={(id) => deletedHere.current.add(id)}
+        />
+      ) : null}
+    </Frame>
   );
 }

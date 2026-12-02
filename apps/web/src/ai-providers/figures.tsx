@@ -1,38 +1,87 @@
 /**
- * The figures of the month: three cards as S-AI-Desktop.dc.html:35-36 draws
- * them, which a phone stacks (ADR-024).
+ * The figures of the month: three cards from 768px, one card of three columns
+ * on a phone (ADR-024, ADR-054).
  */
 import type { QuickAddFigures } from '@fintrack/shared';
-import { Skeleton } from '@fintrack/ui';
-import { describeFigures } from './copy.js';
+import { Card, cn, Skeleton } from '@fintrack/ui';
+import { describeCompactFigures, describeFigures } from './copy.js';
 
-const GRID = 'grid gap-3.5 lg:grid-cols-3 lg:gap-5';
+const NAME = 'Số liệu trong tháng';
+const GRID = 'grid grid-cols-3 gap-3';
 
-export function FigureCards({ figures }: { figures: QuickAddFigures }) {
+export function FigureCards({
+  figures,
+  phone,
+}: {
+  figures: QuickAddFigures;
+  phone: boolean;
+}) {
+  if (phone) {
+    const { title, columns } = describeCompactFigures(figures);
+    return (
+      <section aria-label={NAME}>
+        <Card padding="none" className="flex flex-col gap-2.5 p-4">
+          <h2 className="text-small leading-[19px] font-semibold text-text-2">
+            {title}
+          </h2>
+          <div className={GRID}>
+            {columns.map((column, index) => (
+              <div
+                key={column.title}
+                className={cn(
+                  'flex min-w-0 flex-col gap-0.5 [overflow-wrap:anywhere]',
+                  index > 0 && 'border-l border-border pl-3',
+                )}
+              >
+                <h3 className="text-caption leading-[17px] font-medium text-text-muted">
+                  {column.title}
+                </h3>
+                <p className="text-[18px] leading-[26px] font-bold tracking-[-0.02em] tabular-nums">
+                  {column.value}
+                </p>
+                <p className="text-[11px] leading-4 font-medium text-text-muted">
+                  {column.note}
+                </p>
+              </div>
+            ))}
+          </div>
+        </Card>
+      </section>
+    );
+  }
   return (
-    <section aria-label="Số liệu trong tháng" className={GRID}>
+    <section aria-label={NAME} className={GRID}>
       {describeFigures(figures).map(({ title, value, note }) => (
-        <div
+        <Card
           key={title}
-          className="flex min-w-0 flex-col gap-1 rounded-lg bg-card px-[22px] py-5 break-words"
+          padding="none"
+          className="flex min-w-0 flex-col p-4 [overflow-wrap:anywhere]"
         >
-          <h3 className="text-body-sm font-semibold text-ink-500">{title}</h3>
-          <p className="text-legacy-h2 font-semibold tracking-[-0.02em]">
-            {value}
+          <h2 className="text-small leading-[19px] text-text-muted">{title}</h2>
+          <p className="mt-1.5 text-amount tabular-nums">{value}</p>
+          <p className="text-caption leading-[17px] font-medium text-text-muted">
+            {note}
           </p>
-          <p className="text-small text-ink-500">{note}</p>
-        </div>
+        </Card>
       ))}
     </section>
   );
 }
 
-export function FiguresLoading() {
+export function FiguresLoading({ phone }: { phone: boolean }) {
   return (
-    <div role="status" aria-label="Đang tải số liệu" className={GRID}>
-      <Skeleton className="h-30 w-full rounded-lg" />
-      <Skeleton className="h-30 w-full rounded-lg" />
-      <Skeleton className="h-30 w-full rounded-lg" />
+    <div
+      role="status"
+      aria-label="Đang tải số liệu"
+      className={phone ? 'flex flex-col' : GRID}
+    >
+      {phone ? (
+        <Skeleton className="h-32 w-full rounded-card" />
+      ) : (
+        [0, 1, 2].map((card) => (
+          <Skeleton key={card} className="h-27 w-full rounded-card" />
+        ))
+      )}
     </div>
   );
 }

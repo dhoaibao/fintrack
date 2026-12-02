@@ -17,7 +17,6 @@ import {
 } from '../quick-add/draft.js';
 import { describeQuickAddError } from '../quick-add/errors.js';
 import { ItemCard } from '../quick-add/item-card.js';
-import { useIsMobileViewport } from './transaction-detail.js';
 
 const GONE = 'Khoản này không còn chờ xác nhận';
 
@@ -49,7 +48,6 @@ export function PendingItems({
   const confirmMutation = useConfirmPendingItemMutation(workspaceId);
   const discardMutation = useDiscardPendingItemMutation(workspaceId);
   const { toast } = useToast();
-  const isMobile = useIsMobileViewport();
   // What the user changed on a card, until it is confirmed or discarded.
   const [edits, setEdits] = useState<Record<string, DraftItem>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -166,73 +164,73 @@ export function PendingItems({
   }
 
   return (
-    <section
-      aria-labelledby="pending-items-title"
-      className="flex flex-col gap-3"
-    >
-      <div className="flex flex-col gap-0.5">
-        <div className="flex items-center gap-2">
-          <h2 id="pending-items-title" className="text-h2 text-text">
-            Cần xác nhận
-          </h2>
-          <span className="inline-flex h-5.5 items-center rounded-badge bg-warning-soft px-2 text-caption font-semibold whitespace-nowrap text-warning">
-            {items.length} khoản
-          </span>
+    // The page around it does not wrap it (ADR-054).
+    <RedesignScope>
+      <section
+        aria-labelledby="pending-items-title"
+        className="flex flex-col gap-3"
+      >
+        <div className="flex flex-col gap-0.5">
+          <div className="flex items-center gap-2">
+            <h2 id="pending-items-title" className="text-h2 text-text">
+              Cần xác nhận
+            </h2>
+            <span className="inline-flex h-5.5 items-center rounded-badge bg-warning-soft px-2 text-caption font-semibold whitespace-nowrap text-warning">
+              {items.length} khoản
+            </span>
+          </div>
+          <p className="text-small text-text-muted">
+            Chưa tính vào số dư và tổng thu chi cho tới khi bạn lưu.
+          </p>
         </div>
-        <p className="text-small text-text-muted">
-          Chưa tính vào số dư và tổng thu chi cho tới khi bạn lưu.
-        </p>
-      </div>
-      {/* The cards keep their look, so they keep the ink they are drawn in
-          and take none from the redesigned page around them. */}
-      <ul className="grid grid-cols-1 items-start gap-3 text-foreground md:grid-cols-2">
-        {items.map((item) => {
-          const key = keyOf(item);
-          const draft = draftOf(item);
-          const working = busy.has(key);
-          return (
-            <ItemCard
-              key={key}
-              draft={draft}
-              today={today}
-              categories={categories}
-              wallets={wallets}
-              compact={isMobile}
-              hint={null}
-              onChange={(next) => {
-                setErrors((current) => without(current, key));
-                setEdits((current) => ({ ...current, [key]: next }));
-              }}
-              onRemove={working ? undefined : () => void discard(item)}
-            >
-              {errors[key] ? (
-                <p
-                  role="alert"
-                  className="text-small font-medium text-danger-fg"
-                >
-                  {errors[key]}
-                </p>
-              ) : null}
-              <Button
-                size="sm"
-                onClick={() => void confirm(item, draft)}
-                disabled={!isReady(draft) || working}
-                loading={working}
-                className="font-bold max-lg:h-11 lg:self-end"
+        <ul className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+          {items.map((item) => {
+            const key = keyOf(item);
+            const draft = draftOf(item);
+            const working = busy.has(key);
+            return (
+              <ItemCard
+                key={key}
+                draft={draft}
+                today={today}
+                categories={categories}
+                wallets={wallets}
+                hint={null}
+                onChange={(next) => {
+                  setErrors((current) => without(current, key));
+                  setEdits((current) => ({ ...current, [key]: next }));
+                }}
+                onRemove={working ? undefined : () => void discard(item)}
               >
-                {working ? null : (
-                  <Check
-                    aria-hidden="true"
-                    className="size-4"
-                    strokeWidth={2.6}
-                  />
-                )}
-                Lưu giao dịch
-              </Button>
-            </ItemCard>
-          );
-        })}
-      </ul>
-    </section>
+                {errors[key] ? (
+                  <p
+                    role="alert"
+                    className="text-small font-medium [overflow-wrap:anywhere] text-danger"
+                  >
+                    {errors[key]}
+                  </p>
+                ) : null}
+                <Button
+                  size="sm"
+                  onClick={() => void confirm(item, draft)}
+                  disabled={!isReady(draft) || working}
+                  loading={working}
+                  className="max-md:h-11 md:self-end"
+                >
+                  {working ? null : (
+                    <Check
+                      aria-hidden="true"
+                      className="size-4"
+                      strokeWidth={2.4}
+                    />
+                  )}
+                  Lưu giao dịch
+                </Button>
+              </ItemCard>
+            );
+          })}
+        </ul>
+      </section>
+    </RedesignScope>
   );
 }

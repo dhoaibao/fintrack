@@ -44,7 +44,7 @@ async function expectInside(page: Page, card: Locator) {
 
 /**
  * The answer buttons of the card, which a finger must be able to hit: 44px on
- * a phone, and the 36px control height of the design elsewhere.
+ * a phone, and the 30px chip of the design elsewhere.
  */
 async function expectAnswerTargets(card: Locator, min: number) {
   const answers = card.getByRole('group').getByRole('button');
@@ -88,8 +88,7 @@ for (const size of [
       }
     };
     await signUp(page, request);
-    // On a phone the sheet is titled by its result, so no name is given.
-    const sheet = page.getByRole('dialog');
+    const sheet = page.getByRole('dialog', { name: 'Nhập nhanh bằng AI' });
 
     await test.step('S02 with a partial save on offer', async () => {
       await page.getByRole('button', { name: 'Nhập AI' }).click();
@@ -114,7 +113,7 @@ for (const size of [
         }),
       ).toBeVisible();
       await expectInside(page, hotpot);
-      await expectAnswerTargets(hotpot, size.name === 'phone' ? 43.5 : 35.5);
+      await expectAnswerTargets(hotpot, size.name === 'phone' ? 43.5 : 29.5);
       await shot('s02');
       for (const name of size.name === 'phone'
         ? ['Lưu 1 khoản', 'Lưu cả 2']

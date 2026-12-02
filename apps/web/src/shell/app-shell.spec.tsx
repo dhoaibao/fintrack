@@ -456,7 +456,8 @@ describe('the page beside the shell', () => {
     ['/debts', true],
     ['/debts/', true],
     [DEBT, true],
-    ['/settings/ai-providers', false],
+    ['/settings/ai-providers', true],
+    ['/settings/ai-providers/', true],
     ['/settings/notifications', false],
   ])('leaves search to the screen on %s: %s', async (path, own) => {
     renderAt(path);
