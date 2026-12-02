@@ -40,8 +40,7 @@ export function Switch({
       >
         <span
           className={cn(
-            // The knob's shadow is the one of the canvas.
-            'absolute top-[3px] left-[3px] size-5 rounded-full bg-card shadow-[0_1px_2px_rgb(15_23_42/0.2)] transition-transform motion-reduce:transition-none',
+            'absolute top-[3px] left-[3px] size-5 rounded-full bg-card shadow-legacy-knob transition-transform motion-reduce:transition-none',
             checked && 'translate-x-[18px]',
           )}
         />

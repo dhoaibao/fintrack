@@ -13,6 +13,9 @@ describe('cn', () => {
     ['text-overline', 'text-text-muted'],
     ['shadow-card', 'bg-surface'],
     ['border-border', 'rounded-card'],
+    ['shadow-popover', 'bg-surface'],
+    ['shadow-halo-error', 'bg-danger-soft'],
+    ['rounded-sheet', 'bg-backdrop'],
   ])('keeps both %s and %s', (first, second) => {
     expect(cn(first, second)).toBe(`${first} ${second}`);
   });
@@ -35,6 +38,10 @@ describe('cn', () => {
     ['rounded-icon', 'rounded-icon-sm'],
     ['shadow-card', 'shadow-overlay'],
     ['shadow-legacy-overlay', 'shadow-card'],
+    ['shadow-popover', 'shadow-halo-field'],
+    ['shadow-halo-button', 'shadow-halo-error'],
+    ['shadow-legacy-knob', 'shadow-card'],
+    ['rounded-sheet', 'rounded-band'],
   ])('lets the later class replace %s with %s', (first, second) => {
     expect(cn(first, second)).toBe(second);
   });

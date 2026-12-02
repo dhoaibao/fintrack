@@ -39,10 +39,20 @@
   --warning-soft: #fff4ec;
   --warning-border: #fcdcc6;
   --danger: #b91c1c;
+  --danger-soft: #fee2e2;           /* soft danger button */
+
+  /* Page behind a layer */
+  --backdrop: rgb(17 19 43 / 0.42);
 
   /* Elevation */
   --elevation-card: 0 1px 2px rgb(17 19 43 / 0.04), 0 4px 16px -8px rgb(17 19 43 / 0.1);
   --elevation-overlay: 0 24px 48px -12px rgb(17 19 43 / 0.28);
+  --elevation-popover: 0 16px 40px -12px rgb(0 0 0 / 0.22), 0 2px 6px rgb(0 0 0 / 0.05);  /* list, menu, tooltip */
+
+  /* Halo of keyboard focus and of an error */
+  --halo-field: 0 0 0 3px rgb(79 70 229 / 0.25);
+  --halo-button: 0 0 0 3px rgb(79 70 229 / 0.35);
+  --halo-error: 0 0 0 3px rgb(185 28 28 / 0.18);
 }
 
 /*
@@ -75,10 +85,18 @@
   --warning-soft: rgb(251 146 60 / 0.12);
   --warning-border: rgb(251 146 60 / 0.28);
   --danger: #f87171;
+  --danger-soft: rgb(248 113 113 / 0.14);
+
+  --backdrop: rgb(0 0 0 / 0.6);
 
   /* A card has its stroke alone. An empty shadow keeps a ring beside it valid. */
   --elevation-card: 0 0 #0000;
   --elevation-overlay: 0 24px 48px -12px rgb(0 0 0 / 0.6);
+  --elevation-popover: 0 16px 40px -12px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
+
+  --halo-field: 0 0 0 3px rgb(129 140 248 / 0.25);
+  --halo-button: 0 0 0 3px rgb(129 140 248 / 0.35);
+  --halo-error: 0 0 0 3px rgb(248 113 113 / 0.18);
 
   --color-tint-blue-bg: rgb(165 180 252 / 0.14);    --color-tint-blue-fg: #a5b4fc;
   --color-tint-mint-bg: rgb(94 234 212 / 0.14);     --color-tint-mint-fg: #5eead4;
@@ -171,6 +189,10 @@
   --color-wallet-teal: #0f766e;
   --color-wallet-slate: #334155;
 
+  /* Solid fill of a confirming danger button and its text, in both themes */
+  --color-danger-strong: #dc2626;
+  --color-on-danger: #ffffff;
+
   /* Status: background / text / border */
   --color-success-bg: #d1fadf;  --color-success-fg: #067647;  --color-success-border: #17b26a;
   --color-warning-bg: #fef0c7;  --color-warning-fg: #93370d;  --color-legacy-warning-border: #fec84b;
@@ -222,7 +244,8 @@
   --radius-icon: 10px;      /* icon box, date cell */
   --radius-notice: 14px;    /* warning card */
   --radius-card: 16px;      /* card, wallet card */
-  --radius-sheet: 28px;     /* sheet, band of the phone header */
+  --radius-sheet: 24px;     /* top corners of a bottom sheet */
+  --radius-band: 28px;      /* band of the phone header */
 
   /* Corner radius of screens not yet redesigned */
   --radius-xs: 6px;    /* checkbox, keyboard shortcut */
@@ -236,6 +259,8 @@
   --shadow-legacy-overlay: 0 24px 48px -12px rgb(15 23 42 / 0.35);
   --shadow-nav: 0 12px 32px -8px rgb(15 23 42 / 0.18);
   --shadow-fab: 0 12px 24px -6px rgb(37 84 230 / 0.5);
+  /* The knob of the switch of screens not yet redesigned */
+  --shadow-legacy-knob: 0 1px 2px rgb(15 23 42 / 0.2);
 }
 
 /* ---------- 4. Global defaults ---------- */

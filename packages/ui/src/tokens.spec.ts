@@ -57,7 +57,11 @@ const INSIDE = `[^\\]\\s'"\`]*`;
 
 const FORBIDDEN: [string, RegExp][] = [
   ['a hex color', /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])/i],
-  ['a color function', /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/i],
+  // "_" is a space in an arbitrary value, so a name may stand right after it.
+  [
+    'a color function',
+    /(?<![a-z0-9-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/i,
+  ],
   [
     // No default palette name is a token name, so any utility prefix counts.
     'a default palette class',
@@ -125,6 +129,7 @@ describe('design tokens', () => {
     'className="bg-[color:tomato]"',
     'className="[color:navy]"',
     'className="shadow-[0_0_0_1px_Black]"',
+    'className="shadow-[0_1px_2px_rgb(15_23_42/0.2)]"',
   ])('catches %s', (text) => {
     expect(violations(text)).not.toEqual([]);
   });
@@ -175,6 +180,48 @@ describe('themes', () => {
       expect(css).not.toMatch(/@media[^{]*prefers-color-scheme/);
     },
   );
+
+  const valueIn = (selector: string, name: string) =>
+    blocks(theme, selector)
+      .map((body) => new RegExp(`\\s${name}:([^;]+);`).exec(body)?.[1]?.trim())
+      .find((value) => value !== undefined);
+
+  it.each([
+    ['--danger-soft', '#fee2e2', 'rgb(248 113 113 / 0.14)'],
+    ['--backdrop', 'rgb(17 19 43 / 0.42)', 'rgb(0 0 0 / 0.6)'],
+    [
+      '--elevation-popover',
+      '0 16px 40px -12px rgb(0 0 0 / 0.22), 0 2px 6px rgb(0 0 0 / 0.05)',
+      '0 16px 40px -12px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3)',
+    ],
+    [
+      '--halo-field',
+      '0 0 0 3px rgb(79 70 229 / 0.25)',
+      '0 0 0 3px rgb(129 140 248 / 0.25)',
+    ],
+    [
+      '--halo-button',
+      '0 0 0 3px rgb(79 70 229 / 0.35)',
+      '0 0 0 3px rgb(129 140 248 / 0.35)',
+    ],
+    [
+      '--halo-error',
+      '0 0 0 3px rgb(185 28 28 / 0.18)',
+      '0 0 0 3px rgb(248 113 113 / 0.18)',
+    ],
+  ])('holds %s in Light and in Dark', (name, inLight, inDark) => {
+    expect(valueIn(':root', name)).toBe(inLight);
+    expect(valueIn("[data-theme='dark']", name)).toBe(inDark);
+  });
+
+  it.each([
+    ['--color-danger-strong', '#dc2626'],
+    ['--color-on-danger', '#ffffff'],
+    ['--radius-sheet', '24px'],
+    ['--radius-band', '28px'],
+  ])('holds %s once, for both themes', (name, value) => {
+    expect(valueIn('@theme', name)).toBe(value);
+  });
 
   it('keys the dark variant on the theme attribute', () => {
     expect(stylesheets['./styles.css']).toContain(

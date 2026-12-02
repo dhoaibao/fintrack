@@ -1,6 +1,6 @@
-import { Button, Chip, Input, MoneyInput } from '@fintrack/ui';
+import { Button, Chip, Input, MoneyInput, Skeleton } from '@fintrack/ui';
 import { Ellipsis, ListFilter, Plus, Search } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Sample, Section } from './section.js';
 
 const VARIANTS = [
@@ -49,6 +49,123 @@ function MoneySample({
         onValueChange={setValue}
       />
     </Sample>
+  );
+}
+
+/** A card of the redesign around its samples. */
+export function Panel({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-h2">{title}</h2>
+      <div className="flex flex-col gap-5 rounded-card border border-border bg-surface p-5 shadow-card">
+        {children}
+      </div>
+    </section>
+  );
+}
+
+const REDESIGN_VARIANTS = [
+  ['primary', 'Thêm giao dịch'],
+  ['secondary', 'Nhập AI'],
+  ['ghost', 'Huỷ'],
+  ['danger', 'Xóa'],
+  ['danger-solid', 'Xác nhận xóa'],
+] as const;
+
+const REDESIGN_SIZES = [
+  ['sm', 'Nhỏ 34'],
+  ['md', 'Vừa 38'],
+  ['lg', 'Lớn 44'],
+] as const;
+
+/** The new looks of components that screens not yet redesigned also use. */
+export function RedesignControls() {
+  return (
+    <>
+      <Panel title="Nút (giao diện mới)">
+        <div className="flex flex-wrap gap-3">
+          {REDESIGN_VARIANTS.map(([variant, label]) => (
+            <Sample key={variant} id={`new-button-${variant}`}>
+              <Button variant={variant}>{label}</Button>
+            </Sample>
+          ))}
+          <Sample id="new-button-disabled">
+            <Button disabled>Tắt</Button>
+          </Sample>
+          <Sample id="new-button-loading">
+            <Button loading>Đang lưu</Button>
+          </Sample>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          {REDESIGN_SIZES.map(([size, label]) => (
+            <Sample key={size} id={`new-button-size-${size}`}>
+              <Button size={size}>{label}</Button>
+            </Sample>
+          ))}
+          <Sample id="new-button-icon">
+            <Button size="icon" variant="secondary" aria-label="Tìm">
+              <Search aria-hidden="true" />
+            </Button>
+          </Sample>
+          <Sample id="new-button-icon-sm">
+            <Button size="icon-sm" variant="secondary" aria-label="Bộ lọc">
+              <ListFilter aria-hidden="true" />
+            </Button>
+          </Sample>
+          <Sample id="new-button-icon-lg">
+            <Button size="icon-lg" aria-label="Thêm">
+              <Plus aria-hidden="true" />
+            </Button>
+          </Sample>
+        </div>
+      </Panel>
+
+      <Panel title="Ô nhập và khung chờ (giao diện mới)">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Sample id="new-input-default">
+            <Input label="Tên giao dịch" defaultValue="Phở bò Thìn" />
+          </Sample>
+          <Sample id="new-input-empty">
+            <Input label="Ghi chú" placeholder="Ví dụ: 35k" />
+          </Sample>
+          <Sample id="new-input-error">
+            <Input
+              label="Số tiền"
+              placeholder="Ví dụ: 35k"
+              error="Nhập số tiền lớn hơn 0."
+            />
+          </Sample>
+          <Sample id="new-input-disabled">
+            <Input label="Ví" defaultValue="Techcombank" disabled />
+          </Sample>
+        </div>
+        <Sample id="new-skeleton">
+          <div
+            role="status"
+            aria-label="Đang tải"
+            className="flex flex-col gap-3"
+          >
+            <Skeleton shape="line" className="w-2/5" />
+            {[0, 1].map((row) => (
+              <div key={row} className="flex items-center gap-3">
+                <Skeleton className="size-9" />
+                <div className="flex flex-1 flex-col gap-1.5">
+                  <Skeleton shape="line" className="w-3/5" />
+                  <Skeleton shape="line" className="h-2.5 w-1/3" />
+                </div>
+                <Skeleton shape="line" className="w-16" />
+              </div>
+            ))}
+          </div>
+        </Sample>
+      </Panel>
+    </>
   );
 }
 

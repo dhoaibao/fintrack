@@ -64,6 +64,7 @@ const RADII = [
   ['rounded-notice', 'rounded-notice'],
   ['rounded-card', 'rounded-card'],
   ['rounded-sheet', 'rounded-sheet'],
+  ['rounded-band', 'rounded-band'],
 ] as const;
 
 export function Foundations() {
@@ -74,7 +75,7 @@ export function Foundations() {
           <ThemePanel name="Sáng" />
         </Sample>
         <Sample id="foundations-dark" className="min-w-0">
-          {/* The attribute stays on this wrapper, never on the page. */}
+          {/* On this wrapper, so that both themes stand side by side. */}
           <div data-theme="dark" className="h-full">
             <ThemePanel name="Tối" />
           </div>
