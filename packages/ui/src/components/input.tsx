@@ -6,6 +6,8 @@ import { useRedesign } from './redesign-scope.js';
 export type InputProps = ComponentProps<'input'> & {
   label: ReactNode;
   error?: ReactNode;
+  /** Stands at the end of the field and describes it, such as a unit. */
+  suffix?: ReactNode;
 };
 
 // The field of the redesign (docs/DESIGN.md, "Fields"), shared with the other
@@ -29,6 +31,7 @@ export function redesignField(invalid: boolean) {
 export function Input({
   label,
   error,
+  suffix,
   id,
   disabled,
   className,
@@ -38,8 +41,32 @@ export function Input({
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const errorId = `${inputId}-error`;
+  const suffixId = `${inputId}-suffix`;
   const invalid = Boolean(error);
   const redesign = useRedesign();
+  const input = (
+    <input
+      id={inputId}
+      disabled={disabled}
+      aria-invalid={invalid || undefined}
+      aria-describedby={
+        [describedBy, suffix && suffixId, invalid && errorId]
+          .filter(Boolean)
+          .join(' ') || undefined
+      }
+      className={cn(
+        redesign
+          ? redesignField(invalid)
+          : [
+              'h-12 w-full rounded-md border-2 border-input bg-card px-4 text-legacy-body font-medium text-ink-900 caret-brand-600 outline-hidden placeholder:text-ink-500 focus:border-brand-600 focus:shadow-focus-ring disabled:border-0 disabled:bg-ink-100 disabled:text-ink-500',
+              invalid && 'border-danger-solid focus:border-danger-solid',
+            ],
+        Boolean(suffix) && 'pr-16',
+        className,
+      )}
+      {...props}
+    />
+  );
 
   return (
     <div className={cn('flex flex-col', redesign ? 'gap-1.5' : 'gap-2')}>
@@ -53,25 +80,24 @@ export function Input({
       >
         {label}
       </label>
-      <input
-        id={inputId}
-        disabled={disabled}
-        aria-invalid={invalid || undefined}
-        aria-describedby={
-          [describedBy, invalid && errorId].filter(Boolean).join(' ') ||
-          undefined
-        }
-        className={cn(
-          redesign
-            ? redesignField(invalid)
-            : [
-                'h-12 w-full rounded-md border-2 border-input bg-card px-4 text-legacy-body font-medium text-ink-900 caret-brand-600 outline-hidden placeholder:text-ink-500 focus:border-brand-600 focus:shadow-focus-ring disabled:border-0 disabled:bg-ink-100 disabled:text-ink-500',
-                invalid && 'border-danger-solid focus:border-danger-solid',
-              ],
-          className,
-        )}
-        {...props}
-      />
+      {suffix ? (
+        <div className="relative">
+          {input}
+          <span
+            id={suffixId}
+            className={cn(
+              'pointer-events-none absolute inset-y-0 right-3 flex items-center',
+              redesign
+                ? 'text-small leading-[19px] text-text-muted'
+                : 'text-body-sm text-ink-500',
+            )}
+          >
+            {suffix}
+          </span>
+        </div>
+      ) : (
+        input
+      )}
       {invalid ? <FieldError id={errorId}>{error}</FieldError> : null}
     </div>
   );

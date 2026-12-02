@@ -19,6 +19,24 @@ describe('Input', () => {
     expect(field('Tên ví').getAttribute('aria-describedby')).toBeNull();
   });
 
+  it('shows a suffix at its end, which describes the field', () => {
+    const { rerender } = render(<Input label="Sau mỗi" suffix="tháng" />);
+    const input = field('Sau mỗi');
+    const described = () =>
+      input
+        .getAttribute('aria-describedby')!
+        .split(' ')
+        .map((id) => document.getElementById(id)!.textContent);
+
+    expect(described()).toEqual(['tháng']);
+    expect(input.className.split(' ')).toContain('pr-16');
+
+    rerender(<Input label="Sau mỗi" suffix="tuần" error="Nhập số." />);
+    // The same field, so that what is typed and the focus stay.
+    expect(field('Sau mỗi')).toBe(input);
+    expect(described()).toEqual(['tuần', 'Nhập số.']);
+  });
+
   it('marks and describes an invalid field', () => {
     render(<Input label="Tên ví" error="Tên ví không được để trống." />);
     const alert = screen.getByRole('alert');
