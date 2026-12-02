@@ -30,11 +30,16 @@ async function closeWithEscape(page: Page, name: string) {
   await expect(page.getByRole('dialog', { name })).toBeHidden();
 }
 
-async function useSearchAndBell(page: Page) {
+async function useSearchAndBell(page: Page, bell: boolean) {
   await page.getByRole('button', { name: 'Tìm kiếm' }).click();
   await expect(page.getByRole('dialog', { name: 'Tìm nhanh' })).toBeVisible();
   await closeWithEscape(page, 'Tìm nhanh');
-  await page.getByRole('button', { name: /^Thông báo/ }).click();
+  const button = page.getByRole('button', { name: /^Thông báo/ });
+  if (!bell) {
+    await expect(button).toHaveCount(0);
+    return;
+  }
+  await button.click();
   await expect(page.getByRole('dialog', { name: 'Thông báo' })).toBeVisible();
   await closeWithEscape(page, 'Thông báo');
 }
@@ -74,10 +79,13 @@ test('every route sits in the shell at 1440, 1024, and 390px', async ({
           ).toHaveCount(width < 1280 && path.startsWith('/settings') ? 0 : 1);
         }
 
-        if (headed) await useSearchAndBell(page);
+        // The transactions draw a header of their own (ADR-049): no bell
+        // from 768px, and no account on a phone.
+        const transactions = path === '/transactions';
+        if (headed) await useSearchAndBell(page, phone || !transactions);
         await expect(
           page.getByRole('button', { name: 'Tài khoản' }),
-        ).toHaveCount(headed ? 1 : 0);
+        ).toHaveCount(headed && !(phone && transactions) ? 1 : 0);
         await expect.poll(() => overflow(page)).toBe(0);
       });
     }

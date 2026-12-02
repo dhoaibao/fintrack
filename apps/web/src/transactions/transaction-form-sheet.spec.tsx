@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../app.js';
 import { createAppRouter } from '../routes.js';
@@ -30,6 +30,33 @@ function jsonResponse(body: unknown, status = 200) {
     status,
     headers: { 'Content-Type': 'application/json' },
   });
+}
+
+/** Opens the calendar of "Ngày" and walks to the month of a day, then picks it. */
+async function pickDay(user: UserEvent, date: string) {
+  await user.click(screen.getByRole('button', { name: /^Ngày/ }));
+  const layer = await screen.findByRole('dialog', { name: 'Ngày' });
+  const [year, month, day] = date.split('-');
+  const name = `${day}/${month}/${year}`;
+  for (let step = 0; step < 24; step += 1) {
+    const target = within(layer).queryByRole('button', { name });
+    if (target) {
+      await user.click(target);
+      return;
+    }
+    const grid = within(layer).getByRole('grid');
+    const [back, forward] =
+      grid.previousElementSibling!.querySelectorAll('button');
+    const [shownDay, shownMonth, shownYear] = grid
+      .querySelector('[data-cursor]')!
+      .getAttribute('aria-label')!
+      .split(', ')[0]!
+      .split('/');
+    await user.click(
+      date < `${shownYear}-${shownMonth}-${shownDay}` ? back! : forward!,
+    );
+  }
+  throw new Error(`No day ${date} in the calendar`);
 }
 
 describe('TransactionFormSheet add & edit flows', () => {
@@ -452,10 +479,8 @@ describe('TransactionFormSheet add & edit flows', () => {
     await user.type(titleField, 'Lẩu Manwah');
 
     // Also test DST gap rejection if user changes wall time to 2026-03-08 02:30.
-    const dateInput = screen.getByLabelText('Ngày');
-    const timeInput = screen.getByLabelText('Giờ');
-    await user.clear(dateInput);
-    await user.type(dateInput, '2026-03-08');
+    const timeInput = screen.getByRole('textbox', { name: 'Giờ' });
+    await pickDay(user, '2026-03-08');
     await user.clear(timeInput);
     await user.type(timeInput, '02:30');
     await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
@@ -465,8 +490,7 @@ describe('TransactionFormSheet add & edit flows', () => {
     expect(putBodies).toHaveLength(0);
 
     // Restore untouched date/time -> preserves exact 2026-11-01T01:30:45-05:00 and split.
-    await user.clear(dateInput);
-    await user.type(dateInput, '2026-11-01');
+    await pickDay(user, '2026-11-01');
     await user.clear(timeInput);
     await user.type(timeInput, '01:30');
     await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
@@ -1707,7 +1731,9 @@ describe('TransactionFormSheet add & edit flows', () => {
       }),
     );
     await waitFor(() =>
-      expect(screen.getByText('Hôm qua · 25/11')).toBeTruthy(),
+      expect(
+        screen.getByRole('heading', { name: /^Hôm qua · 25\/11/ }),
+      ).toBeTruthy(),
     );
     await user.click(screen.getByRole('button', { name: 'Sửa' }));
     expect(

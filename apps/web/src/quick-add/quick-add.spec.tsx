@@ -1264,6 +1264,8 @@ describe('command palette: preview and screens (AC-2, AC-7)', () => {
       expect(router.state.location.pathname).toBe('/transactions'),
     );
     expect(palette()).toBeNull();
+    // The search field moves as the empty month is read: wait for it to settle.
+    await screen.findByRole('heading', { name: 'Chưa có giao dịch nào' });
 
     await openPalette(user);
     await user.type(searchField(), 'giao dich{ArrowDown}');

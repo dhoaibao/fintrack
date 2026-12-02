@@ -1857,7 +1857,12 @@ describe('S03 immediate soft-delete and 8s Hoàn tác toast', () => {
           }),
         );
         await waitFor(() =>
-          expect(screen.getByText('Hôm qua · 25/11')).toBeTruthy(),
+          expect(
+            screen.getByRole('heading', {
+              name: /^Hôm qua · 25\/11/,
+              hidden: true,
+            }),
+          ).toBeTruthy(),
         );
 
         await user.click(

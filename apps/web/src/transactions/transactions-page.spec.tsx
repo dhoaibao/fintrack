@@ -35,7 +35,11 @@ function jsonResponse(body: unknown, status = 200) {
   });
 }
 
-function setupApiMock(daysOverride?: unknown[]) {
+function setupApiMock(
+  daysOverride?: unknown[],
+  /** Answers the read of the month in place of the days. */
+  month?: () => Response | Promise<Response>,
+) {
   const defaultDays = daysOverride ?? [
     {
       date: '2026-11-26',
@@ -164,8 +168,8 @@ function setupApiMock(daysOverride?: unknown[]) {
         ],
       });
     }
-    if (url.startsWith(`/api/workspaces/${WS_ID}/transactions`)) {
-      return jsonResponse({ days: defaultDays });
+    if (url.startsWith(`/api/workspaces/${WS_ID}/transactions?`)) {
+      return month ? month() : jsonResponse({ days: defaultDays });
     }
     return jsonResponse({ code: 'NOT_FOUND', message: 'Not found' }, 404);
   });
@@ -204,8 +208,14 @@ describe('S03 TransactionsPage', () => {
 
     render(<App router={router} queryClient={queryClient} />);
 
-    expect(await screen.findByText('Hôm nay · 26/11')).toBeTruthy();
-    expect(screen.getByText('Hôm qua · 25/11')).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Hôm nay · 26/11 · 2 giao dịch',
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Hôm qua · 25/11 · 1 giao dịch' }),
+    ).toBeTruthy();
     expect(screen.getByText('Lẩu Manwah')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Lương/ })).toBeTruthy();
 
@@ -216,13 +226,14 @@ describe('S03 TransactionsPage', () => {
       expect(node.querySelector('span')?.textContent).toBe('₫');
     }
 
-    // Desktop Thu card (bg-tint-green-bg) uses tint-safe success-fg currency rather than ink-500.
-    const thuTotalNodes = screen.getAllByText(/\+28\.000\.000/);
-    const thuCardMoney = thuTotalNodes
+    // The figure of the Thu card is green, with a muted ₫.
+    const thuCardMoney = screen
+      .getAllByText(/\+28\.000\.000/)
       .map((el) => el.closest('[data-money]'))
-      .find((el) => el?.className.includes('text-legacy-h2'));
+      .find((el) => el?.className.includes('text-amount'));
+    expect(thuCardMoney?.className.split(' ')).toContain('text-success');
     expect(thuCardMoney?.querySelector('span')?.className.split(' ')).toContain(
-      'text-success-fg',
+      'text-text-muted',
     );
 
     // Filter by Thu -> only Lương stays visible.
@@ -242,7 +253,9 @@ describe('S03 TransactionsPage', () => {
       name: 'Chi tiết giao dịch',
     });
     expect(detailRegion).toBeTruthy();
-    expect(detailRegion.className.split(' ')).toContain('lg:col-span-4');
+    expect(detailRegion.parentElement!.className.split(' ')).toContain(
+      'lg:grid-cols-[minmax(0,1fr)_340px]',
+    );
     expect(screen.getByText('4 người · tổng')).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Đóng chi tiết' }));
@@ -298,15 +311,15 @@ describe('S03 TransactionsPage', () => {
     const tags = screen.getAllByText('Định kỳ', { selector: 'span' });
     expect(tags.length).toBeGreaterThan(0);
     for (const tag of tags) {
-      // The tag of S-Tx-Desktop and S-Tx-Mobile: 20px, full radius, gray.
+      // The tag of S03-Tx-Desktop: 18px, on the soft primary.
       expect(tag.className.split(' ')).toEqual(
         expect.arrayContaining([
-          'h-5',
-          'px-[7px]',
-          'rounded-full',
-          'bg-ink-100',
-          'text-ink-600',
-          'text-[11px]',
+          'h-4.5',
+          'px-2',
+          'rounded-badge',
+          'bg-primary-soft',
+          'text-primary',
+          'text-caption',
           'font-semibold',
         ]),
       );
@@ -324,7 +337,7 @@ describe('S03 TransactionsPage', () => {
   ])('links to the rule screen on %s', async (_where, phone, name) => {
     setupApiMock();
     vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: phone && query === '(max-width: 1023px)',
+      matches: phone && query.startsWith('(max-width'),
       media: query,
       addEventListener: () => {},
       removeEventListener: () => {},
@@ -366,7 +379,7 @@ describe('S03 TransactionsPage', () => {
     });
 
     render(<App router={router} queryClient={queryClient} />);
-    await screen.findByText('Hôm nay · 26/11');
+    await screen.findByRole('heading', { name: /^Hôm nay · 26\/11/ });
 
     await user.click(screen.getByRole('button', { name: 'Tháng trước' }));
 
@@ -376,5 +389,246 @@ describe('S03 TransactionsPage', () => {
         expect.anything(),
       );
     });
+  });
+});
+
+describe('S03 filters, widths, and states', () => {
+  const setWidth = (width: number) =>
+    Object.defineProperty(window, 'innerWidth', {
+      value: width,
+      writable: true,
+      configurable: true,
+    });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-11-26T12:00:00Z'));
+    useSessionMock.mockReturnValue({
+      data: { user: { id: 'u1', name: 'Minh Anh', email: 'anh@example.com' } },
+      isPending: false,
+      isRefetching: false,
+      error: null,
+    });
+  });
+
+  afterEach(() => {
+    setWidth(1024);
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  function open(width = 1440) {
+    setWidth(width);
+    const router = createAppRouter(
+      createMemoryHistory({ initialEntries: ['/transactions'] }),
+    );
+    render(
+      <App
+        router={router}
+        queryClient={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      />,
+    );
+    return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  }
+
+  const main = () => within(screen.getByRole('main'));
+  const button = (name: string | RegExp) =>
+    main().getByRole('button', { name });
+  const filterLayer = () => screen.findByRole('dialog', { name: 'Lọc' });
+
+  it('shows the month with its counts and three figures', async () => {
+    setupApiMock();
+    open();
+
+    expect(
+      await screen.findByText('Tháng 11/2026 · 3 giao dịch trên 2 ví'),
+    ).toBeTruthy();
+    expect(screen.getByText('Thu tháng 11')).toBeTruthy();
+    expect(screen.getByText('Chi tháng 11')).toBeTruthy();
+    expect(screen.getByText('Chênh lệch')).toBeTruthy();
+    expect(screen.getByText('Thu trừ chi trong tháng')).toBeTruthy();
+    expect(main().queryByRole('button', { name: /^Thông báo/ })).toBeNull();
+
+    await userEvent
+      .setup({ advanceTimers: vi.advanceTimersByTime })
+      .click(button('Tìm kiếm'));
+    expect(
+      await screen.findByRole('dialog', { name: 'Tìm nhanh' }),
+    ).toBeTruthy();
+  });
+
+  it('narrows the rows by category, and takes the filter away again', async () => {
+    setupApiMock();
+    const user = open();
+    await screen.findByText('Lẩu Manwah');
+
+    await user.click(button('Lọc'));
+    const layer = await filterLayer();
+    expect(
+      within(layer).getByRole('button', { name: 'Áp dụng · 3 giao dịch' }),
+    ).toBeTruthy();
+    await user.click(within(layer).getByRole('checkbox', { name: /Cà phê/ }));
+    await user.click(
+      within(layer).getByRole('button', { name: 'Áp dụng · 1 giao dịch' }),
+    );
+
+    expect(screen.queryByText('Lẩu Manwah')).toBeNull();
+    expect(button('Lọc · 1')).toBeTruthy();
+    expect(button(/^Tất cả/).textContent).toBe('Tất cả1');
+    // The figures stay those of the whole month.
+    expect(
+      screen.getByText('Tháng 11/2026 · 3 giao dịch trên 2 ví'),
+    ).toBeTruthy();
+
+    await user.click(button('Xóa lọc Cà phê'));
+    expect(screen.getByText('Lẩu Manwah')).toBeTruthy();
+    expect(button('Lọc')).toBeTruthy();
+  });
+
+  it('narrows by wallet and amount, and "Xem tất cả" clears them with the kind', async () => {
+    setupApiMock();
+    const user = open();
+    await screen.findByText('Lẩu Manwah');
+
+    await user.click(button('Lọc'));
+    const layer = await filterLayer();
+    await user.click(within(layer).getByRole('button', { name: 'Tiền mặt' }));
+    await user.type(within(layer).getByRole('textbox', { name: 'Từ' }), '100k');
+    await user.click(
+      within(layer).getByRole('button', { name: 'Áp dụng · 1 giao dịch' }),
+    );
+    expect(screen.getByText('Lẩu Manwah')).toBeTruthy();
+    expect(button('Lọc · 2')).toBeTruthy();
+    expect(button('Xóa lọc Từ 100.000 ₫')).toBeTruthy();
+
+    await user.click(button(/^Thu/));
+    expect(screen.getByText('Không có giao dịch thuộc nhóm này')).toBeTruthy();
+    await user.click(button('Xem tất cả'));
+
+    expect(screen.getByText('Lẩu Manwah')).toBeTruthy();
+    expect(button('Lọc')).toBeTruthy();
+    expect(button(/^Tất cả/).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('keeps no amount text that was cleared or never applied', async () => {
+    setupApiMock();
+    const user = open();
+    await screen.findByText('Lẩu Manwah');
+    const from = async () =>
+      within(await filterLayer()).getByRole<HTMLInputElement>('textbox', {
+        name: 'Từ',
+      });
+
+    await user.click(button('Lọc'));
+    await user.type(await from(), 'abc');
+    await user.tab();
+    await user.click(
+      within(await filterLayer()).getByRole('button', { name: 'Xóa lọc' }),
+    );
+    expect((await from()).value).toBe('');
+
+    await user.type(await from(), '50k');
+    await user.keyboard('{Escape}');
+    await user.click(button('Lọc'));
+    expect((await from()).value).toBe('');
+  });
+
+  it('has a header of its own on a phone, two figures, and a full-screen detail', async () => {
+    setupApiMock();
+    const user = open(390);
+    await screen.findByText('Lẩu Manwah');
+
+    expect(button('Tìm kiếm')).toBeTruthy();
+    expect(button(/^Thông báo/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Tài khoản' })).toBeNull();
+    expect(button('Lọc')).toBeTruthy();
+    expect(screen.getByText('Thu tháng 11')).toBeTruthy();
+    expect(screen.queryByText('Chênh lệch')).toBeNull();
+    expect(screen.queryByText('Số tiền')).toBeNull();
+
+    await user.click(screen.getByText('Lẩu Manwah'));
+    const detail = await screen.findByRole('dialog', {
+      name: 'Chi tiết giao dịch',
+    });
+    for (const name of ['Quay lại', 'Sửa giao dịch', 'Sửa', 'Xóa giao dịch']) {
+      expect(within(detail).getByRole('button', { name })).toBeTruthy();
+    }
+  });
+
+  it.each([
+    [1023, true],
+    [1024, false],
+  ])('covers the screen with the detail at %ipx: %s', async (width, full) => {
+    setupApiMock();
+    const user = open(width);
+    await user.click(await screen.findByText('Lẩu Manwah'));
+
+    const found = await screen.findByRole(full ? 'dialog' : 'region', {
+      name: 'Chi tiết giao dịch',
+    });
+    expect(found).toBeTruthy();
+  });
+
+  it.each([1440, 390])(
+    'keeps its header while the month loads at %ipx',
+    async (width) => {
+      setupApiMock(undefined, () => new Promise<Response>(() => {}));
+      open(width);
+
+      expect(
+        await screen.findByRole('status', {
+          name: 'Đang tải danh sách giao dịch',
+        }),
+      ).toBeTruthy();
+      expect(screen.getByRole('heading', { name: 'Giao dịch' })).toBeTruthy();
+      expect(button('Tìm kiếm')).toBeTruthy();
+      expect(screen.queryByText('Thu tháng 11')).toBeNull();
+    },
+  );
+
+  it('fails the list as one region, and reads it again', async () => {
+    let fail = true;
+    setupApiMock(undefined, () =>
+      fail
+        ? jsonResponse({ code: 'INTERNAL_ERROR', message: 'x' }, 500)
+        : jsonResponse({ days: [] }),
+    );
+    const user = open();
+
+    expect(await screen.findByText('Không tải được giao dịch')).toBeTruthy();
+    expect(screen.queryByText('Thu tháng 11')).toBeNull();
+    expect(button('Tìm kiếm')).toBeTruthy();
+
+    fail = false;
+    await user.click(button('Thử lại'));
+    expect(await screen.findByText('Chưa có giao dịch nào')).toBeTruthy();
+    expect(button('Tìm kiếm')).toBeTruthy();
+  });
+
+  it.each([
+    [1440, 'w-[min(520px,calc(100%-3rem))]'],
+    [390, 'rounded-t-sheet'],
+  ])('opens the form for its width at %ipx', async (width, mark) => {
+    setupApiMock();
+    const user = open(width);
+    await screen.findByText('Lẩu Manwah');
+
+    await user.click(
+      screen.getAllByRole('button', { name: 'Thêm giao dịch' })[0]!,
+    );
+
+    const form = await screen.findByRole('dialog', { name: 'Thêm giao dịch' });
+    expect(form.className.split(' ')).toContain(mark);
+    expect(
+      within(form).getByRole('radiogroup', { name: 'Loại giao dịch' }),
+    ).toBeTruthy();
+    const actions = within(form)
+      .getAllByRole('button')
+      .map((each) => each.textContent)
+      .filter((text) => text === 'Hủy' || text === 'Lưu giao dịch');
+    expect(actions).toEqual(['Hủy', 'Lưu giao dịch']);
   });
 });

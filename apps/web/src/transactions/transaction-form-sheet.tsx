@@ -8,26 +8,42 @@ import {
 } from '@fintrack/shared';
 import {
   AmountText,
+  BottomSheet,
   Button,
+  DatePicker,
+  Dialog,
+  DialogActions,
+  DialogCloseButton,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
   Input,
   MoneyInput,
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
+  RedesignScope,
+  SegmentedControl,
+  Select,
   Skeleton,
+  TimePicker,
+  UNREADABLE_AMOUNT,
   cn,
+  type SelectOption,
 } from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { RotateCcw } from 'lucide-react';
-import { useId, useMemo, useState, type FormEvent } from 'react';
+import {
+  useId,
+  useMemo,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { ApiRequestError } from '../lib/api.js';
 import {
   getTodayIsoDate,
   localDateTimeToIsoOffset,
   toFormDateTimeParts,
 } from '../lib/date.js';
+import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import {
   isRowBusy,
   isRowDeleted,
@@ -36,6 +52,8 @@ import {
   useReplaceTransactionMutation,
   useRowDraftStatus,
 } from '../lib/workspace.js';
+import { walletLook } from '../overview/visuals.js';
+import { getCategoryIcon, getCategoryTint } from './category-visuals.js';
 
 type FieldErrors = Partial<
   Record<
@@ -77,6 +95,104 @@ function mapFieldIssueMessage(field: keyof FieldErrors): string {
 
 function getCurrentTimeHHmm(timeZone: string): string {
   return toFormDateTimeParts(new Date().toISOString(), timeZone).time;
+}
+
+function categoryOption(category: Category): SelectOption {
+  const Icon = getCategoryIcon(category.icon);
+  const tint = getCategoryTint(category.colorToken);
+  return {
+    value: category.id,
+    label: category.name,
+    leading: (
+      <span
+        aria-hidden="true"
+        className={cn(
+          'flex size-6 flex-none items-center justify-center rounded-segment',
+          tint.bg,
+          tint.fg,
+        )}
+      >
+        <Icon className="size-3.5" strokeWidth={2} />
+      </span>
+    ),
+  };
+}
+
+function walletOption(wallet: Wallet): SelectOption {
+  return {
+    value: wallet.id,
+    label: wallet.name,
+    leading: (
+      <span
+        aria-hidden="true"
+        className={cn(
+          'size-2 flex-none rounded-[3px]',
+          walletLook(wallet.type).fill,
+        )}
+      />
+    ),
+    trailing: (
+      <AmountText
+        amount={wallet.balance}
+        className="text-small leading-[19px] font-semibold"
+      />
+    ),
+  };
+}
+
+const NOTICE = 'rounded-control px-3.5 py-2.5 text-small font-medium';
+
+/**
+ * A 520px dialog, or a bottom sheet on a phone. Which of the two is settled as
+ * it opens: turning a device must not throw away what was typed.
+ */
+function FormOverlay({
+  open,
+  onOpenChange,
+  title,
+  hint,
+  children,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  /** Under the title of the dialog; a screen reader alone hears the other. */
+  hint: string | null;
+  children: ReactNode;
+}) {
+  const narrow = useMediaQuery(PHONE_QUERY);
+  const [phone, setPhone] = useState(narrow);
+  if (!open && phone !== narrow) setPhone(narrow);
+
+  if (phone) {
+    return (
+      <BottomSheet title={title} open={open} onOpenChange={onOpenChange}>
+        {children}
+      </BottomSheet>
+    );
+  }
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="w-[min(520px,calc(100%-3rem))]">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription
+              className={
+                hint
+                  ? 'mt-0 text-small leading-[19px] text-text-muted'
+                  : 'sr-only'
+              }
+            >
+              {hint ?? 'Nhập số tiền, loại, ví và thời gian giao dịch'}
+            </DialogDescription>
+          </div>
+          <DialogCloseButton />
+        </div>
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 export interface TransactionFormSheetProps {
@@ -128,48 +244,35 @@ export function TransactionFormSheet({
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-[min(460px,100%)]">
-        <SheetHeader>
-          <SheetTitle>
-            {isEditing ? 'Sửa giao dịch' : 'Thêm giao dịch'}
-          </SheetTitle>
-        </SheetHeader>
-        <SheetDescription className="sr-only">
-          Nhập số tiền, loại, ví và thời gian giao dịch
-        </SheetDescription>
-
+    <RedesignScope>
+      <FormOverlay
+        open={open}
+        onOpenChange={onOpenChange}
+        title={isEditing ? 'Sửa giao dịch' : 'Thêm giao dịch'}
+        hint={isEditing ? null : 'Hoặc dùng Nhập AI để gõ như nhắn tin'}
+      >
         {open ? (
           isPreparing ? (
             <div
               aria-label="Đang chuẩn bị biểu mẫu"
-              className="flex flex-col gap-3 py-2"
+              role="status"
+              className="flex flex-col gap-3 py-1"
             >
-              <Skeleton className="h-11 w-full rounded-full" />
-              <Skeleton className="h-32 w-full rounded-lg" />
-              <Skeleton className="h-12 w-full rounded-md" />
+              <Skeleton className="h-9.5 w-full rounded-control" />
+              <Skeleton className="h-32 w-full rounded-notice" />
+              <Skeleton className="h-10 w-full rounded-control" />
             </div>
           ) : prepareError || !workspaceId ? (
             <div className="flex flex-col items-center gap-3 py-6 text-center">
-              <p className="text-legacy-body font-semibold text-ink-900">
+              <p className="text-body font-semibold text-text">
                 {prepareError ?? 'Không thể mở biểu mẫu giao dịch.'}
               </p>
-              <div className="flex w-full gap-2.5 pt-1">
-                <Button
-                  variant="secondary"
-                  size="md"
-                  onClick={() => onOpenChange(false)}
-                  className="flex-1 font-bold"
-                >
+              <div className="flex w-full gap-2.5 pt-1 *:flex-1 max-md:*:h-11">
+                <Button variant="secondary" onClick={() => onOpenChange(false)}>
                   Đóng
                 </Button>
                 {onRetryPrepare ? (
-                  <Button
-                    variant="primary"
-                    size="md"
-                    onClick={onRetryPrepare}
-                    className="flex-1 font-bold"
-                  >
+                  <Button onClick={onRetryPrepare}>
                     <RotateCcw
                       aria-hidden="true"
                       className="size-4"
@@ -182,17 +285,16 @@ export function TransactionFormSheet({
             </div>
           ) : editBusy ? (
             <div className="flex flex-col items-center gap-3 py-6 text-center">
-              <p className="text-legacy-body font-semibold text-ink-900">
+              <p className="text-body font-semibold text-text">
                 Giao dịch này đang lưu thay đổi trước đó.
               </p>
-              <p className="text-body-sm text-ink-500">
+              <p className="text-small text-text-muted">
                 Vui lòng đợi cập nhật hoàn tất rồi mở lại để sửa.
               </p>
               <Button
                 variant="secondary"
-                size="md"
                 onClick={closeCurrentOpening}
-                className="mt-1 w-full font-bold"
+                className="mt-1 w-full max-md:h-11"
               >
                 Đóng
               </Button>
@@ -211,8 +313,8 @@ export function TransactionFormSheet({
             />
           )
         ) : null}
-      </SheetContent>
-    </Sheet>
+      </FormOverlay>
+    </RedesignScope>
   );
 }
 
@@ -236,11 +338,6 @@ function TransactionFormBody({
   onSuccess?: (message: string) => void;
 }) {
   const isEditing = Boolean(editingTransaction);
-  const categorySelectId = useId();
-  const walletSelectId = useId();
-  const toWalletSelectId = useId();
-  const dateInputId = useId();
-  const timeInputId = useId();
   const confirmDropSplitId = useId();
 
   const queryClient = useQueryClient();
@@ -301,6 +398,12 @@ function TransactionFormBody({
     [categories, kind],
   );
 
+  function clearError(field: keyof FieldErrors) {
+    if (fieldErrors[field]) {
+      setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+    }
+  }
+
   function handleKindChange(nextKind: TransactionKind) {
     setKind(nextKind);
     setConfirmDropSplit(false);
@@ -358,7 +461,7 @@ function TransactionFormBody({
       if (amountStatus !== 'invalid') {
         nextErrors.amount = 'Nhập số tiền lớn hơn 0.';
       } else {
-        nextErrors.amount = 'Không đọc được số tiền. Thử “35k”.';
+        nextErrors.amount = UNREADABLE_AMOUNT;
       }
     } else if (
       kind === 'expense' &&
@@ -530,37 +633,29 @@ function TransactionFormBody({
     }
   }
 
+  const walletOptions = wallets.map(walletOption);
+
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
       <fieldset disabled={isPending} className="contents">
-        <div
-          role="radiogroup"
-          aria-label="Loại giao dịch"
-          className="grid grid-cols-3 gap-1 rounded-full bg-ink-100 p-1"
-        >
-          {(['expense', 'income', 'transfer'] as const).map((option) => {
-            const selected = kind === option;
-            return (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                onClick={() => handleKindChange(option)}
-                className={cn(
-                  'h-11 cursor-pointer rounded-full text-body-sm font-semibold transition-colors outline-hidden focus-visible:shadow-button-ring disabled:cursor-not-allowed disabled:opacity-60 lg:h-10',
-                  selected
-                    ? 'bg-ink-900 text-card'
-                    : 'text-ink-600 hover:text-ink-900',
-                )}
-              >
-                {KIND_LABELS[option]}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedControl
+          label="Loại giao dịch"
+          size="md"
+          stretch
+          value={kind}
+          options={(['expense', 'income', 'transfer'] as const).map(
+            (option) => ({
+              value: option,
+              label: KIND_LABELS[option],
+              disabled: isPending,
+            }),
+          )}
+          onValueChange={(next) => handleKindChange(next as TransactionKind)}
+        />
 
         <MoneyInput
+          // The board edges the panel, which the sheet in Dark needs.
+          className="border border-border"
           label="Số tiền"
           kind={kind}
           value={amount}
@@ -569,22 +664,25 @@ function TransactionFormBody({
           onValueChange={(next, detail) => {
             setAmount(next);
             setAmountStatus(detail.status);
-            if (fieldErrors.amount) {
-              setFieldErrors((prev) => ({ ...prev, amount: undefined }));
-            }
+            clearError('amount');
           }}
         />
 
         {existingSplit ? (
           convertingSplitKind ? (
-            <div className="flex flex-col gap-2 rounded-md bg-warning-bg px-3.5 py-2.5 text-small font-medium text-warning-fg">
+            <div
+              className={cn(
+                NOTICE,
+                'flex flex-col gap-2 bg-warning-soft text-warning',
+              )}
+            >
               <span>
                 Giao dịch này đang chia {existingSplit.peopleCount} người. Đổi
                 sang {KIND_LABELS[kind]} sẽ xóa thông tin chia tiền.
               </span>
               <label
                 htmlFor={confirmDropSplitId}
-                className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold text-ink-900"
+                className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold text-text"
               >
                 <input
                   id={confirmDropSplitId}
@@ -594,21 +692,24 @@ function TransactionFormBody({
                     setConfirmDropSplit(event.target.checked);
                     if (event.target.checked) setFormError(null);
                   }}
-                  className="size-4 accent-brand-600"
+                  className="size-4 accent-primary"
                 />
                 <span>Xác nhận bỏ thông tin chia tiền</span>
               </label>
             </div>
           ) : (
-            <p className="flex flex-wrap items-center gap-1 rounded-md bg-ink-100 px-3.5 py-2.5 text-small font-medium text-ink-700">
+            <p
+              className={cn(
+                NOTICE,
+                'flex flex-wrap items-baseline gap-1 bg-surface-2 text-text-2 dark:bg-surface-3',
+              )}
+            >
               <span>
                 Đang giữ thông tin chia {existingSplit.peopleCount} người · tổng
               </span>
               <AmountText
                 amount={existingSplit.totalAmount}
-                currencyTone="muted-on-tint"
-                size={15}
-                className="text-small font-semibold"
+                className="text-small leading-[19px] font-semibold"
               />
             </p>
           )
@@ -623,247 +724,119 @@ function TransactionFormBody({
           error={fieldErrors.title}
           onChange={(event) => {
             setTitle(event.target.value);
-            if (fieldErrors.title) {
-              setFieldErrors((prev) => ({ ...prev, title: undefined }));
-            }
+            clearError('title');
           }}
         />
 
-        {kind !== 'transfer' ? (
-          <div className="flex flex-col gap-2">
-            <label
-              htmlFor={categorySelectId}
-              className="text-small font-semibold"
-            >
-              Danh mục
-            </label>
-            <select
-              id={categorySelectId}
-              value={categoryId}
+        <div className="grid grid-cols-2 items-start gap-3">
+          {kind !== 'transfer' ? (
+            <Select
+              key={kind}
+              label="Danh mục"
+              placeholder="Chọn danh mục"
+              options={filteredCategories.map(categoryOption)}
+              value={categoryId || null}
               disabled={isPending}
-              aria-invalid={Boolean(fieldErrors.categoryId) || undefined}
-              onChange={(event) => {
-                setCategoryId(event.target.value);
-                if (fieldErrors.categoryId) {
-                  setFieldErrors((prev) => ({
-                    ...prev,
-                    categoryId: undefined,
-                  }));
-                }
+              error={fieldErrors.categoryId}
+              onValueChange={(next) => {
+                setCategoryId(next);
+                clearError('categoryId');
               }}
-              className={cn(
-                'h-12 w-full rounded-md border-2 border-input bg-card px-4 text-legacy-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring',
-                fieldErrors.categoryId && 'border-danger-solid',
-              )}
-            >
-              <option value="">Chọn danh mục</option>
-              {filteredCategories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
-            {fieldErrors.categoryId ? (
-              <p role="alert" className="text-small font-medium text-danger-fg">
-                {fieldErrors.categoryId}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-
-        <div
-          className={cn(
-            'grid gap-3',
-            kind === 'transfer' ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1',
-          )}
-        >
-          <div className="flex flex-col gap-2">
-            <label
-              htmlFor={walletSelectId}
-              className="text-small font-semibold"
-            >
-              {kind === 'transfer' ? 'Từ ví' : 'Ví'}
-            </label>
-            <select
-              id={walletSelectId}
-              value={walletId}
-              disabled={isPending}
-              aria-invalid={Boolean(fieldErrors.walletId) || undefined}
-              onChange={(event) => {
-                setWalletId(event.target.value);
-                if (fieldErrors.walletId) {
-                  setFieldErrors((prev) => ({ ...prev, walletId: undefined }));
-                }
-              }}
-              className={cn(
-                'h-12 w-full rounded-md border-2 border-input bg-card px-4 text-legacy-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring',
-                fieldErrors.walletId && 'border-danger-solid',
-              )}
-            >
-              <option value="">Chọn ví</option>
-              {wallets.map((wallet) => (
-                <option key={wallet.id} value={wallet.id}>
-                  {wallet.name}
-                </option>
-              ))}
-            </select>
-            {fieldErrors.walletId ? (
-              <p role="alert" className="text-small font-medium text-danger-fg">
-                {fieldErrors.walletId}
-              </p>
-            ) : null}
-          </div>
-
+            />
+          ) : null}
+          <Select
+            label={kind === 'transfer' ? 'Từ ví' : 'Ví'}
+            placeholder="Chọn ví"
+            options={walletOptions}
+            value={walletId || null}
+            disabled={isPending}
+            error={fieldErrors.walletId}
+            onValueChange={(next) => {
+              setWalletId(next);
+              clearError('walletId');
+            }}
+          />
           {kind === 'transfer' ? (
-            <div className="flex flex-col gap-2">
-              <label
-                htmlFor={toWalletSelectId}
-                className="text-small font-semibold"
-              >
-                Đến ví
-              </label>
-              <select
-                id={toWalletSelectId}
-                value={toWalletId}
-                disabled={isPending}
-                aria-invalid={Boolean(fieldErrors.toWalletId) || undefined}
-                onChange={(event) => {
-                  setToWalletId(event.target.value);
-                  if (fieldErrors.toWalletId) {
-                    setFieldErrors((prev) => ({
-                      ...prev,
-                      toWalletId: undefined,
-                    }));
-                  }
-                }}
-                className={cn(
-                  'h-12 w-full rounded-md border-2 border-input bg-card px-4 text-legacy-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring',
-                  fieldErrors.toWalletId && 'border-danger-solid',
-                )}
-              >
-                <option value="">Chọn ví đích</option>
-                {wallets.map((wallet) => (
-                  <option key={wallet.id} value={wallet.id}>
-                    {wallet.name}
-                  </option>
-                ))}
-              </select>
-              {fieldErrors.toWalletId ? (
-                <p
-                  role="alert"
-                  className="text-small font-medium text-danger-fg"
-                >
-                  {fieldErrors.toWalletId}
-                </p>
-              ) : null}
-            </div>
+            <Select
+              label="Đến ví"
+              placeholder="Chọn ví đích"
+              options={walletOptions}
+              value={toWalletId || null}
+              disabled={isPending}
+              error={fieldErrors.toWalletId}
+              onValueChange={(next) => {
+                setToWalletId(next);
+                clearError('toWalletId');
+              }}
+            />
           ) : null}
         </div>
 
         {kind === 'transfer' && wallets.length < 2 ? (
-          <p className="rounded-md bg-warning-bg px-3.5 py-2.5 text-small font-medium text-warning-fg">
+          <p className={cn(NOTICE, 'bg-warning-soft text-warning')}>
             Bạn mới có 1 ví nên chưa thể chuyển sang ví khác.
           </p>
         ) : null}
 
-        <div className="grid grid-cols-2 gap-3">
-          <div className="flex flex-col gap-2">
-            <label htmlFor={dateInputId} className="text-small font-semibold">
-              Ngày
-            </label>
-            <input
-              id={dateInputId}
-              type="date"
-              value={dateStr}
-              disabled={isPending}
-              onChange={(event) => {
-                setDateStr(event.target.value);
-                if (fieldErrors.occurredAt) {
-                  setFieldErrors((prev) => ({
-                    ...prev,
-                    occurredAt: undefined,
-                  }));
-                }
-              }}
-              className="h-12 w-full rounded-md border-2 border-input bg-card px-3.5 text-legacy-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring"
-            />
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <label htmlFor={timeInputId} className="text-small font-semibold">
-              Giờ
-            </label>
-            <input
-              id={timeInputId}
-              type="time"
-              value={timeStr}
-              disabled={isPending}
-              onChange={(event) => {
-                setTimeStr(event.target.value);
-                if (fieldErrors.occurredAt) {
-                  setFieldErrors((prev) => ({
-                    ...prev,
-                    occurredAt: undefined,
-                  }));
-                }
-              }}
-              className="h-12 w-full rounded-md border-2 border-input bg-card px-3.5 text-legacy-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring"
-            />
-          </div>
+        <div className="grid grid-cols-2 items-start gap-3">
+          <DatePicker
+            label="Ngày"
+            today={getTodayIsoDate(timezone)}
+            value={dateStr || null}
+            disabled={isPending}
+            onValueChange={(next) => {
+              setDateStr(next);
+              clearError('occurredAt');
+            }}
+          />
+          <TimePicker
+            label="Giờ"
+            now={getCurrentTimeHHmm(timezone)}
+            value={timeStr || null}
+            disabled={isPending}
+            onValueChange={(next) => {
+              setTimeStr(next);
+              clearError('occurredAt');
+            }}
+          />
         </div>
         {fieldErrors.occurredAt ? (
-          <p
-            role="alert"
-            className="-mt-2 text-small font-medium text-danger-fg"
-          >
+          <p role="alert" className="-mt-2 text-small font-medium text-danger">
             {fieldErrors.occurredAt}
           </p>
         ) : null}
 
         <Input
           label="Ghi chú"
-          placeholder="Ví dụ: Cà phê sáng với đồng nghiệp"
+          placeholder="Không bắt buộc"
           value={note}
           maxLength={500}
           disabled={isPending}
           error={fieldErrors.note}
           onChange={(event) => {
             setNote(event.target.value);
-            if (fieldErrors.note) {
-              setFieldErrors((prev) => ({ ...prev, note: undefined }));
-            }
+            clearError('note');
           }}
         />
 
         {draftBlockedMessage || formError ? (
-          <p
-            role="alert"
-            className="rounded-md bg-danger-bg px-3.5 py-2.5 text-small font-medium text-danger-fg"
-          >
+          <p role="alert" className={cn(NOTICE, 'bg-danger-soft text-danger')}>
             {draftBlockedMessage ?? formError}
           </p>
         ) : null}
       </fieldset>
 
-      <div className="flex gap-2.5 pt-1">
-        <Button
-          variant="secondary"
-          size="md"
-          onClick={onClose}
-          className="flex-1 font-bold"
-        >
+      <DialogActions
+        divided
+        className="max-md:mt-0 max-md:gap-2.5 max-md:border-t-0 max-md:pt-1 max-md:*:h-11 max-md:*:flex-1 max-md:*:text-body"
+      >
+        <Button variant="secondary" onClick={onClose}>
           Hủy
         </Button>
-        <Button
-          type="submit"
-          variant="primary"
-          size="md"
-          loading={isPending}
-          className="flex-1 font-bold"
-        >
+        <Button type="submit" loading={isPending}>
           {isEditing ? 'Lưu thay đổi' : 'Lưu giao dịch'}
         </Button>
-      </div>
+      </DialogActions>
     </form>
   );
 }

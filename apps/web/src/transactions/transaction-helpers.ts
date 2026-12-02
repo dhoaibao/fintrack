@@ -48,34 +48,76 @@ export function summarizeMonthDays(
   };
 }
 
-export function filterDaysByKind(
+/** The rows that pass, under their days, with each day's sums of those rows. */
+function keepRows(
   days: readonly TransactionDay[],
-  filter: TransactionKindFilter,
+  passes: (transaction: Transaction) => boolean,
 ): TransactionDay[] {
-  if (filter === 'all') {
-    return [...days];
-  }
-
-  const filtered: TransactionDay[] = [];
+  const kept: TransactionDay[] = [];
   for (const day of days) {
-    const matching = day.transactions.filter((tx) => tx.kind === filter);
-    if (matching.length === 0) continue;
+    const transactions = day.transactions.filter(passes);
+    if (transactions.length === 0) continue;
 
     let income = 0n;
     let expense = 0n;
-    for (const tx of matching) {
+    for (const tx of transactions) {
       if (tx.kind === 'income') income += tx.amount;
       else if (tx.kind === 'expense') expense += tx.amount;
     }
 
-    filtered.push({
-      date: day.date,
-      income,
-      expense,
-      transactions: matching,
-    });
+    kept.push({ date: day.date, income, expense, transactions });
   }
-  return filtered;
+  return kept;
+}
+
+export function filterDaysByKind(
+  days: readonly TransactionDay[],
+  filter: TransactionKindFilter,
+): TransactionDay[] {
+  return filter === 'all'
+    ? [...days]
+    : keepRows(days, (tx) => tx.kind === filter);
+}
+
+/** What "Lọc" holds. An empty list or a missing end of the range lets all by. */
+export interface RowFilter {
+  categories: readonly string[];
+  wallets: readonly string[];
+  amount: { min: bigint | null; max: bigint | null };
+}
+
+export const NO_FILTER: RowFilter = {
+  categories: [],
+  wallets: [],
+  amount: { min: null, max: null },
+};
+
+/** A transfer has no category, and is of both of its wallets. */
+function matches(tx: Transaction, { categories, wallets, amount }: RowFilter) {
+  if (
+    categories.length > 0 &&
+    (tx.kind === 'transfer' ||
+      !tx.categoryId ||
+      !categories.includes(tx.categoryId))
+  ) {
+    return false;
+  }
+  if (
+    wallets.length > 0 &&
+    !wallets.includes(tx.walletId) &&
+    !(tx.toWalletId && wallets.includes(tx.toWalletId))
+  ) {
+    return false;
+  }
+  if (amount.min !== null && tx.amount < amount.min) return false;
+  return amount.max === null || tx.amount <= amount.max;
+}
+
+export function filterDays(
+  days: readonly TransactionDay[],
+  filter: RowFilter,
+): TransactionDay[] {
+  return keepRows(days, (tx) => matches(tx, filter));
 }
 
 export function findTransactionInDays(

@@ -1,5 +1,5 @@
 import type { Category, PendingListItem, Wallet } from '@fintrack/shared';
-import { Button, useToast } from '@fintrack/ui';
+import { Button, RedesignScope, useToast } from '@fintrack/ui';
 import { Check } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { ApiRequestError } from '../lib/api.js';
@@ -65,20 +65,22 @@ export function PendingItems({
       error !== null &&
       (!(error instanceof ApiRequestError) || error.status >= 500);
     return failed ? (
-      <div
-        role="status"
-        className="flex items-center justify-between gap-3 rounded-lg bg-card px-4 py-3 text-small font-semibold text-ink-900"
-      >
-        <span>Không tải được các khoản cần xác nhận.</span>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => void query.refetch()}
-          className="shrink-0 max-lg:h-11"
+      <RedesignScope>
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-card border border-border bg-surface px-4 py-3 text-small font-semibold text-text shadow-card"
         >
-          Thử lại
-        </Button>
-      </div>
+          <span>Không tải được các khoản cần xác nhận.</span>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void query.refetch()}
+            className="shrink-0 max-md:h-11"
+          >
+            Thử lại
+          </Button>
+        </div>
+      </RedesignScope>
     ) : null;
   }
 
@@ -168,23 +170,22 @@ export function PendingItems({
       aria-labelledby="pending-items-title"
       className="flex flex-col gap-3"
     >
-      <div className="flex flex-col gap-1 px-1">
-        <div className="flex items-center gap-2.5">
-          <h2
-            id="pending-items-title"
-            className="text-[16px] font-bold text-ink-900"
-          >
+      <div className="flex flex-col gap-0.5">
+        <div className="flex items-center gap-2">
+          <h2 id="pending-items-title" className="text-h2 text-text">
             Cần xác nhận
           </h2>
-          <span className="inline-flex h-6 items-center rounded-full bg-danger-bg px-3 text-caption font-bold whitespace-nowrap text-danger-fg">
+          <span className="inline-flex h-5.5 items-center rounded-badge bg-warning-soft px-2 text-caption font-semibold whitespace-nowrap text-warning">
             {items.length} khoản
           </span>
         </div>
-        <p className="text-small text-ink-600">
+        <p className="text-small text-text-muted">
           Chưa tính vào số dư và tổng thu chi cho tới khi bạn lưu.
         </p>
       </div>
-      <ul className="grid grid-cols-1 gap-3.5 lg:grid-cols-2 lg:gap-4">
+      {/* The cards keep their look, so they keep the ink they are drawn in
+          and take none from the redesigned page around them. */}
+      <ul className="grid grid-cols-1 items-start gap-3 text-foreground md:grid-cols-2">
         {items.map((item) => {
           const key = keyOf(item);
           const draft = draftOf(item);

@@ -79,11 +79,10 @@ describe('S08-01 empty transactions state', () => {
 
     expect(await screen.findByText('Chưa có giao dịch nào')).toBeTruthy();
 
-    const importBtn = screen
-      .getByText('Nhập sao kê ngân hàng')
-      .closest('button') as HTMLButtonElement;
-    expect(importBtn.disabled).toBe(true);
-    expect(importBtn.textContent).toContain('Giai đoạn 2');
+    // Statement import comes later: a line that says so, and no control.
+    const importLine = screen.getByText('Nhập sao kê ngân hàng');
+    expect(importLine.closest('button')).toBeNull();
+    expect(importLine.textContent).toContain('Sắp có');
 
     const addButtons = screen.getAllByRole('button', {
       name: 'Thêm giao dịch',

@@ -42,7 +42,8 @@ test('sign up, verify, add, delete, and undo keeps the transaction intact', asyn
     await expect(form.getByRole('radio', { name: 'Chi' })).toBeChecked();
     await form.getByLabel('Số tiền').fill('35000');
     await form.getByLabel('Tên giao dịch').fill('Cà phê');
-    await form.getByLabel('Danh mục').selectOption({ label: 'Ăn uống' });
+    await form.getByRole('button', { name: /^Danh mục/ }).click();
+    await page.getByRole('option', { name: 'Ăn uống' }).click();
     await form.getByRole('button', { name: 'Lưu giao dịch' }).click();
     await expect(form).toBeHidden();
 

@@ -87,9 +87,9 @@ const TINT_MAP: Record<CategoryColorToken, TintClasses> = {
 };
 
 const TRANSFER_TINT: TintClasses = {
-  bg: 'bg-ink-100',
-  fg: 'text-ink-700',
-  dot: 'bg-ink-400',
+  bg: 'bg-surface-2',
+  fg: 'text-text-2',
+  dot: 'bg-text-muted',
 };
 
 const FALLBACK_TINT: TintClasses = TINT_MAP.blue;
