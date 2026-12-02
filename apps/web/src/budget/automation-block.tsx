@@ -60,6 +60,10 @@ export function AutomationBlock({
   );
   const [moving, setMoving] = useState(false);
   const automation = query.data;
+  // An offer that went away, because it was moved or is old, leaves no sheet
+  // behind to open by itself at the next one.
+  if (moving && automation && !automation.leftover) setMoving(false);
+  const sheetOpen = moving && Boolean(automation?.leftover);
   const ratio = method === 'jars' || method === 'fifty_thirty_twenty';
   const wallets = (walletsQuery.data ?? []).filter(
     (wallet) => wallet.type !== 'credit',
@@ -185,7 +189,7 @@ export function AutomationBlock({
                 {AUTOMATION_COPY.memberNote}
               </p>
             ) : null}
-            {writes.error && !moving ? (
+            {writes.error && !sheetOpen ? (
               <p
                 role="alert"
                 className="pt-2 text-small font-semibold text-danger-fg"
@@ -197,7 +201,7 @@ export function AutomationBlock({
         )}
       </Card>
 
-      {moving && automation?.leftover ? (
+      {sheetOpen && automation?.leftover ? (
         <LeftoverSheet
           offer={automation.leftover}
           phone={phone}

@@ -290,6 +290,26 @@ describe('S01 on a desktop', () => {
     expect(screen.queryByText('Chưa có giao dịch nào')).toBeNull();
   });
 
+  it('shows a row once when the list still holds it under a past day', async () => {
+    // A list read before a write, or a screen left open past midnight.
+    open({
+      transactions: {
+        days: [
+          {
+            date: '2026-11-25',
+            income: 0n,
+            expense: 70_000n,
+            transactions: [row(1), row(9, { title: 'Hôm qua thật' })],
+          },
+        ],
+      },
+    });
+
+    const recent = await region('Giao dịch gần đây');
+    expect(await within(recent).findByText('Hôm qua thật')).toBeTruthy();
+    expect(within(recent).getAllByText('Highlands Coffee')).toHaveLength(1);
+  });
+
   it('holds six rows, the earlier days filling what today leaves', async () => {
     const todays = [1, 2, 3, 4].map((n) => row(n, { title: `Nay ${n}` }));
     open({

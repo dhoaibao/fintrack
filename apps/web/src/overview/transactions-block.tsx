@@ -152,18 +152,26 @@ function dayName(date: string, today: string): string {
     : shortDay(date);
 }
 
-/** The rows of the days before today that still fit in the card. */
+/**
+ * The rows of the days before today that still fit in the card. A row that
+ * today's rows hold is left out: `today` of this screen and the read of today's
+ * rows may be a night apart, and a read of the list may be older than a write.
+ */
 export function earlierDays(
   days: TransactionList['days'],
   today: string,
   most: number,
+  shown: ReadonlySet<string> = new Set(),
 ): TransactionList['days'] {
   const kept: TransactionList['days'] = [];
   let room = most;
   for (const day of days) {
     if (room <= 0) break;
-    if (day.date >= today || day.transactions.length === 0) continue;
-    const transactions = day.transactions.slice(0, room);
+    if (day.date >= today) continue;
+    const transactions = day.transactions
+      .filter((tx) => !shown.has(tx.id))
+      .slice(0, room);
+    if (transactions.length === 0) continue;
     room -= transactions.length;
     kept.push({ ...day, transactions });
   }
@@ -219,7 +227,12 @@ export function RecentBlock({
 
   const shown = todays.slice(0, RECENT_ROWS);
   const earlier = list.data
-    ? earlierDays(list.data.days, today, RECENT_ROWS - shown.length)
+    ? earlierDays(
+        list.data.days,
+        today,
+        RECENT_ROWS - shown.length,
+        new Set(todays.map((tx) => tx.id)),
+      )
     : [];
   // A month with transfers only counts no money, yet it has rows to show.
   const nothingBefore =

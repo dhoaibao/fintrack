@@ -125,7 +125,11 @@ function open({
       if (url === `${base}/budget/leftover`) {
         writes.push({ method, url, body });
         const answered = reply?.({ method, body });
-        if (answered) return answered;
+        if (answered) {
+          // A 409 says that the server moved on: the offer is not there any more.
+          if (answered.status === 409) state = { ...state, leftover: null };
+          return answered;
+        }
         state = { ...state, leftover: null };
         return json(state);
       }
@@ -389,9 +393,14 @@ describe('the leftover sheet', () => {
     );
     await actions.click(within(sheet).getByRole('button', { name: 'Chuyển' }));
 
+    // The offer is gone, so the sheet closes and the block says why.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const panel = await block();
     expect(
-      await within(sheet).findByText('Gợi ý này đã cũ hoặc đã được chuyển.'),
+      await within(panel).findByText('Gợi ý này đã cũ hoặc đã được chuyển.'),
     ).toBeTruthy();
+    expect(within(panel).queryByText(/còn dư/)).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('opens as a sheet on a phone (AC-6)', async () => {

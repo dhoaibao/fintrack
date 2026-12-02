@@ -105,6 +105,9 @@ function Switches() {
     setSaving(next);
     const key = notificationSettingsQueryKey(userId, workspaceId);
     try {
+      // A read that is already on its way started before this change: its
+      // answer would put the old switches back over the saved ones.
+      await queryClient.cancelQueries({ queryKey: key });
       const saved = await setNotificationSetting(workspaceId, next.type, {
         inApp: next.inApp,
         email: next.email,

@@ -88,6 +88,9 @@ interface Server {
   /** While set, these reads never answer. */
   listHangs: boolean;
   settingsHang: boolean;
+  /** The next settings read waits, and `heldRead` answers it. */
+  holdRead: boolean;
+  heldRead: ((response: Response) => void) | null;
   /** While set, a settings write answers this. */
   writeAnswer: (() => Response | Promise<Response>) | null;
   writes: { method: string; path: string; body: unknown }[];
@@ -102,6 +105,8 @@ function open(
     listFails: false,
     listHangs: false,
     settingsHang: false,
+    holdRead: false,
+    heldRead: null,
     writeAnswer: null,
     writes: [],
     ...options,
@@ -153,6 +158,12 @@ function open(
           );
         }
         if (server.settingsHang) return new Promise<Response>(() => {});
+        if (method === 'GET' && server.holdRead) {
+          server.holdRead = false;
+          return new Promise<Response>((resolve) => {
+            server.heldRead = resolve;
+          });
+        }
         return json({ settings: server.settings });
       }
       if (path === '/debts') {
@@ -411,6 +422,32 @@ describe('the notification settings (AC-4)', () => {
 
     await waitFor(() => expect(server.writes).toHaveLength(1));
     expect(server.writes[0]!.body).toEqual({ inApp: false, email: false });
+    focusManager.setFocused(undefined);
+  });
+
+  it('keeps a saved switch when an older read ends after it (R2-1)', async () => {
+    const { server, user } = open({ path });
+    const email = await toggle('Lọ dùng quá 85%: Email');
+    expect(checked(email)).toBe('true');
+
+    // A read starts on focus, with the switches as they are now, and waits.
+    server.holdRead = true;
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await waitFor(() => expect(server.heldRead).not.toBeNull());
+    const before = server.settings;
+
+    await user.click(email);
+    await waitFor(() => expect(server.writes).toHaveLength(1));
+    await waitFor(async () =>
+      expect(checked(await toggle('Lọ dùng quá 85%: Email'))).toBe('false'),
+    );
+
+    // The older read answers now, with what the switches were.
+    server.heldRead!(json({ settings: before }));
+    await vi.advanceTimersByTimeAsync(50);
+
+    expect(checked(await toggle('Lọ dùng quá 85%: Email'))).toBe('false');
     focusManager.setFocused(undefined);
   });
 
