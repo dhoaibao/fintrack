@@ -12,8 +12,12 @@ export const bottomSheetRow =
   'flex min-h-13 w-full items-center gap-3.5 text-[15px] leading-[21px] font-medium text-text';
 
 export type BottomSheetProps = {
-  /** The element that opens the sheet and gets the focus back. */
-  trigger: ReactElement;
+  /**
+   * The element that opens the sheet and gets the focus back. A sheet that
+   * several places open has none, takes `open`, and leaves the focus to
+   * `onCloseAutoFocus`.
+   */
+  trigger?: ReactElement;
   /** Shown at the top; it names the dialog. */
   title: string;
   children: ReactNode;
@@ -52,7 +56,9 @@ export function BottomSheet({
       defaultOpen={defaultOpen}
       onOpenChange={onOpenChange}
     >
-      <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger>
+      {trigger ? (
+        <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger>
+      ) : null}
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-backdrop" />
         <DialogPrimitive.Content

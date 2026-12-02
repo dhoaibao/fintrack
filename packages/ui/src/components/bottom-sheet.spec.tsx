@@ -33,6 +33,29 @@ const button = (name: string) => screen.getByRole('button', { name });
 const open = () => userEvent.click(button('Mở'));
 
 describe('BottomSheet', () => {
+  it('opens from `open` with no trigger, and closes from the keyboard', async () => {
+    function Controlled() {
+      const [isOpen, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Từ nơi khác
+          </button>
+          <BottomSheet title="Chọn ví" open={isOpen} onOpenChange={setOpen}>
+            MoMo
+          </BottomSheet>
+        </>
+      );
+    }
+    render(<Controlled />);
+
+    await userEvent.click(button('Từ nơi khác'));
+    expect(screen.getByRole('dialog', { name: 'Chọn ví' })).toBeTruthy();
+    await userEvent.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('opens as a dialog named by its title', async () => {
     render(<Example />);
     expect(screen.queryByRole('dialog')).toBeNull();
