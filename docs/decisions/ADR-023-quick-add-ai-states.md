@@ -1,6 +1,6 @@
 # ADR-023: The AI states of quick add
 
-- Status: Accepted
+- Status: Accepted; [ADR-054](ADR-054-redesign-ai.md) rebuilds the screen.
 - Date: 2026-11-29
 - Supersedes: [ADR-020](ADR-020-ai-providers-screen.md) (the second sentence of the S02 notice, and the sentence left out of the S07 failure notice; the rest stands), [ADR-021](ADR-021-ai-parse-chain.md) (that S02 does not say that a provider failed; the rest stands)
 

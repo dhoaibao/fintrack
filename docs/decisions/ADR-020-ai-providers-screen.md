@@ -1,6 +1,6 @@
 # ADR-020: Provider settings screen before AI parsing, and where it leaves the canvas
 
-- Status: Accepted
+- Status: Accepted; [ADR-054](ADR-054-redesign-ai.md) rebuilds the screen and the form.
 - Date: 2026-11-29
 - Supersedes: ADR-017 (that slice 5 brings back both the button and the sentence of the "Chưa kết nối AI" notice; the rest of ADR-017 stands)
 
