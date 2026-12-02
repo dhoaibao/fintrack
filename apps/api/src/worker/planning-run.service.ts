@@ -53,7 +53,7 @@ export class PlanningRunService implements OnApplicationBootstrap {
     }
     if (!this.notifications.emailEnabled) {
       this.logger.log(
-        'email is off: BREVO_API_KEY and EMAIL_FROM are not both set',
+        'email is off: BREVO_API_KEY or EMAIL_FROM is missing or invalid',
       );
     }
     this.logger.log('planning run scheduled every hour');

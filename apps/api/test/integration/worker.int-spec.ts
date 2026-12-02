@@ -149,7 +149,9 @@ describe('worker', () => {
           .poll(worker.output, { timeout: 20_000 })
           .toContain('planning run scheduled every hour');
         // It starts without email settings, and says so (AC-6).
-        expect(worker.output()).toContain('email is off');
+        expect(worker.output()).toContain(
+          'email is off: BREVO_API_KEY or EMAIL_FROM is missing or invalid',
+        );
         worker.child.kill(signal);
         const [code, exitSignal] = await worker.exited;
 
