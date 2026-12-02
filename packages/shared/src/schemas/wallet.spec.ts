@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { MAX_VND_AMOUNT } from '../money.js';
 import { createWalletInputSchema, walletSchema } from './wallet.js';
 
 const input = { type: 'cash', name: 'Tiền mặt', openingBalance: '0' };
@@ -88,6 +89,18 @@ describe('walletSchema', () => {
 
     expect(wallet.balance).toBe(-105_000n);
     expect(z.encode(walletSchema, wallet)).toEqual(wire);
+  });
+
+  it('round-trips a balance past the cap of one entry', () => {
+    const past = (MAX_VND_AMOUNT + 1n).toString();
+    const wallet = walletSchema.parse({ ...wire, balance: past });
+
+    expect(wallet.balance).toBe(MAX_VND_AMOUNT + 1n);
+    expect(z.encode(walletSchema, wallet).balance).toBe(past);
+    expect(
+      z.encode(walletSchema, { ...wallet, balance: -MAX_VND_AMOUNT - 1n })
+        .balance,
+    ).toBe(`-${past}`);
   });
 
   it('still returns a stored name with a comma', () => {

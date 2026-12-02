@@ -3,7 +3,7 @@ import {
   idSchema,
   vndAmountSchema,
   vndNonNegativeSchema,
-  vndSignedSchema,
+  vndSignedTotalSchema,
 } from './common.js';
 
 export const walletTypeSchema = z.enum(['cash', 'bank', 'ewallet', 'credit']);
@@ -23,7 +23,7 @@ export const walletSchema = z.object({
   name: walletNameSchema,
   openingBalance: vndNonNegativeSchema,
   creditLimit: vndAmountSchema.nullable(),
-  balance: vndSignedSchema,
+  balance: vndSignedTotalSchema,
 });
 
 export const createWalletInputSchema = z

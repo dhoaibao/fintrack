@@ -165,6 +165,35 @@ describe('Bookkeeping API integration', () => {
     expect(walletsNeg.body.wallets[0].balance).toBe('-35000');
   });
 
+  it('lists a wallet whose balance is past the cap of one entry', async () => {
+    const m = await setupMember('Cẩm');
+    const cap = '999999999999999';
+    const created = await m.agent
+      .post(`/api/workspaces/${m.workspaceId}/wallets`)
+      .send({ type: 'bank', name: 'Quỹ lớn', openingBalance: cap })
+      .expect(201);
+    const bank = walletSchema.parse(created.body);
+
+    await m.agent
+      .post(`/api/workspaces/${m.workspaceId}/transactions`)
+      .send({
+        kind: 'income',
+        amount: '1',
+        walletId: bank.id,
+        categoryId: m.incomeCategoryId,
+        occurredAt: '2026-11-26T10:00:00+07:00',
+      })
+      .expect(201);
+
+    const listed = await m.agent
+      .get(`/api/workspaces/${m.workspaceId}/wallets`)
+      .expect(200);
+    const found = (
+      listed.body.wallets as { id: string; balance: string }[]
+    ).find((wallet) => wallet.id === bank.id);
+    expect(found?.balance).toBe('1000000000000000');
+  });
+
   it('creates split expenses, replaces via PUT, soft-deletes, and restores via idempotent undo', async () => {
     const m = await setupMember('Chi');
 

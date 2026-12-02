@@ -26,3 +26,30 @@ export const vndSignedSchema = vndCodec(
   /^(0|-?[1-9][0-9]{0,14})$/,
   -MAX_VND_AMOUNT,
 );
+
+/**
+ * A spending total. A single entry is capped at `MAX_VND_AMOUNT`, but many
+ * entries of one bucket add up to more: the ledger sum is a PostgreSQL
+ * `numeric`, so a total travels as decimal digits, up to the longest one this
+ * codec reads.
+ */
+const MAX_TOTAL = 10n ** 30n - 1n;
+export const vndTotalSchema = z.codec(
+  z.string().regex(/^(0|[1-9][0-9]{0,29})$/),
+  z.bigint().min(0n).max(MAX_TOTAL),
+  {
+    decode: (text) => BigInt(text),
+    encode: (amount) => amount.toString(),
+  },
+);
+export type VndTotal = z.output<typeof vndTotalSchema>;
+
+/** A balance or a sum of balances: as long as a total, and it may be negative. */
+export const vndSignedTotalSchema = z.codec(
+  z.string().regex(/^(0|-?[1-9][0-9]{0,29})$/),
+  z.bigint().min(-MAX_TOTAL).max(MAX_TOTAL),
+  {
+    decode: (text) => BigInt(text),
+    encode: (amount) => amount.toString(),
+  },
+);

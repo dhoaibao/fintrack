@@ -5,7 +5,14 @@ import {
   isoDateTimeSchema,
   vndAmountSchema,
   vndNonNegativeSchema,
+  vndSignedTotalSchema,
+  vndTotalSchema,
 } from './common.js';
+
+// A total is defined in common.ts, beside the other money codecs, and is
+// still exported from here for the callers that read it with the budget.
+export { vndSignedTotalSchema, vndTotalSchema };
+export type { VndTotal } from './common.js';
 
 /** The four ways that a workspace may plan its money (ADR-032). */
 export const budgetMethods = [
@@ -89,33 +96,6 @@ export type BucketStatus = z.output<typeof bucketStatusSchema>;
 export const jarSharesSchema = sharesSchema.refine(
   (shares) => shares.length === JAR_DEFAULTS.length,
   { message: 'six jars' },
-);
-
-/**
- * A spending total. A single entry is capped at `MAX_VND_AMOUNT`, but many
- * entries of one bucket add up to more: the ledger sum is a PostgreSQL
- * `numeric`, so a total travels as decimal digits, up to the longest one this
- * codec reads.
- */
-const MAX_TOTAL = 10n ** 30n - 1n;
-export const vndTotalSchema = z.codec(
-  z.string().regex(/^(0|[1-9][0-9]{0,29})$/),
-  z.bigint().min(0n).max(MAX_TOTAL),
-  {
-    decode: (text) => BigInt(text),
-    encode: (amount) => amount.toString(),
-  },
-);
-export type VndTotal = z.output<typeof vndTotalSchema>;
-
-/** A balance or a sum of balances: as long as a total, and it may be negative. */
-export const vndSignedTotalSchema = z.codec(
-  z.string().regex(/^(0|-?[1-9][0-9]{0,29})$/),
-  z.bigint().min(-MAX_TOTAL).max(MAX_TOTAL),
-  {
-    decode: (text) => BigInt(text),
-    encode: (amount) => amount.toString(),
-  },
 );
 
 /** The income that a plan is built from, and the method it uses. */

@@ -8,6 +8,8 @@ import {
   vndAmountSchema,
   vndNonNegativeSchema,
   vndSignedSchema,
+  vndSignedTotalSchema,
+  vndTotalSchema,
 } from './common.js';
 
 const MAX_TEXT = MAX_VND_AMOUNT.toString();
@@ -58,6 +60,29 @@ describe.each([
       expect(schema.safeEncode(amount).success).toBe(false);
     },
   );
+});
+
+describe('totals past the cap of one entry', () => {
+  const longest = '9'.repeat(30);
+
+  it.each([
+    ['vndTotalSchema', vndTotalSchema, ['0', `${MAX_TEXT}0`, longest]],
+    [
+      'vndSignedTotalSchema',
+      vndSignedTotalSchema,
+      ['0', '-105000', `${MAX_TEXT}0`, `-${longest}`],
+    ],
+  ])('%s round-trips its wire values', (_name, schema, accepted) => {
+    for (const text of accepted) {
+      expect(z.encode(schema, schema.parse(text))).toBe(text);
+    }
+  });
+
+  it('refuses a 31st digit and, unsigned, a negative', () => {
+    expect(vndTotalSchema.safeParse(`${longest}0`).success).toBe(false);
+    expect(vndTotalSchema.safeParse('-1').success).toBe(false);
+    expect(vndSignedTotalSchema.safeParse(`-${longest}0`).success).toBe(false);
+  });
 });
 
 describe('lower bounds', () => {

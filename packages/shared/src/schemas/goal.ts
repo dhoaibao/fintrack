@@ -1,25 +1,15 @@
 import { z } from 'zod';
 import { MAX_CONTRIBUTION_DAY, MAX_EMERGENCY_MONTHS } from '../goal.js';
-import { vndTotalSchema } from './budget.js';
 import {
   idSchema,
   isoDateSchema,
   isoDateTimeSchema,
   vndAmountSchema,
   vndNonNegativeSchema,
+  vndSignedTotalSchema,
+  vndTotalSchema,
 } from './common.js';
 import { newWalletNameSchema } from './wallet.js';
-
-const MAX_SIGNED_TOTAL = 10n ** 30n - 1n;
-/** A balance or a sum of balances: as long as a total, and it may be negative. */
-const vndSignedTotalSchema = z.codec(
-  z.string().regex(/^(0|-?[1-9][0-9]{0,29})$/),
-  z.bigint().min(-MAX_SIGNED_TOTAL).max(MAX_SIGNED_TOTAL),
-  {
-    decode: (text) => BigInt(text),
-    encode: (amount) => amount.toString(),
-  },
-);
 
 /** The emergency fund, and a goal with a deadline (ADR-036). */
 export const goalKindSchema = z.enum(['emergency', 'sinking']);
