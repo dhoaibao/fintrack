@@ -179,14 +179,14 @@ Sizes outside the token scale:
 | Size / line (px) | Where |
 | --- | --- |
 | 13 / 16 | Day and month in a picker |
-| 13 / 19 | Line under the title of the transaction form, amount at the end of a floating list row, month in the stepper, link under a filter section, ₫ of a filter amount, label of a switch or a tab, text of an empty region |
+| 13 / 19 | Count and short help of the recurring rules on a phone, unit at the end of a field, way over the title, line under the title of a form, amount at the end of a floating list row, month in the stepper, link under a filter section, ₫ of a filter amount, label of a switch or a tab, text of an empty region |
 | 14 / 18 | Hour and minute in a time column |
 | 14 / 19 | Row of a floating list, menu, or filter |
 | 16 / 23, 700 | Colon between the time columns |
 | 12 / 17 | Chart tooltip, count in a filter row |
 | 12 / 28 | "Xóa tất cả" beside the applied filters |
 | 15 / 21 | Row of a bottom sheet |
-| 17 / 24, 700 | Title of a bottom sheet and of the full-screen transaction detail |
+| 17 / 24, 700 | Title of a bottom sheet, of the full-screen transaction detail, and of the sub-page of the recurring rules |
 | 14 / 21 | Text of a dialog |
 | 18 / 26, 700 | Title of a dialog |
 | 15 / 21, 600 | Title of an empty region |
@@ -208,7 +208,8 @@ Sizes outside the token scale:
 | 16 / 23, 500 | Field of the command palette |
 | 12 / 17 and 13 / 19, 700 | Initials in a 32px and a 40px avatar |
 | 12 / 17 | Line under the title of the palette preview |
-| 13 / 20 | Text of an empty screen |
+| 13 / 20 | Text of an empty screen, lines of "Cách hoạt động" |
+| 12 / 17, 600 | Next date of a recurring rule |
 | 22 and 36 / 44 | ₫ and amount of the money field |
 
 ### Screens not yet redesigned
@@ -486,7 +487,7 @@ The table, chips, and rows are in the product; multi-select, swipe, the filter s
 
 **Account menu.** A header with a 36px avatar, name, and email; "Cài đặt"; "Đăng xuất" under a line. "Quản lý ví" and the setting "Giao diện" are closed.
 
-**Row above a screen.** Not on the overview or the transactions, which draw their own header ([ADR-048](decisions/ADR-048-redesign-overview.md), [ADR-049](decisions/ADR-049-redesign-transactions.md)). From 768px, at the end: a 200 by 38px search field with "Tìm kiếm" and the key hint ("⌘K" on Apple devices, else "Ctrl K"), the 38px bell, and below 1024px "Thêm giao dịch". On a phone: a 40px avatar at the start, 44px search and bell at the end. The bell is a stroked square with a 7px `warning` dot while anything is unread.
+**Row above a screen.** Not on the overview, the transactions, or their recurring rules, which draw their own header ([ADR-048](decisions/ADR-048-redesign-overview.md), [ADR-049](decisions/ADR-049-redesign-transactions.md), [ADR-050](decisions/ADR-050-redesign-recurring.md)). From 768px, at the end: a 200 by 38px search field with "Tìm kiếm" and the key hint ("⌘K" on Apple devices, else "Ctrl K"), the 38px bell, and below 1024px "Thêm giao dịch". On a phone: a 40px avatar at the start, 44px search and bell at the end. The bell is a stroked square with a 7px `warning` dot while anything is unread.
 
 **Phone bar (below 768px).** `surface` with a line above, padding 8 and 28 below: "Tổng quan", "Giao dịch", a 56px `primary` add button in a 4px ring of the ground with `radius-fab` and `shadow-add`, raised 30px, "Ngân sách", "Mục tiêu" (also for "Nợ"). Tabs have a 22px icon over an 11px name; the current one `primary`, the others `text-muted`. A tap on add opens the transaction form, a hold quick add. Sub-pages (S07, notification settings, recurring rules, one goal, one debt) have neither the bar nor the row, but their own header.
 
@@ -554,7 +555,11 @@ Redesigned ([ADR-049](decisions/ADR-049-redesign-transactions.md)).
 
 Selecting several rows is drawn and not built.
 
-**Recurring rules** (`/transactions/recurring`, [ADR-035](decisions/ADR-035-recurring-rules-screen.md)): at 1440px the list card (8) and "Cách hoạt động" (4); at 390px one column as a sub-page. The form is the transaction sheet.
+**Recurring rules** (`/transactions/recurring`, redesigned, [ADR-050](decisions/ADR-050-redesign-recurring.md); rules in [ADR-035](decisions/ADR-035-recurring-rules-screen.md)).
+- From 768px: the way "Giao dịch" › "Giao dịch định kỳ", title and line; the search field and primary "Thêm lịch định kỳ". A card with "N lịch định kỳ", the chips "Tất cả", "Đang chạy", "Tạm dừng" (with its count), and rows: 36px icon box, name over schedule and wallet, why it is paused on `warning`, the amount over "Lần tới dd/mm/yyyy" or a 20px badge. "Cách hoạt động" is a 340px card beside it from 1024px and under it below.
+- Below 768px, a sub-page: back, title (17px), primary add; the count, the chips, one card of rows, and "Cách hoạt động" as a `primary-soft` callout with a faint `primary` stroke, `radius-notice`, and a 30px icon box.
+- Form: a 520px dialog or a bottom sheet: kind, money field, name, "Danh mục" and "Ví", "Lặp lại" and "Sau mỗi" with its unit, "Ngày trong tháng" and "Bắt đầu từ", "Kết thúc" with "Ngày kết thúc", "Ghi chú"; in an edit a row "Tạm dừng" or "Tiếp tục" and a soft danger "Xóa lịch"; "Hủy" before the save button. Removal asks in the alert dialog.
+- States: placeholders of the count, chips, and rows; a failed read replaces the list with its words and "Thử lại"; an empty list uses the empty state; a member reads a note and rows that do not open.
 
 ### S04 Budget
 

@@ -1,6 +1,6 @@
 # ADR-035: The screen that manages recurring rules
 
-- Status: Accepted
+- Status: Accepted; [ADR-050](ADR-050-redesign-recurring.md) redesigns the screen and its form.
 - Date: 2026-11-30
 - Supersedes: nothing. It adds one control to the transactions page, which the `S-Tx` artboard does not draw.
 
