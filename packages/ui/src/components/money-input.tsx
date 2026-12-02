@@ -86,6 +86,8 @@ export type MoneyInputProps = {
   kind?: keyof typeof KINDS;
   /** Shown while the text itself has no error. */
   error?: ReactNode;
+  /** A line under the amount while it has no error, such as its upper bound. */
+  hint?: ReactNode;
   /** The right side of the label row, such as the Chi/Thu toggle. */
   headerEnd?: ReactNode;
   id?: string;
@@ -104,6 +106,7 @@ export function MoneyInput({
   onValueChange,
   kind = 'expense',
   error,
+  hint,
   headerEnd,
   id,
   placeholder = '0',
@@ -114,6 +117,7 @@ export function MoneyInput({
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const errorId = `${inputId}-error`;
+  const hintId = `${inputId}-hint`;
   const inputRef = useRef<HTMLInputElement>(null);
   const look = useRedesign() ? REDESIGN_LOOK : LEGACY_LOOK;
 
@@ -209,7 +213,7 @@ export function MoneyInput({
               placeholder={placeholder}
               value={draft.text}
               aria-invalid={invalid || undefined}
-              aria-describedby={invalid ? errorId : undefined}
+              aria-describedby={invalid ? errorId : hint ? hintId : undefined}
               // Zero width keeps the browser's own input width out of the
               // grid column, so the hidden copy alone sizes it.
               className={look.input}
@@ -248,7 +252,13 @@ export function MoneyInput({
           );
         })}
       </div>
-      {invalid ? <FieldError id={errorId}>{message}</FieldError> : null}
+      {invalid ? (
+        <FieldError id={errorId}>{message}</FieldError>
+      ) : hint ? (
+        <p id={hintId} className="text-caption font-medium text-text-muted">
+          {hint}
+        </p>
+      ) : null}
     </div>
   );
 }

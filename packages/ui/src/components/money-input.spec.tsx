@@ -57,6 +57,35 @@ function setup(props: HarnessProps = {}) {
 }
 
 describe('MoneyInput', () => {
+  it('shows a hint under the amount until an error replaces it', () => {
+    const { rerender } = render(
+      <MoneyInput
+        label="Chuyển"
+        value={null}
+        onValueChange={() => {}}
+        hint="Tối đa 100.000 ₫"
+      />,
+    );
+    const input = screen.getByRole('textbox', { name: 'Chuyển' });
+    const described = () =>
+      document.getElementById(input.getAttribute('aria-describedby')!)!
+        .textContent;
+
+    expect(described()).toBe('Tối đa 100.000 ₫');
+
+    rerender(
+      <MoneyInput
+        label="Chuyển"
+        value={null}
+        onValueChange={() => {}}
+        hint="Tối đa 100.000 ₫"
+        error="Nhập số tiền."
+      />,
+    );
+    expect(described()).toBe('Nhập số tiền.');
+    expect(screen.queryByText('Tối đa 100.000 ₫')).toBeNull();
+  });
+
   it('starts empty with a text keyboard and no error', () => {
     const { field } = setup();
 
