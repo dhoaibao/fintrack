@@ -95,7 +95,7 @@ S06 follows [S-Debts-Desktop](../design-assets/canvas/S-Debts-Desktop.dc.html) a
 - The forms are not drawn, and use the app's own controls. A form that is taller than the screen scrolls.
 - A debt's kind and a card's wallet are chosen when the debt is added, and cannot change. Delete is at the bottom of the edit form.
 - An edit sends only what differs from what the form opened with, so a read that arrives while it is open overwrites nothing.
-- The API takes the strategy and the extra amount together, so every change of one reads the other from the server as it is sent, also by a "Thử lại" pressed at any later time. Nothing is sent when the server already holds the change, or when the extra amount was saved without being changed. A change made on another device between that read and the write, a few milliseconds, can still be lost.
+- The API takes the strategy and the extra amount together, so every change of one reads the other from the server as it is sent, also by a "Thử lại" pressed at any later time. Nothing is sent when the server already holds the change, or when the extra amount was saved without being touched. An amount that was typed again is a choice, also when it equals what the screen read, so it is checked against the server and sent when the server holds another. A change made on another device between that read and the write, a few milliseconds, can still be lost.
 - One write runs at a time across both debt screens, and a form stays open until its write has been answered, so a second payment cannot be sent by closing and reopening it, or by going back while it is on its way. A payment has no idempotency key: after a lost answer, the owner checks the amount owed before sending it again.
 
 ## Consequences

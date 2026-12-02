@@ -36,7 +36,7 @@
 
 ### Money on the wire
 
-Money is `bigint` in code and a canonical digit string in JSON, for example `"35000"`. The Zod codecs in `packages/shared` convert in both directions and reject JSON numbers, leading zeros, and more than 15 digits. Stored amounts are positive, an opening balance can be zero, and only the computed wallet balance can be negative.
+Money is `bigint` in code and a canonical digit string in JSON, for example `"35000"`. The Zod codecs in `packages/shared` convert in both directions and reject JSON numbers, leading zeros, and more than 15 digits. Stored amounts are positive, an opening balance can be zero, and only the computed wallet balance can be negative. A wallet balance is a sum, so it travels as a total of up to 30 digits like the other sums, not as a single amount of 15.
 
 ### Split expenses
 
