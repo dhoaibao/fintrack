@@ -68,7 +68,7 @@ export interface DebtFormProps {
   save: Save;
   onClose: () => void;
   /** After a delete: the debt's own screen has nothing left to show. */
-  onRemoved: () => Promise<void>;
+  onRemoved: (debtId: string) => Promise<void>;
 }
 
 function DaySelect({
@@ -307,7 +307,7 @@ export function DebtForm({
         await deleteDebt(workspaceId, original!.id);
         // Leave before the debts are read again, or this screen would say for
         // a moment that its debt cannot be found.
-        await onRemoved();
+        await onRemoved(original!.id);
       }, NOTICES.removed),
     );
   }

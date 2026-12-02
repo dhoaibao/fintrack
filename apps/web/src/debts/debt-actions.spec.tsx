@@ -92,6 +92,8 @@ interface Server {
   /** The view that a write which succeeds answers, and later reads give. */
   after: DebtsView | null;
   walletsFail: boolean;
+  /** Answers the reads of the debts instead of the usual view. */
+  readAnswer?: (() => Promise<Response>) | null;
   writes: Write[];
 }
 
@@ -133,7 +135,11 @@ function open(
       }
       if (url.endsWith('/categories')) return json({ categories });
       if (url.includes('/debts')) {
-        if (method === 'GET') return json(wire(server.view));
+        if (method === 'GET') {
+          return server.readAnswer
+            ? server.readAnswer()
+            : json(wire(server.view));
+        }
         server.writes.push({
           method,
           path: url.slice(url.indexOf('/debts')),
@@ -873,6 +879,18 @@ describe('a write the API refuses (AC-6)', () => {
     expect(server.writes).toEqual([]);
   });
 
+  it('sends an extra amount that was typed again, though it equals the cached one (R3-1)', async () => {
+    // The screen read 500.000 ₫; another device has set 1.000.000 ₫ since.
+    const { server } = await saveExtraAfter(
+      withPlan('avalanche', 1_000_000n),
+      '500k',
+    );
+
+    expect(server.writes.map((write) => write.body)).toEqual([
+      { strategy: 'avalanche', extraAmount: '500000' },
+    ]);
+  });
+
   it('names the paying wallet when a payment refuses it (R1-2)', async () => {
     const { user } = await openPayment(
       refused(400, 'VALIDATION_FAILED', 'walletId'),
@@ -882,6 +900,33 @@ describe('a write the API refuses (AC-6)', () => {
     expect(
       await (await inForm()).findByText('Chọn ví không phải thẻ tín dụng.'),
     ).toBeTruthy();
+  });
+});
+
+describe('a deleted debt on the list', () => {
+  it('is not drawn while the debts are read again (R2-2)', async () => {
+    const after = sampleView({
+      debts: sampleView().debts.filter((debt) => debt.id !== id(602)),
+    });
+    const { server, router, user } = open({
+      path: `/debts/${id(602)}`,
+      after,
+    });
+    const deleted = sampleView().debts.find((debt) => debt.id === id(602))!;
+    await user.click(await button('Sửa khoản nợ'));
+    await press(user, 'Xóa khoản nợ');
+    // The re-read that follows the delete never answers in this test.
+    server.readAnswer = () => new Promise<Response>(() => {});
+
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Xóa',
+      }),
+    );
+    await waitFor(() => expect(router.state.location.pathname).toBe('/debts'));
+    await debtList();
+
+    await waitFor(() => expect(pageText()).not.toContain(deleted.name));
   });
 });
 

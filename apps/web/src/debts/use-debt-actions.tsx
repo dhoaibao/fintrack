@@ -25,7 +25,7 @@ import type { Refusal, Save } from './form-parts.js';
 import { DEBTS_PATH } from './path.js';
 import { PaymentForm } from './payment-dialog.js';
 import { PlanForm } from './plan-dialog.js';
-import { planWrite, useDebtWrite } from './queries.js';
+import { debtsQueryKey, planWrite, useDebtWrite } from './queries.js';
 
 type Opening =
   | { type: 'form'; debtId: string | null }
@@ -100,6 +100,24 @@ export function useDebtActions({
   }
 
   const toList = () => navigate({ to: DEBTS_PATH });
+
+  /**
+   * Leaves for the list, and then takes the deleted debt out of what it holds,
+   * so that it is not drawn while the re-read is on its way. The order matters:
+   * without the debt, its own screen would say for a moment that it is missing.
+   */
+  const leaveRemoved = async (debtId: string) => {
+    await toList();
+    if (!userId || !workspaceId) return;
+    queryClient.setQueryData<DebtsView>(
+      debtsQueryKey(userId, workspaceId),
+      (cached) =>
+        cached && {
+          ...cached,
+          debts: cached.debts.filter((each) => each.id !== debtId),
+        },
+    );
+  };
 
   const notify = (title: string) =>
     toast({
@@ -245,7 +263,7 @@ export function useDebtActions({
           walletsFailed={wallets.isError}
           onRetryWallets={() => void wallets.refetch()}
           debt={debt}
-          onRemoved={toList}
+          onRemoved={leaveRemoved}
         />
       );
     }

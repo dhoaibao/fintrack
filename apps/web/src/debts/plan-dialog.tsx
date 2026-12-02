@@ -25,6 +25,8 @@ export function PlanForm({
   const queryClient = useQueryClient();
   const [opened] = useState(plan.extraAmount);
   const extra = useAmountText(opened === 0n ? null : opened);
+  // Typing the amount again is a choice, even when it equals what was read.
+  const [touched, setTouched] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -37,8 +39,10 @@ export function PlanForm({
       setError(PLAN_COPY.error);
       return;
     }
-    // An amount nobody changed must not overwrite a newer one.
-    if (extraAmount === opened) {
+    // An amount nobody touched must not overwrite a newer one. One that was
+    // typed goes through planWrite, which reads the server first: it sends
+    // nothing when the server already holds it.
+    if (!touched && extraAmount === opened) {
       onClose();
       return;
     }
@@ -60,6 +64,7 @@ export function PlanForm({
           error={error}
           onChange={(text) => {
             extra.setText(text);
+            setTouched(true);
             setError(undefined);
             setFormError(null);
           }}
