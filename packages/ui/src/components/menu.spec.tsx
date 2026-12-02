@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button } from './button.js';
 import { Dialog, DialogContent, DialogTitle } from './dialog.js';
 import { Menu, type MenuItem } from './menu.js';
+import { SegmentedControl } from './segmented-control.js';
 
 const run = vi.fn<(key: string) => void>();
 
@@ -149,6 +150,27 @@ describe('Menu by keyboard', () => {
 });
 
 describe('Menu from 768px', () => {
+  it.each([
+    [undefined, 'end'],
+    ['start', 'start'],
+  ] as const)(
+    'lines up by align=%s with the %s of its trigger',
+    async (align, side) => {
+      render(
+        <Menu
+          trigger={<Button aria-label="Thêm thao tác">⋯</Button>}
+          label="Thao tác"
+          items={items}
+          align={align}
+        />,
+      );
+
+      await openByKey();
+
+      expect(menu().getAttribute('data-align')).toBe(side);
+    },
+  );
+
   it('floats beside its trigger, with hints, a line, and a danger item', async () => {
     vi.stubGlobal('innerWidth', 768);
     render(<Example />);
@@ -258,5 +280,203 @@ describe('Menu on a phone', () => {
     });
     await waitFor(() => expect(dialog.contains(focused())).toBe(true));
     expect(screen.queryByRole('dialog', { name: 'Thao tác' })).toBeNull();
+  });
+});
+
+/** A menu with a header and a setting above its last action. */
+function Account({ before = 'out' }: { before?: string }) {
+  const [theme, setTheme] = useState('light');
+
+  return (
+    <Menu
+      trigger={<Button aria-label="Thêm thao tác">⋯</Button>}
+      label="Tài khoản"
+      header={<p>minhanh@gmail.com</p>}
+      items={[
+        item('settings', 'Cài đặt'),
+        item('out', 'Đăng xuất', { separatorBefore: true }),
+      ]}
+      row={{
+        label: 'Giao diện',
+        before,
+        control: (
+          <SegmentedControl
+            label="Chọn giao diện"
+            value={theme}
+            onValueChange={setTheme}
+            options={[
+              { value: 'light', label: 'Sáng' },
+              { value: 'dark', label: 'Tối' },
+              { value: 'system', label: 'Hệ thống' },
+            ]}
+          />
+        ),
+      }}
+    />
+  );
+}
+
+const radio = (name: string) => screen.getByRole('radio', { name });
+const chosen = (name: string) => radio(name).getAttribute('aria-checked');
+const follows = (first: Node, second: Node) =>
+  Boolean(
+    first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+
+describe('Menu with a header and a row from 768px', () => {
+  const account = () => screen.getByRole('menu', { name: 'Tài khoản' });
+  const settings = () => row(/^Cài đặt/);
+  const signOut = () => row(/^Đăng xuất/);
+  const on = (element: () => Element) =>
+    waitFor(() => expect(focused()).toBe(element()));
+
+  async function openAccount(before?: string) {
+    render(<Account before={before} />);
+    await openByKey();
+    await on(settings);
+  }
+
+  it('shows the header over a line, and the row above its item', async () => {
+    await openAccount();
+
+    const header = screen.getByText('minhanh@gmail.com');
+    const group = screen.getByRole('group', { name: 'Giao diện' });
+    const [underHeader, beforeSignOut] = screen.getAllByRole('separator');
+    expect(account().contains(header)).toBe(true);
+    expect(follows(header, underHeader!)).toBe(true);
+    expect(follows(underHeader!, settings())).toBe(true);
+    expect(follows(settings(), group)).toBe(true);
+    expect(group.nextElementSibling).toBe(beforeSignOut);
+    expect(screen.getAllByRole('menuitem')).toHaveLength(2);
+  });
+
+  it('puts the row last without an item to stand above', async () => {
+    await openAccount('none');
+
+    const group = screen.getByRole('group', { name: 'Giao diện' });
+    expect(follows(signOut(), group)).toBe(true);
+    await userEvent.keyboard('{End}');
+    await on(() => radio('Sáng'));
+    await userEvent.keyboard('{ArrowDown}');
+    expect(focused()).toBe(radio('Sáng'));
+    await userEvent.keyboard('{ArrowUp}');
+    await on(signOut);
+    await userEvent.keyboard('{ArrowDown}');
+    await on(() => radio('Sáng'));
+  });
+
+  it('reaches the control by ArrowDown and ArrowUp, and leaves it', async () => {
+    await openAccount();
+
+    await userEvent.keyboard('{ArrowDown}');
+    await on(() => radio('Sáng'));
+    await userEvent.keyboard('{ArrowDown}');
+    await on(signOut);
+    await userEvent.keyboard('{ArrowUp}');
+    await on(() => radio('Sáng'));
+    await userEvent.keyboard('{ArrowUp}');
+    await on(settings);
+  });
+
+  it('chooses by arrows, Home, End, Space, and Enter, and stays open', async () => {
+    await openAccount();
+    await userEvent.keyboard('{ArrowDown}');
+    await on(() => radio('Sáng'));
+
+    await userEvent.keyboard('{ArrowRight}');
+    expect(focused()).toBe(radio('Tối'));
+    expect(chosen('Tối')).toBe('true');
+    await userEvent.keyboard('{End}');
+    expect(chosen('Hệ thống')).toBe('true');
+    await userEvent.keyboard('{Home}');
+    expect(chosen('Sáng')).toBe('true');
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(chosen('Hệ thống')).toBe('true');
+    await userEvent.keyboard(' ');
+    await userEvent.keyboard('{Enter}');
+
+    expect(account()).toBeTruthy();
+    expect(focused()).toBe(radio('Hệ thống'));
+    // Back in, the control is entered at its chosen segment.
+    await userEvent.keyboard('{ArrowUp}');
+    await on(settings);
+    await userEvent.keyboard('{ArrowDown}');
+    await on(() => radio('Hệ thống'));
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('stays open on a click in the row', async () => {
+    render(<Account />);
+    await userEvent.click(trigger());
+
+    await userEvent.click(radio('Tối'));
+
+    expect(chosen('Tối')).toBe('true');
+    expect(account()).toBeTruthy();
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('still finds an item by typing, from the control too', async () => {
+    await openAccount();
+    await userEvent.keyboard('{ArrowDown}');
+    await on(() => radio('Sáng'));
+
+    await userEvent.keyboard('đ');
+
+    await on(signOut);
+  });
+
+  it('closes on Escape from the control and returns the focus', async () => {
+    await openAccount();
+    await userEvent.keyboard('{ArrowDown}');
+    await on(() => radio('Sáng'));
+
+    await userEvent.keyboard('{Escape}');
+
+    expect(screen.queryByRole('menu')).toBeNull();
+    await onTrigger();
+    expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe('Menu with a header and a row on a phone', () => {
+  const sheet = () => screen.getByRole('dialog', { name: 'Tài khoản' });
+
+  async function openOnPhone() {
+    vi.stubGlobal('innerWidth', 375);
+    render(<Account />);
+    await userEvent.click(trigger());
+  }
+
+  it('shows both in the sheet, the row at the height of a row', async () => {
+    await openOnPhone();
+
+    const header = screen.getByText('minhanh@gmail.com');
+    const group = screen.getByRole('group', { name: 'Giao diện' });
+    expect(sheet().contains(header)).toBe(true);
+    expect(follows(header, button('Cài đặt'))).toBe(true);
+    expect(follows(button('Cài đặt'), group)).toBe(true);
+    expect(follows(group, button('Đăng xuất'))).toBe(true);
+    expect(classes(group)).toContain('min-h-13');
+  });
+
+  it('reaches the control by Tab and chooses without closing', async () => {
+    await openOnPhone();
+
+    await userEvent.tab();
+    expect(focused()).toBe(button('Cài đặt'));
+    await userEvent.tab();
+    expect(focused()).toBe(radio('Sáng'));
+    await userEvent.keyboard('{ArrowRight}');
+    expect(chosen('Tối')).toBe('true');
+    await userEvent.tab();
+    expect(focused()).toBe(button('Đăng xuất'));
+    await userEvent.tab({ shift: true });
+    expect(focused()).toBe(radio('Tối'));
+    await userEvent.click(radio('Hệ thống'));
+
+    expect(chosen('Hệ thống')).toBe('true');
+    expect(sheet()).toBeTruthy();
+    expect(run).not.toHaveBeenCalled();
   });
 });

@@ -60,7 +60,12 @@ export {
   type FloatingLayerProps,
 } from './components/floating-layer.js';
 export { Input, type InputProps } from './components/input.js';
-export { Menu, type MenuItem, type MenuProps } from './components/menu.js';
+export {
+  Menu,
+  type MenuItem,
+  type MenuProps,
+  type MenuRow,
+} from './components/menu.js';
 export {
   MoneyInput,
   type MoneyInputProps,
