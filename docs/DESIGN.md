@@ -179,26 +179,28 @@ Sizes outside the token scale:
 | Size / line (px) | Where |
 | --- | --- |
 | 13 / 16 | Day and month in a picker |
-| 13 / 19 | Amount at the end of a floating list row, month in the stepper, link under a filter section, ₫ of a filter amount, label of a switch or a tab, text of an empty region |
+| 13 / 19 | Line under the title of the transaction form, amount at the end of a floating list row, month in the stepper, link under a filter section, ₫ of a filter amount, label of a switch or a tab, text of an empty region |
 | 14 / 18 | Hour and minute in a time column |
 | 14 / 19 | Row of a floating list, menu, or filter |
 | 16 / 23, 700 | Colon between the time columns |
 | 12 / 17 | Chart tooltip, count in a filter row |
 | 12 / 28 | "Xóa tất cả" beside the applied filters |
 | 15 / 21 | Row of a bottom sheet |
-| 17 / 24, 700 | Title of a bottom sheet |
+| 17 / 24, 700 | Title of a bottom sheet and of the full-screen transaction detail |
 | 14 / 21 | Text of a dialog |
 | 18 / 26, 700 | Title of a dialog |
 | 15 / 21, 600 | Title of an empty region |
 | 16 / 23, 600 | Title of an empty screen |
 | 16 / 23, 700, tracking -0.02em | Name beside the logo in the sidebar |
-| 11 / 14, 500, no tracking | "Không gian" over the name of the workspace |
+| 11 / 14, 500, no tracking | "Không gian" over the name of the workspace, time of a row of S03 on a phone |
 | 11 / 14, 600, no tracking | Key cap of the shell, name of a tab of the phone bar |
 | 12 / 14, 700 | Initial in the tile of the workspace |
 | 12 / 16, 700 | Initial on a wallet card |
 | 13 / 19, 700 | Amount of a goal and of the budget panel on the overview |
 | 20 / 26, 700, tracking -0.02em | Balance on a wallet card |
-| 18 / 26, 700 | Figure of a month card on a phone |
+| 18 / 26, 700 | Figure of a month card on a phone, on S01 and S03 |
+| 24 / 30, 700, tracking -0.025em | Page title of S03 on a phone |
+| 30 / 44, 700, tracking -0.03em | Amount of the transaction detail |
 | 15 / 18, 700 and 11 / 13, 600 | Day and month in the date tile of a payment |
 | 11 / 14, 600, tracking 0.04em, uppercase | Column heads of the latest rows |
 | 11 / 14, 600, no tracking | Type badge of a wallet card, month under the asset chart |
@@ -259,7 +261,7 @@ Money amounts use `AmountText` (`packages/ui`). On screens not yet redesigned it
 | `radius-sheet` | 24px | Top corners of a bottom sheet |
 | `radius-band` | 28px | Header band on a phone |
 
-Chips and switches are fully round. Outside the scale: 2px on the color square of a chart tooltip; 12px on the icon box of a dialog, the user block of the sidebar, the preview of the command palette, the buttons of the phone band, and the panel of the budget card; 3px on the bar of the current sidebar entry and the color square of a wallet; 1px on the mark of an even pace.
+Chips and switches are fully round. Outside the scale: 2px on the color square of a chart tooltip; 12px on the icon box of a dialog, the user block of the sidebar, the preview of the command palette, the buttons of the phone band, the panel of the budget card, and the quick-add field of an empty month; 3px on the bar of the current sidebar entry and the color square of a wallet; 1px on the mark of an even pace.
 
 - Spacing steps: 4 (icon and text), 6 (badge), 8 (group of buttons), 12 (inside a row), 16 (between cards), 20 (card padding), 24 (between regions), 32 (page margin), 48 (page end).
 - Elevation: `shadow-card`, `shadow-overlay`, and `shadow-popover`, as the rules above say; `shadow-segment` raises a chosen segment, `shadow-knob` a switch knob, and `shadow-add` the add button of the phone bar. A wallet card casts `0 12px 24px -16px` of its own fill, and in Dark takes a 1px inner stroke of `wallet-glow` instead.
@@ -484,7 +486,7 @@ The table, chips, and rows are in the product; multi-select, swipe, the filter s
 
 **Account menu.** A header with a 36px avatar, name, and email; "Cài đặt"; "Đăng xuất" under a line. "Quản lý ví" and the setting "Giao diện" are closed.
 
-**Row above a screen.** From 768px, at the end: a 200 by 38px search field with "Tìm kiếm" and the key hint ("⌘K" on Apple devices, else "Ctrl K"), the 38px bell, and below 1024px "Thêm giao dịch". On a phone: a 40px avatar at the start, 44px search and bell at the end. The bell is a stroked square with a 7px `warning` dot while anything is unread.
+**Row above a screen.** Not on the overview or the transactions, which draw their own header ([ADR-048](decisions/ADR-048-redesign-overview.md), [ADR-049](decisions/ADR-049-redesign-transactions.md)). From 768px, at the end: a 200 by 38px search field with "Tìm kiếm" and the key hint ("⌘K" on Apple devices, else "Ctrl K"), the 38px bell, and below 1024px "Thêm giao dịch". On a phone: a 40px avatar at the start, 44px search and bell at the end. The bell is a stroked square with a 7px `warning` dot while anything is unread.
 
 **Phone bar (below 768px).** `surface` with a line above, padding 8 and 28 below: "Tổng quan", "Giao dịch", a 56px `primary` add button in a 4px ring of the ground with `radius-fab` and `shadow-add`, raised 30px, "Ngân sách", "Mục tiêu" (also for "Nợ"). Tabs have a 22px icon over an 11px name; the current one `primary`, the others `text-muted`. A tap on add opens the transaction form, a hold quick add. Sub-pages (S07, notification settings, recurring rules, one goal, one debt) have neither the bar nor the row, but their own header.
 
@@ -532,18 +534,25 @@ Opened by "Nhập AI", the palette, or a long press on Add. Rules: [ADR-017](dec
 
 ### S03 Transactions
 
-**1440px**
-- Header: "Giao dịch", "{month} · N giao dịch trên N ví"; "Định kỳ" (secondary) and "Thêm giao dịch".
-- "Cần xác nhận" section when items wait: count pill, S02 item cards in two columns, each with "Lưu giao dịch" ([ADR-031](decisions/ADR-031-pending-items.md)).
-- Three summary cards, `radius-lg`: income (`tint-green-bg`), expense, "Còn lại", amounts 24px with a count or note.
-- A card with chips "Tất cả", "Chi", "Thu", "Chuyển ví" (with counts) and a month stepper, then the table: transaction (36px circle, title, sub line), category with an 8px dot, wallet, time, amount; day rows with totals. Columns: flexible, 140, 140, 56, 124px.
-- Choosing a row narrows the list to 8 columns and opens the detail card (4): "Chi tiết giao dịch", close, 64px circle, title, 40px amount, 52px field rows (category, wallet, date, split, note), "Sửa" (dark), round delete.
+Redesigned ([ADR-049](decisions/ADR-049-redesign-transactions.md)).
 
-**390px**
-- Title (28px) with a month stepper; a row "Giao dịch định kỳ".
-- Pending section; two summary cards (income, expense); scrolling chips; one card of day-grouped rows.
-- Detail covers the screen: round back, title, round edit; amount block; fields in a white card; 52px "Sửa" and "Xóa giao dịch" (`danger-fg`) on white. A panel for the AI source sentence was drawn and is not built.
-- Selecting several rows (long press) is drawn: header "Hủy", "Chọn giao dịch", "Tất cả", checkboxes, and a dark action bar in place of the nav. It is not built.
+**From 768px**
+- Header: "Giao dịch" (`text-h1`) over "{month} · N giao dịch trên N ví"; "Định kỳ", the month picker, primary "Thêm giao dịch".
+- Three cards, padding 18: "Thu", "Chi", "Chênh lệch"; label, the figure (`text-amount`), a count or "Chưa tính N lượt chuyển ví".
+- "Cần xác nhận" when items wait: heading, a `warning-soft` count badge, a line, and the S02 item cards in two columns ([ADR-031](decisions/ADR-031-pending-items.md)).
+- A card: the chips "Tất cả", "Chi", "Thu", "Chuyển ví" with counts, the 180px search field, "Lọc", the applied filters, then the table. Columns: flexible, 116, 48, 110px; heads in uppercase; a gray bar for each day with its count and net; rows of at least 58px with a 36px icon box, title and "AI" or "Định kỳ" badge over category and note, the wallet after a square in its type's color, time, amount. The chosen row is `primary-soft`.
+- From 1024px a chosen row opens a 340px card beside the table: "Chi tiết giao dịch", close, a 56px icon box, title, a 30px amount, badges for source and kind, rows "Danh mục", "Ví", "Thời gian", "Chia tiền", "Ghi chú", then "Sửa" and a soft danger "Xóa".
+
+**Below 768px**
+- The month over "Giao dịch" (24px), 44px search and bell; the month picker and "Định kỳ".
+- The cards "Thu" and "Chi" (18px figures); "Cần xác nhận" in one column; the chips with "Lọc"; one card of rows under day lines: title over category and wallet, amount over time.
+- Below 1024px the detail covers the screen: 44px "Quay lại" and edit around "Chi tiết giao dịch", the same block on a card, 44px "Sửa" and "Xóa giao dịch".
+
+**Form.** A 520px dialog from 768px, a bottom sheet below: the kind as a segmented control, the money field in a stroked panel, "Tên giao dịch", "Danh mục" and "Ví" (or "Từ ví" and "Đến ví") as selects with an icon or a color square and each wallet's balance, "Ngày" and "Giờ" as pickers, "Ghi chú", "Hủy" before the save button.
+
+**States.** Placeholders of the cards, then of the list card, whose search field already stands. A failed read replaces the cards and the list with "Không tải được giao dịch" and "Thử lại". A kind or a filter that leaves nothing says "Không có giao dịch thuộc nhóm này" with "Xem tất cả". An empty month: see S08.
+
+Selecting several rows is drawn and not built.
 
 **Recurring rules** (`/transactions/recurring`, [ADR-035](decisions/ADR-035-recurring-rules-screen.md)): at 1440px the list card (8) and "Cách hoạt động" (4); at 390px one column as a sub-page. The form is the transaction sheet.
 
@@ -627,7 +636,7 @@ Each empty screen has one main next step and a short plain explanation. Neutral 
 
 **Budget setup, 390px:** the same in one column, preview tiles in two columns, the start button sticky and full width.
 
-**No transactions:** centered, at most 460px: 96px `brand-100` circle, "Chưa có giao dịch nào", one explanation, primary "Thêm giao dịch", a round white quick-add field "Gõ thử: cf 35k momo" ringed in brand, the off button "Nhập sao kê ngân hàng", and sample chips.
+**No transactions** (redesigned, [ADR-049](decisions/ADR-049-redesign-transactions.md); also on the overview): one card, centered: a 52px `primary-soft` icon box, "Chưa có giao dịch nào", one explanation, primary "Thêm giao dịch", a quick-add field of at most 420 by 48px "Gõ thử: cf 35k momo" with a `primary` stroke and halo, sample chips, and the line "Nhập sao kê ngân hàng" with "Sắp có".
 
 **No debts** ([ADR-037](decisions/ADR-037-debts.md)): `EmptyState` titled "Chưa có khoản nợ nào"; the owner's one action adds a debt. Members see words without a button. Goals and recurring rules follow the same pattern ([ADR-036](decisions/ADR-036-goals-and-funds.md), [ADR-035](decisions/ADR-035-recurring-rules-screen.md)).
 
@@ -649,12 +658,10 @@ Each empty screen has one main next step and a short plain explanation. Neutral 
 
 Each is a layout difference between a former artboard and the product that no ADR decides. The sections above describe the product.
 
-- S02 and S03: the highlight of a new row was drawn with 20px corners and is built with `radius-md`.
+- S02: the highlight of a new row was drawn with 20px corners and is built with `radius-md`.
 - S04: the pace note was drawn with 16px corners and is built with `radius-2xl`.
-- S03: no search field, "AI" filter, "Nhập bằng AI" summary card, "Nhập sao kê", checkboxes, multi-select or bulk bar, "Xem thêm" paging, "Tách khoản", AI source panel, or jar-remaining line in the detail. A month stepper replaces the month chip, and the detail opens only for a chosen row.
 - S04: no jar icon or tint on jar cards; bar fills follow status, not the jar's chart color; envelopes sit inside jar cards instead of a separate envelope card; an over-plan envelope offers a link and a confirmation card instead of a danger notice beside it; the title is "Ngân sách" with method and period.
 - S08 budget: the chosen method card was drawn on `brand-50` with a shadow and is built on `brand-100` with a ring; the title was "Chọn cách chia tiền mỗi tháng"; "Tìm hiểu thêm về các phương pháp" is not built.
-- S08 transactions: the code adds a primary "Thêm giao dịch" above the quick-add field, which was drawn as the main action, and shows statement import as off with "Giai đoạn 2".
 - S08 debts: the title "Chưa theo dõi khoản nợ nào" and two actions ("Thêm thẻ tín dụng", "Thêm khoản vay khác") were drawn; the code has the title "Chưa có khoản nợ nào" and one action.
 
 **Code to bring up to a rule**
