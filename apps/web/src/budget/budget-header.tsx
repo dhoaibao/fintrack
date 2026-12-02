@@ -1,33 +1,13 @@
 /** The header of /budget, which stands from loading to loaded (ADR-051). */
 import { Button } from '@fintrack/ui';
-import { Plus, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { BellButton } from '../notifications/bell.js';
+import { AddTransactionButton } from '../shell/add-transaction-button.js';
 import { SearchField } from '../shell/search-field.js';
 import { useShell } from '../shell/shell-context.js';
-import { useLongPress } from '../shell/use-long-press.js';
-import { useTransactionModal } from '../transactions/add-transaction-context.js';
 import { useIsMobileViewport } from '../transactions/transaction-detail.js';
 import { BUDGET_COPY } from './copy.js';
-
-/** Below 1024px the old screens had the add button of the shell's row. */
-function AddButton() {
-  const { openAddTransaction, openQuickAdd } = useTransactionModal();
-  const handlers = useLongPress(
-    () => openAddTransaction(),
-    () => openQuickAdd(),
-  );
-  return (
-    <Button
-      title={BUDGET_COPY.addHint}
-      {...handlers}
-      className="touch-manipulation select-none [-webkit-touch-callout:none]"
-    >
-      <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
-      {BUDGET_COPY.addTransaction}
-    </Button>
-  );
-}
 
 export function BudgetHeader({
   phone,
@@ -88,7 +68,7 @@ export function BudgetHeader({
       <div className="flex flex-wrap items-center gap-2">
         {switcher}
         <SearchField />
-        {narrow ? <AddButton /> : null}
+        {narrow ? <AddTransactionButton /> : null}
         {action}
       </div>
     </header>
