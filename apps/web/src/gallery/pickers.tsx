@@ -16,6 +16,7 @@ import {
   Ellipsis,
   Pencil,
   Shapes,
+  Sparkle,
   Trash2,
   Utensils,
 } from 'lucide-react';
@@ -109,6 +110,7 @@ const PAST: ComboboxItem[] = [
 export function Pickers() {
   const [title, setTitle] = useState('');
   const [sheet, setSheet] = useState(false);
+  const [headed, setHeaded] = useState(false);
 
   return (
     <>
@@ -239,6 +241,32 @@ export function Pickers() {
                 <Input label="Số tiền" defaultValue="35.000" />
                 <Select label="Ví" options={WALLETS} defaultValue="momo" />
               </div>
+            </BottomSheet>
+          </Sample>
+          <Sample id="bottom-sheet-head">
+            <BottomSheet
+              title="Nhập nhanh bằng AI"
+              head={{
+                icon: (
+                  <span
+                    aria-hidden="true"
+                    className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-primary text-on-primary"
+                  >
+                    <Sparkle className="size-5" />
+                  </span>
+                ),
+                line: (
+                  <span className="text-caption font-medium text-text-muted">
+                    Đang dùng bộ quy tắc
+                  </span>
+                ),
+              }}
+              ground="bg"
+              open={headed}
+              onOpenChange={setHeaded}
+              trigger={<Button variant="secondary">Mở sheet có đầu vẽ</Button>}
+            >
+              <Input label="Câu cần nhập" defaultValue="cf 35k" />
             </BottomSheet>
           </Sample>
         </div>

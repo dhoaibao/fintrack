@@ -1,6 +1,7 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
+import { cn } from '../lib/cn.js';
 import { Button } from './button.js';
 import { RedesignScope } from './redesign-scope.js';
 
@@ -20,6 +21,13 @@ export type BottomSheetProps = {
   trigger?: ReactElement;
   /** Shown at the top; it names the dialog. */
   title: string;
+  /**
+   * A drawn head in place of the title row: the title stands beside the icon,
+   * over the line (ADR-054).
+   */
+  head?: { icon: ReactNode; line: ReactNode };
+  /** The ground of the sheet; a sheet that holds cards stands on `bg`. */
+  ground?: 'surface' | 'bg';
   children: ReactNode;
   /** The primary action and its companions, kept at the bottom. */
   footer?: ReactNode;
@@ -42,6 +50,8 @@ export type BottomSheetProps = {
 export function BottomSheet({
   trigger,
   title,
+  head,
+  ground = 'surface',
   children,
   footer,
   open,
@@ -65,7 +75,10 @@ export function BottomSheet({
           aria-describedby={undefined}
           onOpenAutoFocus={onOpenAutoFocus}
           onCloseAutoFocus={onCloseAutoFocus}
-          className="fixed inset-x-0 bottom-0 z-50 flex max-h-[calc(100dvh-64px)] flex-col gap-3 rounded-t-sheet border-t border-border bg-surface px-4 pt-2.5 pb-6 text-text shadow-overlay outline-hidden dark:border-border-strong dark:bg-surface-2"
+          className={cn(
+            'fixed inset-x-0 bottom-0 z-50 flex max-h-[calc(100dvh-64px)] flex-col gap-3 rounded-t-sheet border-t border-border px-4 pt-2.5 pb-6 text-text shadow-overlay outline-hidden dark:border-border-strong',
+            ground === 'bg' ? 'bg-bg' : 'bg-surface dark:bg-surface-2',
+          )}
         >
           {/* Inside the content: the portal hands its ref to its own child. */}
           <RedesignScope>
@@ -74,15 +87,33 @@ export function BottomSheet({
               className="h-1 w-9 shrink-0 self-center rounded-full bg-border-strong"
             />
             <div className="flex shrink-0 items-center justify-between gap-3">
-              <DialogPrimitive.Title className="text-[17px] leading-6 font-bold">
-                {title}
-              </DialogPrimitive.Title>
+              {head ? (
+                <>
+                  {head.icon}
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <DialogPrimitive.Title className="text-[18px] leading-[26px] font-bold">
+                      {title}
+                    </DialogPrimitive.Title>
+                    {head.line}
+                  </div>
+                </>
+              ) : (
+                <DialogPrimitive.Title className="text-[17px] leading-6 font-bold">
+                  {title}
+                </DialogPrimitive.Title>
+              )}
               <DialogPrimitive.Close asChild>
                 <Button
                   variant="secondary"
                   size="icon-sm"
                   aria-label="Đóng"
-                  className="size-9 shrink-0"
+                  className={cn(
+                    'shrink-0',
+                    // The drawn head has a 32px button, 44px to touch.
+                    head
+                      ? 'relative size-8 after:absolute after:-inset-1.5'
+                      : 'size-9',
+                  )}
                 >
                   <X aria-hidden="true" />
                 </Button>

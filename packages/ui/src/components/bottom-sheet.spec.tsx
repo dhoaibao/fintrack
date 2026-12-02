@@ -105,6 +105,25 @@ describe('BottomSheet', () => {
     expect(classes(button('Thêm ví'))).toContain('rounded-control');
   });
 
+  it('draws a head in place of the title row, and stands on bg', async () => {
+    render(
+      <Example
+        head={{ icon: <span>Biểu tượng</span>, line: <span>Dòng phụ</span> }}
+        ground="bg"
+      />,
+    );
+    await open();
+    const sheet = screen.getByRole('dialog', { name: 'Chọn ví' });
+
+    expect(sheet.textContent).toContain('Biểu tượngChọn víDòng phụ');
+    expect(classes(screen.getByText('Chọn ví'))).toContain('text-[18px]');
+    expect(classes(sheet)).toEqual(expect.arrayContaining(['bg-bg']));
+    expect(classes(sheet)).not.toContain('bg-surface');
+    expect(classes(button('Đóng'))).toEqual(
+      expect.arrayContaining(['size-8', 'after:-inset-1.5']),
+    );
+  });
+
   it('keeps the primary action at the bottom', async () => {
     render(<Example />);
     await open();
