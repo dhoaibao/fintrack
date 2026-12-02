@@ -2,6 +2,7 @@ import {
   budgetPeriod,
   idSchema,
   paceOf,
+  type BudgetAutomation,
   type BudgetMethod,
   type BudgetPeriod,
   type BudgetPlanStatus,
@@ -17,6 +18,7 @@ import type { Db, Tx } from '../database/types.js';
 import { TransactionService } from '../transaction/transaction.service.js';
 import { WorkspaceAccessService } from '../workspace/workspace-access.service.js';
 import { runInReadSnapshot } from './read-snapshot.js';
+import { leftoverOffer, newestClosedPeriod } from './budget-automation.js';
 import {
   bucketViewsOf,
   spendingByBucket,
@@ -242,6 +244,44 @@ export class BudgetService {
       past.push(await spendingIn(period));
     }
     return { current, past };
+  }
+
+  /**
+   * The two automation switches and what they last did, with the offer of the
+   * leftover, read as one version (ADR-040). A workspace with no plan has both
+   * switches off.
+   */
+  async getAutomation(workspaceId: string): Promise<BudgetAutomation> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    return runInReadSnapshot(this.db, validWorkspaceId, async (tx) => {
+      const [plan] = await tx
+        .select({
+          splitOnPayday: budgetPlans.splitOnPayday,
+          splitPeriodStart: budgetPlans.splitPeriodStart,
+          suggestLeftover: budgetPlans.suggestLeftover,
+          leftoverPeriodStart: budgetPlans.leftoverPeriodStart,
+        })
+        .from(budgetPlans)
+        .where(eq(budgetPlans.workspaceId, validWorkspaceId))
+        .limit(1);
+      if (!plan) {
+        return {
+          splitOnPayday: false,
+          suggestLeftover: false,
+          splitPeriodStart: null,
+          leftover: null,
+        };
+      }
+      return {
+        splitOnPayday: plan.splitOnPayday,
+        suggestLeftover: plan.suggestLeftover,
+        splitPeriodStart: plan.splitPeriodStart,
+        leftover: leftoverOffer(
+          plan,
+          await newestClosedPeriod(tx, validWorkspaceId),
+        ),
+      };
+    });
   }
 
   /** The day in the workspace, which is how the budget counts days. */

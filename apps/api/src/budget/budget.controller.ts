@@ -1,8 +1,11 @@
 import {
+  budgetAutomationSchema,
+  budgetAutomationUpdateSchema,
   budgetBucketCreateSchema,
   budgetBucketUpdateSchema,
   budgetCloseSchema,
   budgetCoverSchema,
+  budgetLeftoverMoveSchema,
   budgetMappingUpdateSchema,
   budgetPlanUpdateSchema,
   budgetSetupSchema,
@@ -10,10 +13,12 @@ import {
   budgetStartDayChangeSchema,
   budgetViewQuerySchema,
   budgetViewSchema,
+  type BudgetAutomationUpdate,
   type BudgetBucketCreate,
   type BudgetBucketUpdate,
   type BudgetClose,
   type BudgetCover,
+  type BudgetLeftoverMove,
   type BudgetMappingUpdate,
   type BudgetPlanUpdate,
   type BudgetSetup,
@@ -58,6 +63,44 @@ export class BudgetController {
       periodStart: query.periodStart,
     });
     return z.encode(budgetViewSchema, view);
+  }
+
+  @Get('automation')
+  async automation(@Param('workspaceId') workspaceId: string) {
+    return z.encode(
+      budgetAutomationSchema,
+      await this.budgetService.getAutomation(workspaceId),
+    );
+  }
+
+  @Patch('automation')
+  async updateAutomation(
+    @Session() session: UserSession,
+    @Param('workspaceId') workspaceId: string,
+    @Body({ schema: budgetAutomationUpdateSchema })
+    body: BudgetAutomationUpdate,
+  ) {
+    const automation = await this.budgetWriteService.updateAutomation(
+      workspaceId,
+      session.user.id,
+      body,
+    );
+    return z.encode(budgetAutomationSchema, automation);
+  }
+
+  @Post('leftover')
+  @HttpCode(HttpStatus.OK)
+  async moveLeftover(
+    @Session() session: UserSession,
+    @Param('workspaceId') workspaceId: string,
+    @Body({ schema: budgetLeftoverMoveSchema }) body: BudgetLeftoverMove,
+  ) {
+    const automation = await this.budgetWriteService.moveLeftover(
+      workspaceId,
+      session.user.id,
+      body,
+    );
+    return z.encode(budgetAutomationSchema, automation);
   }
 
   @Post()

@@ -7,6 +7,7 @@ import {
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   check,
   date,
   foreignKey,
@@ -49,6 +50,14 @@ export const budgetPlans = pgTable(
       .default('active'),
     /** Moves with every write, so a client's offer names the plan it saw. */
     revision: integer('revision').notNull().default(0),
+    /** On payday the income follows the salary of the period (ADR-040). */
+    splitOnPayday: boolean('split_on_payday').notNull().default(false),
+    /** The first day of the period whose income the split last set. */
+    splitPeriodStart: date('split_period_start', { mode: 'string' }),
+    /** The end of a period offers its leftover to move to savings (ADR-040). */
+    suggestLeftover: boolean('suggest_leftover').notNull().default(false),
+    /** The first day of the period whose leftover the owner last moved. */
+    leftoverPeriodStart: date('leftover_period_start', { mode: 'string' }),
     ...timestamps(),
   },
   (table) => [

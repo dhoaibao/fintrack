@@ -306,3 +306,55 @@ export type BudgetCover = z.output<typeof budgetCoverSchema>;
 /** A period that has ended may be closed by hand. */
 export const budgetCloseSchema = z.object({ periodStart: isoDateSchema });
 export type BudgetClose = z.output<typeof budgetCloseSchema>;
+
+/**
+ * The two automation rules of the plan and what they last did (ADR-040). The
+ * leftover offer is a sum of a closed period, so it travels as a total.
+ */
+export const budgetAutomationSchema = z.object({
+  /** On payday, the plan income follows the salary of the period. */
+  splitOnPayday: z.boolean(),
+  /** At the end of a period, the leftover is offered to move to savings. */
+  suggestLeftover: z.boolean(),
+  /** The period whose income the split set; null before it ever ran. */
+  splitPeriodStart: isoDateSchema.nullable(),
+  /** The newest closed period, with income above its spending; else null. */
+  leftover: z
+    .object({
+      periodStart: isoDateSchema,
+      periodEnd: isoDateSchema,
+      amount: vndTotalSchema,
+    })
+    .nullable(),
+});
+export type BudgetAutomation = z.output<typeof budgetAutomationSchema>;
+
+/** Only the switches that are sent change, so none is put back by a draft. */
+export const budgetAutomationUpdateSchema = z
+  .strictObject({
+    splitOnPayday: z.boolean().optional(),
+    suggestLeftover: z.boolean().optional(),
+  })
+  .refine(
+    (value) =>
+      value.splitOnPayday !== undefined || value.suggestLeftover !== undefined,
+    { message: 'nothing to change' },
+  );
+export type BudgetAutomationUpdate = z.output<
+  typeof budgetAutomationUpdateSchema
+>;
+
+/** The owner's confirmation of the offer: one transfer between two wallets. */
+export const budgetLeftoverMoveSchema = z
+  .strictObject({
+    /** The period the owner was offered. */
+    periodStart: isoDateSchema,
+    amount: vndAmountSchema,
+    walletId: idSchema,
+    toWalletId: idSchema,
+  })
+  .refine((value) => value.walletId !== value.toWalletId, {
+    message: 'Choose two different wallets',
+    path: ['toWalletId'],
+  });
+export type BudgetLeftoverMove = z.output<typeof budgetLeftoverMoveSchema>;

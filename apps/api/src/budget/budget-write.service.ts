@@ -8,7 +8,10 @@ import {
   paceOf,
   type BudgetBucketCreate,
   type BudgetBucketUpdate,
+  type BudgetAutomation,
+  type BudgetAutomationUpdate,
   type BudgetCover,
+  type BudgetLeftoverMove,
   type BudgetMethod,
   type BudgetPeriod,
   type BudgetPlanUpdate,
@@ -30,8 +33,14 @@ import { DB } from '../database/tokens.js';
 import type { Db, Tx } from '../database/types.js';
 import { runInWorkspace } from '../database/workspace-scope.js';
 import { RecurringRuleService } from '../transaction/recurring-rule.service.js';
+import { TransactionLedgerService } from '../transaction/transaction-ledger.service.js';
 import { TransactionService } from '../transaction/transaction.service.js';
 import { WorkspaceAccessService } from '../workspace/workspace-access.service.js';
+import {
+  leftoverOffer,
+  newestClosedPeriod,
+  splitIncomeOf,
+} from './budget-automation.js';
 import {
   bucketViewsOf,
   spentTotals,
@@ -58,6 +67,12 @@ import type { BudgetSnapshot } from './budget.snapshot.js';
 
 const DAY_MS = 86_400_000;
 
+/** The income category that the payday split reads, as S08 does. */
+const SALARY_CATEGORY_NAME = 'Lương';
+
+/** As S01 draws the transfer to savings. */
+const LEFTOVER_TRANSFER_TITLE = 'Chuyển sang Tiết kiệm';
+
 /** The six jars share the whole income. */
 const WHOLE_INCOME_BPS = 10_000;
 
@@ -83,6 +98,10 @@ interface PlanRow {
   income: bigint;
   status: PlanStatus;
   revision: number;
+  splitOnPayday: boolean;
+  splitPeriodStart: string | null;
+  suggestLeftover: boolean;
+  leftoverPeriodStart: string | null;
 }
 
 interface StartDayChange {
@@ -140,6 +159,7 @@ export class BudgetWriteService {
     private readonly transactionService: TransactionService,
     private readonly budgetService: BudgetService,
     private readonly recurringRules: RecurringRuleService,
+    private readonly ledger: TransactionLedgerService,
   ) {}
 
   /** Only the owner sets a workspace up, changes it, and confirms a cover. */
@@ -195,6 +215,10 @@ export class BudgetWriteService {
         income: budgetPlans.income,
         status: budgetPlans.status,
         revision: budgetPlans.revision,
+        splitOnPayday: budgetPlans.splitOnPayday,
+        splitPeriodStart: budgetPlans.splitPeriodStart,
+        suggestLeftover: budgetPlans.suggestLeftover,
+        leftoverPeriodStart: budgetPlans.leftoverPeriodStart,
       })
       .from(budgetPlans)
       .where(eq(budgetPlans.workspaceId, workspaceId))
@@ -1281,6 +1305,157 @@ export class BudgetWriteService {
     }
 
     return this.budgetService.getView(validWorkspaceId, { periodStart });
+  }
+
+  /**
+   * The owner's switches. Only the ones that are sent change, under the lock, so
+   * that no switch is put back from an earlier read (ADR-040).
+   */
+  async updateAutomation(
+    workspaceId: string,
+    userId: string,
+    input: BudgetAutomationUpdate,
+  ): Promise<BudgetAutomation> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    await this.requireOwner(validWorkspaceId, userId);
+
+    await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
+      await this.lockPlan(tx, validWorkspaceId);
+      const plan = await this.requirePlan(tx, validWorkspaceId);
+      await tx
+        .update(budgetPlans)
+        .set({
+          ...(input.splitOnPayday === undefined
+            ? {}
+            : { splitOnPayday: input.splitOnPayday }),
+          ...(input.suggestLeftover === undefined
+            ? {}
+            : { suggestLeftover: input.suggestLeftover }),
+          revision: sql`${budgetPlans.revision} + 1`,
+        })
+        .where(
+          and(
+            eq(budgetPlans.workspaceId, validWorkspaceId),
+            eq(budgetPlans.id, plan.id),
+          ),
+        );
+    });
+
+    return this.budgetService.getAutomation(validWorkspaceId);
+  }
+
+  /**
+   * Sets the plan income from the salary of the open period, once for each
+   * period, for the planning run (ADR-040). It waits while an ended period is
+   * open, so a new salary cannot reach that period's snapshot. It writes the plan
+   * and nothing else. True when it set the income.
+   */
+  async splitPayday(workspaceId: string): Promise<boolean> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const calendar = await this.workspaceAccess.getCalendar(validWorkspaceId);
+    const categories = await this.categoryService.listOrdered(validWorkspaceId);
+    const salaryIds = categories
+      .filter(
+        (category) =>
+          category.kind === 'income' && category.name === SALARY_CATEGORY_NAME,
+      )
+      .map((category) => category.id);
+    if (salaryIds.length === 0) return false;
+
+    return runInWorkspace(this.db, validWorkspaceId, async (tx) => {
+      await this.lockPlan(tx, validWorkspaceId);
+      const plan = await this.planIn(tx, validWorkspaceId);
+      if (!plan?.splitOnPayday || !RATIO_METHODS.includes(plan.method)) {
+        return false;
+      }
+      const changes = await this.changesIn(tx, validWorkspaceId);
+      const today = await this.todayIn(tx, calendar.timezone);
+      const { period } = resolveBudgetPeriod(
+        today,
+        changes,
+        calendar.monthStartDay,
+      );
+      if (plan.splitPeriodStart === period.start) return false;
+      const ended = endedPeriodsBefore(period, changes, calendar.monthStartDay);
+      const closed = await this.closedStartsIn(tx, validWorkspaceId);
+      if (ended.some((item) => !closed.has(item.start))) return false;
+
+      const income = splitIncomeOf(
+        await this.ledger.sumIncomeByCategory(
+          validWorkspaceId,
+          { start: period.start, end: today },
+          calendar.timezone,
+          tx,
+        ),
+        salaryIds,
+      );
+      if (income === null) return false;
+
+      await tx
+        .update(budgetPlans)
+        .set({
+          income,
+          splitPeriodStart: period.start,
+          revision: sql`${budgetPlans.revision} + 1`,
+        })
+        .where(
+          and(
+            eq(budgetPlans.workspaceId, validWorkspaceId),
+            eq(budgetPlans.id, plan.id),
+          ),
+        );
+      return true;
+    });
+  }
+
+  /**
+   * The owner's confirmation of the leftover offer: one transfer between two
+   * wallets, once for the newest closed period (ADR-040). What it checks, it
+   * checks under the lock, so a replay or a second confirmation finds the period
+   * already moved and writes nothing.
+   */
+  async moveLeftover(
+    workspaceId: string,
+    userId: string,
+    input: BudgetLeftoverMove,
+  ): Promise<BudgetAutomation> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    await this.requireOwner(validWorkspaceId, userId);
+
+    await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
+      await this.lockPlan(tx, validWorkspaceId);
+      const plan = await this.requirePlan(tx, validWorkspaceId);
+      const offer = leftoverOffer(
+        plan,
+        await newestClosedPeriod(tx, validWorkspaceId),
+      );
+      if (!offer || offer.periodStart !== input.periodStart) {
+        throw conflict('This offer is old or was already moved');
+      }
+      if (input.amount > offer.amount) {
+        throw invalid(['amount'], 'Move at most the leftover');
+      }
+      await this.transactionService.createTransfer(tx, validWorkspaceId, {
+        title: LEFTOVER_TRANSFER_TITLE,
+        amount: input.amount,
+        walletId: input.walletId,
+        toWalletId: input.toWalletId,
+      });
+      await tx
+        .update(budgetPlans)
+        .set({
+          leftoverPeriodStart: offer.periodStart,
+          revision: sql`${budgetPlans.revision} + 1`,
+        })
+        .where(
+          and(
+            eq(budgetPlans.workspaceId, validWorkspaceId),
+            eq(budgetPlans.id, plan.id),
+          ),
+        );
+    });
+
+    return this.budgetService.getAutomation(validWorkspaceId);
   }
 
   /**

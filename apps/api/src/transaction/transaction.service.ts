@@ -371,6 +371,47 @@ export class TransactionService {
   }
 
   /**
+   * A titled transfer between two wallets, dated now, in the caller's
+   * transaction, with source `transfer` (ADR-040). Both wallets must be in the
+   * workspace, as for a manual transfer. Returns its id.
+   */
+  async createTransfer(
+    tx: Tx,
+    workspaceId: string,
+    transfer: {
+      title: string;
+      amount: bigint;
+      walletId: string;
+      toWalletId: string;
+    },
+  ): Promise<string> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    await this.validateReferences(
+      validWorkspaceId,
+      {
+        kind: 'transfer',
+        walletId: transfer.walletId,
+        toWalletId: transfer.toWalletId,
+      },
+      tx,
+    );
+    const [inserted] = await tx
+      .insert(transactions)
+      .values({
+        workspaceId: validWorkspaceId,
+        kind: 'transfer',
+        amount: transfer.amount,
+        walletId: transfer.walletId,
+        toWalletId: transfer.toWalletId,
+        occurredAt: sql`now()`,
+        title: transfer.title,
+        source: 'transfer',
+      })
+      .returning({ id: transactions.id });
+    return inserted!.id;
+  }
+
+  /**
    * One payment of a debt, dated now, in the caller's transaction (ADR-037): a
    * transfer into a card's wallet with source `transfer`, or a loan's expense,
    * entered as a manual one is. The caller has checked the paying wallet. A bad

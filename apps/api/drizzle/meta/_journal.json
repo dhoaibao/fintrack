@@ -120,6 +120,13 @@
       "when": 1796028601260,
       "tag": "0016_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796177696562,
+      "tag": "0017_budget_automation",
+      "breakpoints": true
     }
   ]
 }

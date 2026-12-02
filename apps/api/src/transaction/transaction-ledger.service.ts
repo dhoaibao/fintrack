@@ -161,9 +161,11 @@ export class TransactionLedgerService {
     workspaceId: string,
     span: { start: string; end: string },
     timezone: string,
+    /** A transaction, so that a write reads what it decides on under its lock. */
+    reader: Db | Tx = this.db,
   ): Promise<Map<string, bigint>> {
     const validWorkspaceId = idSchema.parse(workspaceId);
-    const rows = await this.db
+    const rows = await reader
       .select({
         categoryId: transactions.categoryId,
         amount: sql<string>`sum(${transactions.amount})`,

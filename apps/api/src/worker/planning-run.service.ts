@@ -143,6 +143,26 @@ export class PlanningRunService implements OnApplicationBootstrap {
   }
 
   /**
+   * Sets the plan income from the period's salary where the owner switched the
+   * split on (ADR-040). It runs after the close, so it never finds an ended
+   * period open. The log carries ids only.
+   */
+  private async splitPayday(
+    workspaceId: string,
+    totals: { split: number },
+  ): Promise<boolean> {
+    try {
+      if (await this.budget.splitPayday(workspaceId)) totals.split += 1;
+      return true;
+    } catch (error) {
+      this.logger.error(
+        `payday split failed for workspace ${workspaceId}: ${describeForLog(error)}`,
+      );
+      return false;
+    }
+  }
+
+  /**
    * Makes the workspace's notifications, then sends its pending emails. False
    * when either step broke; a send that fails is counted and waits for a later
    * run, and fails nothing.
@@ -177,8 +197,9 @@ export class PlanningRunService implements OnApplicationBootstrap {
   /**
    * In each workspace the due transactions, then the goal contributions, are
    * created before its periods are closed (ADR-036). A close does not wait for a
-   * contribution, which is not spending. Notifications come last, so they see
-   * what this run created (ADR-038). One workspace that fails does not stop the
+   * contribution, which is not spending. The payday split comes after the close
+   * (ADR-040). Notifications come last, so they see what this run created
+   * (ADR-038). One workspace that fails does not stop the
    * others. The error thrown at the end marks the job as failed. pg-boss stores it, so it carries a
    * count only, and the log never carries an error message, which could hold
    * money.
@@ -194,6 +215,7 @@ export class PlanningRunService implements OnApplicationBootstrap {
       created: 0,
       contributed: 0,
       closed: 0,
+      split: 0,
       notified: 0,
       sent: 0,
       unsent: 0,
@@ -204,8 +226,11 @@ export class PlanningRunService implements OnApplicationBootstrap {
       const contributed = await this.contributeDue(workspaceId, totals);
       // Safe after a failure too: a period waits for the dates still owed.
       const closed = await this.closeDue(workspaceId, totals);
+      const split = await this.splitPayday(workspaceId, totals);
       const notified = await this.notify(workspaceId, totals);
-      if (!created || !contributed || !closed || !notified) failed += 1;
+      if (!created || !contributed || !closed || !split || !notified) {
+        failed += 1;
+      }
     }
 
     if (totals.notified > 0) {
@@ -226,6 +251,9 @@ export class PlanningRunService implements OnApplicationBootstrap {
     }
     if (totals.closed > 0) {
       this.logger.log(`closed ${totals.closed} budget period(s)`);
+    }
+    if (totals.split > 0) {
+      this.logger.log(`split the income of ${totals.split} budget plan(s)`);
     }
     if (failed > 0) {
       throw new Error(`The planning run failed for ${failed} workspace(s)`);
