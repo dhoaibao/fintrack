@@ -239,3 +239,22 @@ describe('themes', () => {
     );
   });
 });
+
+describe('colors that are the same in both themes', () => {
+  const theme = stylesheets['./theme.css']!;
+
+  it.each([
+    ['--color-on-wallet', '#ffffff'],
+    ['--color-wallet-shade', 'rgb(0 0 0 / 0.22)'],
+    ['--color-band-label', '#c7c9f5'],
+    ['--color-band-muted', '#a5a8d6'],
+    ['--color-band-good-soft', 'rgb(74 222 128 / 0.16)'],
+    ['--color-on-band-avatar', '#4338ca'],
+  ])('holds %s once', (name, value) => {
+    const values = [
+      ...theme.matchAll(new RegExp(`\\s${name}:([^;]+);`, 'g')),
+    ].map((match) => match[1]!.trim());
+
+    expect(values).toEqual([value]);
+  });
+});

@@ -195,6 +195,24 @@
   --color-wallet-teal: #0f766e;
   --color-wallet-slate: #334155;
 
+  /* On a wallet card, whose fill is the same in both themes */
+  --color-on-wallet: #ffffff;
+  --color-wallet-text: rgb(255 255 255 / 0.9);
+  --color-wallet-glow: rgb(255 255 255 / 0.08);
+  --color-wallet-glow-soft: rgb(255 255 255 / 0.05);
+  --color-wallet-shade: rgb(0 0 0 / 0.22);
+
+  /* On the header band of a phone, which is deep in both themes */
+  --color-on-band: #ffffff;
+  --color-band-label: #c7c9f5;
+  --color-band-muted: #a5a8d6;
+  --color-band-action: #e0e1fb;
+  --color-band-fill: rgb(255 255 255 / 0.1);
+  --color-band-good: #86efac;
+  --color-band-good-soft: rgb(74 222 128 / 0.16);
+  --color-band-avatar: #ffffff;
+  --color-on-band-avatar: #4338ca;
+
   /* Solid fill of a confirming danger button and its text, in both themes */
   --color-danger-strong: #dc2626;
   --color-on-danger: #ffffff;
