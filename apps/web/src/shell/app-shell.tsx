@@ -101,7 +101,7 @@ function AppShellContent() {
       {notifications.overlay}
       {/* Desktop top bar (>= 1024px): C-Shell.dc.html:18-27 */}
       <header className="hidden h-[76px] w-full lg:block">
-        <div className="mx-auto flex h-full w-full max-w-[1200px] items-center gap-5">
+        <div className="mx-auto flex h-full w-full max-w-[1200px] items-center gap-5 lg:px-4 xl:px-0">
           {/* Equal sides keep the tabs centered. */}
           <div className="flex flex-1 items-center gap-2.5">
             <span className="flex size-9 items-center justify-center rounded-sm bg-ink-900 text-card">
@@ -223,7 +223,7 @@ function AppShellContent() {
 
       <main
         className={cn(
-          'mx-auto w-full max-w-[1200px] px-4 pt-2 lg:px-0 lg:pt-4 lg:pb-14',
+          'mx-auto w-full max-w-[1200px] px-4 pt-2 lg:pt-4 lg:pb-14 xl:px-0',
           subPage ? 'pb-8' : 'pb-32',
         )}
       >

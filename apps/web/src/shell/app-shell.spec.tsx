@@ -98,6 +98,28 @@ describe('AppShell', () => {
     spy.mockRestore();
   });
 
+  it('keeps a side margin from 1024px until the viewport is 1280px wide', async () => {
+    render(
+      <App
+        router={createAppRouter(createMemoryHistory({ initialEntries: ['/'] }))}
+      />,
+    );
+
+    const main = await screen.findByRole('main');
+    const bar = screen
+      .getByRole('navigation', { name: 'Điều hướng' })
+      .closest('header')!.firstElementChild!;
+
+    // The page keeps its phone margin, and the bar gets one from 1024px.
+    expect(main.className.split(' ')).toContain('px-4');
+    expect(bar.className.split(' ')).toContain('lg:px-4');
+    for (const element of [main, bar]) {
+      const classes = element.className.split(' ');
+      expect(classes).toContain('xl:px-0');
+      expect(classes).not.toContain('lg:px-0');
+    }
+  });
+
   it('keeps the transactions tab on the rule screen, a phone sub page', async () => {
     render(
       <App
