@@ -1,6 +1,6 @@
 # ADR-018: Command palette before AI, and where it leaves the canvas
 
-- Status: Accepted
+- Status: Accepted; [ADR-047](ADR-047-redesign-app-shell.md#command-palette) replaces the top bar and the width from which the palette exists.
 - Date: 2026-11-29
 - Supersedes: —
 

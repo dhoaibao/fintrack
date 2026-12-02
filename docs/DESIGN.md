@@ -78,6 +78,7 @@ Dark values apply under `[data-theme='dark']`, on any element, and the `dark:` v
 | `text-muted` | Notes, secondary lines, ₫ |
 | `primary`, `primary-hover` | Main button, link, selected item |
 | `primary-soft` | Soft ground of a badge or a selected item |
+| `primary-soft-strong` | Tile of the workspace in the sidebar |
 | `on-primary` | Text on `primary` |
 | `band` | Header band on a phone |
 | `success`, `success-soft` | Money in, done, on pace |
@@ -188,6 +189,14 @@ Sizes outside the token scale:
 | 18 / 26, 700 | Title of a dialog |
 | 15 / 21, 600 | Title of an empty region |
 | 16 / 23, 600 | Title of an empty screen |
+| 16 / 23, 700, tracking -0.02em | Name beside the logo in the sidebar |
+| 11 / 14, 500, no tracking | "Không gian" over the name of the workspace |
+| 11 / 14, 600, no tracking | Key cap of the shell, name of a tab of the phone bar |
+| 12 / 14, 700 | Initial in the tile of the workspace |
+| 14 / 20, 700 | Initials in a 36px avatar |
+| 16 / 23, 500 | Field of the command palette |
+| 12 / 17 and 13 / 19, 700 | Initials in a 32px and a 40px avatar |
+| 12 / 17 | Line under the title of the palette preview |
 | 13 / 20 | Text of an empty screen |
 | 22 and 36 / 44 | ₫ and amount of the money field |
 
@@ -237,13 +246,14 @@ Money amounts use `AmountText` (`packages/ui`). On screens not yet redesigned it
 | `radius-icon` | 10px | Icon box, date cell |
 | `radius-notice` | 14px | Warning card; floating layer of a picker |
 | `radius-card` | 16px | Card, wallet card |
+| `radius-fab` | 20px | Add button of the phone bar |
 | `radius-sheet` | 24px | Top corners of a bottom sheet |
 | `radius-band` | 28px | Header band on a phone |
 
-Chips and switches are fully round. Outside the scale: 2px on the color square of a chart tooltip, 12px on the icon box of a dialog.
+Chips and switches are fully round. Outside the scale: 2px on the color square of a chart tooltip; 12px on the icon box of a dialog, the user block of the sidebar, and the preview of the command palette; 3px on the bar of the current sidebar entry.
 
 - Spacing steps: 4 (icon and text), 6 (badge), 8 (group of buttons), 12 (inside a row), 16 (between cards), 20 (card padding), 24 (between regions), 32 (page margin), 48 (page end).
-- Elevation: `shadow-card`, `shadow-overlay`, and `shadow-popover`, as the rules above say; `shadow-segment` raises a chosen segment and `shadow-knob` a switch knob.
+- Elevation: `shadow-card`, `shadow-overlay`, and `shadow-popover`, as the rules above say; `shadow-segment` raises a chosen segment, `shadow-knob` a switch knob, and `shadow-add` the add button of the phone bar.
 - Halos of 3px: `shadow-halo-field` on a focused or open field, `shadow-halo-button` on a button with keyboard focus, `shadow-halo-error` on a field in error.
 
 ### Screens not yet redesigned
@@ -259,19 +269,19 @@ Chips and switches are fully round. Outside the scale: 2px on the color square o
 
 - Outside the scale: fully round (buttons, chips, tabs, badges, bars, icon circles); 20px AI provider banners and the provider form note; 14px provider letter tile; 4px segments of the compact bar; 3px and 2px on the pace marker and thin chart marks.
 - Spacing steps: 4, 8, 12, 16, 20, 24, 32, 48. Desktop grid gap 20px; card padding 24 to 28px; phone stack gap 14px, page side padding 16px.
-- Shadows: `shadow-legacy-overlay` (dialog, sheet, popover, toast, floating bar of selected rows), `shadow-nav` (bottom bar), `shadow-fab` (Add button). A ring drawn inside a card to mark a state (item confidence, focus) is not elevation.
-- Fixed heights: top bar 76px; list row 64px (icon 44px); table row 60px (icon 36px); table header 40px; bottom bar 64px; Add button 64px.
+- Shadows: `shadow-legacy-overlay` (dialog, sheet, popover, toast, floating bar of selected rows). A ring drawn inside a card to mark a state (item confidence, focus) is not elevation.
+- Fixed heights: list row 64px (icon 44px); table row 60px (icon 36px); table header 40px.
 
 Motion, on all screens: none on dialogs, sheets, and toasts. Skeleton pulse and button spinner only; the skeleton stops under reduced motion, the toast countdown does not.
 
 ## Layout of the redesign
 
-The shell part builds this; until then the shell of F07 stands, with the desktop shell from 1024px.
+The shell is built ([ADR-047](decisions/ADR-047-redesign-app-shell.md)); F07 describes it. A screen not yet redesigned stands inside it with its own layout, the wide one from 1024px.
 
 | Width | Shell |
 | --- | --- |
-| From 1280px | Sidebar of 248px, page margin 32px, content up to 1136px on a 12-column grid with 16px gaps. A side column is 352px |
-| 768 to 1279px | The sidebar collapses to icons, 72px |
+| From 1280px | Sidebar of 248px, which folds into the rail; page margin 32px, content up to 1136px on a 12-column grid with 16px gaps. A side column is 352px |
+| 768 to 1279px | The sidebar collapses to icons, 72px; page margin 32px |
 | Below 768px | Margin 16px, a header band and a bottom navigation bar, touch targets of at least 44px |
 
 ## Components of the redesign
@@ -303,7 +313,7 @@ Built in `packages/ui` over Radix behavior ([ADR-044](decisions/ADR-044-redesign
 - Below 768px it is a bottom sheet on `backdrop`: `radius-sheet` top corners, padding 10 above, 16 at the sides, and 24 below, gap 12, a 36 by 4px handle, the title with a 36px close button, and the main action at the bottom. Its top stays at least 64px down.
 - **Select:** rows 40px (48px with a second line, 56px in a sheet), `radius-control`; the pointed row is `surface-2` (Dark: `surface-3`); the chosen one has a `primary` check, or in a sheet a filled radio circle. Groups have a `text-overline` heading. A disabled row is at 55% opacity. A searchable list has a search field that stays at its top; on a phone the list, not that field, takes the focus.
 - **Combobox:** a field that takes any text, with suggestions under it on every width (52px rows, the typed part bold) and a last row `Dùng “…”` with "Tên mới".
-- **Menu:** at least 230px, rows 36px with a 16px icon and, at the end, a key hint 22px high; a destructive action is `danger`, apart under a line. In a sheet: 52px rows with 18px icons and no key hints.
+- **Menu:** at least 230px, rows 36px with a 16px icon and, at the end, a key hint 22px high; a destructive action is `danger`, apart under a line. In a sheet: 52px rows with 18px icons and no key hints. Over its rows it may have a header about its subject, and among them one setting, a label with a control that leaves it open; with a header it is 280px. It lines up with the end of its trigger, or its start, and keeps 8px from the edge of the window.
 - **Tooltip:** a line about a control is `text` ground with `bg` text, `text-caption` 600, `radius-icon-sm`, with an arrow. The values of a chart point stand on the floating surface, at least 190px: a title, a row for each series with its 8px color square, and an optional note under a line. A touch opens neither form.
 
 ### Checkboxes and chips
@@ -381,7 +391,7 @@ The app icon is two stacked wallet cards with a rising balance line that ends in
 
 ## Component patterns
 
-F01 to F07 describe the components as they are before the redesign, in the tokens of screens not yet redesigned.
+F01 to F06 describe the components as they are before the redesign, in the tokens of screens not yet redesigned. F07 describes the shell as redesigned.
 
 Components live in `packages/ui`, written by hand in the shadcn/ui pattern over Radix behavior ([ADR-006](decisions/ADR-006-design-system-foundation.md), [ADR-007](decisions/ADR-007-overlay-components.md)).
 
@@ -457,11 +467,19 @@ The table, chips, and rows are in the product; multi-select, swipe, the filter s
 
 ### F07 App shell and command palette
 
-**Desktop (from 1024px).** No sidebar. A 76px top bar: logo box (`radius-sm`, `ink-900`) and "FinTrack" at the left; centered white pill of tabs "Tổng quan", "Giao dịch", "Ngân sách", "Mục tiêu", "Nợ" (40px, active `ink-900`); at the right "Tìm" with the key hint ("⌘K" on Apple devices, else "Ctrl K"), a 44px bell with a red dot while unread, a 44px peach avatar that links to settings, and "Đăng xuất". The two sides share the space equally. Content is centered, at most 1200px, a 12-column grid with 20px gaps, padding 16px above and 56px below. A page header has the title (`text-legacy-h1`) and context line at the left, actions (44px pills, the primary last) at the right.
+[ADR-047](decisions/ADR-047-redesign-app-shell.md). The widths are those of "Layout of the redesign". The shell stands in `RedesignScope`; the screen inside it does not until its part.
 
-**Mobile (below 1024px).** Header: avatar (settings), "Xin chào" and the user's name, bell, "Đăng xuất". Content padding 16px, clear of the bar. A floating white pill bar 24px from the bottom with four tabs ("Nợ" shares the "Mục tiêu" tab); the active one is a dark pill with its label. The 64px Add button stands apart at the right: tap opens the transaction form, long press opens quick add. The page fades into the background behind the bar. Sub-pages (S07, notification settings, recurring rules, one goal, one debt) hide both and have their own header: 44px round back, 17px title, optional round action.
+**Sidebar (from 1280px).** 248px, `surface` with a `border` stroke at its end, the height of the window, padding 18 above, 12 at the sides, 16 below. The app icon at 32px, "FinTrack", and a 28px button that folds the sidebar. The workspace: a `surface-2` box with a stroke and `radius-icon`, a 24px `primary-soft-strong` tile with its initial, "Không gian" over its name. Two groups under `text-overline` headings: "Tài chính" (Tổng quan, Giao dịch, Ngân sách, Mục tiêu, Nợ, Định kỳ) and "Cài đặt" (Nhà cung cấp AI, Thông báo). Entries 38px, `radius-control`, 18px icon, `text-2`; the current one `primary-soft` with `primary` 600 and a 3px bar at the edge of the window. At the foot, over a line, the user block: a 32px avatar, name, email, and a chevron.
 
-**Command palette** ([ADR-018](decisions/ADR-018-command-palette.md), from 1024px). Opens with ⌘K, Ctrl+K, or "Tìm". A 600px panel near the top, `radius-2xl`, padding 14; a 56px round `ink-100` field ("Tìm màn hình hoặc gõ khoản chi", "Esc" key). Text with an amount shows a `brand-100` preview: "Thêm giao dịch", what was understood ("Bộ quy tắc đã hiểu câu bạn gõ"), a pill "↵ Lưu" or "↵ Kiểm tra", and value chips (amount, category, wallet, date); the chosen preview has a ring. Below, "ĐI TỚI" screen rows and "THAO TÁC" actions: 48px, `radius-md`, 32px icon circle, key caps; the active row is `ink-50`. "G" then "T" opens transactions.
+**Rail (768 to 1279px, or folded).** 72px: the icon, a button that opens the sidebar where there is room, the six "Tài chính" entries as 44 by 40px icons of 19px with their names as titles, and the avatar at the foot.
+
+**Account menu.** A header with a 36px avatar, name, and email; "Cài đặt"; "Đăng xuất" under a line. "Quản lý ví" and the setting "Giao diện" are closed.
+
+**Row above a screen.** From 768px, at the end: a 200 by 38px search field with "Tìm kiếm" and the key hint ("⌘K" on Apple devices, else "Ctrl K"), the 38px bell, and below 1024px "Thêm giao dịch". On a phone: a 40px avatar at the start, 44px search and bell at the end. The bell is a stroked square with a 7px `warning` dot while anything is unread.
+
+**Phone bar (below 768px).** `surface` with a line above, padding 8 and 28 below: "Tổng quan", "Giao dịch", a 56px `primary` add button in a 4px ring of the ground with `radius-fab` and `shadow-add`, raised 30px, "Ngân sách", "Mục tiêu" (also for "Nợ"). Tabs have a 22px icon over an 11px name; the current one `primary`, the others `text-muted`. A tap on add opens the transaction form, a hold quick add. Sub-pages (S07, notification settings, recurring rules, one goal, one debt) have neither the bar nor the row, but their own header.
+
+**Command palette.** Opens with ⌘K, Ctrl+K (from 768px), or a search button. A 600px panel near the top, `radius-card`. A 52px head with a `primary` search icon, the field "Tìm màn hình hoặc gõ khoản chi", and an "Esc" key, on a phone a close button. Text with an amount shows a `primary-soft` preview with a faint `primary` stroke: a 32px `primary` icon box, "Thêm giao dịch", who read the text ("Bộ quy tắc đã hiểu câu bạn gõ"), a key "↵ Lưu" or "↵ Kiểm tra", and the values (amount, category, wallet, date); chosen, it has a halo. "Màn hình" and "Thao tác" rows are 44px with a 28px icon box and a 15px icon; the chosen one is `primary-soft` with a chevron. From 768px a line of keys closes it. "G" then "T" opens transactions.
 
 ## Screens
 
@@ -479,7 +497,7 @@ Each block loads and fails by itself ([ADR-039](decisions/ADR-039-overview.md)).
 - Goals (7): rows with a 56px ring, "Tất cả mục tiêu". "Sắp đến hạn" (5): 14 days of debts and recurring expenses with a count and total pill.
 
 **390px**
-- The shell header greets; the page title is for screen readers.
+- The page title is for screen readers; the greeting comes with the header band of this screen's part.
 - Compact hero without chart, actions at the left; two small cards "Thu T11" and "Chi T11".
 - Jars: horizontally swiped tiles 158px wide with page dots, "Cả 6 lọ".
 - The suggestion, then today's transactions.
@@ -630,7 +648,6 @@ Each is a layout difference between a former artboard and the product that no AD
 - S08 budget: the chosen method card was drawn on `brand-50` with a shadow and is built on `brand-100` with a ring; the title was "Chọn cách chia tiền mỗi tháng"; "Tìm hiểu thêm về các phương pháp" is not built.
 - S08 transactions: the code adds a primary "Thêm giao dịch" above the quick-add field, which was drawn as the main action, and shows statement import as off with "Giai đoạn 2".
 - S08 debts: the title "Chưa theo dõi khoản nợ nào" and two actions ("Thêm thẻ tín dụng", "Thêm khoản vay khác") were drawn; the code has the title "Chưa có khoản nợ nào" and one action.
-- F07: the command palette lists "Tổng quan", "Giao dịch", and "Nhà cung cấp AI", not budget, goals, or debts, although [ADR-018](decisions/ADR-018-command-palette.md) expects a built screen to add its row.
 
 **Code to bring up to a rule**
 
