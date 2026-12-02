@@ -24,14 +24,14 @@ These were open in this draft and are now decided; the rest of the draft stands.
 
 ## Slices
 
-Each slice is its own change, except slices 2 to 4, which are three each, and slice 5, which is four. Slices 1 to 5 are approved; the rest are planned in order. Approving a slice approves only what its entry and its section below cover.
+Each slice is its own change, except slices 2 to 4, which are three each, and slice 5, which is four. Slices 1 to 6 are approved. Approving a slice approves only what its entry and its section below cover.
 
 1. **Budget by hand, S08 and S04:** the period, the four methods, the mapping, the pace line, covering an envelope from "Khác", and a period close by hand. Built with [ADR-032](../decisions/ADR-032-budget-slice-1.md).
 2. **Recurring transactions and the period job:** RRULE rules, `source` `recurring`, and the jobs that create due transactions and close a period. Approved on 2026-11-30, to be built with [ADR-033](../decisions/ADR-033-recurring-and-period-job.md).
 3. **Goals and funds, S05:** the emergency fund's runway, goals with a deadline, and auto-contribution as a wallet transfer. Approved on 2026-11-30, to be built with [ADR-036](../decisions/ADR-036-goals-and-funds.md).
 4. **Debts, S06:** the three kinds, the repayment order, and recording a payment. Approved on 2026-11-30, to be built with [ADR-037](../decisions/ADR-037-debts.md).
 5. **Notifications and the full S01:** the 85% alert, due reminders, the 12-month chart, and one suggestion. Approved on 2026-11-30, to be built with [ADR-038](../decisions/ADR-038-notifications.md).
-6. **The other automation rules** of requirement 2: splitting the salary into jars and moving the leftover to savings. Planned after slice 5.
+6. **The other automation rules** of requirement 2: splitting the salary into jars and moving the leftover to savings. Approved on 2026-12-02, to be built with [ADR-040](../decisions/ADR-040-budget-automation-rules.md).
 
 ### Slice 2
 
@@ -111,6 +111,22 @@ Acceptance criteria of the slice:
 | **S5-AC-3:** on both layouts a member reads notifications and switches each type on or off. | 5b | Component and browser tests |
 | **S5-AC-4:** S01 shows its figures and one suggestion, and blocks can be hidden. | 5c, 5d | Integration, component, and browser tests |
 | **S5-AC-5:** S01 matches its artboards at 1440px and 390px, apart from recorded deviations. | 5d | Comparison in a browser |
+
+### Slice 6
+
+Approved on 2026-12-02. [ADR-040](../decisions/ADR-040-budget-automation-rules.md) holds the behavior. It takes the two automation rules of requirement 2 that slices 2 to 5 left out. It is one change.
+
+Acceptance criteria of the slice:
+
+| Criterion | Evidence |
+| --- | --- |
+| **S6-AC-1:** with the split on, no ended period open, and a salary in the open period, one planning run sets the plan income to it and a second run changes nothing; no transaction is written. | Integration test |
+| **S6-AC-2:** the run leaves the plan when the switch is off, the method is envelopes or zero-based, an ended period is open, the period has no salary, or the sum passes the cap of one amount. | Integration test |
+| **S6-AC-3:** a member reads the switches, the owner changes one at a time, a member cannot, and another workspace sees nothing. | Integration test |
+| **S6-AC-4:** the offer is the leftover of the newest closed period, and is gone when off, at 0 or less, or once moved. | Integration test |
+| **S6-AC-5:** the owner's confirmation writes one transfer, once, and a replay, a concurrent one, an older period, a larger amount, or a foreign wallet writes nothing. | Integration test |
+| **S6-AC-6:** on both layouts the owner turns the rules on, closes a period, and moves the leftover; a member cannot. | Component and browser tests |
+| **S6-AC-7:** the S04 block matches its artboard at 1440px, apart from the deviations in ADR-040. | Comparison in a browser |
 
 ## Requirements
 
