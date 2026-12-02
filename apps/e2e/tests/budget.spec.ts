@@ -582,3 +582,137 @@ test('closing an ended period of the plan keeps the open plan on screen', async 
   await page.reload();
   await expect(page.getByText('Nhịp là gì?', { exact: false })).toBeVisible();
 });
+
+/**
+ * The automation block of S04 at both widths (ADR-040): the owner turns both
+ * rules on, closes an ended period, moves the leftover it offers, and finds the
+ * transfer among the transactions.
+ */
+test('the owner moves the leftover of a closed period at both widths', async ({
+  page,
+  request,
+}, testInfo) => {
+  const layouts = [
+    {
+      name: 'desktop',
+      viewport: { width: 1440, height: 900 },
+      ip: '198.51.100.161',
+    },
+    { name: 'mobile', viewport: MOBILE, ip: '198.51.100.162' },
+  ];
+
+  for (const { name, viewport, ip } of layouts) {
+    await freshWorkspace(page, request, ip);
+    await page.setViewportSize(viewport);
+    const workspaceId = await workspaceOf(page);
+    const base = `/api/workspaces/${workspaceId}`;
+    const categories = await categoriesOf(page, workspaceId);
+    const walletId = await walletOf(page, workspaceId);
+    const { today } = localDay();
+    const previousMonth = new Date(
+      Date.parse(`${today.slice(0, 7)}-01T00:00:00Z`) - 86_400_000,
+    )
+      .toISOString()
+      .slice(0, 7);
+    const wallets = await page.request.post(`${base}/wallets`, {
+      data: { type: 'bank', name: 'Tiết kiệm', openingBalance: '0' },
+    });
+    expect(wallets.status(), await wallets.text()).toBe(201);
+    const first = (
+      (await (await page.request.get(`${base}/wallets`)).json()) as {
+        wallets: { id: string; name: string }[];
+      }
+    ).wallets.find((wallet) => wallet.id === walletId)!;
+
+    const plan = await page.request.post(`${base}/budget`, {
+      data: { method: 'jars', income: '10000000', startDay: 1 },
+    });
+    expect(plan.status(), await plan.text()).toBe(201);
+    await spend(
+      page,
+      workspaceId,
+      walletId,
+      categories.get('Ăn uống')!.id,
+      '4000000',
+      `${previousMonth}-10`,
+    );
+    await startBudgetOn(request, workspaceId, `${previousMonth}-01`);
+
+    await page.goto('/budget');
+    const panel = page.getByRole('region', { name: 'Quy tắc tự động' });
+    await expect(panel).toBeVisible();
+    await expect(
+      panel.getByRole('switch', { name: 'Ngày lương tự chia vào 6 lọ' }),
+    ).toHaveAttribute('aria-checked', 'false');
+    await expect(panel.getByText(/còn dư/)).toHaveCount(0);
+
+    // The ended period is closed by hand, as the job would after its day of grace.
+    await activate(
+      page.getByRole('button', { name: 'Chốt kỳ đã kết thúc' }),
+      viewport,
+    );
+    await page.getByLabel('Ngày trong kỳ').fill(`${previousMonth}-10`);
+    await activate(
+      page.getByRole('button', { name: 'Chốt kỳ', exact: true }),
+      viewport,
+    );
+    await expect(
+      page.getByText('Đã chốt kỳ. Kế hoạch đang mở vẫn là kỳ hiện tại.'),
+    ).toBeVisible();
+
+    const split = panel.getByRole('switch', {
+      name: 'Ngày lương tự chia vào 6 lọ',
+    });
+    await activate(split, viewport);
+    await expect(split).toHaveAttribute('aria-checked', 'true');
+    const leftover = panel.getByRole('switch', {
+      name: 'Tiền thừa cuối kỳ sang Tiết kiệm',
+    });
+    await activate(leftover, viewport);
+    await expect(leftover).toHaveAttribute('aria-checked', 'true');
+    await expect(panel.getByText(/Kỳ .* còn dư 6,00 tr/)).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath(`${name}-block.png`),
+      animations: 'disabled',
+      fullPage: true,
+    });
+
+    await activate(
+      panel.getByRole('button', { name: 'Chuyển tiền dư' }),
+      viewport,
+    );
+    const sheet = page.getByRole('dialog', { name: 'Chuyển tiền dư' });
+    await sheet.getByRole('textbox', { name: 'Số tiền' }).fill('2000000');
+    await sheet.getByLabel('Từ ví').selectOption({ label: first.name });
+    await sheet.getByLabel('Về ví').selectOption({ label: 'Tiết kiệm' });
+    await page.screenshot({
+      path: testInfo.outputPath(`${name}-sheet.png`),
+      animations: 'disabled',
+    });
+    await activate(
+      sheet.getByRole('button', { name: 'Chuyển', exact: true }),
+      viewport,
+    );
+
+    await expect(sheet).toHaveCount(0);
+    await expect(panel.getByText(/còn dư/)).toHaveCount(0);
+    // It stays gone after a reload: the period was marked as moved.
+    await page.reload();
+    await expect(
+      panel.getByRole('switch', { name: 'Tiền thừa cuối kỳ sang Tiết kiệm' }),
+    ).toHaveAttribute('aria-checked', 'true');
+    await expect(panel.getByText(/còn dư/)).toHaveCount(0);
+
+    await page.goto('/transactions');
+    await expect(page.getByText('Chuyển sang Tiết kiệm')).toBeVisible();
+    await expect(
+      page.locator('xpath=//html'),
+      'horizontal overflow',
+    ).toBeVisible();
+    expect(
+      await page.evaluate(
+        'document.documentElement.scrollWidth - document.documentElement.clientWidth',
+      ),
+    ).toBe(0);
+  }
+});
