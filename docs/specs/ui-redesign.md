@@ -29,7 +29,7 @@ References:
 ### Parts, in order
 
 1. **Foundations:** tokens in both themes, Inter, the app icon.
-2. **Shared components** in `packages/ui`: Select, Combobox, DatePicker, MonthPicker, TimePicker, Menu, Tooltip, FilterPopover, BottomSheet, Skeleton, and the existing components in the new style. On a phone, selects, calendars, and menus open as bottom sheets. It is built in two runs ([ADR-044](../decisions/ADR-044-redesign-shared-components.md)).
+2. **Shared components** in `packages/ui`: Select, Combobox, DatePicker, MonthPicker, TimePicker, Menu, Tooltip, FilterPopover, BottomSheet, Skeleton, and the existing components in the new style. On a phone, selects, calendars, and menus open as bottom sheets. It is built in three runs ([ADR-045](../decisions/ADR-045-redesign-pickers.md)).
 3. **App shell:** sidebar (full and collapsed), workspace switcher, user menu with the theme control, mobile bottom navigation, command palette. The new breakpoints are 768px and 1280px.
 4. **Overview.**
 5. **Transactions.**

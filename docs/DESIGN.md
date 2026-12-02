@@ -174,9 +174,13 @@ Sizes outside the token scale:
 
 | Size / line (px) | Where |
 | --- | --- |
-| 13 / 19 | Amount at the end of a floating list row |
-| 14 / 19 | Row of a floating list or menu |
-| 12 / 17 | Chart tooltip |
+| 13 / 16 | Day and month in a picker |
+| 13 / 19 | Amount at the end of a floating list row, month in the stepper, link under a filter section, ₫ of a filter amount |
+| 14 / 18 | Hour and minute in a time column |
+| 14 / 19 | Row of a floating list, menu, or filter |
+| 16 / 23, 700 | Colon between the time columns |
+| 12 / 17 | Chart tooltip, count in a filter row |
+| 12 / 28 | "Xóa tất cả" beside the applied filters |
 | 15 / 21 | Row of a bottom sheet |
 | 17 / 24, 700 | Title of a bottom sheet |
 
@@ -264,7 +268,7 @@ The shell part builds this; until then the shell of F07 stands, with the desktop
 
 ## Components of the redesign
 
-Built in `packages/ui` over Radix behavior ([ADR-044](decisions/ADR-044-redesign-shared-components.md)). The gallery (`pnpm --filter @fintrack/web gallery`) shows each in both themes. The pickers of dates and times, the filter popover, and the new look of the other components are not built yet.
+Built in `packages/ui` over Radix behavior ([ADR-044](decisions/ADR-044-redesign-shared-components.md), [ADR-045](decisions/ADR-045-redesign-pickers.md)). The gallery (`pnpm build && pnpm --filter @fintrack/web gallery`) shows each in both themes. The new look of tabs, cards, dialogs, toasts, empty states, the money field, amounts, and the switch is not built yet.
 
 ### Buttons
 
@@ -293,6 +297,26 @@ Built in `packages/ui` over Radix behavior ([ADR-044](decisions/ADR-044-redesign
 - **Combobox:** a field that takes any text, with suggestions under it on every width (52px rows, the typed part bold) and a last row `Dùng “…”` with "Tên mới".
 - **Menu:** at least 230px, rows 36px with a 16px icon and, at the end, a key hint 22px high; a destructive action is `danger`, apart under a line. In a sheet: 52px rows with 18px icons and no key hints.
 - **Tooltip:** a line about a control is `text` ground with `bg` text, `text-caption` 600, `radius-icon-sm`, with an arrow. The values of a chart point stand on the floating surface, at least 190px: a title, a row for each series with its 8px color square, and an optional note under a line. A touch opens neither form.
+
+### Checkboxes and chips
+
+- **Checkbox:** 18px, `radius-kbd`; off, a 1.5px `border-strong` stroke; on, `primary` with a 12px `on-primary` check. Focus: `shadow-halo-button`.
+- **Chip:** 30px, round, side padding 12, `text-caption` 600, `surface` with a `border` stroke and `text-2`; pressed, `primary-soft` with a `primary` stroke and text.
+
+### Pickers
+
+Values are `YYYY-MM-DD`, `YYYY-MM`, and `HH:mm`; the caller gives today and now in the workspace time zone. Each floats from 768px and is a bottom sheet below, with its actions at the bottom and touch areas of at least 44px ([ADR-045](decisions/ADR-045-redesign-pickers.md#touch-areas-on-a-phone)).
+
+- **Date:** a field reading `dd/mm/yyyy` with a 16px calendar icon; a 280px layer, padding 10. The head has 30px arrows and "Tháng 12, 2026" in `text-body` 700. Weeks start on Monday under 28px `text-overline` names without tracking; days are 34px circles, rows 2px apart. The picked day is `primary`; today has a 1.5px `primary` ring; days of other months are `text-muted`. A debt due is a 4px `warning` dot under the day, a recurring run a `text-muted` one, with a legend. Under a line: the chips "Hôm nay" and "Hôm qua".
+- **Date range:** the field reads "01/12 – 16/12/2026". Chips "Tháng này", "Tháng trước", "7 ngày", "30 ngày"; both ends `primary`, the days between on `primary-soft`; under a line, "Xóa" and "Áp dụng". Nothing changes before "Áp dụng".
+- **Month:** a 38px stepper with `radius-control`: 30px arrows around "Tháng 12/2026" and a 15px chevron. Its 280px layer has the year between two arrows and a 4 by 3 grid of 40px months with `radius-icon`, the chosen one `primary`; under a line, the caller's note and "Tháng này". A month outside the limits is at 40% opacity.
+- **Time:** a field that takes "1230", "12h30", "12:30", "930", or "9h", with a clock button; a 200px layer, padding 8, with a column of hours and one of minutes in steps of five, 34px rows with `radius-icon-sm`, the chosen one `primary`, rows two or more away in `text-muted`; under a line, "Bây giờ" and "Xong".
+
+### Filters
+
+- The trigger is a 34px secondary button "Lọc" with a 16px icon; with filters it reads "Lọc · 3" and takes a `primary` stroke.
+- A 290px layer, padding 6: sections with a `text-overline` uppercase heading, apart by a line. A row is at least 36px: a checkbox, an optional 24px leading shape, the name, and a count in `text-caption`. Choices without an order are chips. An amount has two fields, "Từ" and "Tối đa", each with ₫ in `text-muted`. Under a line: "Xóa lọc" and the apply button, whose words the caller gives.
+- Applied filters are 28px round chips on `primary-soft` in `primary` `text-caption` 600, each with a 13px remove button, and "Xóa tất cả" in `text-muted`.
 
 ### Loading
 
