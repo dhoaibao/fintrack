@@ -81,7 +81,7 @@ export function UpcomingBody({
                 <Icon aria-hidden="true" className="size-5" strokeWidth={2} />
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="truncate text-body font-semibold text-ink-900">
+                <span className="truncate text-legacy-body font-semibold text-ink-900">
                   {payment.name}
                 </span>
                 <span className="text-small text-ink-500">

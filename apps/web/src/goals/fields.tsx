@@ -31,7 +31,7 @@ export function SelectField({
         aria-describedby={error ? `${id}-error` : undefined}
         onChange={(event) => onChange(event.target.value)}
         className={cn(
-          'h-12 w-full rounded-md border-2 border-input bg-card px-4 text-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring',
+          'h-12 w-full rounded-md border-2 border-input bg-card px-4 text-legacy-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring',
           error && 'border-danger-solid',
         )}
       >

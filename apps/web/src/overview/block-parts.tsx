@@ -84,7 +84,7 @@ export function MoreLinkText({ children }: { children: ReactNode }) {
 }
 
 export const MORE_LINK =
-  'inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded-full px-2 text-body-sm font-semibold text-primary outline-hidden hover:underline focus-visible:shadow-button-ring';
+  'inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded-full px-2 text-body-sm font-semibold text-brand-600 outline-hidden hover:underline focus-visible:shadow-button-ring';
 
 export const BLOCK_TITLE =
   'text-h3 font-bold tracking-[-0.02em] text-ink-900 min-w-0';

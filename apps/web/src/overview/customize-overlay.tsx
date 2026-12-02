@@ -41,7 +41,7 @@ export function CustomizeOverlay({
             <Switch
               checked={isShown(block)}
               onChange={(shown) => onChange(block, shown)}
-              className="min-h-13 w-full flex-row-reverse justify-between text-body"
+              className="min-h-13 w-full flex-row-reverse justify-between text-legacy-body"
             >
               {BLOCK_LABELS[block]}
             </Switch>

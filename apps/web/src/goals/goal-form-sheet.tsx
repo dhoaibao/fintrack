@@ -440,7 +440,7 @@ export function GoalForm({
         {goal ? (
           <div className="flex flex-col gap-1">
             <span className="text-small font-semibold">{FORM_COPY.wallet}</span>
-            <span className="text-body font-medium text-ink-700">
+            <span className="text-legacy-body font-medium text-ink-700">
               {storedWalletName ?? '—'}
             </span>
           </div>

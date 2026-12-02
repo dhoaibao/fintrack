@@ -36,7 +36,7 @@ export function DialogContent({
       <DialogOverlay />
       <DialogPrimitive.Content
         className={cn(
-          'fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100dvh-2rem)] w-[min(400px,calc(100%-2rem))] flex-col items-center gap-3.5 overflow-y-auto rounded-2xl bg-card px-7 pt-8 pb-6 text-center shadow-overlay outline-hidden',
+          'fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100dvh-2rem)] w-[min(400px,calc(100%-2rem))] flex-col items-center gap-3.5 overflow-y-auto rounded-2xl bg-card px-7 pt-8 pb-6 text-center shadow-legacy-overlay outline-hidden',
           className,
         )}
         {...props}
@@ -119,7 +119,7 @@ export function DialogDescription({
 }: ComponentProps<typeof DialogPrimitive.Description>) {
   return (
     <DialogPrimitive.Description
-      className={cn('text-body text-ink-600', className)}
+      className={cn('text-legacy-body text-ink-600', className)}
       {...props}
     />
   );
@@ -130,7 +130,7 @@ export function DialogActions({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       className={cn(
-        'flex w-full flex-col gap-2 pt-2.5 *:h-13 *:text-body *:font-bold',
+        'flex w-full flex-col gap-2 pt-2.5 *:h-13 *:text-legacy-body *:font-bold',
         className,
       )}
       {...props}

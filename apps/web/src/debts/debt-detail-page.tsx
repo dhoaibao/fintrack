@@ -41,7 +41,7 @@ export function DebtDetailPage() {
         >
           <ChevronLeft aria-hidden="true" strokeWidth={2.4} />
         </Button>
-        <h1 className="min-w-0 flex-1 truncate text-[17px] font-bold lg:text-h2">
+        <h1 className="min-w-0 flex-1 truncate text-[17px] font-bold lg:text-legacy-h2">
           {debt?.name ?? DEBTS_COPY.title}
         </h1>
         {owner ? (
@@ -84,7 +84,9 @@ export function DebtDetailPage() {
         </>
       ) : (
         <Card className="flex flex-col items-center gap-3 p-6 text-center">
-          <p className="text-body font-semibold">{DEBTS_COPY.notFound}</p>
+          <p className="text-legacy-body font-semibold">
+            {DEBTS_COPY.notFound}
+          </p>
           <Button variant="secondary" onClick={toList} className="h-11">
             {DEBTS_COPY.backToList}
           </Button>

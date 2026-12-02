@@ -45,7 +45,7 @@ export function GoalDetailPage() {
         >
           <ChevronLeft aria-hidden="true" strokeWidth={2.4} />
         </Button>
-        <h1 className="min-w-0 flex-1 truncate text-[17px] font-bold lg:text-h2">
+        <h1 className="min-w-0 flex-1 truncate text-[17px] font-bold lg:text-legacy-h2">
           {goal?.name ?? GOALS_COPY.phoneTitle}
         </h1>
         {owner ? (
@@ -97,7 +97,9 @@ export function GoalDetailPage() {
         </>
       ) : (
         <Card className="flex flex-col items-center gap-3 p-6 text-center">
-          <p className="text-body font-semibold">{GOALS_COPY.notFound}</p>
+          <p className="text-legacy-body font-semibold">
+            {GOALS_COPY.notFound}
+          </p>
           <Button variant="secondary" onClick={toList} className="h-11">
             {GOALS_COPY.backToList}
           </Button>

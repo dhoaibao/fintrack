@@ -436,10 +436,10 @@ export function TransactionsPage() {
       {/* Header: S-Tx-Desktop:16, S-Tx-Mobile:18 */}
       <div className="flex items-end justify-between gap-4 px-1">
         <div className="flex flex-col gap-1">
-          <h1 className="text-[28px] leading-9 font-bold tracking-[-0.03em] lg:text-h1">
+          <h1 className="text-[28px] leading-9 font-bold tracking-[-0.03em] lg:text-legacy-h1">
             Giao dịch
           </h1>
-          <p className="hidden text-body text-ink-600 lg:block">
+          <p className="hidden text-legacy-body text-ink-600 lg:block">
             {monthTitle} · {summary.totalCount} giao dịch trên {wallets.length}{' '}
             ví
           </p>
@@ -512,7 +512,9 @@ export function TransactionsPage() {
         <TransactionsSkeleton />
       ) : errorMessage ? (
         <Card className="flex flex-col items-center gap-3 p-6 text-center">
-          <p className="text-body font-semibold text-ink-900">{errorMessage}</p>
+          <p className="text-legacy-body font-semibold text-ink-900">
+            {errorMessage}
+          </p>
           <Button
             variant="secondary"
             size="md"
@@ -753,7 +755,7 @@ export function TransactionsPage() {
 
                 {filteredDays.length === 0 ? (
                   <div className="flex flex-col items-center gap-2 py-10 text-center">
-                    <p className="text-body font-semibold text-ink-900">
+                    <p className="text-legacy-body font-semibold text-ink-900">
                       Không có giao dịch thuộc nhóm này
                     </p>
                     <p className="text-body-sm text-ink-500">
@@ -787,7 +789,7 @@ export function TransactionsPage() {
                       return (
                         <div key={day.date} className="flex flex-col">
                           <div className="flex items-baseline justify-between pt-4 pb-1.5 lg:px-3 lg:pt-[18px]">
-                            <span className="text-body font-semibold text-ink-900 lg:text-body-sm">
+                            <span className="text-legacy-body font-semibold text-ink-900 lg:text-body-sm">
                               {dayLabel}
                             </span>
                             <AmountText
@@ -853,7 +855,7 @@ export function TransactionsPage() {
                                     />
                                   </span>
                                   <span className="flex min-w-0 flex-1 flex-col gap-0.5 lg:gap-0">
-                                    <span className="truncate text-body font-semibold text-ink-900 lg:text-body-sm">
+                                    <span className="truncate text-legacy-body font-semibold text-ink-900 lg:text-body-sm">
                                       {title}
                                     </span>
                                     <span className="lg:hidden">

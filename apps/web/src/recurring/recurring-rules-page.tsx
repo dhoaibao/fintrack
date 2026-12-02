@@ -44,7 +44,7 @@ function Loading() {
 function LoadError({ onRetry }: { onRetry: () => void }) {
   return (
     <Card className="flex flex-col items-center gap-3 p-6 text-center">
-      <p role="alert" className="text-body font-semibold text-ink-900">
+      <p role="alert" className="text-legacy-body font-semibold text-ink-900">
         {RECURRING_COPY.loadError}
       </p>
       <Button variant="secondary" size="md" onClick={onRetry} className="h-11">
@@ -133,7 +133,7 @@ function RuleRow({
         {icon}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate text-body font-semibold text-ink-900">
+        <span className="truncate text-legacy-body font-semibold text-ink-900">
           {ruleName(rule, categoryById)}
         </span>
         <span className="text-small text-ink-600">
@@ -374,10 +374,12 @@ function RecurringRules({
       ) : (
         <header className="flex items-end justify-between gap-6 px-1">
           <div className="flex flex-col gap-1">
-            <h1 className="text-h1 font-bold tracking-[-0.03em]">
+            <h1 className="text-legacy-h1 font-bold tracking-[-0.03em]">
               {RECURRING_COPY.title}
             </h1>
-            <p className="text-body text-ink-600">{RECURRING_COPY.subtitle}</p>
+            <p className="text-legacy-body text-ink-600">
+              {RECURRING_COPY.subtitle}
+            </p>
           </div>
           {isOwner ? (
             <Button

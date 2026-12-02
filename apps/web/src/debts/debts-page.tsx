@@ -67,11 +67,11 @@ export function DebtsPage() {
       <header className="flex items-center justify-between gap-6 px-1 lg:items-end">
         <div className="flex min-w-0 flex-col gap-1">
           {/* On a phone, debts share the tab and the title of the goals. */}
-          <h1 className="text-[28px] leading-9 font-bold tracking-[-0.03em] lg:text-h1">
+          <h1 className="text-[28px] leading-9 font-bold tracking-[-0.03em] lg:text-legacy-h1">
             {phone ? GOALS_COPY.phoneTitle : DEBTS_COPY.title}
           </h1>
           {!phone && view && !empty ? (
-            <p className="text-body text-ink-600">
+            <p className="text-legacy-body text-ink-600">
               {subtitle(view.plan.strategy)}
             </p>
           ) : null}

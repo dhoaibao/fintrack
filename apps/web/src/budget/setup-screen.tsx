@@ -69,7 +69,9 @@ export function SetupScreen({
   return (
     <section className="flex flex-col gap-4 lg:gap-5">
       <div className="flex flex-col gap-1 px-1">
-        <h1 className="text-h1 font-bold tracking-[-0.03em]">Ngân sách</h1>
+        <h1 className="text-legacy-h1 font-bold tracking-[-0.03em]">
+          Ngân sách
+        </h1>
         <p className="text-body-sm text-ink-600">
           Chọn cách chia thu nhập. Bạn đổi được bất kỳ lúc nào, dữ liệu chi tiêu
           giữ nguyên.
@@ -78,7 +80,9 @@ export function SetupScreen({
 
       <Card className="flex flex-col gap-3 p-5 lg:flex-row lg:items-center lg:gap-6 lg:p-6">
         <div className="flex flex-1 flex-col gap-0.5">
-          <span className="text-body font-semibold">Thu nhập mỗi tháng</span>
+          <span className="text-legacy-body font-semibold">
+            Thu nhập mỗi tháng
+          </span>
           <span className="text-body-sm text-ink-600">
             {suggestion
               ? `Lấy từ lương ghi nhận ngày ${dayLabel(localDay(suggestion.occurredAt, timezone))}. Sửa nếu thu nhập thay đổi.`
@@ -114,7 +118,7 @@ export function SetupScreen({
               )}
             >
               <div className="flex items-center gap-3">
-                <span className="flex-1 text-body font-semibold">
+                <span className="flex-1 text-legacy-body font-semibold">
                   {copy.name}
                 </span>
                 <span
@@ -176,7 +180,7 @@ export function SetupScreen({
             max={28}
             value={startDay}
             onChange={(event) => setStartDay(event.target.value)}
-            className="h-11 w-24 rounded-md border-2 border-input bg-card px-3 text-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring"
+            className="h-11 w-24 rounded-md border-2 border-input bg-card px-3 text-legacy-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring"
           />
         </label>
       </div>
@@ -211,7 +215,7 @@ export function SetupScreen({
         </div>
       ) : (
         <Card className="flex flex-col gap-2 p-5">
-          <span className="text-body font-semibold">
+          <span className="text-legacy-body font-semibold">
             {method === 'envelopes'
               ? 'Mỗi phong bì nhận một hạn mức riêng'
               : 'Chia từng đồng tới khi còn 0 ₫ chưa phân bổ'}

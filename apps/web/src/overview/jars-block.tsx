@@ -64,7 +64,7 @@ function JarTile({
           amount={state.amount}
           currencyTone="muted-on-tint"
           size={20}
-          className="whitespace-normal text-ink-900 [overflow-wrap:anywhere] lg:max-xl:text-body"
+          className="whitespace-normal text-ink-900 [overflow-wrap:anywhere] lg:max-xl:text-legacy-body"
         />
         <span
           className={cn(
@@ -188,7 +188,7 @@ export function JarsBlock({
         )
       ) : !view.plan ? (
         <Card className="flex flex-col items-start gap-2 p-5 lg:p-7">
-          <span className="text-body font-bold text-ink-900">
+          <span className="text-legacy-body font-bold text-ink-900">
             {OVERVIEW_COPY.noPlanTitle}
           </span>
           <span className="text-body-sm text-ink-600">

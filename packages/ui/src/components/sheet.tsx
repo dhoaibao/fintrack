@@ -19,7 +19,7 @@ export function SheetContent({
       <DialogOverlay />
       <DialogPrimitive.Content
         className={cn(
-          'fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[calc(100dvh-64px)] w-[min(400px,100%)] flex-col gap-4 overflow-y-auto rounded-t-2xl bg-card px-6 pt-2.5 pb-6 shadow-overlay outline-hidden',
+          'fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[calc(100dvh-64px)] w-[min(400px,100%)] flex-col gap-4 overflow-y-auto rounded-t-2xl bg-card px-6 pt-2.5 pb-6 shadow-legacy-overlay outline-hidden',
           className,
         )}
         {...props}

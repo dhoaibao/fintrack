@@ -36,7 +36,7 @@ function HeroAction({
       <span
         className={cn(
           'flex size-13 items-center justify-center rounded-full lg:size-14',
-          main ? 'bg-card text-primary' : 'bg-brand-700 text-hero-foreground',
+          main ? 'bg-card text-brand-600' : 'bg-brand-700 text-hero-foreground',
         )}
       >
         <Icon aria-hidden="true" className="size-[22px]" strokeWidth={2.2} />
@@ -91,7 +91,7 @@ export function Hero({
     >
       <div className="flex flex-none flex-col justify-between gap-5 lg:gap-6">
         <div className="flex flex-col gap-2">
-          <span className="text-body font-semibold text-hero-label">
+          <span className="text-legacy-body font-semibold text-hero-label">
             {OVERVIEW_COPY.totalAssets}
           </span>
           <AmountText

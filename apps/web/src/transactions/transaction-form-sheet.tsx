@@ -151,7 +151,7 @@ export function TransactionFormSheet({
             </div>
           ) : prepareError || !workspaceId ? (
             <div className="flex flex-col items-center gap-3 py-6 text-center">
-              <p className="text-body font-semibold text-ink-900">
+              <p className="text-legacy-body font-semibold text-ink-900">
                 {prepareError ?? 'Không thể mở biểu mẫu giao dịch.'}
               </p>
               <div className="flex w-full gap-2.5 pt-1">
@@ -182,7 +182,7 @@ export function TransactionFormSheet({
             </div>
           ) : editBusy ? (
             <div className="flex flex-col items-center gap-3 py-6 text-center">
-              <p className="text-body font-semibold text-ink-900">
+              <p className="text-legacy-body font-semibold text-ink-900">
                 Giao dịch này đang lưu thay đổi trước đó.
               </p>
               <p className="text-body-sm text-ink-500">
@@ -652,7 +652,7 @@ function TransactionFormBody({
                 }
               }}
               className={cn(
-                'h-12 w-full rounded-md border-2 border-input bg-card px-4 text-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring',
+                'h-12 w-full rounded-md border-2 border-input bg-card px-4 text-legacy-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring',
                 fieldErrors.categoryId && 'border-danger-solid',
               )}
             >
@@ -696,7 +696,7 @@ function TransactionFormBody({
                 }
               }}
               className={cn(
-                'h-12 w-full rounded-md border-2 border-input bg-card px-4 text-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring',
+                'h-12 w-full rounded-md border-2 border-input bg-card px-4 text-legacy-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring',
                 fieldErrors.walletId && 'border-danger-solid',
               )}
             >
@@ -737,7 +737,7 @@ function TransactionFormBody({
                   }
                 }}
                 className={cn(
-                  'h-12 w-full rounded-md border-2 border-input bg-card px-4 text-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring',
+                  'h-12 w-full rounded-md border-2 border-input bg-card px-4 text-legacy-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring',
                   fieldErrors.toWalletId && 'border-danger-solid',
                 )}
               >
@@ -785,7 +785,7 @@ function TransactionFormBody({
                   }));
                 }
               }}
-              className="h-12 w-full rounded-md border-2 border-input bg-card px-3.5 text-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring"
+              className="h-12 w-full rounded-md border-2 border-input bg-card px-3.5 text-legacy-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring"
             />
           </div>
 
@@ -807,7 +807,7 @@ function TransactionFormBody({
                   }));
                 }
               }}
-              className="h-12 w-full rounded-md border-2 border-input bg-card px-3.5 text-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring"
+              className="h-12 w-full rounded-md border-2 border-input bg-card px-3.5 text-legacy-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring"
             />
           </div>
         </div>

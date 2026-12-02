@@ -547,7 +547,7 @@ export function OverviewPage() {
             <span className="text-body-sm font-semibold text-ink-600">
               {formatFullDateInZone(timezone)}
             </span>
-            <h1 className="text-h1 font-bold tracking-[-0.03em] break-words">
+            <h1 className="text-legacy-h1 font-bold tracking-[-0.03em] break-words">
               {title}
             </h1>
           </div>
@@ -584,7 +584,10 @@ export function OverviewPage() {
         <OverviewSkeleton phone={phone} />
       ) : workspace.error && !workspaceId ? (
         <Card className="flex flex-col items-center gap-3 p-6 text-center">
-          <p role="alert" className="text-body font-semibold text-ink-900">
+          <p
+            role="alert"
+            className="text-legacy-body font-semibold text-ink-900"
+          >
             {workspace.error instanceof ApiRequestError
               ? workspace.error.userMessage
               : OVERVIEW_COPY.loadError}

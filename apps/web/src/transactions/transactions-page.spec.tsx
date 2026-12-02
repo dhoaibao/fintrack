@@ -220,7 +220,7 @@ describe('S03 TransactionsPage', () => {
     const thuTotalNodes = screen.getAllByText(/\+28\.000\.000/);
     const thuCardMoney = thuTotalNodes
       .map((el) => el.closest('[data-money]'))
-      .find((el) => el?.className.includes('text-h2'));
+      .find((el) => el?.className.includes('text-legacy-h2'));
     expect(thuCardMoney?.querySelector('span')?.className.split(' ')).toContain(
       'text-success-fg',
     );

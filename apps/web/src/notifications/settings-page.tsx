@@ -53,10 +53,10 @@ export function NotificationSettingsPage() {
       <SettingsNav current="notifications" className="col-span-3" />
       <div className="col-span-9 flex min-w-0 flex-col gap-5">
         <header className="flex flex-col gap-1">
-          <h1 className="text-h2 font-bold tracking-[-0.03em]">
+          <h1 className="text-legacy-h2 font-bold tracking-[-0.03em]">
             {SETTINGS_COPY.title}
           </h1>
-          <p className="text-body text-ink-600">{SETTINGS_COPY.intro}</p>
+          <p className="text-legacy-body text-ink-600">{SETTINGS_COPY.intro}</p>
         </header>
         <Switches />
       </div>
@@ -79,7 +79,7 @@ function Switches() {
   if (!query.data) {
     return query.isError && !query.isFetching ? (
       <Card className="flex flex-col items-center gap-3 p-6 text-center">
-        <p role="alert" className="text-body font-semibold">
+        <p role="alert" className="text-legacy-body font-semibold">
           {SETTINGS_COPY.loadError}
         </p>
         <Button

@@ -231,18 +231,18 @@ export function ParsingSkeleton({
       className="flex shrink-0 flex-col gap-3 rounded-xl bg-card p-5"
     >
       <div className="flex items-center gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-100 text-primary">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-600">
           <Sparkle aria-hidden="true" className="size-4.5" strokeWidth={2} />
         </span>
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-body font-bold">Đang phân tích…</span>
+          <span className="text-legacy-body font-bold">Đang phân tích…</span>
           <span className="truncate text-small text-ink-500">
             {provider ?? RULES}
           </span>
         </div>
       </div>
       <div aria-hidden="true" className="h-1 rounded-full bg-ink-100">
-        <div className="h-full w-[45%] rounded-full bg-primary" />
+        <div className="h-full w-[45%] rounded-full bg-brand-600" />
       </div>
       {[0, 1].map((row) => (
         <div key={row} aria-hidden="true" className="flex items-center gap-3">

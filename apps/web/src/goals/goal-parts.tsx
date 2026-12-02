@@ -322,7 +322,7 @@ export function GoalRow({ goal }: { goal: Goal }) {
       <GoalRing percent={goal.percent!} look={lookOf(goal)} size="row" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex items-center justify-between gap-1.5">
-          <h3 className="truncate text-body font-semibold">
+          <h3 className="truncate text-legacy-body font-semibold">
             <GoalLink goal={goal} className="after:rounded-md">
               {goal.name}
             </GoalLink>

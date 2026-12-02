@@ -149,7 +149,7 @@ export function MoneyInput({
         <span
           className={cn(
             // 44/52: C-Controls.dc.html:109.
-            'flex min-w-0 items-baseline text-[44px] leading-13 font-extrabold tracking-[-0.04em]',
+            'flex min-w-0 items-baseline text-[44px] leading-13 font-bold tracking-[-0.04em]',
             color,
           )}
         >

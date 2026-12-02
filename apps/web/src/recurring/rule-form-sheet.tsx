@@ -80,7 +80,7 @@ type Field =
 type FieldErrors = Partial<Record<Field, string>>;
 
 const CONTROL_CLASS =
-  'h-12 w-full rounded-md border-2 border-input bg-card px-4 text-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring';
+  'h-12 w-full rounded-md border-2 border-input bg-card px-4 text-legacy-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring';
 
 const MONTH_DAYS = Array.from({ length: 28 }, (_, index) => String(index + 1));
 
@@ -526,7 +526,7 @@ function RuleForm({
             />
             <span
               id={`${intervalId}-unit`}
-              className="text-body font-medium text-ink-700"
+              className="text-legacy-body font-medium text-ink-700"
             >
               {FREQUENCY_UNITS[frequency]}
             </span>

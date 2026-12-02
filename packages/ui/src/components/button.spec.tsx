@@ -13,12 +13,12 @@ describe('Button', () => {
 
     expect(button.getAttribute('type')).toBe('button');
     expect(classes(button)).toEqual(
-      expect.arrayContaining(['bg-primary', 'h-12', 'text-body-sm']),
+      expect.arrayContaining(['bg-brand-600', 'h-12', 'text-body-sm']),
     );
   });
 
   it.each([
-    ['primary', 'bg-primary'],
+    ['primary', 'bg-brand-600'],
     ['dark', 'bg-ink-900'],
     ['soft', 'bg-brand-100'],
     ['secondary', 'bg-secondary'],
@@ -34,7 +34,7 @@ describe('Button', () => {
   it.each([
     ['sm', 'h-9', 'text-small'],
     ['md', 'h-12', 'text-body-sm'],
-    ['lg', 'h-14', 'text-body'],
+    ['lg', 'h-14', 'text-legacy-body'],
   ] as const)('sizes %s as %s with %s', (size, height, text) => {
     render(<Button size={size}>Lưu</Button>);
 

@@ -435,7 +435,11 @@ describe('Toast', () => {
     show({ title: 'Đã lưu', description: 'Ví Tiền mặt' });
 
     expect(classes(toasts()[0]!)).toEqual(
-      expect.arrayContaining(['bg-ink-900', 'rounded-lg', 'shadow-overlay']),
+      expect.arrayContaining([
+        'bg-ink-900',
+        'rounded-lg',
+        'shadow-legacy-overlay',
+      ]),
     );
     expect(classes(within(toasts()[0]!).getByText('Ví Tiền mặt'))).toContain(
       'text-ink-400',

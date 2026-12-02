@@ -15,7 +15,7 @@ export function EmptyTransactions() {
     <div className="mx-auto flex w-full max-w-[460px] flex-col items-center px-2 pt-4 pb-2 text-center lg:pt-8">
       {/* S-Empty-Mobile.dc.html:17 */}
       <span className="flex size-24 items-center justify-center rounded-full bg-brand-100">
-        <span className="flex size-14 items-center justify-center rounded-full bg-card text-primary">
+        <span className="flex size-14 items-center justify-center rounded-full bg-card text-brand-600">
           <Plus aria-hidden="true" className="size-6.5" strokeWidth={2} />
         </span>
       </span>
@@ -43,11 +43,11 @@ export function EmptyTransactions() {
         <button
           type="button"
           onClick={() => openQuickAdd()}
-          className="flex h-14 w-full cursor-pointer items-center gap-2.5 rounded-full bg-card px-[18px] text-left text-body font-medium text-ink-500 ring-2 ring-brand-600/35 outline-hidden hover:bg-ink-50 focus-visible:shadow-button-ring"
+          className="flex h-14 w-full cursor-pointer items-center gap-2.5 rounded-full bg-card px-[18px] text-left text-legacy-body font-medium text-ink-500 ring-2 ring-brand-600/35 outline-hidden hover:bg-ink-50 focus-visible:shadow-button-ring"
         >
           <Sparkles
             aria-hidden="true"
-            className="size-4.5 shrink-0 text-primary"
+            className="size-4.5 shrink-0 text-brand-600"
             strokeWidth={2}
           />
           <span className="min-w-0 flex-1 truncate">Gõ thử: cf 35k momo</span>
@@ -57,7 +57,7 @@ export function EmptyTransactions() {
         <button
           type="button"
           disabled
-          className="inline-flex h-[52px] w-full cursor-not-allowed items-center justify-center gap-2 rounded-full bg-card px-5 text-body font-bold text-ink-900 opacity-65"
+          className="inline-flex h-[52px] w-full cursor-not-allowed items-center justify-center gap-2 rounded-full bg-card px-5 text-legacy-body font-bold text-ink-900 opacity-65"
         >
           <ScanLine
             aria-hidden="true"

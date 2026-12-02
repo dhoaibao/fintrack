@@ -161,7 +161,7 @@ export function VerifyEmailPage() {
         </div>
         <Link
           to="/sign-in"
-          className="inline-flex h-12 w-full items-center justify-center rounded-full bg-primary px-6 text-body-sm font-semibold text-primary-foreground hover:bg-brand-700"
+          className="inline-flex h-12 w-full items-center justify-center rounded-full bg-brand-600 px-6 text-body-sm font-semibold text-primary-foreground hover:bg-brand-700"
         >
           Đăng nhập
         </Link>

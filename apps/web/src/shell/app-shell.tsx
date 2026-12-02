@@ -202,7 +202,7 @@ function AppShellContent() {
             <span className="text-caption font-semibold text-ink-600">
               Xin chào
             </span>
-            <span className="text-body font-bold">{displayName}</span>
+            <span className="text-legacy-body font-bold">{displayName}</span>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -285,7 +285,7 @@ function AppShellContent() {
           aria-label="Thêm giao dịch"
           title="Bấm giữ để nhập nhanh"
           {...addButtonHandlers}
-          className="flex size-16 flex-none cursor-pointer touch-manipulation select-none [-webkit-touch-callout:none] items-center justify-center rounded-full bg-primary text-primary-foreground shadow-fab outline-hidden hover:bg-brand-700 focus-visible:shadow-button-ring active:bg-brand-800"
+          className="flex size-16 flex-none cursor-pointer touch-manipulation select-none [-webkit-touch-callout:none] items-center justify-center rounded-full bg-brand-600 text-primary-foreground shadow-fab outline-hidden hover:bg-brand-700 focus-visible:shadow-button-ring active:bg-brand-800"
         >
           <Plus aria-hidden="true" className="size-6.5" strokeWidth={2.6} />
         </button>

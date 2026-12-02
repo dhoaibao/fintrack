@@ -282,7 +282,7 @@ function ToastItem({
       <ToastPrimitive.Root
         {...shared}
         className={cn(
-          'flex h-10 items-center gap-2 rounded-full bg-ink-900 px-4 text-small font-semibold text-card shadow-overlay outline-hidden focus-visible:shadow-button-ring',
+          'flex h-10 items-center gap-2 rounded-full bg-ink-900 px-4 text-small font-semibold text-card shadow-legacy-overlay outline-hidden focus-visible:shadow-button-ring',
           SWIPE,
         )}
       >
@@ -311,7 +311,7 @@ function ToastItem({
     <ToastPrimitive.Root
       {...shared}
       className={cn(
-        'relative flex w-full items-center gap-3 overflow-hidden rounded-lg bg-ink-900 py-3 pr-2.5 pl-3 text-card shadow-overlay outline-hidden focus-visible:shadow-button-ring',
+        'relative flex w-full items-center gap-3 overflow-hidden rounded-lg bg-ink-900 py-3 pr-2.5 pl-3 text-card shadow-legacy-overlay outline-hidden focus-visible:shadow-button-ring',
         SWIPE,
       )}
     >

@@ -92,7 +92,7 @@ function TransactionRow({
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate text-body font-semibold text-ink-900">
+            <span className="truncate text-legacy-body font-semibold text-ink-900">
               {getTransactionDisplayTitle(tx, categoryById)}
             </span>
             {phone ? null : <SourceMark source={tx.source} />}
@@ -131,7 +131,7 @@ function DayGroup({
   return (
     <li className="flex flex-col">
       <div className="flex items-baseline justify-between gap-2 pt-4 pb-1.5">
-        <h3 className="text-body font-bold text-ink-900">{label}</h3>
+        <h3 className="text-legacy-body font-bold text-ink-900">{label}</h3>
         <AmountText
           amount={net < 0n ? -net : net}
           kind={net > 0n ? 'income' : net < 0n ? 'expense' : 'balance'}

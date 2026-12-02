@@ -45,15 +45,15 @@ describe('AmountText', () => {
   );
 
   it.each([
-    [15, 'font-bold', 'text-body', 'text-small'],
+    [15, 'font-bold', 'text-legacy-body', 'text-small'],
     [18, 'font-bold', 'text-h3', 'text-small'],
     [20, 'font-bold', 'text-[20px]', 'text-body-sm'],
-    [24, 'font-bold', 'text-h2', 'text-[17px]'],
+    [24, 'font-bold', 'text-legacy-h2', 'text-[17px]'],
     [30, 'font-bold', 'text-[30px]', 'text-[19px]'],
-    [36, 'font-extrabold', 'text-[36px]', 'text-[22px]'],
-    [40, 'font-extrabold', 'text-[40px]', 'text-h2'],
-    [52, 'font-extrabold', 'text-[52px]', 'text-[31px]'],
-    [56, 'font-extrabold', 'text-[56px]', 'text-[34px]'],
+    [36, 'font-bold', 'text-[36px]', 'text-[22px]'],
+    [40, 'font-bold', 'text-[40px]', 'text-legacy-h2'],
+    [52, 'font-bold', 'text-[52px]', 'text-[31px]'],
+    [56, 'font-bold', 'text-[56px]', 'text-[34px]'],
   ] as const)(
     'draws size %i in %s with a smaller currency sign',
     (size, weight, numberText, currencyText) => {

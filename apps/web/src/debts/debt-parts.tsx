@@ -138,7 +138,7 @@ export function DueCard({
         <Icon aria-hidden="true" className="size-4.5" strokeWidth={2} />
       </span>
       <div className="flex min-w-0 flex-col gap-1">
-        <h2 className="text-body font-semibold">{dueTitle(debt)}</h2>
+        <h2 className="text-legacy-body font-semibold">{dueTitle(debt)}</h2>
         <p className="text-body-sm text-ink-700">{dueText(debt)}</p>
         <div className="flex flex-wrap gap-2 pt-2">
           {actions ? (
@@ -497,7 +497,7 @@ function DebtTableRow({
       <div className="flex min-w-0 items-center gap-3">
         <DebtIconCircle debt={debt} />
         <div className="flex min-w-0 flex-col gap-0.5">
-          <h3 className="truncate text-body font-semibold">
+          <h3 className="truncate text-legacy-body font-semibold">
             <DebtLink debt={debt} />
           </h3>
           <p className="flex items-center gap-1.5 text-small text-ink-500">
@@ -583,7 +583,7 @@ export function PhoneDebts({ view }: { view: DebtsView }) {
           <div className="flex items-center gap-3">
             <DebtIconCircle debt={debt} small />
             <div className="flex min-w-0 flex-1 flex-col">
-              <h3 className="truncate text-body font-semibold">
+              <h3 className="truncate text-legacy-body font-semibold">
                 <DebtLink debt={debt} />
               </h3>
               {/* Beside the tag, the due date takes a second line. */}

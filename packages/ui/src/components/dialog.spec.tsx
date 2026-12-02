@@ -165,7 +165,11 @@ describe('Dialog', () => {
     await userEvent.click(trigger());
 
     expect(classes(screen.getByRole('alertdialog'))).toEqual(
-      expect.arrayContaining(['bg-card', 'rounded-2xl', 'shadow-overlay']),
+      expect.arrayContaining([
+        'bg-card',
+        'rounded-2xl',
+        'shadow-legacy-overlay',
+      ]),
     );
     expect(classes(scrim())).toContain('fixed');
     expect(classes(screen.getByTestId('icon'))).toEqual(

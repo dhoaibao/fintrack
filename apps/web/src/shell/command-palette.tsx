@@ -447,7 +447,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         <div className="flex h-14 items-center gap-3 rounded-full bg-ink-100 px-[18px] focus-within:shadow-focus-ring">
           <Sparkle
             aria-hidden="true"
-            className="size-5 shrink-0 text-primary"
+            className="size-5 shrink-0 text-brand-600"
             strokeWidth={2}
           />
           <input
@@ -496,7 +496,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
               )}
             >
               <div className="flex items-center gap-3">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-600 text-primary-foreground">
                   <Plus
                     aria-hidden="true"
                     className="size-5"
@@ -504,7 +504,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                   />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-body font-bold text-brand-900">
+                  <span className="text-legacy-body font-bold text-brand-900">
                     Thêm giao dịch
                   </span>
                   <span className="text-small font-semibold text-brand-700">

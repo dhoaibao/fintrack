@@ -78,7 +78,7 @@ describe('Sheet', () => {
         'bottom-0',
         'rounded-t-2xl',
         'bg-card',
-        'shadow-overlay',
+        'shadow-legacy-overlay',
       ]),
     );
     expect(handle.getAttribute('aria-hidden')).toBe('true');

@@ -356,7 +356,7 @@ export function QuickAdd({
           type="checkbox"
           checked={learn}
           onChange={(event) => setLearn(event.target.checked)}
-          className="peer size-full cursor-pointer appearance-none rounded-xs border-2 border-ink-300 bg-card outline-hidden checked:border-primary checked:bg-primary focus-visible:shadow-button-ring"
+          className="peer size-full cursor-pointer appearance-none rounded-xs border-2 border-ink-300 bg-card outline-hidden checked:border-brand-600 checked:bg-brand-600 focus-visible:shadow-button-ring"
         />
         <Check
           aria-hidden="true"
@@ -482,7 +482,7 @@ export function QuickAdd({
   ) : (
     <>
       <div className="flex items-center gap-2.5 lg:gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground lg:size-11">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-600 text-primary-foreground lg:size-11">
           <Sparkle aria-hidden="true" className="size-5" strokeWidth={2} />
         </span>
         <div className="flex min-w-0 flex-1 flex-col">

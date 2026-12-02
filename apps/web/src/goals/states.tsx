@@ -20,7 +20,7 @@ export function Loading() {
 export function LoadError({ onRetry }: { onRetry: () => void }) {
   return (
     <Card className="flex flex-col items-center gap-3 p-6 text-center">
-      <p role="alert" className="text-body font-semibold text-ink-900">
+      <p role="alert" className="text-legacy-body font-semibold text-ink-900">
         {GOALS_COPY.loadError}
       </p>
       <Button variant="secondary" size="md" onClick={onRetry} className="h-11">

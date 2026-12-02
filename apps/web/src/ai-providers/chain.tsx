@@ -61,7 +61,9 @@ function Place({
     <span
       className={cn(
         'flex size-[26px] shrink-0 items-center justify-center rounded-full text-small font-semibold',
-        position === 1 ? 'bg-primary text-primary-foreground' : 'text-ink-600',
+        position === 1
+          ? 'bg-brand-600 text-primary-foreground'
+          : 'text-ink-600',
         position !== 1 && className,
       )}
     >
@@ -158,14 +160,14 @@ function CardEntry({
               provider.enabled &&
                 status.tone === 'danger' &&
                 'inset-ring-2 inset-ring-danger-border',
-              dragging && 'cursor-grabbing shadow-overlay',
+              dragging && 'cursor-grabbing shadow-legacy-overlay',
             )}
           >
             <span className="flex items-center gap-2">
               <Place position={position} className="bg-card" />
               <Grip />
             </span>
-            <span className="truncate text-body font-semibold">
+            <span className="truncate text-legacy-body font-semibold">
               {provider.name}
             </span>
             {provider.enabled ? (
@@ -213,7 +215,7 @@ function RowEntry({
           className={cn(
             HANDLE,
             'flex h-12 items-center gap-3 bg-card',
-            dragging && 'rounded-md shadow-overlay',
+            dragging && 'rounded-md shadow-legacy-overlay',
           )}
         >
           <Place position={position} className="bg-ink-100" />
@@ -314,7 +316,9 @@ export function Chain({
               <span className="flex items-center">
                 <Place position={rules} className="bg-card" />
               </span>
-              <span className="text-body font-semibold">Bộ quy tắc có sẵn</span>
+              <span className="text-legacy-body font-semibold">
+                Bộ quy tắc có sẵn
+              </span>
               <StatusPill
                 tone="neutral"
                 label="Luôn chạy được"

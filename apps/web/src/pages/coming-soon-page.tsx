@@ -10,7 +10,7 @@ export function ComingSoonPage() {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1 px-1">
-        <h1 className="text-h1 font-bold tracking-[-0.03em]">Nợ</h1>
+        <h1 className="text-legacy-h1 font-bold tracking-[-0.03em]">Nợ</h1>
       </div>
 
       <GoalsSectionSwitch current="debts" />

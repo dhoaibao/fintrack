@@ -39,7 +39,7 @@ export function Input({
           undefined
         }
         className={cn(
-          'h-12 w-full rounded-md border-2 border-input bg-card px-4 text-body font-medium text-ink-900 caret-brand-600 outline-hidden placeholder:text-ink-500 focus:border-brand-600 focus:shadow-focus-ring disabled:border-0 disabled:bg-ink-100 disabled:text-ink-500',
+          'h-12 w-full rounded-md border-2 border-input bg-card px-4 text-legacy-body font-medium text-ink-900 caret-brand-600 outline-hidden placeholder:text-ink-500 focus:border-brand-600 focus:shadow-focus-ring disabled:border-0 disabled:bg-ink-100 disabled:text-ink-500',
           invalid && 'border-danger-solid focus:border-danger-solid',
           className,
         )}

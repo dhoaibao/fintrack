@@ -43,14 +43,14 @@ function Row({ row }: { row: MoreRow }) {
             <row.Icon aria-hidden="true" className="size-5" strokeWidth={2} />
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-body font-semibold text-ink-900">
+            <span className="text-legacy-body font-semibold text-ink-900">
               {row.title}
             </span>
             <span className="truncate text-small text-ink-600">
               {row.summary}
             </span>
           </span>
-          <span className="text-body font-semibold whitespace-nowrap text-ink-900 tabular-nums">
+          <span className="text-legacy-body font-semibold whitespace-nowrap text-ink-900 tabular-nums">
             {row.value}
           </span>
           <ChevronRight

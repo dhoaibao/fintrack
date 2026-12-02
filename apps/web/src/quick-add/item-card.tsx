@@ -29,7 +29,7 @@ const BADGE_TONES: Record<ConfidenceBadge['tone'], string> = {
 
 const RINGS: Record<ConfidenceBadge['tone'], string> = {
   certain: '',
-  likely: 'ring-2 ring-warning-border ring-inset',
+  likely: 'ring-2 ring-legacy-warning-border ring-inset',
   confirm: 'ring-2 ring-danger-border ring-inset',
 };
 
@@ -122,7 +122,7 @@ export function ItemCard({
           <Icon aria-hidden="true" className="size-5" strokeWidth={2} />
         </span>
         <div className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5">
-          <span className="truncate text-body font-bold text-ink-900">
+          <span className="truncate text-legacy-body font-bold text-ink-900">
             {title}
           </span>
           <span className="truncate text-small text-ink-500">

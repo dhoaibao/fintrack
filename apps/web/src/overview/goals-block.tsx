@@ -26,7 +26,7 @@ function GoalRow({ goal }: { goal: Goal }) {
         <GoalRing percent={goal.percent} look={lookOf(goal)} size="row" />
         <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
           <span className="flex items-center justify-between gap-2">
-            <span className="truncate text-body font-bold text-ink-900">
+            <span className="truncate text-legacy-body font-bold text-ink-900">
               {goal.name}
             </span>
             {goal.status ? (
@@ -75,7 +75,7 @@ export function GoalsBody({ goals }: { goals: BlockData<GoalsView> }) {
         <p className="text-body-sm text-ink-600">{OVERVIEW_COPY.goalsEmpty}</p>
         <Link
           to={GOALS_PATH}
-          className="inline-flex min-h-11 items-center rounded-full px-3 text-body-sm font-bold text-primary outline-hidden hover:underline focus-visible:shadow-button-ring"
+          className="inline-flex min-h-11 items-center rounded-full px-3 text-body-sm font-bold text-brand-600 outline-hidden hover:underline focus-visible:shadow-button-ring"
         >
           {OVERVIEW_COPY.goalsCreate}
         </Link>

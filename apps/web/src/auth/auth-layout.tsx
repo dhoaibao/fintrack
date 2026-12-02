@@ -27,7 +27,9 @@ export function AuthLayout({
       </div>
       <Card padding="lg" className="w-full max-w-[440px]">
         <div className="mb-6 flex flex-col gap-1.5">
-          <h1 className="text-h2 font-bold tracking-[-0.02em]">{title}</h1>
+          <h1 className="text-legacy-h2 font-bold tracking-[-0.02em]">
+            {title}
+          </h1>
           <p className="text-body-sm text-ink-500">{description}</p>
         </div>
         {children}

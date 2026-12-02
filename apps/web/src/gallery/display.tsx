@@ -25,7 +25,7 @@ export function Display() {
               tone="hero"
               className="flex flex-col gap-2 px-5 py-[22px] sm:px-9 sm:py-8"
             >
-              <span className="text-body font-semibold text-hero-label">
+              <span className="text-legacy-body font-semibold text-hero-label">
                 Tổng tài sản
               </span>
               {/* 36px on a phone (S-Overview-Mobile.dc.html:26). */}

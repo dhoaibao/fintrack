@@ -17,7 +17,9 @@ export function FigureCards({ figures }: { figures: QuickAddFigures }) {
           className="flex min-w-0 flex-col gap-1 rounded-lg bg-card px-[22px] py-5 break-words"
         >
           <h3 className="text-body-sm font-semibold text-ink-500">{title}</h3>
-          <p className="text-h2 font-semibold tracking-[-0.02em]">{value}</p>
+          <p className="text-legacy-h2 font-semibold tracking-[-0.02em]">
+            {value}
+          </p>
           <p className="text-small text-ink-500">{note}</p>
         </div>
       ))}

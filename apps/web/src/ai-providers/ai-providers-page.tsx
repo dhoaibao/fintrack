@@ -336,8 +336,10 @@ function AiProviders({
       <div className="col-span-9 flex min-w-0 flex-col gap-5">
         <header className="flex items-end justify-between gap-6">
           <div className="flex flex-col gap-1">
-            <h1 className="text-h2 font-bold tracking-[-0.03em]">{TITLE}</h1>
-            <p className="text-body text-ink-600">{DESCRIPTION}</p>
+            <h1 className="text-legacy-h2 font-bold tracking-[-0.03em]">
+              {TITLE}
+            </h1>
+            <p className="text-legacy-body text-ink-600">{DESCRIPTION}</p>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1.5">
             <Button

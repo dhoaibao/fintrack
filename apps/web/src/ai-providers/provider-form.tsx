@@ -419,7 +419,7 @@ export function ProviderForm({
           onChange={(event) =>
             change({ temperature: Number(event.target.value) })
           }
-          className="h-12 w-full cursor-pointer accent-primary outline-hidden focus-visible:shadow-button-ring"
+          className="h-12 w-full cursor-pointer accent-brand-600 outline-hidden focus-visible:shadow-button-ring"
         />
       </div>
     );
@@ -433,7 +433,7 @@ export function ProviderForm({
         id={`${ids}-timeout`}
         value={values.timeoutMs}
         onChange={(event) => change({ timeoutMs: Number(event.target.value) })}
-        className="h-12 w-full cursor-pointer rounded-md border-2 border-input bg-card px-3.5 text-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring"
+        className="h-12 w-full cursor-pointer rounded-md border-2 border-input bg-card px-3.5 text-legacy-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring"
       >
         {timeoutChoices(stored?.timeoutMs ?? values.timeoutMs).map((ms) => (
           <option key={ms} value={ms}>

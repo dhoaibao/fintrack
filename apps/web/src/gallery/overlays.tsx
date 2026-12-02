@@ -234,7 +234,7 @@ function EditSheet() {
           ))}
         </dl>
         <SheetClose asChild>
-          <Button className="h-13 shrink-0 text-body font-bold">
+          <Button className="h-13 shrink-0 text-legacy-body font-bold">
             Lưu thay đổi
           </Button>
         </SheetClose>

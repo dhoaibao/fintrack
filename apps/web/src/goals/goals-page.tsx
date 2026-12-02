@@ -66,11 +66,13 @@ export function GoalsPage() {
     <section className="flex flex-col gap-3.5 lg:gap-5">
       <header className="flex items-center justify-between gap-6 px-1 lg:items-end">
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="text-[28px] leading-9 font-bold tracking-[-0.03em] lg:text-h1">
+          <h1 className="text-[28px] leading-9 font-bold tracking-[-0.03em] lg:text-legacy-h1">
             {phone ? GOALS_COPY.phoneTitle : GOALS_COPY.title}
           </h1>
           {!phone && view && !empty ? (
-            <p className="text-body text-ink-600">{subtitle(view.goals)}</p>
+            <p className="text-legacy-body text-ink-600">
+              {subtitle(view.goals)}
+            </p>
           ) : null}
         </div>
         {owner ? (

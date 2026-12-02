@@ -254,7 +254,7 @@ function BucketCard({
     >
       <div className="flex items-center gap-3">
         <div className="flex flex-1 flex-col">
-          <span className="text-body font-semibold">{bucket.name}</span>
+          <span className="text-legacy-body font-semibold">{bucket.name}</span>
           <span className="text-small text-ink-600">
             {bucket.shareBps === null
               ? 'Hạn mức tự đặt'
@@ -401,7 +401,7 @@ function MobileJarRow({
         className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-2xl bg-card p-4 text-left outline-hidden focus-visible:shadow-button-ring"
       >
         <span className="flex flex-1 flex-col gap-1.5">
-          <span className="text-body font-semibold">{bucket.name}</span>
+          <span className="text-legacy-body font-semibold">{bucket.name}</span>
           <span className="text-small text-ink-600 tabular-nums">
             {shortVnd(bucket.spent)} / {shortVnd(bucket.limit)}
           </span>
@@ -452,7 +452,9 @@ function SharesEditor({
 
   return (
     <Card className="flex flex-col gap-3 p-5">
-      <span className="text-body font-semibold">Tỉ lệ của 6 chiếc lọ</span>
+      <span className="text-legacy-body font-semibold">
+        Tỉ lệ của 6 chiếc lọ
+      </span>
       <span className="text-body-sm text-ink-600">
         Các lọ phải cộng lại đúng 100%. Sửa xong thì lưu cùng lúc.
       </span>
@@ -470,7 +472,7 @@ function SharesEditor({
                 onChange={(event) =>
                   setText({ ...text, [group.id]: event.target.value })
                 }
-                className="h-11 w-24 rounded-md border-2 border-input bg-card px-3 text-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring"
+                className="h-11 w-24 rounded-md border-2 border-input bg-card px-3 text-legacy-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring"
               />
               <span className="text-ink-600">%</span>
             </span>
@@ -570,7 +572,9 @@ export function PlanScreen({
     <section className="flex flex-col gap-4 lg:gap-5">
       <div className="flex flex-col gap-3 px-1 lg:flex-row lg:items-end lg:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-h1 font-bold tracking-[-0.03em]">Ngân sách</h1>
+          <h1 className="text-legacy-h1 font-bold tracking-[-0.03em]">
+            Ngân sách
+          </h1>
           <p className="text-body-sm text-ink-600">
             {METHOD_COPY[plan.method].name} · {dayLabel(view.period.start)} –{' '}
             {dayLabel(view.period.end)}
@@ -608,7 +612,7 @@ export function PlanScreen({
             <span className="text-body-sm font-semibold text-ink-500">
               Còn lại kỳ này
             </span>
-            <span className="text-[36px] leading-11 font-bold tracking-[-0.04em] text-ink-900 tabular-nums lg:text-h1">
+            <span className="text-[36px] leading-11 font-bold tracking-[-0.04em] text-ink-900 tabular-nums lg:text-legacy-h1">
               {formatVnd(left)} ₫
             </span>
             <span className="text-small font-semibold text-brand-700">
@@ -745,7 +749,7 @@ export function PlanScreen({
 
       {covering ? (
         <Card className="flex flex-col gap-2 border-2 border-brand-600 p-5">
-          <span className="text-body font-semibold">
+          <span className="text-legacy-body font-semibold">
             Bù {formatVnd(covering.amount)} ₫ cho {covering.bucket.name} từ{' '}
             {covering.source.name}?
           </span>
@@ -783,7 +787,7 @@ export function PlanScreen({
 
       {view.unmapped.length > 0 ? (
         <Card className="flex flex-col gap-2 p-5">
-          <span className="text-body font-semibold">Chưa phân loại</span>
+          <span className="text-legacy-body font-semibold">Chưa phân loại</span>
           <span className="text-body-sm text-ink-600">
             Những danh mục này chưa thuộc lọ nào, nên đứng riêng thay vì bị gộp
             vào Khác. Số đã chi ở trên đã tính cả chúng.
@@ -856,7 +860,9 @@ export function PlanScreen({
 
       {panel === 'start-day' ? (
         <Card className="flex flex-col gap-2 p-5">
-          <span className="text-body font-semibold">Ngày bắt đầu kỳ</span>
+          <span className="text-legacy-body font-semibold">
+            Ngày bắt đầu kỳ
+          </span>
           <span className="text-body-sm text-ink-600">
             Kỳ đang mở giữ nguyên ranh giới. Ngày mới áp dụng từ kỳ sau, có một
             kỳ nối những ngày còn lại để không ngày nào bị thiếu hay tính hai
@@ -875,7 +881,7 @@ export function PlanScreen({
                 max={28}
                 value={startDay}
                 onChange={(event) => setStartDay(event.target.value)}
-                className="h-11 w-24 rounded-md border-2 border-input bg-card px-3 text-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring"
+                className="h-11 w-24 rounded-md border-2 border-input bg-card px-3 text-legacy-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring"
               />
             </label>
             <Button
@@ -896,7 +902,9 @@ export function PlanScreen({
 
       {panel === 'mapping' ? (
         <Card className="flex flex-col gap-2 p-5">
-          <span className="text-body font-semibold">Ánh xạ danh mục</span>
+          <span className="text-legacy-body font-semibold">
+            Ánh xạ danh mục
+          </span>
           <span className="text-body-sm text-ink-600">
             Mỗi phương pháp giữ ánh xạ riêng. Đổi ánh xạ chỉ gom lại chi tiêu
             của kỳ mở. Một phong bì trong lọ cũng nhận được danh mục.
@@ -949,7 +957,7 @@ export function PlanScreen({
 
       {panel === 'add' ? (
         <Card className="flex flex-col gap-3 p-5">
-          <span className="text-body font-semibold">Thêm hạn mức</span>
+          <span className="text-legacy-body font-semibold">Thêm hạn mức</span>
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
             <label
               htmlFor="budget-bucket-name"
@@ -960,7 +968,7 @@ export function PlanScreen({
                 id="budget-bucket-name"
                 value={newName}
                 onChange={(event) => setNewName(event.target.value)}
-                className="h-11 rounded-md border-2 border-input bg-card px-3 text-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring"
+                className="h-11 rounded-md border-2 border-input bg-card px-3 text-legacy-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring"
               />
             </label>
             <div>
@@ -977,7 +985,7 @@ export function PlanScreen({
               Thuộc lọ
               <select
                 id="budget-bucket-parent"
-                className="h-11 rounded-md border-2 border-input bg-card px-2 text-body font-medium"
+                className="h-11 rounded-md border-2 border-input bg-card px-2 text-legacy-body font-medium"
                 value={chosenParent}
                 onChange={(event) => setNewParent(event.target.value)}
               >
@@ -1050,7 +1058,9 @@ export function PlanScreen({
 
       {panel === 'close' ? (
         <Card className="flex flex-col gap-2 p-5">
-          <span className="text-body font-semibold">Chốt kỳ đã kết thúc</span>
+          <span className="text-legacy-body font-semibold">
+            Chốt kỳ đã kết thúc
+          </span>
           <span className="text-body-sm text-ink-600">
             Chốt kỳ sẽ giữ nguyên kế hoạch và số đã chi của kỳ đó. Giao dịch ghi
             lùi ngày sau đó không làm kỳ đã chốt thay đổi. Kỳ đã kết thúc phải
@@ -1067,7 +1077,7 @@ export function PlanScreen({
                 type="date"
                 value={closeStart}
                 onChange={(event) => setCloseStart(event.target.value)}
-                className="h-11 rounded-md border-2 border-input bg-card px-3 text-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring"
+                className="h-11 rounded-md border-2 border-input bg-card px-3 text-legacy-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring"
               />
             </label>
             <Button

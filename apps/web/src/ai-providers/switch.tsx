@@ -35,7 +35,7 @@ export function Switch({
         aria-hidden="true"
         className={cn(
           'relative inline-block h-[26px] w-11 rounded-full',
-          checked ? 'bg-primary' : 'bg-ink-300',
+          checked ? 'bg-brand-600' : 'bg-ink-300',
         )}
       >
         <span

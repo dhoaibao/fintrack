@@ -34,8 +34,13 @@ export function BudgetPage() {
   if (budget.isError || !budget.data) {
     return (
       <section className="flex flex-col gap-2 px-1">
-        <h1 className="text-h1 font-bold tracking-[-0.03em]">Ngân sách</h1>
-        <p className="text-body font-semibold text-danger-fg" role="alert">
+        <h1 className="text-legacy-h1 font-bold tracking-[-0.03em]">
+          Ngân sách
+        </h1>
+        <p
+          className="text-legacy-body font-semibold text-danger-fg"
+          role="alert"
+        >
           Không tải được ngân sách. Vui lòng thử lại.
         </p>
       </section>

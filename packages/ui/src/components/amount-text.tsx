@@ -6,7 +6,7 @@ import { cn } from '../lib/cn.js';
 // canvas sets a line height only at 36, 52, and 56.
 const SIZES = {
   // S-Tx-Mobile.dc.html:24
-  15: { number: 'text-body', currency: 'ml-[3px] text-small' },
+  15: { number: 'text-legacy-body', currency: 'ml-[3px] text-small' },
   // S-Tx-Mobile.dc.html:20
   18: {
     number: 'text-h3 tracking-[-0.02em]',
@@ -19,7 +19,7 @@ const SIZES = {
   },
   // S-Tx-Desktop.dc.html:23
   24: {
-    number: 'text-h2 tracking-[-0.02em]',
+    number: 'text-legacy-h2 tracking-[-0.02em]',
     currency: 'ml-[3px] text-[17px]',
   },
   // S-Overview-Desktop.dc.html:44
@@ -35,7 +35,7 @@ const SIZES = {
   // S-Tx-Mobile.dc.html:55
   40: {
     number: 'text-[40px] tracking-[-0.04em]',
-    currency: 'ml-[5px] text-h2',
+    currency: 'ml-[5px] text-legacy-h2',
   },
   // S-Overview-Desktop.dc.html:33
   52: {
@@ -89,9 +89,7 @@ export function AmountText({
     <span
       data-money=""
       className={cn(
-        'whitespace-nowrap tabular-nums',
-        // Weight 800 is for amounts of 36px and up (DESIGN.md).
-        size >= 36 ? 'font-extrabold' : 'font-bold',
+        'font-bold whitespace-nowrap tabular-nums',
         SIZES[size].number,
         color,
         className,

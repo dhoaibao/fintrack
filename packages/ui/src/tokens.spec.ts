@@ -77,6 +77,24 @@ const FORBIDDEN: [string, RegExp][] = [
   ],
 ];
 
+const stylesheets = import.meta.glob<string>(
+  ['./**/*.css', '../../../apps/web/src/**/*.css'],
+  { query: '?raw', import: 'default', eager: true },
+);
+
+/** The bodies of the blocks that open with `selector {`, comments removed. */
+const blocks = (css: string, selector: string) => {
+  const open = `\n${selector} {`;
+  return css
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .split(open)
+    .slice(1)
+    .map((rest) => rest.slice(0, rest.indexOf('\n}')));
+};
+
+const declared = (body: string) =>
+  [...body.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((match) => match[1]!);
+
 const violations = (text: string) =>
   FORBIDDEN.filter(([, pattern]) => pattern.test(text)).map(([name]) => name);
 
@@ -122,5 +140,45 @@ describe('design tokens', () => {
     "const tones = ['red', 'tan']; const byName: { [key:string]: string } = {};",
   ])('allows %s', (text) => {
     expect(violations(text)).toEqual([]);
+  });
+});
+
+describe('themes', () => {
+  const theme = stylesheets['./theme.css']!;
+  // The first :root block is the Light theme of the redesign.
+  const [light, ...otherRoots] = blocks(theme, ':root').map(declared);
+  const [dark] = blocks(theme, "[data-theme='dark']").map(declared);
+  const tints = blocks(theme, '@theme')
+    .flatMap(declared)
+    .filter((name) => name.startsWith('--color-tint-'));
+
+  it('finds the Light block, the Dark block, and the tint pairs', () => {
+    expect(light).toContain('--bg');
+    expect(dark).toContain('--bg');
+    expect(tints).toHaveLength(16);
+  });
+
+  it('gives every color and elevation a Light and a Dark value', () => {
+    expect([...dark!].sort()).toEqual([...light!, ...tints].sort());
+  });
+
+  // A later :root block would win over the Dark one on the html element.
+  it('declares no redesign token again for screens not yet redesigned', () => {
+    expect(otherRoots.flat().filter((name) => light!.includes(name))).toEqual(
+      [],
+    );
+  });
+
+  it.each(Object.entries(stylesheets))(
+    '%s does not follow the color scheme of the system',
+    (_path, css) => {
+      expect(css).not.toMatch(/@media[^{]*prefers-color-scheme/);
+    },
+  );
+
+  it('keys the dark variant on the theme attribute', () => {
+    expect(stylesheets['./styles.css']).toContain(
+      "@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));",
+    );
   });
 });

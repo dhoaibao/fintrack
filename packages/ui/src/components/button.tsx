@@ -10,7 +10,7 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          'bg-primary text-primary-foreground not-disabled:hover:bg-brand-700 not-disabled:active:bg-brand-800',
+          'bg-brand-600 text-primary-foreground not-disabled:hover:bg-brand-700 not-disabled:active:bg-brand-800',
         dark: 'bg-ink-900 text-card not-disabled:hover:bg-ink-800 not-disabled:active:bg-ink-700',
         soft: 'bg-brand-100 text-brand-700 not-disabled:hover:bg-brand-200 not-disabled:active:bg-brand-300',
         secondary:
@@ -27,7 +27,7 @@ export const buttonVariants = cva(
         sm: 'h-9 px-4 text-small',
         // 22px side padding: C-Controls.dc.html:46.
         md: 'h-12 px-[22px] text-body-sm',
-        lg: 'h-14 px-7 text-body',
+        lg: 'h-14 px-7 text-legacy-body',
         'icon-sm': 'size-9 [&_svg]:size-4.5',
         icon: 'size-12 [&_svg]:size-5',
         'icon-lg': 'size-14 [&_svg]:size-6',

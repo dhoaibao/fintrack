@@ -3,24 +3,38 @@ import { cn } from './cn.js';
 
 describe('cn', () => {
   it.each([
-    ['text-body', 'text-ink-500'],
+    ['text-legacy-body', 'text-ink-500'],
     ['text-caption', 'text-success-fg'],
     ['text-body-sm', 'text-card'],
-    ['shadow-focus-ring', 'text-h1'],
+    ['shadow-focus-ring', 'text-legacy-h1'],
+    ['text-body', 'text-text-2'],
+    ['text-h1', 'text-text'],
+    ['text-card-title', 'text-success'],
+    ['text-overline', 'text-text-muted'],
+    ['shadow-card', 'bg-surface'],
+    ['border-border', 'rounded-card'],
   ])('keeps both %s and %s', (first, second) => {
     expect(cn(first, second)).toBe(`${first} ${second}`);
   });
 
   it.each([
-    ['text-body', 'text-h1'],
+    ['text-legacy-body', 'text-legacy-h1'],
     ['text-body-sm', 'text-caption'],
     ['text-ink-500', 'text-success-fg'],
-    ['shadow-overlay', 'shadow-nav'],
+    ['shadow-legacy-overlay', 'shadow-nav'],
     ['shadow-button-ring', 'shadow-focus-ring'],
     ['animate-skeleton', 'animate-button-spin'],
     ['animate-button-spin', 'animate-toast-countdown'],
-    ['bg-secondary', 'bg-primary'],
+    ['bg-secondary', 'bg-brand-600'],
     ['rounded-xl', 'rounded-full'],
+    ['text-body', 'text-h2'],
+    ['text-legacy-body', 'text-amount'],
+    ['text-text', 'text-text-muted'],
+    ['rounded-card', 'rounded-control'],
+    ['rounded-xl', 'rounded-sheet'],
+    ['rounded-icon', 'rounded-icon-sm'],
+    ['shadow-card', 'shadow-overlay'],
+    ['shadow-legacy-overlay', 'shadow-card'],
   ])('lets the later class replace %s with %s', (first, second) => {
     expect(cn(first, second)).toBe(second);
   });

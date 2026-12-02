@@ -156,7 +156,7 @@ export function CompactProviderList({
             >
               <Tile provider={provider} className="size-10 text-[16px]" />
               <span className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="truncate text-body font-semibold">
+                <span className="truncate text-legacy-body font-semibold">
                   {provider.name}
                 </span>
                 <span className="truncate font-mono text-caption font-medium text-ink-500">
