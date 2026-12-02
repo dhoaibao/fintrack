@@ -1,6 +1,6 @@
 # ADR-037: Debts
 
-- Status: Accepted
+- Status: Accepted; [ADR-053](ADR-053-redesign-debts.md) rebuilds the screens.
 - Date: 2026-11-30
 - Supersedes: parts of the [architecture spec](../specs/architecture.md#data), in the data of debts: no balance is stored.
 
