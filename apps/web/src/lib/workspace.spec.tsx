@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { budgetQueryKey } from '../budget/queries.js';
+import { goalsQueryKey } from '../goals/queries.js';
 import { getTodayIsoDate } from './date.js';
 import {
   applyReplaceAcknowledgment,
@@ -10,6 +12,7 @@ import {
   isRowUndoPending,
   queryKeys,
   resolveAuthoritativeTransaction,
+  useCreateTransactionMutation,
   useMonthTransactionsQuery,
   useDiscardPendingItemMutation,
   useOverviewQuery,
@@ -1453,5 +1456,81 @@ describe('the pending list after a write (R1-1)', () => {
 
     await waitFor(() => expect(reads).toBe(2));
     await waitFor(() => expect(result.current.list.data).toEqual([]));
+  });
+});
+
+describe('what is read again after a write (5d R1-1)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('reads S01 beside the rows again without any write waiting for it', async () => {
+    const created = {
+      id: TX_1,
+      kind: 'expense',
+      amount: '35000',
+      walletId: CASH_ID,
+      toWalletId: null,
+      categoryId: CAT_COFFEE,
+      occurredAt: '2026-11-26T08:15:00+07:00',
+      title: 'Cà phê sáng',
+      note: null,
+      split: null,
+      source: 'manual',
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse(created, 201)),
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const sent: { queryKey: readonly unknown[]; exact?: boolean }[] = [];
+    const besides = [
+      queryKeys.overviewInsights('user-1', WS_ID),
+      queryKeys.overviewRecent('user-1', WS_ID),
+      budgetQueryKey(WS_ID),
+      goalsQueryKey('user-1', WS_ID),
+    ].map((key) => JSON.stringify(key));
+    vi.spyOn(client, 'invalidateQueries').mockImplementation((filters) => {
+      sent.push({
+        queryKey: filters!.queryKey!,
+        exact: filters!.exact,
+      });
+      // A read of what sits beside the rows never answers in this test.
+      return besides.includes(JSON.stringify(filters!.queryKey))
+        ? new Promise<void>(() => {})
+        : Promise.resolve();
+    });
+    const { result } = renderHook(() => useCreateTransactionMutation(WS_ID), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        kind: 'expense',
+        amount: 35_000n,
+        walletId: CASH_ID,
+        categoryId: CAT_COFFEE,
+        occurredAt: '2026-11-26T08:15:00+07:00',
+      });
+    });
+
+    const keys = sent.map(({ queryKey }) => JSON.stringify(queryKey));
+    for (const key of besides) expect(keys).toContain(key);
+    // The figures of S01 are the only part of its key that is read exactly.
+    expect(
+      sent.find(
+        ({ queryKey }) =>
+          JSON.stringify(queryKey) ===
+          JSON.stringify(queryKeys.overview('user-1', WS_ID)),
+      )?.exact,
+    ).toBe(true);
+    expect(keys).toContain(
+      JSON.stringify(queryKeys.transactionsRoot('user-1', WS_ID)),
+    );
+    expect(keys).toContain(JSON.stringify(queryKeys.wallets('user-1', WS_ID)));
   });
 });
