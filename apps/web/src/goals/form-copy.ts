@@ -34,8 +34,9 @@ export const FORM_COPY = {
   openingHint: 'Để trống nếu chưa có đồng nào.',
   auto: 'Tự góp',
   autoHint: 'Bật nghĩa là bạn xác nhận số tiền này được chuyển thật mỗi tháng.',
-  autoAmount: 'Số tiền mỗi tháng',
-  autoDay: 'Ngày trong tháng',
+  autoAmount: 'Mỗi tháng',
+  autoDay: 'Ngày',
+  enough: (month: string) => `Đủ để kịp hạn ${month}`,
   autoWallet: 'Lấy từ ví',
   amountPlaceholder: 'Ví dụ: 1tr5',
   noSource: 'Cần một ví khác ví giữ tiền, không phải thẻ tín dụng.',
@@ -44,9 +45,10 @@ export const FORM_COPY = {
   remove: 'Xóa mục tiêu',
   removeTitle: (name: string) => `Xóa mục tiêu “${name}”?`,
   removeText: 'Ví và các giao dịch đã ghi vẫn giữ nguyên.',
-  removeConfirm: 'Xóa',
+  removeConfirm: 'Xóa mục tiêu',
   saveError: 'Không lưu được. Vui lòng thử lại.',
   walletsError: 'Không tải được danh sách ví. Vui lòng thử lại.',
+  walletsLoading: 'Đang tải ví',
   conflict: 'Ví này đã dùng cho mục tiêu khác, hoặc quỹ đã có.',
 } as const;
 
@@ -80,6 +82,7 @@ export const FIELD_ERRORS: Record<string, string> = {
 export const CONTRIBUTION_COPY = {
   addTitle: (name: string) => `Góp thêm vào ${name}`,
   takeTitle: (name: string) => `Rút ra từ ${name}`,
+  direction: 'Góp hay rút',
   description: 'Ghi một lần chuyển tiền giữa hai ví',
   amount: 'Số tiền',
   from: 'Từ ví',

@@ -1,15 +1,18 @@
 import type { Goal } from '@fintrack/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  behindText,
+  fundCardHeading,
+  goalTransfer,
+  listTransfer,
+  offerText,
   fundHeading,
-  fundPhoneHeading,
   fundProjection,
   monthText,
   shortMoney,
   subtitle,
   suggestionOf,
   tenthsText,
-  transferLine,
 } from './copy.js';
 import { fund, sinking } from './test-data.js';
 
@@ -52,7 +55,10 @@ describe('the words of S05', () => {
 
   it('heads the fund with its runway, and projects when it fills', () => {
     expect(fundHeading(fund())).toBe('Quỹ khẩn cấp · đủ sống 3,6 tháng');
-    expect(fundPhoneHeading(fund())).toBe('Quỹ khẩn cấp · 3,6 / 6 tháng');
+    expect(fundCardHeading(fund())).toBe(
+      'Quỹ khẩn cấp · đủ sống 3,6 / 6 tháng',
+    );
+    expect(fundCardHeading(fund({ runwayTenths: null }))).toBe('Quỹ khẩn cấp');
     expect(fundHeading(fund({ runwayTenths: null }))).toBe('Quỹ khẩn cấp');
     expect(fundProjection(fund())).toBe('Đủ 6 tháng vào 06/2027');
     expect(fundProjection(fund({ saved: 87_000_000n }))).toBe('Đã đủ 6 tháng');
@@ -60,15 +66,50 @@ describe('the words of S05', () => {
     expect(fundProjection(fund({ target: null }))).toBeNull();
   });
 
-  it('names a transfer, its other wallet, and its day', () => {
-    expect(transferLine('auto', 'Vietcombank', '2026-11-05')).toBe(
-      'Tự góp · từ Vietcombank · 05/11',
+  it('names a transfer on the list and on its goal', () => {
+    expect(
+      listTransfer({ kind: 'auto' }, 'Tết 2027', 'Vietcombank', '2026-11-05'),
+    ).toEqual({
+      title: 'Góp vào Tết 2027',
+      line: 'Tự góp · từ Vietcombank · 05/11',
+    });
+    expect(
+      listTransfer({ kind: 'withdraw' }, 'Tết 2027', 'MoMo', '2026-11-12'),
+    ).toEqual({ title: 'Rút từ Tết 2027', line: 'về MoMo · 12/11' });
+    expect(goalTransfer({ kind: 'auto' }, 'MoMo', '2026-09-05')).toEqual({
+      title: 'Tự góp tháng 9',
+      line: 'từ MoMo · 05/09',
+    });
+    expect(goalTransfer({ kind: 'manual' }, undefined, '2026-11-12')).toEqual({
+      title: 'Góp tay',
+      line: '12/11',
+    });
+  });
+
+  it('offers a fund with its target, or says why there is none', () => {
+    expect(offerText(10_000_000n, false)).toBe(
+      'FinTrack gợi ý 6 tháng chi tiêu trung bình. Với mức chi 10.000.000 ₫/tháng của bạn là 60.000.000 ₫.',
     );
-    expect(transferLine('withdraw', 'MoMo', '2026-11-12')).toBe(
-      'Rút ra · về MoMo · 12/11',
+    expect(offerText(10_000_000n, true)).toBe(
+      'Nên bắt đầu với quỹ khẩn cấp: 6 tháng chi tiêu, khoảng 60.000.000 ₫.',
     );
-    expect(transferLine('manual', undefined, '2026-11-12')).toBe(
-      'Góp tay · 12/11',
+    expect(offerText(null, true)).toBe(
+      'Nên bắt đầu với quỹ khẩn cấp: 6 tháng chi tiêu. Cần ít nhất một kỳ chi tiêu trọn vẹn để tính số tháng.',
+    );
+  });
+
+  it('says how a goal behind can be on time again', () => {
+    expect(behindText(sinking(1), '2026-11-20')).toBe(
+      'Đang tự góp 1.500.000 ₫/tháng. Tăng lên 3.250.000 ₫/tháng hoặc lùi hạn sang 04/2027.',
+    );
+    expect(behindText(sinking(1, { projectedMonth: null }), '2026-11-20')).toBe(
+      'Đang tự góp 1.500.000 ₫/tháng. Tăng lên 3.250.000 ₫/tháng.',
+    );
+    expect(behindText(sinking(1, { auto: null }), '2026-11-20')).toBe(
+      'Chưa bật tự góp. Cần góp 3.250.000 ₫/tháng để kịp hạn.',
+    );
+    expect(behindText(sinking(1), '2027-01-02')).toBe(
+      'Còn thiếu 6.500.000 ₫, hạn 01/2027.',
     );
   });
 
@@ -84,7 +125,7 @@ describe('the words of S05', () => {
     ).toMatchObject({
       goal: { id: nearest.id },
       title: 'Tết 2027 đang chậm 3 tháng',
-      text: 'Còn thiếu 6.500.000 ₫ trong 2 tháng. Tăng tự góp từ 1.500.000 lên 3.250.000 ₫?',
+      text: 'Đang tự góp 1.500.000 ₫/tháng, cần 3.250.000 ₫/tháng để đủ 15.000.000 ₫ vào 01/2027.',
     });
     expect(
       suggestionOf(
@@ -93,7 +134,7 @@ describe('the words of S05', () => {
       ),
     ).toMatchObject({
       title: 'Tết 2027 cần góp thêm',
-      text: 'Còn thiếu 6.500.000 ₫, hạn 01/2027. Cần góp 3.250.000 ₫ mỗi tháng để kịp hạn.',
+      text: 'Còn thiếu 6.500.000 ₫, hạn 01/2027.',
     });
     expect(
       suggestionOf([sinking(1, { status: 'reached' })], '2026-11-20'),

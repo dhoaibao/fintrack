@@ -28,6 +28,7 @@ const REDESIGNED: readonly string[] = [
   '/transactions',
   '/transactions/recurring',
   '/budget',
+  GOALS_PATH,
 ];
 
 /** Where the phone bar gives way to the sidebar, and old screens to wide ones. */
@@ -234,7 +235,10 @@ function AppShellContent() {
   const current = detailOf ?? location.pathname;
   const section =
     location.pathname === RECURRING_RULES_PATH ? '/transactions' : current;
-  const redesigned = REDESIGNED.includes(location.pathname);
+  const redesigned =
+    // `/goals/` is the list too, and one goal is of it.
+    REDESIGNED.includes(location.pathname.replace(/(?<=.)\/$/, '')) ||
+    detailOf === GOALS_PATH;
   const actions = useMemo(
     () => ({
       openSearch: openPalette,

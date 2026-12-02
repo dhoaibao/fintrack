@@ -57,6 +57,13 @@ interface Sent {
   body: unknown;
 }
 
+const setWidth = (width: number) =>
+  Object.defineProperty(window, 'innerWidth', {
+    value: width,
+    writable: true,
+    configurable: true,
+  });
+
 function open(
   options: {
     view?: GoalsView;
@@ -126,14 +133,7 @@ function open(
         : json(z.encode(goalsViewSchema, server.view));
     }),
   );
-  if (options.phone) {
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === '(max-width: 1023px)',
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }));
-  }
+  setWidth(options.phone ? 390 : 1440);
   const router = createAppRouter(
     createMemoryHistory({ initialEntries: [options.path ?? '/goals'] }),
   );
@@ -152,10 +152,43 @@ function open(
 const dialog = async (name: string) =>
   within(await screen.findByRole('dialog', { name }));
 
-const optionsOf = (select: HTMLElement) =>
-  [...(select as HTMLSelectElement).options].map((option) => option.text);
+type Form = Awaited<ReturnType<typeof dialog>>;
+type User = ReturnType<typeof userEvent.setup>;
 
-const button = (name: string) => screen.findByRole('button', { name });
+/** The button that stands for a dropdown, named by its field and its choice. */
+const field = (form: Form, label: string) =>
+  form.getByRole<HTMLButtonElement>('button', {
+    name: new RegExp(`^${label} `),
+  });
+
+/** The name of an option; a wallet's balance follows its name. */
+const nameOf = (option: HTMLElement) =>
+  option.textContent!.replace(/[\d.]+\s?₫$/, '').trim();
+
+/** Opens a dropdown and picks the option of that name. */
+async function pick(user: User, form: Form, label: string, option: string) {
+  await user.click(field(form, label));
+  const found = (await screen.findAllByRole('option')).find(
+    (each) => nameOf(each) === option,
+  );
+  expect(found, option).toBeTruthy();
+  await user.click(found!);
+}
+
+/** The names a dropdown offers. */
+async function optionsOf(user: User, form: Form, label: string) {
+  await user.click(field(form, label));
+  const names = (await screen.findAllByRole('option')).map(nameOf);
+  await user.keyboard('{Escape}');
+  return names;
+}
+
+/** A button that can be pressed: a header holds its own off until the read. */
+async function button(name: string) {
+  const found = await screen.findByRole<HTMLButtonElement>('button', { name });
+  await waitFor(() => expect(found.disabled).toBe(false));
+  return found;
+}
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -176,8 +209,8 @@ describe('creating and editing a goal (AC-1)', () => {
     await user.type(form.getByLabelText('Tên'), ' Xe máy ');
     await user.click(form.getByRole('radio', { name: 'Du lịch' }));
     await user.type(form.getByLabelText('Số tiền mục tiêu'), '30tr');
-    await user.selectOptions(form.getByLabelText('Tháng hạn'), '06');
-    await user.selectOptions(form.getByLabelText('Năm hạn'), '2027');
+    await pick(user, form, 'Tháng hạn', 'Tháng 6');
+    await pick(user, form, 'Năm hạn', '2027');
     await user.type(form.getByLabelText('Tên ví mới'), 'Tiết kiệm xe');
     await user.type(form.getByLabelText('Số đã có'), '2tr');
     await user.click(form.getByRole('button', { name: 'Lưu' }));
@@ -208,17 +241,16 @@ describe('creating and editing a goal (AC-1)', () => {
     await user.click(await button('Tạo mục tiêu'));
     const form = await dialog('Tạo mục tiêu');
 
-    expect(optionsOf(form.getByLabelText('Giữ tiền ở'))).toEqual([
+    expect(await optionsOf(user, form, 'Giữ tiền ở')).toEqual([
       'Ví mới',
       'Vietcombank',
       'Tiền mặt',
     ]);
-    await user.selectOptions(form.getByLabelText('Giữ tiền ở'), id(1));
+    await pick(user, form, 'Giữ tiền ở', 'Vietcombank');
     expect(form.queryByLabelText('Tên ví mới')).toBeNull();
     await user.click(form.getByRole('switch', { name: 'Tự góp' }));
     // The goal's own wallet cannot pay for it, and neither can a card.
-    expect(optionsOf(form.getByLabelText('Lấy từ ví'))).toEqual([
-      'Chọn ví',
+    expect(await optionsOf(user, form, 'Lấy từ ví')).toEqual([
       'Tiền mặt',
       'Ví quỹ',
       'Ví Tết',
@@ -230,8 +262,9 @@ describe('creating and editing a goal (AC-1)', () => {
     await user.click(await button('Sửa mục tiêu'));
     const form = await dialog('Sửa mục tiêu');
 
-    expect(form.queryByLabelText('Giữ tiền ở')).toBeNull();
-    expect(form.getByText('Ví Tết')).toBeTruthy();
+    // The goal keeps its wallet.
+    expect(field(form, 'Giữ tiền ở').disabled).toBe(true);
+    expect(field(form, 'Giữ tiền ở').textContent).toContain('Ví Tết');
     await user.clear(form.getByLabelText('Tên'));
     await user.type(form.getByLabelText('Tên'), 'Tết to');
     await user.click(form.getByRole('button', { name: 'Lưu' }));
@@ -264,8 +297,8 @@ describe('creating and editing a goal (AC-1)', () => {
     if (off) {
       await user.click(form.getByRole('switch', { name: 'Tự góp' }));
     } else {
-      await user.clear(form.getByLabelText('Số tiền mỗi tháng'));
-      await user.type(form.getByLabelText('Số tiền mỗi tháng'), '2tr');
+      await user.clear(form.getByLabelText('Mỗi tháng'));
+      await user.type(form.getByLabelText('Mỗi tháng'), '2tr');
     }
     await user.click(form.getByRole('button', { name: 'Lưu' }));
 
@@ -288,18 +321,18 @@ describe('the emergency fund (AC-2)', () => {
     const form = await dialog('Tạo quỹ khẩn cấp');
 
     expect(form.queryByLabelText('Tên')).toBeNull();
-    await user.selectOptions(form.getByLabelText('Số tháng chi tiêu'), '3');
-    await user.selectOptions(form.getByLabelText('Giữ tiền ở'), id(1));
+    await pick(user, form, 'Số tháng chi tiêu', '3 tháng');
+    await pick(user, form, 'Giữ tiền ở', 'Vietcombank');
     await user.click(form.getByRole('switch', { name: 'Tự góp' }));
-    await user.type(form.getByLabelText('Số tiền mỗi tháng'), '1tr5');
-    await user.selectOptions(form.getByLabelText('Ngày trong tháng'), '10');
-    await user.selectOptions(form.getByLabelText('Lấy từ ví'), id(2));
+    await user.type(form.getByLabelText('Mỗi tháng'), '1tr5');
+    await pick(user, form, 'Ngày', 'Ngày 10');
+    await pick(user, form, 'Lấy từ ví', 'Tiền mặt');
     server.after = viewOf(fund({ months: 3, runwayTenths: 12 }), []);
     await user.click(form.getByRole('button', { name: 'Lưu' }));
 
     expect(
       await screen.findByRole('link', {
-        name: 'Quỹ khẩn cấp · đủ sống 1,2 tháng',
+        name: 'Quỹ khẩn cấp · đủ sống 1,2 / 3 tháng',
       }),
     ).toBeTruthy();
     expect(server.writes[0]!.body).toEqual({
@@ -315,7 +348,7 @@ describe('the emergency fund (AC-2)', () => {
     await user.click(await button('Sửa mục tiêu'));
     const form = await dialog('Sửa quỹ khẩn cấp');
 
-    await user.selectOptions(form.getByLabelText('Số tháng chi tiêu'), '9');
+    await pick(user, form, 'Số tháng chi tiêu', '9 tháng');
     await user.click(form.getByRole('button', { name: 'Lưu' }));
 
     await screen.findByText('Đã lưu mục tiêu');
@@ -331,8 +364,8 @@ describe('what is refused (AC-3)', () => {
     await user.click(await button('Tạo mục tiêu'));
     const form = await dialog('Tạo mục tiêu');
 
-    await user.selectOptions(form.getByLabelText('Tháng hạn'), '01');
-    await user.selectOptions(form.getByLabelText('Năm hạn'), '2026');
+    await pick(user, form, 'Tháng hạn', 'Tháng 1');
+    await pick(user, form, 'Năm hạn', '2026');
     await user.type(form.getByLabelText('Tên ví mới'), 'a,b');
     await user.type(form.getByLabelText('Số đã có'), 'nhiều');
     await user.click(form.getByRole('switch', { name: 'Tự góp' }));
@@ -380,16 +413,16 @@ describe('what is refused (AC-3)', () => {
       const { server, user } = open({ path: `/goals/${id(901)}` });
       await user.click(await button('Sửa mục tiêu'));
       const form = await dialog('Sửa mục tiêu');
-      await user.clear(form.getByLabelText('Số tiền mỗi tháng'));
-      await user.type(form.getByLabelText('Số tiền mỗi tháng'), '2tr');
+      await user.clear(form.getByLabelText('Mỗi tháng'));
+      await user.type(form.getByLabelText('Mỗi tháng'), '2tr');
       server.refusal = json(body, status);
 
       await user.click(form.getByRole('button', { name: 'Lưu' }));
 
       expect(await form.findByText(words)).toBeTruthy();
-      expect(
-        form.getByLabelText<HTMLInputElement>('Số tiền mỗi tháng').value,
-      ).toBe('2tr');
+      expect(form.getByLabelText<HTMLInputElement>('Mỗi tháng').value).toBe(
+        '2tr',
+      );
     },
   );
 });
@@ -431,9 +464,9 @@ describe('one-click changes (AC-4)', () => {
     expect(
       form.getByRole('switch', { name: 'Tự góp' }).getAttribute('aria-checked'),
     ).toBe('true');
-    expect(
-      form.getByLabelText<HTMLInputElement>('Số tiền mỗi tháng').value,
-    ).toBe('3.250.000');
+    expect(form.getByLabelText<HTMLInputElement>('Mỗi tháng').value).toBe(
+      '3.250.000',
+    );
     expect(server.writes).toEqual([]);
   });
 
@@ -501,9 +534,9 @@ describe('adding and withdrawing (AC-5)', () => {
     await user.click(await button('Góp thêm'));
     const form = await dialog('Góp thêm vào Tết 2027');
 
-    expect(optionsOf(form.getByLabelText('Từ ví'))).not.toContain(
-      'Thẻ tín dụng',
-    );
+    expect(await optionsOf(user, form, 'Từ ví')).not.toContain('Thẻ tín dụng');
+    // The goal's own wallet is the other side, and is not a choice.
+    expect(field(form, 'Về ví').disabled).toBe(true);
     await user.type(form.getByLabelText('Số tiền'), '1tr');
     await user.click(form.getByRole('button', { name: 'Góp' }));
 
@@ -521,7 +554,7 @@ describe('adding and withdrawing (AC-5)', () => {
     await user.click(await button('Rút ra'));
     const form = await dialog('Rút ra từ Tết 2027');
     // Money may go to a card.
-    expect(optionsOf(form.getByLabelText('Về ví'))).toContain('Thẻ tín dụng');
+    expect(await optionsOf(user, form, 'Về ví')).toContain('Thẻ tín dụng');
 
     await user.type(form.getByLabelText('Số tiền'), '8500001');
     await user.click(form.getByRole('button', { name: 'Rút' }));
@@ -550,6 +583,58 @@ describe('adding and withdrawing (AC-5)', () => {
   });
 });
 
+describe('the segment and the hint of the forms (ADR-052)', () => {
+  it('turns from adding to withdrawing, and keeps the amount', async () => {
+    const { server, user } = open({ path: `/goals/${id(901)}` });
+    await user.click(await button('Góp thêm'));
+    let form = await dialog('Góp thêm vào Tết 2027');
+    await user.type(form.getByLabelText('Số tiền'), '9tr');
+
+    await user.click(form.getByRole('radio', { name: 'Rút ra' }));
+    form = await dialog('Rút ra từ Tết 2027');
+    await user.click(form.getByRole('button', { name: 'Rút' }));
+    expect(form.getByText('Chỉ rút được tối đa 8.500.000 ₫.')).toBeTruthy();
+    expect(server.writes).toEqual([]);
+
+    // What one direction was told does not stand for the other.
+    await user.click(form.getByRole('radio', { name: 'Góp thêm' }));
+    form = await dialog('Góp thêm vào Tết 2027');
+    expect(form.queryByText('Chỉ rút được tối đa 8.500.000 ₫.')).toBeNull();
+    await user.click(form.getByRole('button', { name: 'Góp' }));
+    await waitFor(() => expect(server.writes).toHaveLength(1));
+    expect(server.writes[0]!.body).toEqual({
+      direction: 'in',
+      amount: '9000000',
+      walletId: id(1),
+    });
+  });
+
+  it('says that an auto amount is enough only once it is', async () => {
+    const { user } = open({ path: `/goals/${id(901)}` });
+    await user.click(await button('Sửa mục tiêu'));
+    const form = await dialog('Sửa mục tiêu');
+    // 6.500.000 ₫ are left over two months: 3.250.000 ₫ each.
+    expect(form.queryByText(/Đủ để kịp hạn/)).toBeNull();
+    await user.clear(form.getByLabelText('Mỗi tháng'));
+    await user.type(form.getByLabelText('Mỗi tháng'), '4tr');
+    expect(form.getByText('Đủ để kịp hạn 01/2027')).toBeTruthy();
+  });
+
+  it('gives the focus back when a removal is called off', async () => {
+    const { user } = open({ path: `/goals/${id(901)}` });
+    await user.click(await button('Sửa mục tiêu'));
+    const form = await dialog('Sửa mục tiêu');
+    const remove = form.getByRole('button', { name: 'Xóa mục tiêu' });
+    await user.click(remove);
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Hủy',
+      }),
+    );
+    await waitFor(() => expect(document.activeElement).toBe(remove));
+  });
+});
+
 describe('deleting a goal (AC-6)', () => {
   it('asks first, then leaves the goal that is gone', async () => {
     const { server, router, user } = open({ path: `/goals/${id(901)}` });
@@ -571,7 +656,7 @@ describe('deleting a goal (AC-6)', () => {
     await user.click(form.getByRole('button', { name: 'Xóa mục tiêu' }));
     confirm = within(await screen.findByRole('alertdialog'));
     server.after = viewOf(fund(), []);
-    await user.click(confirm.getByRole('button', { name: 'Xóa' }));
+    await user.click(confirm.getByRole('button', { name: 'Xóa mục tiêu' }));
 
     expect(await screen.findByText('Đã xóa mục tiêu')).toBeTruthy();
     await waitFor(() => expect(router.state.location.pathname).toBe('/goals'));
@@ -681,7 +766,7 @@ describe('what the forms and actions leave to the screen (3c R1)', () => {
     server.hold = write.answer;
     await user.click(
       within(await screen.findByRole('alertdialog')).getByRole('button', {
-        name: 'Xóa',
+        name: 'Xóa mục tiêu',
       }),
     );
     await waitFor(() => expect(server.writes).toHaveLength(1));
@@ -694,15 +779,21 @@ describe('what the forms and actions leave to the screen (3c R1)', () => {
     write.release(new Response(null, { status: 204 }));
   });
 
-  it('says so when the wallets cannot be read (R1-5)', async () => {
-    const { user } = open({ walletsFail: true });
+  it('says in the form that the wallets cannot be read, and reads again', async () => {
+    const options = { walletsFail: true };
+    const { user } = open(options);
 
     await user.click(await button('Tạo mục tiêu'));
+    const form = await dialog('Tạo mục tiêu');
+    expect((await form.findByRole('alert')).textContent).toBe(
+      'Không tải được danh sách ví. Vui lòng thử lại.',
+    );
+    expect(form.queryByLabelText('Tên')).toBeNull();
 
-    expect(
-      await screen.findByText('Không tải được danh sách ví. Vui lòng thử lại.'),
-    ).toBeTruthy();
-    expect(screen.queryByRole('dialog', { name: 'Tạo mục tiêu' })).toBeNull();
+    options.walletsFail = false;
+    await user.click(form.getByRole('button', { name: 'Thử lại' }));
+
+    expect(await form.findByLabelText('Tên')).toBeTruthy();
   });
 
   it('clears only the auto errors with the auto switch (R1-5)', async () => {
@@ -724,12 +815,12 @@ describe('what the forms and actions leave to the screen (3c R1)', () => {
     const { server, user } = open();
     await user.click(await button('Sửa mục tiêu'));
     const form = await dialog('Sửa quỹ khẩn cấp');
-    await user.selectOptions(form.getByLabelText('Số tháng chi tiêu'), '9');
+    await pick(user, form, 'Số tháng chi tiêu', '9 tháng');
     server.refusal = refusedField('months');
     await user.click(form.getByRole('button', { name: 'Lưu' }));
     expect(await form.findByText('Chọn từ 1 đến 12 tháng.')).toBeTruthy();
 
-    await user.selectOptions(form.getByLabelText('Số tháng chi tiêu'), '8');
+    await pick(user, form, 'Số tháng chi tiêu', '8 tháng');
 
     expect(form.queryByText('Chọn từ 1 đến 12 tháng.')).toBeNull();
   });

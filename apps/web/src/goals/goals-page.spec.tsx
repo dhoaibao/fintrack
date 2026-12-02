@@ -102,18 +102,32 @@ interface Server {
   /** While set, the goals read answers this instead. */
   goalsAnswer: (() => Response | Promise<Response>) | null;
   writes: string[];
+  walletsFail: boolean;
 }
 
+const setWidth = (width: number) =>
+  Object.defineProperty(window, 'innerWidth', {
+    value: width,
+    writable: true,
+    configurable: true,
+  });
+
 function open(
-  options: Partial<Server> & { path?: string; phone?: boolean } = {},
+  options: Partial<Server> & {
+    path?: string;
+    phone?: boolean;
+    width?: number;
+  } = {},
 ) {
   const server: Server = {
     view: sample,
     role: 'owner',
     goalsAnswer: null,
     writes: [],
+    walletsFail: false,
     ...options,
   };
+  setWidth(options.width ?? (options.phone ? 390 : 1440));
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -134,7 +148,11 @@ function open(
           ],
         });
       }
-      if (url.endsWith('/wallets')) return json({ wallets });
+      if (url.endsWith('/wallets')) {
+        return server.walletsFail
+          ? json({ code: 'INTERNAL', message: 'no' }, 500)
+          : json({ wallets });
+      }
       if (url.endsWith('/goals')) {
         return server.goalsAnswer
           ? server.goalsAnswer()
@@ -143,15 +161,6 @@ function open(
       return json({ code: 'NOT_FOUND', message: 'none' }, 404);
     }),
   );
-  if (options.phone) {
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      // The screens ask for 1023px, the shell for 767px (ADR-047).
-      matches: query.startsWith('(max-width:'),
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }));
-  }
   const router = createAppRouter(
     createMemoryHistory({ initialEntries: [options.path ?? '/goals'] }),
   );
@@ -167,6 +176,9 @@ function open(
 }
 
 const goalList = () => screen.findByRole('list', { name: 'Mục tiêu có hạn' });
+const user = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+const main = () => within(screen.getByRole('main'));
+const mainText = () => textOf(screen.getByRole('main'));
 
 /** The text of an element, with the money signs kept next to their figures. */
 const textOf = (element: Element) => element.textContent ?? '';
@@ -179,37 +191,40 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  setWidth(1024);
 });
 
-describe('S05 on a wide screen (AC-1)', () => {
+describe('S05 from 768px', () => {
   it('shows the fund, the totals, the goals, the transfers and a suggestion', async () => {
     const { server } = open();
     const list = await goalList();
-    const page = document.querySelector('main')!;
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Mục tiêu & quỹ' }),
+      main().getByRole('heading', { level: 1, name: 'Mục tiêu & quỹ' }),
     ).toBeTruthy();
-    expect(textOf(page)).toContain(
+    expect(mainText()).toContain(
       'Quỹ khẩn cấp luôn ở đầu. Các mục tiêu khác tự góp vào ngày 5 hằng tháng.',
     );
     expect(
-      screen.getByRole('link', { name: 'Quỹ khẩn cấp · đủ sống 3,6 tháng' }),
+      main().getByRole('link', {
+        name: 'Quỹ khẩn cấp · đủ sống 3,6 / 6 tháng',
+      }),
     ).toBeTruthy();
-    expect(textOf(page)).toContain(
-      'Mục tiêu 6 tháng chi tiêu = 87.000.000 ₫ · chi trung bình 14.500.000 ₫/tháng',
+    expect(mainText()).toContain(
+      'Mục tiêu 87.000.000 ₫ = 6 tháng chi tiêu trung bình 14.500.000 ₫',
     );
-    expect(textOf(page)).toContain('Đủ 6 tháng vào 06/2027');
-    const bar = screen.getByRole('progressbar');
+    expect(mainText()).toContain('Đủ 6 tháng vào 06/2027');
+    const bar = main().getByRole('progressbar');
     expect((bar.firstElementChild as HTMLElement).style.width).toBe('60%');
-    // One tick between each two of the 6 months, and a label for each.
-    expect(bar.children).toHaveLength(6);
-    expect(textOf(bar.parentElement!)).toContain(
-      '0 th1 th2 th3 th4 th5 th6 th',
-    );
-    expect(textOf(page)).toContain('82.500.000₫3 mục tiêu');
-    expect(textOf(page)).toContain('6.450.000₫3 mục tiêu đang tự góp');
+    expect(mainText()).toContain('82.500.000₫2 mục tiêu + quỹ khẩn cấp');
+    expect(mainText()).toContain('6.450.000₫3 mục tiêu đang tự góp');
+    // The fund keeps its way to its form from 768px.
+    for (const name of ['Góp thêm', 'Rút ra', 'Sửa mục tiêu']) {
+      expect(main().getByRole('button', { name })).toBeTruthy();
+    }
 
+    expect(list.className).toContain('grid-cols-2');
+    expect(list.className).toContain('xl:grid-cols-4');
     const cards = within(list).getAllByRole('listitem');
     expect(cards).toHaveLength(2);
     expect(
@@ -222,7 +237,7 @@ describe('S05 on a wide screen (AC-1)', () => {
       '/ 15.000.000 ₫',
       'Hạn01/2027',
       'Cần mỗi tháng3.250.000 ₫',
-      'Tự góp ngày 5',
+      'Tự góp 1,5 tr · ngày 5',
     ]) {
       expect(textOf(cards[0]!)).toContain(part);
     }
@@ -231,28 +246,46 @@ describe('S05 on a wide screen (AC-1)', () => {
     expect(toggle.getAttribute('aria-checked')).toBe('true');
     expect(toggle.disabled).toBe(false);
 
-    expect(textOf(page)).toContain('Góp gần đây');
-    expect(textOf(page)).toContain(
-      'Quỹ khẩn cấpTự góp · từ Vietcombank · 05/11+3.200.000₫',
+    await waitFor(() =>
+      expect(mainText()).toContain(
+        'Góp vào Quỹ khẩn cấpTự góp · từ Vietcombank · 05/11+3.200.000₫',
+      ),
     );
-    expect(textOf(page)).toContain(
-      'Tết 2027Rút ra · về Tiền mặt · 12/11−500.000₫',
-    );
+    expect(mainText()).toContain('Rút từ Tết 2027về Tiền mặt · 12/11−500.000₫');
     expect(
-      screen.getByRole('heading', { name: 'Tết 2027 đang chậm 3 tháng' }),
+      main().getByRole('heading', { name: 'Tết 2027 đang chậm 3 tháng' }),
     ).toBeTruthy();
-    expect(textOf(page)).toContain(
-      'Còn thiếu 6.500.000 ₫ trong 2 tháng. Tăng tự góp từ 1.500.000 lên 3.250.000 ₫?',
+    expect(mainText()).toContain(
+      'Đang tự góp 1.500.000 ₫/tháng, cần 3.250.000 ₫/tháng để đủ 15.000.000 ₫ vào 01/2027.',
     );
     expect(screen.queryByText('Tất cả')).toBeNull();
     expect(server.writes).toEqual([]);
   });
 
+  it('holds its own header: search, no bell, and no add from 1024px', async () => {
+    open();
+    await goalList();
+
+    expect(main().getByRole('button', { name: /^Tìm kiếm/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Thông báo/ })).toBeNull();
+    expect(main().queryByRole('button', { name: 'Thêm giao dịch' })).toBeNull();
+  });
+
+  it('adds a transaction below 1024px', async () => {
+    open({ width: 900 });
+    await goalList();
+
+    await user().click(main().getByRole('button', { name: 'Thêm giao dịch' }));
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Thêm giao dịch' }),
+    ).toBeTruthy();
+  });
+
   it('opens a goal from its card', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const { router } = open();
 
-    await user.click(
+    await user().click(
       within(await goalList()).getByRole('link', { name: 'Tết 2027' }),
     );
 
@@ -262,72 +295,150 @@ describe('S05 on a wide screen (AC-1)', () => {
   });
 });
 
-describe('S05 on a phone (AC-2)', () => {
-  it('shows the switch, the compact fund and the compact rows', async () => {
+describe('S05 on a phone', () => {
+  it('shows the header, the switch, the fund, the rows and the transfers', async () => {
     open({ phone: true });
     const list = await goalList();
-    const page = document.querySelector('main')!;
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Mục tiêu' }),
+      main().getByRole('heading', { level: 1, name: 'Mục tiêu' }),
     ).toBeTruthy();
-    const nav = screen.getByRole('navigation', { name: 'Mục tiêu hay nợ' });
-    expect(within(nav).getByRole('link', { current: 'page' }).textContent).toBe(
-      'Mục tiêu & quỹ',
-    );
-    expect(
-      screen.getByRole('link', { name: 'Quỹ khẩn cấp · 3,6 / 6 tháng' }),
-    ).toBeTruthy();
+    for (const name of [/^Tìm kiếm/, /^Thông báo/, /^Tạo mục tiêu$/]) {
+      expect(main().getByRole('button', { name })).toBeTruthy();
+    }
+    expect(screen.queryByRole('button', { name: 'Tài khoản' })).toBeNull();
+    const nav = main().getByRole('navigation', { name: 'Mục tiêu hay nợ' });
+    const current = within(nav).getByRole('link', { current: 'page' });
+    expect(current.textContent).toBe('Mục tiêu & quỹ');
+    // 34px, and 44px to touch.
+    expect(current.className).toContain('after:-inset-y-1.25');
+    expect(main().getByRole('button', { name: 'Góp thêm' })).toBeTruthy();
+    expect(main().getByRole('button', { name: 'Rút ra' })).toBeTruthy();
+    expect(main().queryByRole('button', { name: 'Sửa mục tiêu' })).toBeNull();
+
     const rows = within(list).getAllByRole('listitem');
     for (const part of [
-      'Tết 2027Cần góp thêm',
-      '8.500.000 ₫ / 15 tr',
-      'Hạn 01/2027 · 3.250.000 ₫/tháng',
+      'Tết 2027',
+      '8.500.000 / 15.000.000 ₫',
+      'Hạn 01/2027',
+      'Cần góp thêm',
     ]) {
       expect(textOf(rows[0]!)).toContain(part);
     }
-    // The phone artboard has neither the totals, the list nor the suggestion.
-    expect(textOf(page)).not.toContain('Tổng đang để dành');
-    expect(textOf(page)).not.toContain('Góp gần đây');
-    expect(textOf(page)).not.toContain('đang chậm');
+    expect(mainText()).toContain('Góp gần đây');
+    // The board of a phone has neither the totals nor the suggestion.
+    expect(mainText()).not.toContain('Tổng đang để dành');
+    expect(mainText()).not.toContain('đang chậm');
+    expect(
+      screen.getByRole('navigation', { name: 'Điều hướng dưới' }),
+    ).toBeTruthy();
   });
 });
 
-describe('S05 without its figures (AC-3)', () => {
-  it('shows a labelled skeleton while it reads', async () => {
-    open({ goalsAnswer: () => new Promise<Response>(() => {}) });
-
+describe('S05 without its figures', () => {
+  it('keeps its header from loading to loaded', async () => {
+    let release: (response: Response) => void = () => {};
+    const { server } = open({
+      goalsAnswer: () =>
+        new Promise<Response>((resolve) => {
+          release = resolve;
+        }),
+    });
     expect(
       await screen.findByRole('status', { name: 'Đang tải mục tiêu' }),
     ).toBeTruthy();
+    const title = main().getByRole('heading', { level: 1 });
+    const create = main().getByRole<HTMLButtonElement>('button', {
+      name: 'Tạo mục tiêu',
+    });
+    expect(create.disabled).toBe(true);
+
+    release(json(z.encode(goalsViewSchema, server.view)));
+    await goalList();
+
+    expect(title.isConnected).toBe(true);
+    expect(create.isConnected).toBe(true);
+    expect(create.disabled).toBe(false);
   });
 
-  it('offers to read again after a failure', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  it('offers to read again after a failure, under the same header', async () => {
     const { server } = open({
       goalsAnswer: () => json({ code: 'BAD_REQUEST', message: 'no' }, 400),
     });
-    expect(
-      await screen.findByText('Không tải được mục tiêu. Vui lòng thử lại.'),
-    ).toBeTruthy();
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Không tải được mục tiêu. Vui lòng thử lại.',
+    );
+    const title = main().getByRole('heading', { level: 1 });
 
     server.goalsAnswer = null;
-    await user.click(screen.getByRole('button', { name: 'Thử lại' }));
+    await user().click(main().getByRole('button', { name: 'Thử lại' }));
 
     expect(await goalList()).toBeTruthy();
+    expect(title.isConnected).toBe(true);
   });
 
-  it.each([
-    [
-      'owner',
-      'Quỹ khẩn cấp và các mục tiêu cho biết mỗi tháng cần để dành bao nhiêu.',
-    ],
-    ['member', 'Chủ sở hữu chưa tạo mục tiêu nào.'],
-  ])('says there is nothing yet to the %s', async (role, words) => {
-    open({ view: emptyView, role });
+  it('says that the wallets failed beside the transfers, and reads again', async () => {
+    const { server } = open({ walletsFail: true });
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Không tải được ví.',
+    );
 
-    expect(await screen.findByText('Chưa có mục tiêu nào')).toBeTruthy();
-    expect(screen.getByText(words)).toBeTruthy();
+    server.walletsFail = false;
+    await user().click(
+      main().getByRole('button', { name: 'Thử lại: Không tải được ví.' }),
+    );
+
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(mainText()).toContain('từ Vietcombank');
+  });
+
+  it('offers the owner a fund first, with its target', async () => {
+    open({
+      view: { ...emptyView, basis: sample.basis },
+    });
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Bắt đầu với quỹ khẩn cấp',
+      }),
+    ).toBeTruthy();
+    expect(mainText()).toContain('Chưa có mục tiêu nào');
+    expect(mainText()).toContain(
+      'Với mức chi 14.500.000 ₫/tháng của bạn là 87.000.000 ₫.',
+    );
+    expect(
+      main().getByRole('button', { name: 'Tạo quỹ khẩn cấp' }),
+    ).toBeTruthy();
+    expect(mainText()).not.toContain('luôn ở đầu');
+  });
+
+  it('offers a fund and another goal on an empty phone', async () => {
+    open({ view: emptyView, phone: true });
+
+    expect(
+      await screen.findByText(/Nên bắt đầu với quỹ khẩn cấp: 6 tháng chi tiêu/),
+    ).toBeTruthy();
+    // Without an average there is no figure to claim.
+    expect(mainText()).toContain(
+      'Cần ít nhất một kỳ chi tiêu trọn vẹn để tính số tháng.',
+    );
+    await user().click(
+      main().getByRole('button', { name: 'Tạo mục tiêu khác' }),
+    );
+    expect(
+      await screen.findByRole('dialog', { name: 'Tạo mục tiêu' }),
+    ).toBeTruthy();
+  });
+
+  it('tells a member there is nothing yet, with no control', async () => {
+    open({ view: emptyView, role: 'member' });
+
+    expect(
+      await screen.findByText('Chủ sở hữu chưa tạo mục tiêu nào.'),
+    ).toBeTruthy();
+    for (const name of ['Tạo mục tiêu', 'Tạo quỹ khẩn cấp']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
   });
 
   it('says why the fund has no months yet', async () => {
@@ -346,16 +457,16 @@ describe('S05 without its figures (AC-3)', () => {
     await goalList();
 
     expect(
-      screen.getByText(
+      main().getByText(
         'Cần ít nhất một kỳ chi tiêu trọn vẹn để tính số tháng.',
       ),
     ).toBeTruthy();
     // The bar stays, empty, and claims no number of months.
-    const bar = screen.getByRole('progressbar');
+    const bar = main().getByRole('progressbar');
     expect((bar.firstElementChild as HTMLElement).style.width).toBe('0%');
     expect(bar.getAttribute('aria-valuenow')).toBeNull();
     expect(bar.getAttribute('aria-valuetext')).toBe('Chưa tính được');
-    expect(document.body.textContent).not.toContain('Đủ 6 tháng vào');
+    expect(mainText()).not.toContain('Đủ 6 tháng vào');
   });
 
   it('draws no percentage for a fund with no target', async () => {
@@ -379,27 +490,22 @@ describe('S05 without its figures (AC-3)', () => {
     expect(ring.textContent).toBe('');
   });
 
-  it('puts no subtitle over an empty screen', async () => {
-    open({ view: emptyView });
-    await screen.findByText('Chưa có mục tiêu nào');
-
-    expect(document.body.textContent).not.toContain('luôn ở đầu');
-  });
-
-  it('keeps the phone shell on the list with a trailing slash', async () => {
+  it('keeps the phone bar on the list with a trailing slash', async () => {
     open({ path: '/goals/', phone: true });
     await goalList();
 
-    expect(screen.getByRole('button', { name: 'Tài khoản' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Tài khoản' })).toBeNull();
     expect(
       screen.getByRole('navigation', { name: 'Điều hướng dưới' }),
     ).toBeTruthy();
   });
 
-  it('holds a place for a missing fund and for missing goals', async () => {
+  it('offers a fund where only goals exist', async () => {
     open({ view: { ...sample, emergency: null } });
     await goalList();
-    expect(screen.getByText('Chưa có quỹ khẩn cấp')).toBeTruthy();
+    expect(
+      main().getByRole('heading', { name: 'Bắt đầu với quỹ khẩn cấp' }),
+    ).toBeTruthy();
   });
 
   it('says when only the fund exists', async () => {
@@ -412,54 +518,112 @@ describe('S05 without its figures (AC-3)', () => {
   });
 });
 
-describe('one goal (AC-4)', () => {
-  it('shows a deadline goal with its ring, standing and rows', async () => {
+describe('one goal', () => {
+  it('shows a goal behind with its ring, rows, callout and transfers', async () => {
     open({ path: `/goals/${id(901)}` });
     expect(await screen.findByRole('img', { name: 'Đạt 56%' })).toBeTruthy();
-    const page = textOf(document.querySelector('main')!);
 
+    expect(
+      main().getByRole('heading', { level: 1, name: 'Tết 2027' }),
+    ).toBeTruthy();
+    expect(main().getByRole('link', { name: 'Mục tiêu & quỹ' })).toBeTruthy();
     for (const part of [
+      'Mục tiêu có hạn',
       '8.500.000₫',
       'trên 15.000.000 ₫ · hạn 01/2027',
       'Cần góp thêm 6.500.000 ₫',
       'Tự góp1.500.000 ₫ · ngày 5',
       'Lấy từVietcombank',
+      'Giữ tiền ở—',
       'Cần để kịp hạn3.250.000 ₫/tháng',
+      'Cần góp thêm để kịp hạn',
+      'Đang tự góp 1.500.000 ₫/tháng. Tăng lên 3.250.000 ₫/tháng hoặc lùi hạn sang 04/2027.',
+      'Góp gần đây',
+      'Rút ravề Tiền mặt · 12/11−500.000₫',
     ]) {
-      await waitFor(() =>
-        expect(textOf(document.querySelector('main')!)).toContain(part),
-      );
+      await waitFor(() => expect(mainText()).toContain(part));
     }
-    expect(page).not.toContain('Chi trung bình');
+    expect(mainText()).not.toContain('Chi trung bình');
+    // Only this goal's transfers.
+    expect(mainText()).not.toContain('+3.200.000');
+    for (const name of [
+      /^Tìm kiếm/,
+      /^Sửa mục tiêu$/,
+      /^Rút ra$/,
+      /^Góp thêm$/,
+    ]) {
+      expect(main().getByRole('button', { name })).toBeTruthy();
+    }
   });
 
-  it('shows the fund with its months and the average', async () => {
+  it('shows the fund with its months, wallet and the average', async () => {
     open({
       path: `/goals/${id(900)}`,
       view: {
         ...sample,
         emergency: fund({ auto: { ...fund().auto!, enabled: false } }),
+        recent: [],
       },
     });
     await screen.findByRole('img', { name: 'Đạt 59%' });
-    const page = textOf(document.querySelector('main')!);
 
     for (const part of [
       'trên 87.000.000 ₫ · 6 tháng chi tiêu',
       'Đủ sống 3,6 tháng',
       'Tự gópTắt',
       'Lấy từTắt',
+      'Giữ tiền ởQuỹ',
       'Chi trung bình14.500.000 ₫/tháng',
     ]) {
-      expect(page).toContain(part);
+      await waitFor(() => expect(mainText()).toContain(part));
     }
+    // No transfer of its own, so no card for them.
+    expect(mainText()).not.toContain('Góp gần đây');
+  });
+
+  it('is a sub-page on a phone, with both actions under it', async () => {
+    open({ path: `/goals/${id(901)}`, phone: true });
+    await screen.findByRole('img', { name: 'Đạt 56%' });
+
+    for (const name of [
+      'Quay lại mục tiêu',
+      'Sửa mục tiêu',
+      'Rút ra',
+      'Góp thêm',
+    ]) {
+      expect(main().getByRole('button', { name })).toBeTruthy();
+    }
+    expect(main().queryByRole('button', { name: /^Tìm kiếm/ })).toBeNull();
+    // The board of a phone leaves the callout out.
+    expect(mainText()).not.toContain('Cần góp thêm để kịp hạn');
+  });
+
+  it('keeps its header while it loads, with the actions off', async () => {
+    let release: (response: Response) => void = () => {};
+    const { server } = open({
+      path: `/goals/${id(901)}`,
+      goalsAnswer: () =>
+        new Promise<Response>((resolve) => {
+          release = resolve;
+        }),
+    });
+    await screen.findByRole('status', { name: 'Đang tải mục tiêu' });
+    const add = main().getByRole<HTMLButtonElement>('button', {
+      name: 'Góp thêm',
+    });
+    expect(add.disabled).toBe(true);
+
+    release(json(z.encode(goalsViewSchema, server.view)));
+    await screen.findByRole('img', { name: 'Đạt 56%' });
+
+    expect(add.isConnected).toBe(true);
+    expect(add.disabled).toBe(false);
   });
 
   it('says that an unknown goal is not there, with a way back', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const { router } = open({ path: `/goals/${id(999)}` });
 
-    await user.click(
+    await user().click(
       await screen.findByRole('button', { name: 'Về danh sách mục tiêu' }),
     );
 
@@ -490,20 +654,17 @@ describe('the shell around S05 and S06 (AC-5)', () => {
     expect(marked(side, 'Mục tiêu')).toBe('page');
   });
 
-  it('hides the phone header and bottom bar on a goal only', async () => {
+  it('hides the bottom bar on a goal only', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     open({ path: `/goals/${id(901)}`, phone: true });
-    const header = () => screen.queryByRole('button', { name: 'Tài khoản' });
     const bottom = () =>
       screen.queryByRole('navigation', { name: 'Điều hướng dưới' });
     await screen.findByRole('img', { name: 'Đạt 56%' });
-    expect(header()).toBeNull();
     expect(bottom()).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Quay lại mục tiêu' }));
 
     await goalList();
-    expect(header()).not.toBeNull();
     expect(bottom()).not.toBeNull();
   });
 });

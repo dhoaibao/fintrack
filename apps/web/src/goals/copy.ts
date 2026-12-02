@@ -2,9 +2,13 @@
 import {
   formatVnd,
   monthOf,
+  DEFAULT_EMERGENCY_MONTHS,
+  emergencyTarget,
   monthsBetween,
   type Goal,
+  type GoalsView,
   type GoalStatus,
+  type GoalTransfer,
   type GoalTransferKind,
 } from '@fintrack/shared';
 
@@ -101,16 +105,6 @@ export function fundHeading(fund: Goal): string {
     : `Quỹ khẩn cấp · đủ sống ${tenthsText(fund.runwayTenths)} tháng`;
 }
 
-export function fundPhoneHeading(fund: Goal): string {
-  return fund.runwayTenths === null
-    ? 'Quỹ khẩn cấp'
-    : `Quỹ khẩn cấp · ${tenthsText(fund.runwayTenths)} / ${fund.months} tháng`;
-}
-
-export function fundTargetLine(fund: Goal, average: bigint): string {
-  return `Mục tiêu ${fund.months} tháng chi tiêu = ${money(fund.target!)} · chi trung bình ${money(average)}/tháng`;
-}
-
 /** The badge of the fund: when it will be full, if that can be told. */
 export function fundProjection(fund: Goal): string | null {
   if (fund.target === null) return null;
@@ -120,32 +114,11 @@ export function fundProjection(fund: Goal): string | null {
     : `Đủ ${fund.months} tháng vào ${monthText(fund.projectedMonth)}`;
 }
 
-export function autoLine(goal: Goal): string {
-  return goal.auto ? `Tự góp ngày ${goal.auto.day}` : GOALS_COPY.noAuto;
-}
-
 export const TRANSFER_LABELS: Record<GoalTransferKind, string> = {
   auto: 'Tự góp',
   manual: 'Góp tay',
   withdraw: 'Rút ra',
 };
-
-/** "Tự góp · từ Vietcombank · 05/11". */
-export function transferLine(
-  kind: GoalTransferKind,
-  wallet: string | undefined,
-  day: string,
-): string {
-  const [, month, date] = day.split('-');
-  const side = kind === 'withdraw' ? 'về' : 'từ';
-  return [
-    TRANSFER_LABELS[kind],
-    wallet && `${side} ${wallet}`,
-    `${date}/${month}`,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-}
 
 /** What S05 suggests for one goal that is behind. */
 export interface Suggestion {
@@ -164,22 +137,152 @@ export function suggestionOf(
     .sort((a, b) => a.deadline!.localeCompare(b.deadline!));
   if (!goal) return null;
 
-  const left = goal.target! - goal.saved;
-  const months = monthsBetween(monthOf(today), goal.deadline!);
-  const missing =
-    months > 0
-      ? `Còn thiếu ${money(left)} trong ${months} tháng.`
-      : `Còn thiếu ${money(left)}, hạn ${monthText(goal.deadline!)}.`;
-  const needed = goal.neededPerMonth!;
-  const action = goal.auto?.enabled
-    ? `Tăng tự góp từ ${formatVnd(goal.auto.amount)} lên ${money(needed)}?`
-    : `Cần góp ${money(needed)} mỗi tháng để kịp hạn.`;
   return {
     goal,
     title:
       goal.monthsLate !== null && goal.monthsLate > 0
         ? `${goal.name} đang chậm ${goal.monthsLate} tháng`
         : `${goal.name} cần góp thêm`,
-    text: `${missing} ${action}`,
+    text: suggestionText(goal, today),
   };
+}
+
+// The words of S05 as redesigned (ADR-052). The helpers above also feed the
+// overview and the debts, which keep their own wording.
+
+export const GOALS_PAGE = {
+  loadingText: 'Đang tải…',
+  search: 'Tìm kiếm',
+  emptyLine: 'Chưa có mục tiêu nào',
+  offerTitle: 'Bắt đầu với quỹ khẩn cấp',
+  createOther: 'Tạo mục tiêu khác',
+  fund: 'Quỹ khẩn cấp',
+  sinking: 'Mục tiêu có hạn',
+  heldAt: 'Giữ tiền ở',
+  behindTitle: 'Cần góp thêm để kịp hạn',
+  walletsError: 'Không tải được ví.',
+  edit: 'Sửa',
+} as const;
+
+/** "Quỹ khẩn cấp · đủ sống 4,2 / 6 tháng". */
+export function fundCardHeading(fund: Goal): string {
+  return fund.runwayTenths === null
+    ? GOALS_PAGE.fund
+    : `${GOALS_PAGE.fund} · đủ sống ${tenthsText(fund.runwayTenths)} / ${fund.months} tháng`;
+}
+
+export function fundBasisLine(fund: Goal, average: bigint | null): string {
+  return average === null || fund.target === null
+    ? GOALS_COPY.noBasis
+    : `Mục tiêu ${money(fund.target)} = ${fund.months} tháng chi tiêu trung bình ${money(average)}`;
+}
+
+export function savedNote(view: GoalsView): string {
+  const goals = `${view.goals.length} mục tiêu`;
+  return view.emergency ? `${goals} + quỹ khẩn cấp` : goals;
+}
+
+export function autoNote(count: number): string {
+  return `${count} mục tiêu đang tự góp`;
+}
+
+/** What the offer of a fund says, with the target it would start from. */
+export function offerText(average: bigint | null, phone: boolean): string {
+  const target =
+    average === null
+      ? null
+      : money(emergencyTarget(average, DEFAULT_EMERGENCY_MONTHS));
+  if (phone) {
+    const first = `Nên bắt đầu với quỹ khẩn cấp: ${DEFAULT_EMERGENCY_MONTHS} tháng chi tiêu`;
+    return target
+      ? `${first}, khoảng ${target}.`
+      : `${first}. ${GOALS_COPY.noBasis}`;
+  }
+  const first = `FinTrack gợi ý ${DEFAULT_EMERGENCY_MONTHS} tháng chi tiêu trung bình.`;
+  return target
+    ? `${first} Với mức chi ${money(average!)}/tháng của bạn là ${target}.`
+    : `${first} ${GOALS_COPY.noBasis}`;
+}
+
+/** "03/12" of a day. */
+function dayMonth(day: string): string {
+  const [, month, date] = day.split('-');
+  return `${date}/${month}`;
+}
+
+/** A transfer among those of every goal: which goal, and from or to where. */
+export function listTransfer(
+  transfer: Pick<GoalTransfer, 'kind'>,
+  goal: string,
+  wallet: string | undefined,
+  day: string,
+): { title: string; line: string } {
+  const out = transfer.kind === 'withdraw';
+  return {
+    title: out ? `Rút từ ${goal}` : `Góp vào ${goal}`,
+    line: [
+      out ? null : TRANSFER_LABELS[transfer.kind],
+      wallet && `${out ? 'về' : 'từ'} ${wallet}`,
+      dayMonth(day),
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  };
+}
+
+/** A transfer among those of one goal: what it was, and from or to where. */
+export function goalTransfer(
+  transfer: Pick<GoalTransfer, 'kind'>,
+  wallet: string | undefined,
+  day: string,
+): { title: string; line: string } {
+  const out = transfer.kind === 'withdraw';
+  return {
+    title:
+      transfer.kind === 'auto'
+        ? `Tự góp tháng ${Number(day.slice(5, 7))}`
+        : TRANSFER_LABELS[transfer.kind],
+    line: [wallet && `${out ? 'về' : 'từ'} ${wallet}`, dayMonth(day)]
+      .filter(Boolean)
+      .join(' · '),
+  };
+}
+
+/** What is left to reach a goal that is behind, and by when. */
+function shortfall(goal: Goal, today: string): string | null {
+  return monthsBetween(monthOf(today), goal.deadline!) > 0
+    ? null
+    : `Còn thiếu ${money(goal.target! - goal.saved)}, hạn ${monthText(goal.deadline!)}.`;
+}
+
+/** The sentence of the suggestion on the list. */
+export function suggestionText(goal: Goal, today: string): string {
+  const late = shortfall(goal, today);
+  if (late) return late;
+  const now = goal.auto?.enabled
+    ? `Đang tự góp ${money(goal.auto.amount)}/tháng`
+    : 'Chưa bật tự góp';
+  return `${now}, cần ${money(goal.neededPerMonth!)}/tháng để đủ ${money(goal.target!)} vào ${monthText(goal.deadline!)}.`;
+}
+
+/** Whether moving the deadline helps: the auto amount gets there later. */
+export function canPostpone(goal: Goal): boolean {
+  return (
+    goal.auto?.enabled === true &&
+    goal.projectedMonth !== null &&
+    goal.projectedMonth > goal.deadline!
+  );
+}
+
+/** What the callout of a goal behind says. */
+export function behindText(goal: Goal, today: string): string {
+  const late = shortfall(goal, today);
+  if (late) return late;
+  const needed = `${money(goal.neededPerMonth!)}/tháng`;
+  if (!goal.auto?.enabled)
+    return `Chưa bật tự góp. Cần góp ${needed} để kịp hạn.`;
+  const later = canPostpone(goal)
+    ? ` hoặc lùi hạn sang ${monthText(goal.projectedMonth!)}`
+    : '';
+  return `Đang tự góp ${money(goal.auto.amount)}/tháng. Tăng lên ${needed}${later}.`;
 }

@@ -52,6 +52,24 @@ async function expectNoSidewaysScroll(page: Page) {
   ).toBe(0);
 }
 
+/** Opens a dropdown of a form and picks the option that starts so. */
+async function choose(
+  page: Page,
+  form: Locator,
+  field: string,
+  option: string,
+  viewport: { width: number },
+) {
+  await activate(
+    form.getByRole('button', { name: new RegExp(`^${field} `) }),
+    viewport,
+  );
+  await activate(
+    page.getByRole('option', { name: new RegExp(`^${option}`) }),
+    viewport,
+  );
+}
+
 /**
  * The owner's whole flow on S05 against the real API, at both widths: the fund
  * and a goal are set up, auto-contribution is moved, money goes in and out and
@@ -98,9 +116,24 @@ test('the owner runs a goal from start to end at both widths', async ({
       { kind: 'emergency', saved: '5000000', months: 6 },
     ]);
 
+    // The fund card acts on both layouts, and its form turns between the two.
+    await activate(
+      page.getByRole('main').getByRole('button', { name: 'Góp thêm' }),
+      viewport,
+    );
+    const turning = page.getByRole('dialog', {
+      name: 'Góp thêm vào Quỹ khẩn cấp',
+    });
+    await activate(turning.getByRole('radio', { name: 'Rút ra' }), viewport);
+    await expect(
+      page.getByRole('dialog', { name: 'Rút ra từ Quỹ khẩn cấp' }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
     // A goal with auto-contribution from the default cash wallet.
     await activate(
-      page.getByRole('button', { name: 'Tạo mục tiêu' }),
+      page.getByRole('button', { name: 'Tạo mục tiêu', exact: true }),
       viewport,
     );
     const goalForm = page.getByRole('dialog', { name: 'Tạo mục tiêu' });
@@ -109,8 +142,8 @@ test('the owner runs a goal from start to end at both widths', async ({
     await goalForm.getByLabel('Tên ví mới').fill('Tiết kiệm xe');
     await goalForm.getByLabel('Số đã có').fill('2tr');
     await activate(goalForm.getByRole('switch', { name: 'Tự góp' }), viewport);
-    await goalForm.getByLabel('Số tiền mỗi tháng').fill('1tr');
-    await goalForm.getByLabel('Lấy từ ví').selectOption({ label: 'Tiền mặt' });
+    await goalForm.getByLabel('Mỗi tháng').fill('1tr');
+    await choose(page, goalForm, 'Lấy từ ví', 'Tiền mặt', viewport);
     await shot('form');
     await activate(goalForm.getByRole('button', { name: 'Lưu' }), viewport);
     await expect(goalForm).toHaveCount(0);
@@ -138,7 +171,7 @@ test('the owner runs a goal from start to end at both widths', async ({
     await activate(page.getByRole('button', { name: 'Góp thêm' }), viewport);
     const add = page.getByRole('dialog', { name: 'Góp thêm vào Xe máy' });
     await add.getByLabel('Số tiền').fill('3000000');
-    await add.getByLabel('Từ ví').selectOption({ label: 'Tiền mặt' });
+    await choose(page, add, 'Từ ví', 'Tiền mặt', viewport);
     await shot('add');
     await activate(
       add.getByRole('button', { name: 'Góp', exact: true }),
@@ -209,7 +242,7 @@ test('the owner runs a goal from start to end at both widths', async ({
     await shot('delete');
     expect(await goals()).toHaveLength(2);
     await activate(
-      confirm.getByRole('button', { name: 'Xóa', exact: true }),
+      confirm.getByRole('button', { name: 'Xóa mục tiêu', exact: true }),
       viewport,
     );
     await expect(page).toHaveURL(/\/goals$/);

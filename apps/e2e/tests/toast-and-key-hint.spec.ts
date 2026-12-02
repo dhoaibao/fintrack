@@ -99,7 +99,7 @@ test('toasts keep off the buttons of a sheet, and the keys are named for the dev
     );
     // The transactions have no bell from 768px; a screen with the shell's row
     // holds both.
-    await page.goto('/goals');
+    await page.goto('/debts');
     await expect(search.locator('kbd')).toHaveText(PALETTE_KEYS);
     await expectApart(search, page.getByRole('button', { name: /^Thông báo/ }));
   });

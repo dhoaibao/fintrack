@@ -109,11 +109,16 @@ test('goals show on the list and open at both widths', async ({
     await activate(list.getByRole('link', { name: 'Tết sắp tới' }), viewport);
     await expect(page).toHaveURL(/\/goals\/[0-9a-f-]{36}$/);
     await expect(page.getByRole('img', { name: 'Đạt 56%' })).toBeVisible();
-    await expect(page.getByText('3.250.000 ₫/tháng')).toBeVisible();
+    await expect(
+      page.getByText('3.250.000 ₫/tháng', { exact: true }),
+    ).toBeVisible();
     await expect(page.getByText('Tiền mặt', { exact: true })).toBeVisible();
     await expectNoSidewaysScroll(page);
+    // A phone has a way back; from 768px the way stands over the title.
     await activate(
-      page.getByRole('button', { name: 'Quay lại mục tiêu' }),
+      viewport === MOBILE
+        ? page.getByRole('button', { name: 'Quay lại mục tiêu' })
+        : page.getByRole('main').getByRole('link', { name: 'Mục tiêu & quỹ' }),
       viewport,
     );
     await expect(list).toBeVisible();

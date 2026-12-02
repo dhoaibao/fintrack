@@ -24,8 +24,12 @@ export function useGoalsScreen() {
         void wallets.refetch();
       }
     },
+    /** Undefined until the workspace is read. */
+    role: workspace.workspace?.role,
     isOwner: workspace.workspace?.role === 'owner',
     timezone: workspace.timezone,
+    walletsFailed: wallets.isError && wallets.data === undefined,
+    retryWallets: () => void wallets.refetch(),
     // A dash for a wallet that cannot be named, once the names are read.
     walletName: (id: string) =>
       names.get(id) ?? (wallets.isPending ? undefined : '—'),

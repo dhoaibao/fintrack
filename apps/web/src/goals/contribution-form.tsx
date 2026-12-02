@@ -5,11 +5,27 @@ import {
   type GoalContributionInput,
   type Wallet,
 } from '@fintrack/shared';
-import { Button, MoneyInput } from '@fintrack/ui';
+import {
+  Button,
+  cn,
+  DialogActions,
+  MoneyInput,
+  SegmentedControl,
+  Select,
+} from '@fintrack/ui';
 import { useState, type FormEvent } from 'react';
 import { contributeToGoal } from '../lib/api.js';
-import { errorMessage, SelectField, serverErrors, without } from './fields.js';
-import { CONTRIBUTION_COPY, FORM_COPY, NOTICES } from './form-copy.js';
+import {
+  FORM_ACTIONS,
+  walletOption,
+} from '../transactions/transaction-form-sheet.js';
+import { errorMessage, serverErrors, without } from './fields.js';
+import {
+  ACTION_COPY,
+  CONTRIBUTION_COPY,
+  FORM_COPY,
+  NOTICES,
+} from './form-copy.js';
 import { useGoalWrite } from './queries.js';
 
 export interface ContributionFormProps {
@@ -17,16 +33,21 @@ export interface ContributionFormProps {
   workspaceId: string;
   goal: Goal;
   direction: GoalContributionInput['direction'];
+  /** The segment: adding and withdrawing share the form. */
+  onDirectionChange: (direction: GoalContributionInput['direction']) => void;
   wallets: readonly Wallet[];
   onClose: () => void;
   onSaved: (notice: string) => void;
 }
+
+const NOTICE = 'rounded-control px-3.5 py-2.5 text-small font-medium';
 
 export function ContributionForm({
   userId,
   workspaceId,
   goal,
   direction,
+  onDirectionChange,
   wallets,
   onClose,
   onSaved,
@@ -39,10 +60,14 @@ export function ContributionForm({
       wallet.id !== goal.walletId && !(adds && wallet.type === 'credit'),
   );
   const [amount, setAmount] = useState<bigint | null>(null);
-  const [walletId, setWalletId] = useState(() => {
-    const usual = choices.find(({ id }) => id === goal.auto?.walletId);
-    return (usual ?? choices[0])?.id ?? '';
-  });
+  const [picked, setWalletId] = useState('');
+  // The wallet that pays the auto amount, else the first, until one is picked
+  // that this direction takes.
+  const usual = choices.find(({ id }) => id === goal.auto?.walletId);
+  const walletId = choices.some(({ id }) => id === picked)
+    ? picked
+    : ((usual ?? choices[0])?.id ?? '');
+  const own = wallets.find((wallet) => wallet.id === goal.walletId);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   // The server refused the amount. Its message is worked out as it is drawn,
@@ -105,10 +130,54 @@ export function ContributionForm({
         : CONTRIBUTION_COPY.tooMuch(goal.saved)
       : undefined);
 
+  function turn(next: string) {
+    // What the other direction was told does not stand for this one.
+    setErrors({});
+    setFormError(null);
+    setAmountRefused(false);
+    onDirectionChange(next as GoalContributionInput['direction']);
+  }
+
+  const goalWallet = (
+    <Select
+      label={adds ? CONTRIBUTION_COPY.to : CONTRIBUTION_COPY.from}
+      placeholder="—"
+      options={own ? [walletOption(own)] : []}
+      value={own?.id ?? null}
+      disabled
+    />
+  );
+  const otherWallet = (
+    <Select
+      label={adds ? CONTRIBUTION_COPY.from : CONTRIBUTION_COPY.to}
+      placeholder={FORM_COPY.walletEmpty}
+      options={choices.map(walletOption)}
+      value={walletId || null}
+      disabled={writes.pending}
+      error={errors.walletId}
+      onValueChange={(next) => {
+        setWalletId(next);
+        setErrors((previous) => without(previous, 'walletId'));
+      }}
+    />
+  );
+
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       <fieldset disabled={writes.pending} className="contents">
+        <SegmentedControl
+          label={CONTRIBUTION_COPY.direction}
+          size="md"
+          stretch
+          value={direction}
+          options={[
+            { value: 'in', label: ACTION_COPY.add, disabled: writes.pending },
+            { value: 'out', label: ACTION_COPY.take, disabled: writes.pending },
+          ]}
+          onValueChange={turn}
+        />
         <MoneyInput
+          className="border border-border"
           label={CONTRIBUTION_COPY.amount}
           kind="transfer"
           value={amount}
@@ -122,57 +191,38 @@ export function ContributionForm({
             setErrors((previous) => without(previous, 'amount'));
           }}
         />
-        <SelectField
-          label={adds ? CONTRIBUTION_COPY.from : CONTRIBUTION_COPY.to}
-          value={walletId}
-          error={errors.walletId}
-          onChange={setWalletId}
-        >
-          <option value="">{FORM_COPY.walletEmpty}</option>
-          {choices.map((wallet) => (
-            <option key={wallet.id} value={wallet.id}>
-              {wallet.name}
-            </option>
-          ))}
-        </SelectField>
-        <p className="text-small text-ink-600">{CONTRIBUTION_COPY.hint}</p>
+        <div className="grid grid-cols-2 items-start gap-3">
+          {adds ? otherWallet : goalWallet}
+          {adds ? goalWallet : otherWallet}
+        </div>
+        <p className="text-caption leading-[17px] font-medium text-text-muted">
+          {CONTRIBUTION_COPY.hint}
+        </p>
         {empty || choices.length === 0 ? (
-          <p className="rounded-md bg-warning-bg px-3.5 py-2.5 text-small font-medium text-warning-fg">
+          <p className={cn(NOTICE, 'bg-warning-soft text-warning')}>
             {empty
               ? CONTRIBUTION_COPY.nothingSaved
               : CONTRIBUTION_COPY.noWallet}
           </p>
         ) : null}
         {formError ? (
-          <p
-            role="alert"
-            className="rounded-md bg-danger-bg px-3.5 py-2.5 text-small font-medium text-danger-fg"
-          >
+          <p role="alert" className={cn(NOTICE, 'bg-danger-soft text-danger')}>
             {formError}
           </p>
         ) : null}
       </fieldset>
-      <div className="flex gap-2.5 pt-1">
-        <Button
-          variant="secondary"
-          size="md"
-          disabled={writes.pending}
-          onClick={onClose}
-          className="flex-1 font-bold"
-        >
+      <DialogActions divided className={FORM_ACTIONS}>
+        <Button variant="secondary" disabled={writes.pending} onClick={onClose}>
           {FORM_COPY.cancel}
         </Button>
         <Button
           type="submit"
-          variant="primary"
-          size="md"
           loading={writes.pending}
           disabled={empty || choices.length === 0}
-          className="flex-1 font-bold"
         >
           {adds ? CONTRIBUTION_COPY.addSubmit : CONTRIBUTION_COPY.takeSubmit}
         </Button>
-      </div>
+      </DialogActions>
     </form>
   );
 }

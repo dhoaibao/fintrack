@@ -1,0 +1,77 @@
+/** The header of /goals, which stands from loading to loaded (ADR-052). */
+import { Button } from '@fintrack/ui';
+import { Plus, Search } from 'lucide-react';
+import { BellButton } from '../notifications/bell.js';
+import { AddTransactionButton } from '../shell/add-transaction-button.js';
+import { SearchField } from '../shell/search-field.js';
+import { useShell } from '../shell/shell-context.js';
+import { useIsMobileViewport } from '../transactions/transaction-detail.js';
+import { GOALS_COPY, GOALS_PAGE } from './copy.js';
+import { ACTION_COPY } from './form-copy.js';
+
+export function GoalsHeader({
+  phone,
+  line,
+  create,
+}: {
+  phone: boolean;
+  /** The line under the title; empty until the goals are read. */
+  line: string;
+  /** Null for a member; off until the goals say what there is. */
+  create: { onCreate?: () => void } | null;
+}) {
+  const shell = useShell();
+  const narrow = useIsMobileViewport();
+
+  if (phone) {
+    return (
+      <header className="flex items-end justify-between gap-3">
+        <h1 className="min-w-0 text-[24px] leading-[30px] font-bold tracking-[-0.025em] text-text">
+          {GOALS_COPY.phoneTitle}
+        </h1>
+        <div className="flex flex-none gap-2">
+          <Button
+            variant="secondary"
+            size="icon-lg"
+            aria-label={GOALS_PAGE.search}
+            onClick={shell.openSearch}
+            className="[&_svg]:size-[17px]"
+          >
+            <Search aria-hidden="true" strokeWidth={2} />
+          </Button>
+          <BellButton unread={shell.unread} onClick={shell.openNotifications} />
+          {create ? (
+            <Button
+              size="icon-lg"
+              aria-label={ACTION_COPY.create}
+              disabled={!create.onCreate}
+              onClick={create.onCreate}
+              className="[&_svg]:size-[17px]"
+            >
+              <Plus aria-hidden="true" strokeWidth={2.2} />
+            </Button>
+          ) : null}
+        </div>
+      </header>
+    );
+  }
+
+  return (
+    <header className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex min-w-0 flex-col gap-1">
+        <h1 className="text-h1 text-text">{GOALS_COPY.title}</h1>
+        <p className="min-h-5 text-body text-text-muted">{line}</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchField />
+        {narrow ? <AddTransactionButton /> : null}
+        {create ? (
+          <Button disabled={!create.onCreate} onClick={create.onCreate}>
+            <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
+            {ACTION_COPY.create}
+          </Button>
+        ) : null}
+      </div>
+    </header>
+  );
+}

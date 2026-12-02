@@ -7,6 +7,7 @@ import {
   MAX_EMERGENCY_MONTHS,
   MAX_VND_AMOUNT,
   monthOf,
+  neededPerMonth,
   newWalletNameSchema,
   type CreateGoalInput,
   type Goal,
@@ -29,16 +30,20 @@ import {
   DialogTitle,
   Input,
   MoneyInput,
+  Select,
   Switch,
 } from '@fintrack/ui';
 import { Trash2 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { createGoal, deleteGoal, updateGoal } from '../lib/api.js';
 import { getTodayIsoDate } from '../lib/date.js';
 import {
-  AmountField,
+  FORM_ACTIONS,
+  walletOption,
+} from '../transactions/transaction-form-sheet.js';
+import { monthText } from './copy.js';
+import {
   errorMessage,
-  SelectField,
   serverErrors,
   useAmountText,
   without,
@@ -59,6 +64,8 @@ const NEW_WALLET = 'new';
 const DEADLINE_YEARS = 30;
 
 type WalletType = keyof typeof WALLET_TYPE_LABELS;
+
+const NOTICE = 'rounded-control px-3.5 py-2.5 text-small font-medium';
 
 export interface GoalFormProps {
   userId: string;
@@ -149,6 +156,9 @@ export function GoalForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  // What asked for the removal, which gets the focus back if it is called off.
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const hintId = useId();
 
   function edited(field: string) {
     setFormError(null);
@@ -319,9 +329,20 @@ export function GoalForm({
       ),
     ]),
   ].sort((a, b) => a - b);
-  const storedWalletName = wallets.find(
-    (wallet) => wallet.id === goal?.walletId,
-  )?.name;
+  const storedWallet = wallets.find((wallet) => wallet.id === goal?.walletId);
+  // What each month must add, to say when the typed amount is enough. The
+  // fund has no deadline to be in time for.
+  const typed = autoAmount.read();
+  const saved =
+    goal?.saved ??
+    (walletChoice === NEW_WALLET
+      ? (opening.read({ zero: true }) ?? 0n)
+      : (free.find(({ id }) => id === walletChoice)?.balance ?? 0n));
+  const needed =
+    kind === 'sinking' && target !== null && target > 0n
+      ? neededPerMonth(saved, target, deadline, getTodayIsoDate(timezone))
+      : 0n;
+  const enough = needed > 0n && typed !== null && typed >= needed;
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
@@ -339,39 +360,49 @@ export function GoalForm({
                 edited('name');
               }}
             />
-            <div
-              role="radiogroup"
-              aria-label={FORM_COPY.icon}
-              className="flex flex-wrap gap-2"
-            >
-              {goalIconSchema.options.map((option) => {
-                const look = GOAL_LOOKS[option];
-                const selected = option === icon;
-                return (
-                  <button
-                    key={option}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    aria-label={ICON_LABELS[option]}
-                    onClick={() => setIcon(option)}
-                    className={cn(
-                      'flex size-11 cursor-pointer items-center justify-center rounded-full border-2 outline-hidden focus-visible:shadow-button-ring',
-                      look.bg,
-                      look.fg,
-                      selected ? 'border-ink-900' : 'border-transparent',
-                    )}
-                  >
-                    <look.Icon
-                      aria-hidden="true"
-                      className="size-5"
-                      strokeWidth={2}
-                    />
-                  </button>
-                );
-              })}
+            <div className="flex flex-col gap-1.5">
+              <span
+                aria-hidden="true"
+                className="text-small leading-[19px] font-semibold text-text-2"
+              >
+                {FORM_COPY.icon}
+              </span>
+              <div
+                role="radiogroup"
+                aria-label={FORM_COPY.icon}
+                className="flex flex-wrap gap-2.5"
+              >
+                {goalIconSchema.options.map((option) => {
+                  const look = GOAL_LOOKS[option];
+                  const selected = option === icon;
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      aria-label={ICON_LABELS[option]}
+                      onClick={() => setIcon(option)}
+                      className={cn(
+                        'flex size-11 cursor-pointer items-center justify-center rounded-[12px] outline-hidden focus-visible:shadow-halo-button',
+                        look.bg,
+                        look.fg,
+                        selected &&
+                          'ring-2 ring-primary ring-offset-2 ring-offset-surface dark:ring-offset-surface-2',
+                      )}
+                    >
+                      <look.Icon
+                        aria-hidden="true"
+                        className="size-5"
+                        strokeWidth={2}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
             </div>
             <MoneyInput
+              className="border border-border"
               label={FORM_COPY.target}
               kind="transfer"
               value={target}
@@ -382,189 +413,216 @@ export function GoalForm({
                 edited('target');
               }}
             />
-            <div className="grid grid-cols-2 gap-3">
-              <SelectField
+            <div className="grid grid-cols-2 items-start gap-3">
+              <Select
                 label={FORM_COPY.deadlineMonth}
+                options={Array.from({ length: 12 }, (_, index) => ({
+                  value: String(index + 1).padStart(2, '0'),
+                  label: `Tháng ${index + 1}`,
+                }))}
                 value={deadlineMonth}
+                disabled={writes.pending}
                 error={errors.deadline}
-                onChange={(value) => {
+                onValueChange={(value) => {
                   setDeadline(`${deadlineYear}-${value}`);
                   edited('deadline');
                 }}
-              >
-                {Array.from({ length: 12 }, (_, index) =>
-                  String(index + 1).padStart(2, '0'),
-                ).map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-              </SelectField>
-              <SelectField
+              />
+              <Select
                 label={FORM_COPY.deadlineYear}
+                options={years.map((year) => ({
+                  value: String(year),
+                  label: String(year),
+                }))}
                 value={deadlineYear}
-                onChange={(value) => {
+                disabled={writes.pending}
+                onValueChange={(value) => {
                   setDeadline(`${value}-${deadlineMonth}`);
                   edited('deadline');
                 }}
-              >
-                {years.map((year) => (
-                  <option key={year} value={String(year)}>
-                    {year}
-                  </option>
-                ))}
-              </SelectField>
+              />
             </div>
           </>
         ) : (
-          <SelectField
+          <Select
             label={FORM_COPY.months}
+            options={Array.from(
+              { length: MAX_EMERGENCY_MONTHS },
+              (_, index) => ({
+                value: String(index + 1),
+                label: `${index + 1} tháng`,
+              }),
+            )}
             value={String(months)}
+            disabled={writes.pending}
             error={errors.months}
-            onChange={(value) => {
+            onValueChange={(value) => {
               setMonths(Number(value));
               edited('months');
             }}
-          >
-            {Array.from(
-              { length: MAX_EMERGENCY_MONTHS },
-              (_, index) => index + 1,
-            ).map((value) => (
-              <option key={value} value={value}>
-                {value} tháng
-              </option>
-            ))}
-          </SelectField>
+          />
         )}
 
         {goal ? (
-          <div className="flex flex-col gap-1">
-            <span className="text-small font-semibold">{FORM_COPY.wallet}</span>
-            <span className="text-legacy-body font-medium text-ink-700">
-              {storedWalletName ?? '—'}
-            </span>
-          </div>
-        ) : (
-          <SelectField
+          <Select
             label={FORM_COPY.wallet}
-            value={walletChoice}
-            error={errors.walletId}
-            onChange={(value) => {
-              setWalletChoice(value);
-              edited('walletId');
-            }}
-          >
-            <option value={NEW_WALLET}>{FORM_COPY.newWallet}</option>
-            {free.map((wallet) => (
-              <option key={wallet.id} value={wallet.id}>
-                {wallet.name}
-              </option>
-            ))}
-          </SelectField>
+            options={storedWallet ? [walletOption(storedWallet)] : []}
+            placeholder="—"
+            value={storedWallet?.id ?? null}
+            disabled
+          />
+        ) : (
+          <div className="grid grid-cols-2 items-start gap-3">
+            <Select
+              label={FORM_COPY.wallet}
+              options={[
+                { value: NEW_WALLET, label: FORM_COPY.newWallet },
+                ...free.map(walletOption),
+              ]}
+              value={walletChoice}
+              disabled={writes.pending}
+              error={errors.walletId}
+              onValueChange={(value) => {
+                setWalletChoice(value);
+                edited('walletId');
+              }}
+            />
+            {walletChoice === NEW_WALLET ? (
+              <Input
+                label={FORM_COPY.openingBalance}
+                placeholder={FORM_COPY.amountPlaceholder}
+                autoComplete="off"
+                aria-describedby={`${hintId}-opening`}
+                value={opening.text}
+                error={errors['newWallet.openingBalance']}
+                onChange={(event) => {
+                  opening.setText(event.target.value);
+                  edited('newWallet.openingBalance');
+                }}
+                className="tabular-nums"
+              />
+            ) : null}
+          </div>
         )}
 
         {!goal && walletChoice === NEW_WALLET ? (
           <>
-            <Input
-              label={FORM_COPY.walletName}
-              value={walletName}
-              maxLength={100}
-              error={errors['newWallet.name']}
-              onChange={(event) => {
-                setWalletName(event.target.value);
-                edited('newWallet.name');
-              }}
-            />
-            <SelectField
-              label={FORM_COPY.walletType}
-              value={walletType}
-              onChange={(value) => setWalletType(value as WalletType)}
+            <p
+              id={`${hintId}-opening`}
+              className="-mt-2 text-caption leading-[17px] font-medium text-text-muted"
             >
-              {Object.entries(WALLET_TYPE_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </SelectField>
-            <AmountField
-              label={FORM_COPY.openingBalance}
-              text={opening.text}
-              error={errors['newWallet.openingBalance']}
-              onChange={(text) => {
-                opening.setText(text);
-                edited('newWallet.openingBalance');
-              }}
-            />
-            <p className="-mt-2 text-small text-ink-600">
               {FORM_COPY.openingHint}
             </p>
+            <div className="grid grid-cols-2 items-start gap-3">
+              <Input
+                label={FORM_COPY.walletName}
+                value={walletName}
+                maxLength={100}
+                error={errors['newWallet.name']}
+                onChange={(event) => {
+                  setWalletName(event.target.value);
+                  edited('newWallet.name');
+                }}
+              />
+              <Select
+                label={FORM_COPY.walletType}
+                options={Object.entries(WALLET_TYPE_LABELS).map(
+                  ([value, label]) => ({ value, label }),
+                )}
+                value={walletType}
+                disabled={writes.pending}
+                onValueChange={(value) => setWalletType(value as WalletType)}
+              />
+            </div>
           </>
         ) : null}
 
-        <div className="flex flex-col gap-3 border-t border-ink-200 pt-4">
-          <Switch
-            checked={autoOn}
-            disabled={writes.pending}
-            onChange={(next) => {
-              setAutoOn(next);
-              setFormError(null);
-              // Only what the auto fields said; the others still stand.
-              setErrors((previous) =>
-                Object.fromEntries(
-                  Object.entries(previous).filter(
-                    ([field]) => !field.startsWith('auto.'),
+        <div className="flex flex-col gap-3 rounded-[12px] border border-border bg-surface-2 p-3.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span
+                aria-hidden="true"
+                className="text-body font-semibold text-text"
+              >
+                {FORM_COPY.auto}
+              </span>
+              <span className="text-caption leading-[17px] font-medium text-text-muted">
+                {FORM_COPY.autoHint}
+              </span>
+            </div>
+            <Switch
+              label={FORM_COPY.auto}
+              checked={autoOn}
+              disabled={writes.pending}
+              onChange={(next) => {
+                setAutoOn(next);
+                setFormError(null);
+                // Only what the auto fields said; the others still stand.
+                setErrors((previous) =>
+                  Object.fromEntries(
+                    Object.entries(previous).filter(
+                      ([field]) => !field.startsWith('auto.'),
+                    ),
                   ),
-                ),
-              );
-            }}
-            className="min-h-11 justify-between"
-          >
-            <span className="order-first">{FORM_COPY.auto}</span>
-          </Switch>
+                );
+              }}
+              className="flex-none"
+            />
+          </div>
           {autoOn ? (
             <>
-              <p className="text-small text-ink-600">{FORM_COPY.autoHint}</p>
-              <AmountField
-                label={FORM_COPY.autoAmount}
-                text={autoAmount.text}
-                error={errors['auto.amount']}
-                onChange={(text) => {
-                  autoAmount.setText(text);
-                  edited('auto.amount');
-                }}
-              />
-              <SelectField
-                label={FORM_COPY.autoDay}
-                value={String(autoDay)}
-                onChange={(value) => setAutoDay(Number(value))}
-              >
-                {Array.from(
-                  { length: MAX_CONTRIBUTION_DAY },
-                  (_, index) => index + 1,
-                ).map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-              </SelectField>
-              <SelectField
+              <div className="grid grid-cols-2 items-start gap-3">
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <Input
+                    label={FORM_COPY.autoAmount}
+                    placeholder={FORM_COPY.amountPlaceholder}
+                    autoComplete="off"
+                    aria-describedby={enough ? `${hintId}-enough` : undefined}
+                    value={autoAmount.text}
+                    error={errors['auto.amount']}
+                    onChange={(event) => {
+                      autoAmount.setText(event.target.value);
+                      edited('auto.amount');
+                    }}
+                    className="tabular-nums"
+                  />
+                  {enough ? (
+                    <span
+                      id={`${hintId}-enough`}
+                      className="text-caption font-medium text-text-muted"
+                    >
+                      {FORM_COPY.enough(monthText(deadline))}
+                    </span>
+                  ) : null}
+                </div>
+                <Select
+                  label={FORM_COPY.autoDay}
+                  options={Array.from(
+                    { length: MAX_CONTRIBUTION_DAY },
+                    (_, index) => ({
+                      value: String(index + 1),
+                      label: `Ngày ${index + 1}`,
+                    }),
+                  )}
+                  value={String(autoDay)}
+                  disabled={writes.pending}
+                  onValueChange={(value) => setAutoDay(Number(value))}
+                />
+              </div>
+              <Select
                 label={FORM_COPY.autoWallet}
-                value={chosenSource}
+                placeholder={FORM_COPY.walletEmpty}
+                options={sources.map(walletOption)}
+                value={chosenSource || null}
+                disabled={writes.pending}
                 error={errors['auto.walletId']}
-                onChange={(value) => {
+                onValueChange={(value) => {
                   setAutoWallet(value);
                   edited('auto.walletId');
                 }}
-              >
-                <option value="">{FORM_COPY.walletEmpty}</option>
-                {sources.map((wallet) => (
-                  <option key={wallet.id} value={wallet.id}>
-                    {wallet.name}
-                  </option>
-                ))}
-              </SelectField>
+              />
               {sources.length === 0 ? (
-                <p className="rounded-md bg-warning-bg px-3.5 py-2.5 text-small font-medium text-warning-fg">
+                <p className={cn(NOTICE, 'bg-warning-soft text-warning')}>
                   {FORM_COPY.noSource}
                 </p>
               ) : null}
@@ -573,71 +631,67 @@ export function GoalForm({
         </div>
 
         {formError ? (
-          <p
-            role="alert"
-            className="rounded-md bg-danger-bg px-3.5 py-2.5 text-small font-medium text-danger-fg"
-          >
+          <p role="alert" className={cn(NOTICE, 'bg-danger-soft text-danger')}>
             {formError}
           </p>
         ) : null}
       </fieldset>
 
-      <div className="flex gap-2.5 pt-1">
-        <Button
-          variant="secondary"
-          size="md"
-          disabled={writes.pending}
-          onClick={onClose}
-          className="flex-1 font-bold"
-        >
-          {FORM_COPY.cancel}
-        </Button>
-        <Button
-          type="submit"
-          variant="primary"
-          size="md"
-          loading={writes.pending}
-          className="flex-1 font-bold"
-        >
-          {FORM_COPY.save}
-        </Button>
-      </div>
-
       {goal ? (
-        <div className="flex flex-col border-t border-ink-200 pt-4">
+        <div className="flex justify-end">
           <Button
+            ref={removeButton}
             variant="danger"
-            size="md"
             disabled={writes.pending}
             onClick={() => setConfirming(true)}
-            className="font-bold"
+            className="max-md:h-11 max-md:w-full"
           >
             {FORM_COPY.remove}
           </Button>
-          <Dialog open={confirming} onOpenChange={setConfirming}>
-            <DialogContent alert>
-              <DialogIcon>
-                <Trash2 />
-              </DialogIcon>
-              <DialogTitle className="break-words">
-                {FORM_COPY.removeTitle(goal.name)}
-              </DialogTitle>
-              <DialogDescription>{FORM_COPY.removeText}</DialogDescription>
-              <DialogActions>
-                <Button
-                  variant="danger-solid"
-                  disabled={writes.pending}
-                  onClick={() => void remove()}
-                >
-                  {FORM_COPY.removeConfirm}
-                </Button>
-                <DialogCancel asChild>
-                  <Button variant="secondary">{FORM_COPY.cancel}</Button>
-                </DialogCancel>
-              </DialogActions>
-            </DialogContent>
-          </Dialog>
         </div>
+      ) : null}
+
+      <DialogActions divided className={FORM_ACTIONS}>
+        <Button variant="secondary" disabled={writes.pending} onClick={onClose}>
+          {FORM_COPY.cancel}
+        </Button>
+        <Button type="submit" loading={writes.pending}>
+          {FORM_COPY.save}
+        </Button>
+      </DialogActions>
+
+      {goal ? (
+        <Dialog open={confirming} onOpenChange={setConfirming}>
+          <DialogContent
+            alert
+            onCloseAutoFocus={(event) => {
+              const target = removeButton.current;
+              if (!target?.isConnected || target.disabled) return;
+              event.preventDefault();
+              target.focus();
+            }}
+          >
+            <DialogIcon>
+              <Trash2 />
+            </DialogIcon>
+            <DialogTitle className="break-words">
+              {FORM_COPY.removeTitle(goal.name)}
+            </DialogTitle>
+            <DialogDescription>{FORM_COPY.removeText}</DialogDescription>
+            <DialogActions className="max-md:*:h-11">
+              <DialogCancel asChild>
+                <Button variant="secondary">{FORM_COPY.cancel}</Button>
+              </DialogCancel>
+              <Button
+                variant="danger-solid"
+                disabled={writes.pending}
+                onClick={() => void remove()}
+              >
+                {FORM_COPY.removeConfirm}
+              </Button>
+            </DialogActions>
+          </DialogContent>
+        </Dialog>
       ) : null}
     </form>
   );
