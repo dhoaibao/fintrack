@@ -6,9 +6,10 @@
  */
 
 import { addMonths, monthOf } from './goal.js';
+import type { DebtKind, DebtStrategy } from './schemas/debt.js';
 
-export type DebtKind = 'credit_card' | 'installment' | 'personal';
-export type DebtStrategy = 'avalanche' | 'snowball';
+// The two names are defined with the wire enums; the pure modules import them here.
+export type { DebtKind, DebtStrategy };
 
 export interface SimulatedDebt {
   id: string;

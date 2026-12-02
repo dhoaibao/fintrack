@@ -185,6 +185,8 @@ export const debtPlanInputSchema = z.strictObject({
   extraAmount: vndNonNegativeSchema,
 });
 
+export type DebtKind = z.output<typeof debtKindSchema>;
+export type DebtStrategy = z.output<typeof debtStrategySchema>;
 export type DebtIcon = z.output<typeof debtIconSchema>;
 export type Debt = z.output<typeof debtSchema>;
 export type DebtStrategyResult = z.output<typeof debtStrategyResultSchema>;
