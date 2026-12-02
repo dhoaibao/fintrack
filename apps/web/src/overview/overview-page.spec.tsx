@@ -77,9 +77,11 @@ const noRegion = (name: string) =>
 const block = (name: string) =>
   document.querySelector(`[data-block="${name}"]`);
 
+const BUDGET_TITLE = 'Ngân sách tháng 11';
+
 /** Waits until every block of a desktop has its figures. */
 async function loaded() {
-  await region('Ngân sách tháng 11 · 6 chiếc lọ');
+  await region(BUDGET_TITLE);
   await screen.findByText('Lương tháng 11');
   await screen.findByText('Laptop mới');
   await screen.findByText('Netflix');
@@ -103,58 +105,85 @@ afterEach(() => {
 });
 
 describe('S01 on a desktop', () => {
-  it('shows every block of the artboard with the figures (AC-1)', async () => {
+  it('draws its own header, with no row of the shell above it', async () => {
     open();
     await loaded();
 
     expect(
-      screen.getByRole('heading', { name: 'Chào buổi sáng, Minh Anh' }),
+      screen.getByRole('heading', {
+        level: 1,
+        name: 'Chào buổi sáng, Minh Anh',
+      }),
     ).toBeTruthy();
     expect(screen.getByText('Thứ Năm, 26/11/2026')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Tùy chỉnh' })).toBeTruthy();
     expect(screen.getByText('Tháng 11, 2026')).toBeTruthy();
+    const header = within(
+      screen.getByRole('heading', { level: 1 }).closest('header')!,
+    );
+    for (const name of ['Tùy chỉnh', 'Tìm kiếm', 'Nhập AI', 'Thêm giao dịch']) {
+      expect(header.getByRole('button', { name })).toBeTruthy();
+    }
+    expect(screen.getAllByRole('button', { name: 'Tìm kiếm' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /^Thông báo/ })).toHaveLength(
+      1,
+    );
+    expect(screen.getByRole('main').className.split(' ')).not.toContain('px-4');
+  });
 
-    // The hero: total, the change of the month, and the chart with its range.
-    expect(screen.getByText('Tổng tài sản')).toBeTruthy();
+  it('shows the total, a card for each wallet, and four figures', async () => {
+    open();
+    await loaded();
+
+    expect(screen.getByText('Tổng tài sản · 2 ví')).toBeTruthy();
+    const cards = within(screen.getByRole('list', { name: 'Ví' })).getAllByRole(
+      'listitem',
+    );
+    expect(cards.map((card) => card.textContent)).toEqual([
+      'TTiền mặtTiền mặt1.000.000₫',
+      'VVietcombankNgân hàng185.400.000₫',
+    ]);
+    expect(cards[0]!.className.split(' ')).toContain('bg-wallet-teal');
+    expect(cards[1]!.className.split(' ')).toContain('bg-wallet-indigo');
+
+    expect((await region('Thu tháng 11')).textContent).toContain(
+      'Lương 28 tr · Freelance 2,5 tr · khác 1,5 tr',
+    );
+    const spent = (await region('Chi tháng 11')).textContent;
+    expect(spent).toContain('54%thu nhập');
+    expect(spent).toContain('còn 4 ngày');
+    expect((await region('Ngân sách còn lại')).textContent).toContain('/ngày');
+    await waitFor(async () =>
+      expect((await region('Nợ còn lại')).textContent).toContain('30.220.000'),
+    );
+
+    // Every rendered money amount places ₫ in its own separate span.
+    const amounts = Array.from(document.querySelectorAll('[data-money]'));
+    expect(amounts.length).toBeGreaterThanOrEqual(10);
+    for (const node of amounts) {
+      expect(node.querySelector('span')?.textContent).toBe('₫');
+    }
+  });
+
+  it('shows the chart, the latest rows, and the goals in the main column', async () => {
+    open();
+    await loaded();
+
     expect(
       screen.getByRole('img', {
         name: 'Tổng tài sản tăng 31% trong 12 tháng',
       }),
     ).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: '1N' }).getAttribute('aria-pressed'),
+      screen.getByRole('radio', { name: '1N' }).getAttribute('aria-checked'),
     ).toBe('true');
-    expect(screen.getByRole('button', { name: '6T' })).toBeTruthy();
-
-    expect(
-      screen.getByText('Lương 28 tr · Freelance 2,5 tr · khác 1,5 tr'),
-    ).toBeTruthy();
-    expect(screen.getByText('54% thu nhập · còn 4 ngày')).toBeTruthy();
-
-    // Six tiles; the envelope under a jar is not one of them.
-    const jars = await region('Ngân sách tháng 11 · 6 chiếc lọ');
-    const tiles = within(jars).getAllByRole('listitem');
-    expect(tiles).toHaveLength(6);
-    expect(tiles[0]!.textContent).toContain('Thiết yếu');
-    expect(tiles[0]!.textContent).toContain('73%');
-    expect(tiles[0]!.textContent).toContain('4.620.000');
-    expect(tiles[0]!.textContent).toContain('còn lại để tiêu');
-    expect(tiles[1]!.textContent).toContain('đã để dành đủ');
-    expect(tiles[3]!.textContent).toContain('sắp hết · 4 ngày');
-    expect(tiles[4]!.textContent).toContain('để dành · chưa đủ');
-    expect(tiles[5]!.textContent).toContain('vượt kế hoạch');
-    expect(
-      within(jars)
-        .getByRole('link', { name: 'Xem ngân sách' })
-        .getAttribute('href'),
-    ).toBe('/budget');
 
     const recent = await region('Giao dịch gần đây');
-    expect(
-      within(recent)
-        .getAllByRole('heading', { level: 3 })
-        .map((each) => each.textContent),
-    ).toEqual(['Hôm nay', 'Hôm qua']);
+    const days = within(recent)
+      .getAllByRole('heading', { level: 3 })
+      .map((each) => each.textContent);
+    expect(days).toHaveLength(2);
+    expect(days[0]).toMatch(/^Hôm nay · 26\/11 · \d+ giao dịch$/);
+    expect(days[1]).toMatch(/^Hôm qua · 25\/11 · \d+ giao dịch$/);
     // Today's row is `/overview`'s: the list's copy of it is not drawn again.
     expect(within(recent).getAllByText('Highlands Coffee')).toHaveLength(1);
     expect(within(recent).getByText('AI')).toBeTruthy();
@@ -164,20 +193,6 @@ describe('S01 on a desktop', () => {
         .getByRole('link', { name: 'Xem tất cả' })
         .getAttribute('href'),
     ).toBe('/transactions');
-
-    const categories = await region('Chi theo danh mục');
-    expect(
-      within(categories).getByText('Chi theo danh mục · tháng 11'),
-    ).toBeTruthy();
-    expect(within(categories).getByText('\u22126% so với T10')).toBeTruthy();
-
-    const suggestion = await region('Gợi ý');
-    expect(within(suggestion).getByText('Thẻ VIB đến hạn 28/11')).toBeTruthy();
-    expect(
-      within(suggestion)
-        .getByRole('link', { name: 'Xem khoản nợ' })
-        .getAttribute('href'),
-    ).toBe(`/debts/${DEBT_ID}`);
 
     // The fund first, and only three of the four.
     const goals = await region('Mục tiêu & quỹ');
@@ -193,49 +208,99 @@ describe('S01 on a desktop', () => {
         .getByRole('link', { name: 'Tất cả mục tiêu' })
         .getAttribute('href'),
     ).toBe('/goals');
+    expect(block('main')!.contains(goals)).toBe(true);
+  });
+
+  it('narrows the loaded rows by kind', async () => {
+    open();
+    await loaded();
+    const recent = await region('Giao dịch gần đây');
+    const chip = (name: string) =>
+      within(recent).getByRole('button', { name, pressed: false });
+    const actions = user();
+
+    await actions.click(chip('Thu'));
+    expect(within(recent).getByText('Lương tháng 11')).toBeTruthy();
+    expect(within(recent).queryByText('Highlands Coffee')).toBeNull();
+    expect(
+      within(recent).getByText('1 giao dịch trong 1 ngày gần nhất'),
+    ).toBeTruthy();
+
+    await actions.click(chip('Chuyển ví'));
+    expect(
+      within(recent).getByText('Không có giao dịch thuộc nhóm này'),
+    ).toBeTruthy();
+
+    await actions.click(chip('Tất cả'));
+    expect(within(recent).getByText('Highlands Coffee')).toBeTruthy();
+  });
+
+  it('puts the suggestion, upcoming, the budget, and categories aside', async () => {
+    open();
+    await loaded();
+
+    const suggestion = await region('Gợi ý');
+    expect(within(suggestion).getByText('Thẻ VIB đến hạn 28/11')).toBeTruthy();
+    expect(
+      within(suggestion)
+        .getByRole('link', { name: 'Xem khoản nợ' })
+        .getAttribute('href'),
+    ).toBe(`/debts/${DEBT_ID}`);
 
     const upcoming = await region('Sắp đến hạn');
-    expect(within(upcoming).getByText('2 khoản · 6.680.000 ₫')).toBeTruthy();
+    expect(within(upcoming).getByText('Tổng 2 khoản sắp tới')).toBeTruthy();
+    expect(upcoming.textContent).toContain('6.680.000₫');
     expect(within(upcoming).getByText('Tự trừ 02/12')).toBeTruthy();
     expect(within(upcoming).getByText('Hạn 05/12 · còn 9 ngày')).toBeTruthy();
+    expect(upcoming.textContent).toContain('02TH 12');
     expect(
       within(upcoming)
         .getAllByRole('link')
         .map((each) => each.getAttribute('href')),
     ).toEqual(['/transactions/recurring', `/debts/${DEBT_ID}`]);
 
-    // The cards of a row stand in one stretched grid row.
-    for (const [first, second] of [
-      ['transactions', 'side'],
-      ['goals', 'upcoming'],
-    ] as const) {
-      expect(block(first)!.parentElement).toBe(block(second)!.parentElement);
-      expect(block(first)!.parentElement!.className).toContain('items-stretch');
-      expect(block(first)!.className).toContain('col-span-7');
-      expect(block(second)!.className).toContain('col-span-5');
-    }
+    // Six jars; the envelope under a jar is not one of them.
+    const budget = await region(BUDGET_TITLE);
+    expect(within(budget).getByText('6 chiếc lọ')).toBeTruthy();
+    const jars = within(budget).getAllByRole('listitem');
+    expect(jars).toHaveLength(6);
+    expect(jars[0]!.textContent).toContain('Thiết yếu');
+    expect(jars[1]!.textContent).toContain('đã để dành đủ');
+    expect(jars[4]!.textContent).toContain('để dành · chưa đủ');
+    expect(jars[5]!.textContent).toContain('Vượt kế hoạch');
+    // A jar to set aside has no pace, so no mark.
+    expect(within(jars[1]!).queryByTestId('pace-mark')).toBeNull();
+    expect(within(jars[0]!).getByTestId('pace-mark')).toBeTruthy();
+    expect(budget.textContent).toContain('Đã chi kỳ này');
+    expect(
+      within(budget)
+        .getByRole('link', { name: 'Xem ngân sách' })
+        .getAttribute('href'),
+    ).toBe('/budget');
 
-    // Every rendered money amount places ₫ in its own separate span.
-    const amounts = Array.from(document.querySelectorAll('[data-money]'));
-    expect(amounts.length).toBeGreaterThanOrEqual(10);
-    for (const node of amounts) {
-      expect(node.querySelector('span')?.textContent).toBe('₫');
+    const categories = await region('Chi theo danh mục');
+    expect(categories.textContent).toContain('Tháng 11 · 17.440.000 ₫');
+    expect(within(categories).getByText('\u22126% so với T10')).toBeTruthy();
+
+    for (const each of [suggestion, upcoming, budget, categories]) {
+      expect(block('side')!.contains(each)).toBe(true);
     }
   });
 
-  it('opens the transfer form from "Chuyển"', async () => {
+  it('shows no part that has no data behind it', async () => {
     open();
-    const actions = user();
-    await actions.click(await screen.findByRole('button', { name: 'Chuyển' }));
-    await screen.findByRole('dialog', { name: 'Thêm giao dịch' });
-    expect(
-      screen
-        .getByRole('radio', { name: 'Chuyển ví' })
-        .getAttribute('aria-checked'),
-    ).toBe('true');
-    await waitFor(() =>
-      expect(screen.getByRole('combobox', { name: 'Đến ví' })).toBeTruthy(),
-    );
+    await loaded();
+
+    for (const text of [
+      'Dòng tiền',
+      'Quản lý ví',
+      'Thêm ví',
+      'Lịch',
+      'Chi tiết',
+      'Góp mục tiêu',
+    ]) {
+      expect(screen.queryByText(text)).toBeNull();
+    }
   });
 
   it('offers the first transaction in a month with none', async () => {
@@ -282,8 +347,9 @@ describe('S01 on a desktop', () => {
       },
     });
 
+    await screen.findByText('Rút tiền');
     const recent = await region('Giao dịch gần đây');
-    expect(await within(recent).findByText('Rút tiền')).toBeTruthy();
+    expect(within(recent).getByText('Rút tiền')).toBeTruthy();
     expect(
       within(recent).getByText('Hôm nay chưa có giao dịch nào.'),
     ).toBeTruthy();
@@ -305,8 +371,8 @@ describe('S01 on a desktop', () => {
       },
     });
 
+    await screen.findByText('Hôm qua thật');
     const recent = await region('Giao dịch gần đây');
-    expect(await within(recent).findByText('Hôm qua thật')).toBeTruthy();
     expect(within(recent).getAllByText('Highlands Coffee')).toHaveLength(1);
   });
 
@@ -326,8 +392,8 @@ describe('S01 on a desktop', () => {
       },
     });
 
+    await screen.findByText('Qua 6');
     const recent = await region('Giao dịch gần đây');
-    await within(recent).findByText('Qua 6');
     expect(within(recent).queryByText('Qua 7')).toBeNull();
     expect(within(recent).getByText('Nay 4')).toBeTruthy();
   });
@@ -336,27 +402,71 @@ describe('S01 on a desktop', () => {
 describe('S01 on a phone', () => {
   beforeEach(() => vi.stubGlobal('matchMedia', phoneMedia()));
 
+  it('opens the transfer form from "Chuyển ví" of the band', async () => {
+    open();
+    const actions = user();
+    await actions.click(
+      await screen.findByRole('button', { name: 'Chuyển ví' }),
+    );
+    await screen.findByRole('dialog', { name: 'Thêm giao dịch' });
+    expect(
+      screen
+        .getByRole('radio', { name: 'Chuyển ví' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+  });
+
+  it('holds the account, search, the bell, and quick actions in its band', async () => {
+    const { reads } = open();
+    const actions = user();
+    const band = (await screen.findByRole('heading', { level: 1 })).closest(
+      'header',
+    )!;
+
+    expect(
+      within(band).getByRole('button', { name: /^Thông báo/ }),
+    ).toBeTruthy();
+    expect(
+      within(band).getByRole('link', { name: 'Định kỳ' }).getAttribute('href'),
+    ).toBe('/transactions/recurring');
+    expect(screen.getAllByRole('button', { name: 'Tìm kiếm' })).toHaveLength(1);
+
+    await actions.click(within(band).getByRole('button', { name: 'Tìm kiếm' }));
+    await screen.findByRole('dialog', { name: 'Tìm nhanh' });
+    await actions.keyboard('{Escape}');
+
+    await actions.click(
+      within(band).getByRole('button', { name: 'Tài khoản' }),
+    );
+    await screen.findByRole('dialog', { name: 'Tài khoản' });
+    await actions.keyboard('{Escape}');
+
+    await actions.click(within(band).getByRole('button', { name: 'Nhập AI' }));
+    await screen.findByRole('dialog', { name: 'Nhập nhanh bằng AI' });
+    expect(reads('debts')).toBe(0);
+  });
+
   it('shows the phone order, with rows that open in place (AC-2)', async () => {
     const { reads } = open();
     const actions = user();
 
-    const jars = await region('Ngân sách · 6 chiếc lọ');
+    const jars = await region(BUDGET_TITLE);
     expect(within(jars).getByRole('link', { name: 'Cả 6 lọ' })).toBeTruthy();
     expect(within(jars).getAllByRole('listitem')).toHaveLength(6);
-    expect(within(jars).getByRole('list').className).toContain(
-      'overflow-x-auto',
-    );
-    expect(screen.getByTestId('jar-dots').children).toHaveLength(3);
 
-    expect(screen.getByText('Tổng tài sản')).toBeTruthy();
-    expect(screen.getByText('Thu T11')).toBeTruthy();
-    expect(screen.getByText('Chi T11')).toBeTruthy();
-    // The phone artboard draws no chart.
-    expect(screen.queryByRole('button', { name: '1N' })).toBeNull();
-    expect(
-      screen.getByRole('heading', { name: 'Chào buổi sáng, Minh Anh' })
-        .className,
-    ).toContain('sr-only');
+    const cards = await screen.findByRole('list', { name: 'Ví' });
+    expect(cards.className.split(' ')).toContain('overflow-x-auto');
+    expect(screen.getByTestId('wallet-dots').children).toHaveLength(2);
+
+    expect(await screen.findByText('Tổng tài sản · 2 ví')).toBeTruthy();
+    expect(await region('Thu tháng 11')).toBeTruthy();
+    expect(await region('Chi tháng 11')).toBeTruthy();
+    noRegion('Nợ còn lại');
+    // The phone draws no chart.
+    expect(screen.queryByRole('radio', { name: '1N' })).toBeNull();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'Chào buổi sáng, Minh Anh',
+    );
 
     expect(screen.getAllByRole('region', { name: 'Gợi ý' })).toHaveLength(1);
 
@@ -441,9 +551,11 @@ describe('S01 on a phone', () => {
       insights: pending,
       budget: pending,
       goals: pending,
+      wallets: pending,
     });
 
     expect(await screen.findByLabelText('Đang tải tổng quan')).toBeTruthy();
+    expect(screen.getByLabelText('Đang tải ví trên tổng quan')).toBeTruthy();
     expect(
       await screen.findByLabelText('Đang tải ngân sách trên tổng quan'),
     ).toBeTruthy();
@@ -488,7 +600,6 @@ describe('the layout of S01', () => {
     await flip('Sắp đến hạn');
 
     noRegion('Sắp đến hạn');
-    expect(block('goals')!.className).toContain('col-span-12');
     expect(
       JSON.parse(window.localStorage.getItem(layoutStorageKey('u1', WS_ID))!),
     ).toEqual({ hidden: ['upcoming'], dismissed: [] });
@@ -497,11 +608,34 @@ describe('the layout of S01', () => {
     const second = open();
     await screen.findByText('Laptop mới');
     noRegion('Sắp đến hạn');
-    expect(block('goals')!.className).toContain('col-span-12');
     await flip('Sắp đến hạn');
     await region('Sắp đến hạn');
-    expect(block('goals')!.className).toContain('col-span-7');
     second.unmount();
+  });
+
+  it('restores every block and keeps that', async () => {
+    const first = open();
+    await loaded();
+    await flip('Gợi ý');
+    await flip('Mục tiêu & quỹ');
+    const actions = user();
+    await actions.click(screen.getByRole('button', { name: 'Tùy chỉnh' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Tùy chỉnh Tổng quan',
+    });
+    await actions.click(
+      within(dialog).getByRole('button', { name: 'Khôi phục mặc định' }),
+    );
+    expect(
+      within(dialog)
+        .getAllByRole('switch')
+        .map((each) => each.getAttribute('aria-checked')),
+    ).toEqual(Array(6).fill('true'));
+    first.unmount();
+
+    open();
+    await region('Gợi ý');
+    await region('Mục tiêu & quỹ');
   });
 
   it('keeps the choice of one user from another (AC-3)', async () => {
@@ -515,26 +649,16 @@ describe('the layout of S01', () => {
     expect(block('goals')).toBeTruthy();
   });
 
-  it.each([
-    ['transactions', 'Giao dịch', 'side'],
-    ['goals', 'Mục tiêu & quỹ', 'upcoming'],
-  ])(
-    'gives the whole row to the card beside a hidden %s (AC-3)',
-    async (hidden, label, left) => {
-      open();
-      await loaded();
-      await flip(label);
-      expect(block(hidden)).toBeNull();
-      expect(block(left)!.className).toContain('col-span-12');
-    },
-  );
-
-  it('widens the rows when the side column has nothing (AC-3)', async () => {
+  it('gives the whole width to the main column when nothing is beside it', async () => {
     open({ insights: { ...INSIGHTS, suggestions: [] } });
-    await screen.findByText('Lương tháng 11');
+    await loaded();
+    expect(block('main')!.parentElement!.className).toContain('352px');
     await flip('Chi theo danh mục');
+    await flip('Sắp đến hạn');
+    await flip('Ngân sách');
+
     expect(block('side')).toBeNull();
-    expect(block('transactions')!.className).toContain('col-span-12');
+    expect(block('main')!.parentElement!.className).not.toContain('352px');
   });
 
   it('works while the browser refuses storage', async () => {
@@ -567,6 +691,9 @@ describe('the states of S01', () => {
       },
     });
 
+    expect((await region('Ngân sách còn lại')).textContent).toContain(
+      'Ngân sách còn lại',
+    );
     const jars = await region('Ngân sách');
     expect(
       await within(jars).findByText('Chưa có kế hoạch ngân sách'),
@@ -582,6 +709,11 @@ describe('the states of S01', () => {
     ).toBeTruthy();
     expect(screen.getByText('Tháng này chưa chi khoản nào.')).toBeTruthy();
     expect(screen.queryByText(/so với T10/)).toBeNull();
+    await waitFor(async () =>
+      expect((await region('Ngân sách còn lại')).textContent).toContain(
+        'Chưa có kế hoạch',
+      ),
+    );
     noRegion('Gợi ý');
   });
 
@@ -599,6 +731,17 @@ describe('the states of S01', () => {
     expect(screen.queryByText('Thẻ VIB đến hạn 28/11')).toBeNull();
     await actions.click(screen.getByRole('button', { name: 'Để sau' }));
     noRegion('Gợi ý');
+  });
+
+  it('keeps the wallet row between the total and the figures while they load', async () => {
+    open({ overview: pending });
+
+    const total = await screen.findByLabelText('Đang tải tổng quan');
+    const wallets = await screen.findByRole('list', { name: 'Ví' });
+    const figures = screen.getByTestId('figures-loading');
+    const follows = Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(total.compareDocumentPosition(wallets) & follows).toBeTruthy();
+    expect(wallets.compareDocumentPosition(figures) & follows).toBeTruthy();
   });
 
   it('shows the chart and the earlier days loading (AC-4)', async () => {
@@ -639,19 +782,20 @@ describe('the states of S01', () => {
 
       for (const message of messages) {
         expect(
-          await screen.findByRole('button', { name: `Thử lại: ${message}` }),
-        ).toBeTruthy();
+          await screen.findAllByRole('button', { name: `Thử lại: ${message}` }),
+        ).not.toHaveLength(0);
       }
+      // The budget read also feeds the figure of what is left.
       expect(screen.getAllByRole('button', { name: /^Thử lại/ })).toHaveLength(
-        messages.length,
+        answer === 'budget' ? 2 : messages.length,
       );
-      expect(screen.getByText('Tổng tài sản')).toBeTruthy();
+      expect(screen.getByText('Tổng tài sản · 2 ví')).toBeTruthy();
       expect(await screen.findByText('Highlands Coffee')).toBeTruthy();
 
       const paths = ['budget', 'goals', 'transactions', 'overview/insights'];
       const before = paths.map(reads);
       await user().click(
-        screen.getByRole('button', { name: `Thử lại: ${messages[0]}` }),
+        screen.getAllByRole('button', { name: `Thử lại: ${messages[0]}` })[0]!,
       );
       await waitFor(() =>
         expect(reads(path)).toBeGreaterThan(before[paths.indexOf(path)]!),
@@ -661,6 +805,42 @@ describe('the states of S01', () => {
       });
     },
   );
+
+  it.each([false, true])(
+    'fails the wallet cards alone, and reads the wallets again (phone: %s)',
+    async (phone) => {
+      if (phone) vi.stubGlobal('matchMedia', phoneMedia());
+      const { reads } = open({
+        wallets: broken,
+        overview: { ...OVERVIEW, todayTransactions: [] },
+      });
+      const wallets = await region('Ví');
+      const retry = await within(wallets).findByRole('button', {
+        name: 'Thử lại: Không tải được ví.',
+      });
+      const before = [reads('wallets'), reads('overview'), reads('budget')];
+
+      await user().click(retry);
+
+      await waitFor(() => expect(reads('wallets')).toBeGreaterThan(before[0]!));
+      expect([reads('overview'), reads('budget')]).toEqual(before.slice(1));
+    },
+  );
+
+  it('fails the figure of the debts alone, and reads the debts again', async () => {
+    const { reads } = open({ debts: broken });
+    const owed = await region('Nợ còn lại');
+    const retry = await within(owed).findByRole('button', {
+      name: 'Thử lại: Không tải được khoản nợ.',
+    });
+    const before = [reads('debts'), reads('overview')];
+
+    await user().click(retry);
+
+    await waitFor(() => expect(reads('debts')).toBeGreaterThan(before[0]!));
+    expect(reads('overview')).toBe(before[1]);
+    expect(screen.getByText('Tổng tài sản · 2 ví')).toBeTruthy();
+  });
 
   it('keeps the other blocks when `/overview` fails (AC-4)', async () => {
     let fail = true;
@@ -672,23 +852,25 @@ describe('the states of S01', () => {
         2,
       ),
     );
-    await region('Ngân sách tháng 11 · 6 chiếc lọ');
+    await region(BUDGET_TITLE);
     await screen.findByText('Netflix');
-    expect(screen.queryByText('Tổng tài sản')).toBeNull();
+    // The wallets are of a read of their own.
+    expect(await screen.findByRole('list', { name: 'Ví' })).toBeTruthy();
+    expect(screen.queryByText('Tổng tài sản · 2 ví')).toBeNull();
 
     fail = false;
     await user().click(screen.getAllByRole('button', { name: /^Thử lại/ })[0]!);
-    expect(await screen.findByText('Tổng tài sản')).toBeTruthy();
+    expect(await screen.findByText('Tổng tài sản · 2 ví')).toBeTruthy();
   });
 });
 
 describe('the charts of S01', () => {
-  it('puts the key number first and a dark pill on a month (AC-5)', async () => {
+  it('puts the total first and a floating label on a month (AC-5)', async () => {
     open();
     const chart = await screen.findByRole('img', {
       name: 'Tổng tài sản tăng 31% trong 12 tháng',
     });
-    const total = screen.getByText('Tổng tài sản');
+    const total = screen.getByText(/^Tổng tài sản · /);
     expect(
       total.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
@@ -699,7 +881,7 @@ describe('the charts of S01', () => {
     });
     fireEvent.mouseEnter(august);
     const pill = screen.getByTestId('chart-tooltip');
-    expect(pill.className).toContain('bg-ink-900');
+    expect(pill.className).toContain('shadow-popover');
     expect(pill.textContent).toBe('Tháng 8/2026171.500.000 ₫');
     // A high point leaves the pill the lower half, and a low one the upper.
     expect(pill.className.split(' ')).toContain('bottom-0');
@@ -726,7 +908,7 @@ describe('the charts of S01', () => {
       );
     expect(labels()).toEqual(['Th12', 'Th3', 'Th6', 'Th9', 'Nay']);
 
-    await user().click(screen.getByRole('button', { name: '6T' }));
+    await user().click(screen.getByRole('radio', { name: '6T' }));
     expect(
       screen.getAllByRole('button', { name: /^Tháng \d+\/\d{4}:/ }),
     ).toHaveLength(6);
@@ -751,7 +933,7 @@ describe('the charts of S01', () => {
     expect(screen.getByText('Nay')).toBeTruthy();
   });
 
-  it('binds the category colors and names every segment (AC-5)', async () => {
+  it('names every part of the spending, in the tints of its categories', async () => {
     open();
     const categories = await region('Chi theo danh mục');
     const bar = await within(categories).findByRole('img');
@@ -759,49 +941,19 @@ describe('the charts of S01', () => {
     expect(bar.getAttribute('aria-label')).toBe(
       'Chi theo danh mục: Ăn uống 30%, Hóa đơn 18%, Mua sắm 14%, Giải trí 11%, Di chuyển 9%, Học tập 7%, Khác 12%',
     );
-    expect(bar.className.split(' ')).toEqual(
-      expect.arrayContaining(['h-7', 'gap-1']),
-    );
     const segments = Array.from(bar.children) as HTMLElement[];
-    expect(
-      segments.map((each) => [
-        each.dataset.segment,
-        /bg-chart-\w+/.exec(each.className)![0],
-      ]),
-    ).toEqual([
-      ['Ăn uống', 'bg-chart-1'],
-      ['Hóa đơn', 'bg-chart-4'],
-      ['Mua sắm', 'bg-chart-3'],
-      ['Giải trí', 'bg-chart-5'],
-      ['Di chuyển', 'bg-chart-2'],
-      ['Học tập', 'bg-chart-6'],
-      // "Sức khỏe" and "Khác" are past the six segments.
-      ['Khác', 'bg-chart-other'],
-    ]);
-    // `rounded-xs` is the 6px radius of the tokens.
-    for (const each of segments) expect(each.className).toContain('rounded-xs');
+    for (const each of segments.slice(0, -1)) {
+      expect(each.className).toMatch(/bg-tint-\w+-fg/);
+    }
+    expect(segments.at(-1)!.className).toContain('bg-text-muted');
 
-    const total = within(categories).getByText(
-      (_, node) =>
-        node?.hasAttribute('data-money') === true &&
-        node.textContent === '17.440.000₫',
-    );
-    expect(
-      total.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-
-    const legend = within(categories).getAllByRole('button');
-    expect(legend).toHaveLength(7);
-    for (const [index, each] of legend.entries()) {
+    const rows = within(categories).getAllByRole('listitem');
+    expect(rows).toHaveLength(7);
+    for (const [index, each] of rows.entries()) {
       expect(each.textContent).toContain(segments[index]!.dataset.segment);
     }
-    expect(legend[6]!.textContent).toContain('2,09 tr');
-
-    // The dark pill above the bar follows the part that is picked.
-    expect(within(categories).getByText('5.200.000 ₫ · 30%')).toBeTruthy();
-    await user().click(legend[1]!);
-    expect(within(categories).getByText('3.100.000 ₫ · 18%')).toBeTruthy();
-    expect(legend[1]!.getAttribute('aria-pressed')).toBe('true');
+    expect(rows[0]!.textContent).toContain('30%5.200.000₫');
+    expect(rows[6]!.textContent).toContain('2.090.000₫');
   });
 });
 

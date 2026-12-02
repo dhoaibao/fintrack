@@ -120,11 +120,17 @@ export function useOverviewLayout(
     [change],
   );
 
+  const showAll = useCallback(
+    () => change((layout) => ({ ...layout, hidden: [] })),
+    [change],
+  );
+
   const { hidden, dismissed } = current.layout;
   return {
     isShown: (block: OverviewBlock) => !hidden.includes(block),
     dismissed,
     setShown,
+    showAll,
     dismiss,
   };
 }

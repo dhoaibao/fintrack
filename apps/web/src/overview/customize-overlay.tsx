@@ -1,70 +1,125 @@
-/** "Tùy chỉnh": a dialog on a wide screen, a sheet on a phone (ADR-039). */
+/** "Tùy chỉnh": a dialog from 768px, a sheet on a phone (ADR-048). */
 import {
+  BottomSheet,
   Button,
   Dialog,
+  DialogActions,
+  DialogCloseButton,
   DialogContent,
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
+  DialogDescription,
+  DialogTitle,
   Switch,
 } from '@fintrack/ui';
+import {
+  ArrowLeftRight,
+  CalendarDays,
+  ChartPie,
+  LayoutGrid,
+  Sparkle,
+  Target,
+  type LucideIcon,
+} from 'lucide-react';
+import type { ReactElement } from 'react';
 import { BLOCK_LABELS, OVERVIEW_COPY } from './copy.js';
-import { OVERVIEW_BLOCKS, type OverviewBlock } from './layout-store.js';
+import type { OverviewBlock } from './layout-store.js';
+
+/** In the order of the board, which is not that of the store. */
+const ROWS: readonly { block: OverviewBlock; Icon: LucideIcon }[] = [
+  { block: 'jars', Icon: ChartPie },
+  { block: 'transactions', Icon: ArrowLeftRight },
+  { block: 'suggestion', Icon: Sparkle },
+  { block: 'categories', Icon: LayoutGrid },
+  { block: 'goals', Icon: Target },
+  { block: 'upcoming', Icon: CalendarDays },
+];
+
+function Choices({
+  isShown,
+  onChange,
+}: {
+  isShown: (block: OverviewBlock) => boolean;
+  onChange: (block: OverviewBlock, shown: boolean) => void;
+}) {
+  return (
+    <ul className="flex flex-col">
+      {ROWS.map(({ block, Icon }) => (
+        <li key={block} className="border-t border-border first:border-t-0">
+          <Switch
+            checked={isShown(block)}
+            onChange={(shown) => onChange(block, shown)}
+            className="min-h-13 w-full flex-row-reverse justify-between gap-3 rounded-control text-body text-text"
+          >
+            <span className="flex flex-1 items-center gap-3 text-left">
+              <span
+                aria-hidden="true"
+                className="flex size-7.5 flex-none items-center justify-center rounded-icon-sm bg-surface-2 text-text-2 dark:bg-surface-3"
+              >
+                <Icon className="size-[15px]" strokeWidth={2} />
+              </span>
+              {BLOCK_LABELS[block]}
+            </span>
+          </Switch>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function CustomizeOverlay({
   open,
   phone,
+  trigger,
   isShown,
   onChange,
-  onClose,
+  onReset,
+  onOpenChange,
 }: {
   open: boolean;
   phone: boolean;
+  /** The row that opens the sheet of a phone. */
+  trigger?: ReactElement;
   isShown: (block: OverviewBlock) => boolean;
   onChange: (block: OverviewBlock, shown: boolean) => void;
-  onClose: () => void;
+  onReset: () => void;
+  onOpenChange: (open: boolean) => void;
 }) {
-  // A sheet and a dialog are one Radix primitive, so they share these parts.
-  const content = (
-    <>
-      <SheetHeader>
-        <SheetTitle>{OVERVIEW_COPY.customizeTitle}</SheetTitle>
-      </SheetHeader>
-      <SheetDescription className="text-body-sm text-ink-600">
-        {OVERVIEW_COPY.customizeText}
-      </SheetDescription>
-      <ul className="flex flex-col divide-y-2 divide-ink-100">
-        {OVERVIEW_BLOCKS.map((block) => (
-          <li key={block}>
-            <Switch
-              checked={isShown(block)}
-              onChange={(shown) => onChange(block, shown)}
-              className="min-h-13 w-full flex-row-reverse justify-between text-legacy-body"
-            >
-              {BLOCK_LABELS[block]}
-            </Switch>
-          </li>
-        ))}
-      </ul>
-      <Button variant="primary" size="md" onClick={onClose} className="h-11">
-        {OVERVIEW_COPY.customizeDone}
-      </Button>
-    </>
-  );
-  const onOpenChange = (next: boolean) => {
-    if (!next) onClose();
-  };
-
-  return phone ? (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-[min(460px,100%)]">{content}</SheetContent>
-    </Sheet>
-  ) : (
+  if (phone) {
+    return trigger ? (
+      <BottomSheet
+        trigger={trigger}
+        title={OVERVIEW_COPY.customizeTitle}
+        open={open}
+        onOpenChange={onOpenChange}
+        footer={
+          <Button size="lg" onClick={() => onOpenChange(false)}>
+            {OVERVIEW_COPY.customizeDone}
+          </Button>
+        }
+      >
+        <p className="text-small text-text-muted">
+          {OVERVIEW_COPY.customizeIntro}
+        </p>
+        <Choices isShown={isShown} onChange={onChange} />
+      </BottomSheet>
+    ) : null;
+  }
+  return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[min(460px,calc(100%-2rem))] items-stretch gap-4 px-6 pt-5 pb-6 text-left">
-        {content}
+      <DialogContent className="w-[min(460px,calc(100%-3rem))]">
+        <div className="flex items-start justify-between gap-3">
+          <DialogTitle>{OVERVIEW_COPY.customizeTitle}</DialogTitle>
+          <DialogCloseButton />
+        </div>
+        <DialogDescription>{OVERVIEW_COPY.customizeIntro}</DialogDescription>
+        <Choices isShown={isShown} onChange={onChange} />
+        <DialogActions divided className="justify-between">
+          <Button variant="ghost" onClick={onReset}>
+            {OVERVIEW_COPY.customizeReset}
+          </Button>
+          <Button onClick={() => onOpenChange(false)}>
+            {OVERVIEW_COPY.customizeDone}
+          </Button>
+        </DialogActions>
       </DialogContent>
     </Dialog>
   );

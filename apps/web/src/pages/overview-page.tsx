@@ -1,21 +1,19 @@
 /**
- * S01, the full overview (ADR-039): S-Overview-Desktop on a wide screen and
- * S-Overview-Mobile on a phone. Each block reads, loads, and fails by itself.
+ * S01, the overview (ADR-039, ADR-048): the wide screen of Main from 768px and
+ * the phone of S01-Overview-Mobile below. Each block reads, loads, and fails by
+ * itself.
  */
-import { Button, Card, Skeleton, cn } from '@fintrack/ui';
-import { Link } from '@tanstack/react-router';
+import { Button, Card, RedesignScope, Skeleton, cn } from '@fintrack/ui';
 import {
   CalendarDays,
   ChartPie,
   ChevronRight,
   Pencil,
-  Plus,
-  RotateCcw,
   Target,
 } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { useBudgetQuery } from '../budget/queries.js';
-import { GOALS_PATH } from '../goals/path.js';
+import { useDebtsQuery } from '../debts/queries.js';
 import { useGoalsQuery } from '../goals/queries.js';
 import { ApiRequestError } from '../lib/api.js';
 import { authClient } from '../lib/auth-client.js';
@@ -26,6 +24,7 @@ import {
   getCurrentYearMonth,
   getTodayIsoDate,
 } from '../lib/date.js';
+import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import {
   useActiveWorkspace,
   useCategoriesQuery,
@@ -34,16 +33,19 @@ import {
   useRecentTransactionsQuery,
   useWalletsQuery,
 } from '../lib/workspace.js';
+import { AssetsCard } from '../overview/assets-chart.js';
 import {
-  BLOCK_TITLE,
+  BlockCard,
   BlockError,
   BlockSkeleton,
-  MORE_LINK,
-  MoreLinkText,
   blockData,
   type BlockData,
 } from '../overview/block-parts.js';
-import { CategoriesBody, monthTitle } from '../overview/categories-block.js';
+import {
+  CategoriesBody,
+  CategoriesCard,
+  CategoryBar,
+} from '../overview/categories-block.js';
 import {
   OVERVIEW_COPY,
   compactMoney,
@@ -52,8 +54,19 @@ import {
   shortDay,
 } from '../overview/copy.js';
 import { CustomizeOverlay } from '../overview/customize-overlay.js';
-import { Hero, MonthCards } from '../overview/figures.js';
-import { GoalsBody, allGoals } from '../overview/goals-block.js';
+import {
+  FigureCards,
+  MonthCards,
+  TotalAssets,
+  totalLabel,
+} from '../overview/figures.js';
+import {
+  GoalsBody,
+  GoalsCard,
+  GoalsLink,
+  allGoals,
+} from '../overview/goals-block.js';
+import { OverviewHeader, PhoneBand } from '../overview/header.js';
 import { JarsBlock } from '../overview/jars-block.js';
 import { useOverviewLayout } from '../overview/layout-store.js';
 import { MoreRows, type MoreRow } from '../overview/more-rows.js';
@@ -63,66 +76,63 @@ import {
   TodayBlock,
   type RowNames,
 } from '../overview/transactions-block.js';
-import { UpcomingBody, upcomingSummary } from '../overview/upcoming-block.js';
-import {
-  categoryColors,
-  categorySegments,
-  weight,
-} from '../overview/visuals.js';
-import { useTransactionModal } from '../transactions/add-transaction-context.js';
-import { useIsMobileViewport } from '../transactions/transaction-detail.js';
+import { UpcomingBody } from '../overview/upcoming-block.js';
+import { categoryColors, categorySegments } from '../overview/visuals.js';
+import { WalletBlock } from '../overview/wallets.js';
 import { EmptyTransactions } from '../transactions/empty-transactions.js';
 
-function OverviewSkeleton({ phone }: { phone: boolean }) {
+function FigureSkeletons() {
   return (
     <div
-      aria-label={OVERVIEW_COPY.loading}
-      className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5"
+      data-testid="figures-loading"
+      className="grid grid-cols-2 gap-4 xl:grid-cols-4"
     >
-      <Skeleton
-        className={cn(
-          'rounded-2xl lg:col-span-8',
-          phone ? 'h-[220px]' : 'h-[260px]',
-        )}
-      />
-      <div className="grid grid-cols-2 gap-2.5 lg:col-span-4 lg:grid-cols-1 lg:gap-5">
-        <Skeleton className="h-[90px] rounded-xl lg:h-[120px]" />
-        <Skeleton className="h-[90px] rounded-xl lg:h-[120px]" />
-      </div>
+      <Skeleton className="h-28 rounded-card" />
+      <Skeleton className="h-28 rounded-card" />
+      <Skeleton className="h-28 rounded-card max-md:hidden" />
+      <Skeleton className="h-28 rounded-card max-md:hidden" />
     </div>
   );
 }
 
-/** A white card of the lower rows, which fills its place in the row. */
-function BlockCard({
-  title,
-  aside,
-  className,
-  children,
+/** The total and the figures together, as a phone stands them under the wallets. */
+function OverviewSkeleton() {
+  return (
+    <div aria-label={OVERVIEW_COPY.loading} className="flex flex-col gap-4">
+      <Skeleton className="h-20 rounded-card" />
+      <FigureSkeletons />
+    </div>
+  );
+}
+
+function ReadFailed({
+  message,
+  onRetry,
 }: {
-  title: string;
-  aside?: ReactNode;
-  className?: string;
-  children: ReactNode;
+  message: string;
+  onRetry: () => void;
 }) {
   return (
-    <section aria-label={title} className={cn('flex flex-col', className)}>
-      <Card padding="none" className="flex min-w-0 flex-1 flex-col gap-2 p-7">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className={BLOCK_TITLE}>{title}</h2>
-          {aside}
-        </div>
-        {children}
-      </Card>
-    </section>
+    <Card className="flex flex-col items-center gap-3 p-6 text-center">
+      <p role="alert" className="text-body text-text">
+        {message}
+      </p>
+      <Button
+        variant="secondary"
+        onClick={onRetry}
+        className="max-md:h-11"
+        aria-label={`${OVERVIEW_COPY.retry}: ${message}`}
+      >
+        {OVERVIEW_COPY.retry}
+      </Button>
+    </Card>
   );
 }
 
 export function OverviewPage() {
   const { data: session } = authClient.useSession();
-  const { openAddTransaction } = useTransactionModal();
   const displayName = session?.user?.name?.trim() || 'bạn';
-  const phone = useIsMobileViewport();
+  const phone = useMediaQuery(PHONE_QUERY);
   const [customizing, setCustomizing] = useState(false);
 
   const workspace = useActiveWorkspace();
@@ -136,11 +146,13 @@ export function OverviewPage() {
   const budgetQuery = useBudgetQuery(workspaceId ?? undefined);
   const goalsQuery = useGoalsQuery(userId, workspaceId);
   const currentMonth = getCurrentYearMonth(timezone);
-  // The phone shows today's rows only, which `/overview` already holds.
+  // A phone shows today's rows only, which `/overview` already holds, and no
+  // figure of what is owed.
   const recentQuery = useRecentTransactionsQuery(
     phone ? null : workspaceId,
     currentMonth,
   );
+  const debtsQuery = useDebtsQuery(userId, phone ? null : workspaceId);
 
   const today = getTodayIsoDate(timezone);
   const hour = Number(
@@ -150,6 +162,9 @@ export function OverviewPage() {
   const insights = blockData(insightsQuery);
   const categories = blockData(categoriesQuery);
   const goals = blockData(goalsQuery);
+  const budget = blockData(budgetQuery);
+  const wallets = walletsQuery.data;
+  const walletBlock = blockData(walletsQuery);
 
   const walletById = useMemo(
     () => new Map((walletsQuery.data ?? []).map((w) => [w.id, w])),
@@ -178,6 +193,7 @@ export function OverviewPage() {
     overviewQuery.isLoading ||
     (overviewQuery.isStale && overviewQuery.isFetching);
   const overview = overviewQuery.data;
+  const shownOverview = overviewLoading ? undefined : overview;
   const monthEmpty =
     overview !== undefined &&
     overview.monthIncome === 0n &&
@@ -190,44 +206,33 @@ export function OverviewPage() {
   const suggestionBlock = !layout.isShown('suggestion') ? null : suggestion ? (
     <SuggestionCard
       suggestion={suggestion}
-      phone={phone}
       onLater={() => layout.dismiss(suggestion.key)}
     />
   ) : insights.failed ? (
-    <BlockError
-      message={OVERVIEW_COPY.suggestionError}
-      onRetry={insights.retry}
-      className="flex-none p-4"
-    />
-  ) : null;
-
-  const goalsLink = (
-    <Link to={GOALS_PATH} className={MORE_LINK}>
-      <MoreLinkText>{OVERVIEW_COPY.goalsLink}</MoreLinkText>
-    </Link>
-  );
-  const upcomingBadge = insights.data?.upcoming.payments.length ? (
-    <span className="inline-flex h-7 items-center rounded-full bg-ink-100 px-3 text-small font-bold whitespace-nowrap text-ink-900 tabular-nums">
-      {upcomingSummary(insights.data.upcoming)}
-    </span>
+    <BlockCard title={OVERVIEW_COPY.suggestionTitle}>
+      <BlockError
+        message={OVERVIEW_COPY.suggestionError}
+        onRetry={insights.retry}
+      />
+    </BlockCard>
   ) : null;
 
   /** The transactions block, which both layouts fill from `/overview`. */
   function transactionsBlock() {
-    if (overviewLoading) {
+    if (overviewLoading || !overview) {
       return (
-        <BlockSkeleton
-          label={OVERVIEW_COPY.transactionsLoading}
-          className={phone ? undefined : 'min-h-[420px]'}
-        />
-      );
-    }
-    if (!overview) {
-      return (
-        <BlockError
-          message={OVERVIEW_COPY.transactionsError}
-          onRetry={() => void overviewQuery.refetch()}
-        />
+        <BlockCard
+          title={phone ? OVERVIEW_COPY.todayTitle : OVERVIEW_COPY.recentTitle}
+        >
+          {overviewLoading ? (
+            <BlockSkeleton label={OVERVIEW_COPY.transactionsLoading} />
+          ) : (
+            <BlockError
+              message={OVERVIEW_COPY.transactionsError}
+              onRetry={() => void overviewQuery.refetch()}
+            />
+          )}
+        </BlockCard>
       );
     }
     if (!phone) {
@@ -256,40 +261,16 @@ export function OverviewPage() {
     );
   }
 
-  function figures() {
-    if (overviewLoading) return <OverviewSkeleton phone={phone} />;
-    if (!overview) {
-      const cause = overviewQuery.error;
-      return (
-        <BlockError
-          message={
-            cause instanceof ApiRequestError
-              ? cause.userMessage
-              : OVERVIEW_COPY.loadError
-          }
-          onRetry={() => void overviewQuery.refetch()}
-        />
-      );
-    }
-    return (
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
-        <Hero
-          overview={overview}
-          insights={insights}
-          phone={phone}
-          className="lg:col-span-8"
-        />
-        <MonthCards
-          overview={overview}
-          insights={insights.data}
-          month={currentMonth}
-          today={today}
-          phone={phone}
-          className="lg:col-span-4 lg:gap-5"
-        />
-      </div>
-    );
-  }
+  const readFailed = (
+    <ReadFailed
+      message={
+        overviewQuery.error instanceof ApiRequestError
+          ? overviewQuery.error.userMessage
+          : OVERVIEW_COPY.loadError
+      }
+      onRetry={() => void overviewQuery.refetch()}
+    />
+  );
 
   function phoneRows(): MoreRow[] {
     const rows: MoreRow[] = [];
@@ -298,22 +279,21 @@ export function OverviewPage() {
 
     if (layout.isShown('categories')) {
       const spending = insights.data?.spending;
-      const segments =
+      const top =
         spending && categories.data
           ? categorySegments(
               spending.categories,
               categoryColors(categories.data),
-            )
-          : [];
+            )[0]
+          : undefined;
       const failed =
         (!insights.data && insights.failed) ||
         (!categories.data && categories.failed);
-      const top = segments[0];
       rows.push({
         id: 'categories',
         title: OVERVIEW_COPY.categoriesTitle,
         Icon: ChartPie,
-        tint: 'bg-tint-blue-bg text-tint-blue-fg',
+        tint: 'bg-primary-soft text-primary',
         summary: !spending
           ? pending(failed)
           : top
@@ -321,27 +301,17 @@ export function OverviewPage() {
             : OVERVIEW_COPY.categoriesEmpty,
         value: spending ? compactMoney(spending.total) : '',
         extra:
-          spending && segments.length > 0 ? (
-            <span aria-hidden="true" className="flex h-2.5 w-full gap-[3px]">
-              {segments.map((each) => (
-                <span
-                  key={each.key}
-                  className={cn('min-w-1 rounded-[4px]', each.color)}
-                  style={{
-                    flex: `${weight(each.amount, spending.total)} 1 0`,
-                  }}
-                />
-              ))}
+          insights.data && categories.data ? (
+            // The row's summary says it in words.
+            <span aria-hidden="true" className="flex w-full">
+              <CategoryBar
+                insights={insights.data}
+                categories={categories.data}
+              />
             </span>
           ) : null,
         failed,
-        body: (
-          <CategoriesBody
-            insights={insights}
-            categories={categories}
-            withTotal={false}
-          />
-        ),
+        body: <CategoriesBody insights={insights} categories={categories} />,
       });
     }
 
@@ -352,7 +322,7 @@ export function OverviewPage() {
         id: 'goals',
         title: OVERVIEW_COPY.goalsTitle,
         Icon: Target,
-        tint: 'bg-tint-green-bg text-tint-green-fg',
+        tint: 'bg-success-soft text-success',
         summary: !goals.data
           ? pending(goals.failed)
           : list.length === 0
@@ -368,7 +338,7 @@ export function OverviewPage() {
         body: (
           <>
             <GoalsBody goals={goals} />
-            {goalsLink}
+            <GoalsLink />
           </>
         ),
       });
@@ -381,7 +351,7 @@ export function OverviewPage() {
         id: 'upcoming',
         title: OVERVIEW_COPY.upcomingTitle,
         Icon: CalendarDays,
-        tint: 'bg-tint-amber-bg text-tint-amber-fg',
+        tint: 'bg-warning-soft text-warning',
         summary: !upcoming
           ? pending(insights.failed)
           : first
@@ -395,230 +365,203 @@ export function OverviewPage() {
     return rows;
   }
 
-  function phoneLayout() {
+  const customize = {
+    open: customizing,
+    isShown: layout.isShown,
+    onChange: layout.setShown,
+    onReset: layout.showAll,
+    onOpenChange: setCustomizing,
+  };
+
+  function phoneContent() {
     const rows = phoneRows();
     return (
       <>
-        {figures()}
-        {layout.isShown('jars') ? (
-          <JarsBlock budget={blockData(budgetQuery)} phone />
-        ) : null}
-        {suggestionBlock}
-        {layout.isShown('transactions') ? transactionsBlock() : null}
-        {rows.length > 0 ? <MoreRows rows={rows} /> : null}
-        <button
-          type="button"
-          onClick={() => setCustomizing(true)}
-          className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg bg-card p-4 text-left outline-hidden focus-visible:shadow-button-ring"
-        >
-          <span className="flex size-11 flex-none items-center justify-center rounded-full bg-ink-100 text-ink-900">
-            <Pencil
-              aria-hidden="true"
-              className="size-[18px]"
-              strokeWidth={2}
-            />
-          </span>
-          <span className="flex-1 text-body-sm text-ink-700">
-            {OVERVIEW_COPY.customizeRow}
-          </span>
-          <ChevronRight
-            aria-hidden="true"
-            className="size-[18px] text-ink-500"
-            strokeWidth={2.4}
+        <WalletBlock wallets={walletBlock} phone />
+        <div className="flex flex-col gap-3 px-4">
+          {overviewLoading ? (
+            <OverviewSkeleton />
+          ) : !overview ? (
+            readFailed
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-3 px-1">
+                <h2 className="text-h2 text-text">
+                  {OVERVIEW_COPY.thisMonthTitle}
+                </h2>
+                <span className="text-small font-semibold text-text-muted">
+                  {formatMonthTitle(currentMonth)}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <MonthCards
+                  overview={overview}
+                  insights={insights.data}
+                  month={currentMonth}
+                  today={today}
+                />
+              </div>
+            </>
+          )}
+          {suggestionBlock}
+          {layout.isShown('jars') ? <JarsBlock budget={budget} phone /> : null}
+          {layout.isShown('transactions') ? transactionsBlock() : null}
+          {rows.length > 0 ? <MoreRows rows={rows} /> : null}
+          <CustomizeOverlay
+            {...customize}
+            phone
+            trigger={
+              <button
+                type="button"
+                className="flex min-h-13 cursor-pointer items-center gap-3 rounded-card border border-border bg-surface p-4 text-left shadow-card outline-hidden focus-visible:shadow-halo-button"
+              >
+                <span
+                  aria-hidden="true"
+                  className="flex size-9 flex-none items-center justify-center rounded-icon bg-surface-2 text-text-2"
+                >
+                  <Pencil className="size-[17px]" strokeWidth={2} />
+                </span>
+                <span className="flex-1 text-body text-text">
+                  {OVERVIEW_COPY.customizeRow}
+                </span>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-4 text-text-muted"
+                  strokeWidth={2.4}
+                />
+              </button>
+            }
           />
-        </button>
+        </div>
       </>
     );
   }
 
-  function desktopLayout() {
-    const transactions = layout.isShown('transactions');
-    const side = layout.isShown('categories') || suggestionBlock !== null;
-    const showGoals = layout.isShown('goals');
-    const showUpcoming = layout.isShown('upcoming');
+  function wideContent() {
+    const main = [
+      layout.isShown('transactions') ? (
+        <div key="transactions" data-block="transactions">
+          {transactionsBlock()}
+        </div>
+      ) : null,
+      layout.isShown('goals') ? (
+        <div key="goals" data-block="goals">
+          <GoalsCard goals={goals} />
+        </div>
+      ) : null,
+    ];
+    const side = [
+      suggestionBlock ? <div key="suggestion">{suggestionBlock}</div> : null,
+      layout.isShown('upcoming') ? (
+        <div key="upcoming" data-block="upcoming">
+          <BlockCard title={OVERVIEW_COPY.upcomingTitle}>
+            <UpcomingBody insights={insights} today={today} />
+          </BlockCard>
+        </div>
+      ) : null,
+      layout.isShown('jars') ? (
+        <div key="jars" data-block="jars">
+          <JarsBlock budget={budget} phone={false} />
+        </div>
+      ) : null,
+      layout.isShown('categories') ? (
+        <div key="categories" data-block="categories">
+          <CategoriesCard insights={insights} categories={categories} />
+        </div>
+      ) : null,
+    ];
+    const hasSide = side.some((each) => each !== null);
 
+    const figures = overviewLoading ? undefined : overview;
     return (
       <>
-        {figures()}
-        {layout.isShown('jars') ? (
-          <div className="pt-2">
-            <JarsBlock budget={blockData(budgetQuery)} phone={false} />
-          </div>
+        <div className="flex flex-col gap-3.5">
+          {overviewLoading ? (
+            <div aria-label={OVERVIEW_COPY.loading}>
+              <Skeleton className="h-20 rounded-card" />
+            </div>
+          ) : figures ? (
+            <TotalAssets overview={figures} wallets={wallets?.length} />
+          ) : (
+            readFailed
+          )}
+          <WalletBlock wallets={walletBlock} phone={false} />
+        </div>
+        {overviewLoading ? (
+          <FigureSkeletons />
+        ) : figures ? (
+          <FigureCards
+            overview={figures}
+            insights={insights.data}
+            budget={budget}
+            debts={blockData(debtsQuery)}
+            month={currentMonth}
+            today={today}
+          />
         ) : null}
-
-        {transactions || side ? (
-          <div className="grid grid-cols-12 items-stretch gap-5">
-            {transactions ? (
-              <div
-                data-block="transactions"
-                className={cn(
-                  'flex min-w-0 flex-col',
-                  side ? 'col-span-7' : 'col-span-12',
-                )}
-              >
-                {transactionsBlock()}
-              </div>
-            ) : null}
-            {side ? (
-              <div
-                data-block="side"
-                className={cn(
-                  'flex min-w-0 flex-col gap-5',
-                  transactions ? 'col-span-5' : 'col-span-12',
-                )}
-              >
-                {layout.isShown('categories') ? (
-                  <section
-                    aria-label={OVERVIEW_COPY.categoriesTitle}
-                    className="flex flex-1 flex-col"
-                  >
-                    <Card
-                      padding="none"
-                      className="flex min-w-0 flex-1 flex-col gap-1 p-7"
-                    >
-                      <h2 className="text-body-sm font-semibold text-ink-500">
-                        {monthTitle(insights.data?.month)}
-                      </h2>
-                      <CategoriesBody
-                        insights={insights}
-                        categories={categories}
-                      />
-                    </Card>
-                  </section>
-                ) : null}
-                {suggestionBlock}
-              </div>
-            ) : null}
+        <div
+          className={cn(
+            'grid items-start gap-4',
+            hasSide && 'xl:grid-cols-[minmax(0,1fr)_352px]',
+          )}
+        >
+          <div data-block="main" className="flex min-w-0 flex-col gap-4">
+            <AssetsCard insights={insights} />
+            {main}
           </div>
-        ) : null}
-
-        {showGoals || showUpcoming ? (
-          <div className="grid grid-cols-12 items-stretch gap-5">
-            {showGoals ? (
-              <div
-                data-block="goals"
-                className={cn(
-                  'flex min-w-0 flex-col',
-                  showUpcoming ? 'col-span-7' : 'col-span-12',
-                )}
-              >
-                <BlockCard
-                  title={OVERVIEW_COPY.goalsTitle}
-                  aside={goalsLink}
-                  className="flex-1"
-                >
-                  <GoalsBody goals={goals} />
-                </BlockCard>
-              </div>
-            ) : null}
-            {showUpcoming ? (
-              <div
-                data-block="upcoming"
-                className={cn(
-                  'flex min-w-0 flex-col',
-                  showGoals ? 'col-span-5' : 'col-span-12',
-                )}
-              >
-                <BlockCard
-                  title={OVERVIEW_COPY.upcomingTitle}
-                  aside={upcomingBadge}
-                  className="flex-1"
-                >
-                  <UpcomingBody insights={insights} today={today} />
-                </BlockCard>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
+          {hasSide ? (
+            <div data-block="side" className="flex min-w-0 flex-col gap-4">
+              {side}
+            </div>
+          ) : null}
+        </div>
       </>
     );
   }
 
-  const title = `${greeting(hour)}, ${displayName}`;
+  const hello = greeting(hour);
+  const title = `${hello}, ${displayName}`;
+  const workspaceFailed =
+    workspace.error && !workspaceId ? (
+      <ReadFailed
+        message={
+          workspace.error instanceof ApiRequestError
+            ? workspace.error.userMessage
+            : OVERVIEW_COPY.loadError
+        }
+        onRetry={() => void workspace.refetch()}
+      />
+    ) : null;
+  const waiting = workspace.isLoading ? <OverviewSkeleton /> : null;
 
   return (
-    <section className="flex flex-col gap-4 lg:gap-5">
+    <RedesignScope>
       {phone ? (
-        // The shell's header greets on a phone, for every screen.
-        <h1 className="sr-only">{title}</h1>
+        <div className="flex flex-col gap-4">
+          <PhoneBand
+            greeting={hello}
+            name={displayName}
+            overview={shownOverview}
+            totalLabel={totalLabel(wallets?.length)}
+          />
+          {waiting || workspaceFailed ? (
+            <div className="px-4">{waiting ?? workspaceFailed}</div>
+          ) : workspaceId ? (
+            phoneContent()
+          ) : null}
+        </div>
       ) : (
-        <div className="flex flex-wrap items-end justify-between gap-4 px-1">
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-body-sm font-semibold text-ink-600">
-              {formatFullDateInZone(timezone)}
-            </span>
-            <h1 className="text-legacy-h1 font-bold tracking-[-0.03em] break-words">
-              {title}
-            </h1>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setCustomizing(true)}
-              className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full bg-card px-[18px] text-body-sm font-bold whitespace-nowrap text-ink-900 outline-hidden hover:bg-ink-50 focus-visible:shadow-button-ring"
-            >
-              <Pencil
-                aria-hidden="true"
-                className="size-4.5"
-                strokeWidth={2.6}
-              />
-              {OVERVIEW_COPY.customize}
-            </button>
-            <span className="inline-flex h-11 items-center rounded-full bg-card px-[18px] text-body-sm font-bold whitespace-nowrap text-ink-900">
-              {formatMonthTitle(currentMonth)}
-            </span>
-            <Button
-              variant="primary"
-              size="md"
-              onClick={() => openAddTransaction('expense')}
-              className="h-11 px-5 font-bold"
-            >
-              <Plus aria-hidden="true" className="size-4.5" strokeWidth={2.6} />
-              {OVERVIEW_COPY.addTransaction}
-            </Button>
-          </div>
+        <div className="flex flex-col gap-6">
+          <OverviewHeader
+            date={formatFullDateInZone(timezone)}
+            title={title}
+            month={formatMonthTitle(currentMonth)}
+            onCustomize={() => setCustomizing(true)}
+          />
+          {waiting ?? workspaceFailed ?? (workspaceId ? wideContent() : null)}
+          <CustomizeOverlay {...customize} phone={false} />
         </div>
       )}
-
-      {workspace.isLoading ? (
-        <OverviewSkeleton phone={phone} />
-      ) : workspace.error && !workspaceId ? (
-        <Card className="flex flex-col items-center gap-3 p-6 text-center">
-          <p
-            role="alert"
-            className="text-legacy-body font-semibold text-ink-900"
-          >
-            {workspace.error instanceof ApiRequestError
-              ? workspace.error.userMessage
-              : OVERVIEW_COPY.loadError}
-          </p>
-          <Button
-            variant="secondary"
-            size="md"
-            onClick={() => void workspace.refetch()}
-            className="h-11"
-          >
-            <RotateCcw
-              aria-hidden="true"
-              className="size-4"
-              strokeWidth={2.2}
-            />
-            {OVERVIEW_COPY.retry}
-          </Button>
-        </Card>
-      ) : !workspaceId ? null : phone ? (
-        phoneLayout()
-      ) : (
-        desktopLayout()
-      )}
-
-      <CustomizeOverlay
-        open={customizing}
-        phone={phone}
-        isShown={layout.isShown}
-        onChange={layout.setShown}
-        onClose={() => setCustomizing(false)}
-      />
-    </section>
+    </RedesignScope>
   );
 }

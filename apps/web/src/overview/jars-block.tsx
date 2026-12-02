@@ -1,153 +1,124 @@
-/** The jars of the open period, as S04 counts them (S-Overview-Desktop:52-78). */
+/** The budget of the open period, as S04 counts it, in one card (ADR-048). */
 import type {
   BudgetBucketView,
   BudgetPace,
   BudgetView,
 } from '@fintrack/shared';
-import { AmountText, Card, buttonVariants, cn } from '@fintrack/ui';
+import { cn } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
-import { METHOD_COPY, percentOf } from '../budget/copy.js';
 import {
-  BLOCK_TITLE,
+  METHOD_COPY,
+  paceText,
+  pacePercent,
+  percentOf,
+} from '../budget/copy.js';
+import {
+  Bar,
+  BlockCard,
   BlockError,
   BlockSkeleton,
   MORE_LINK,
   MoreLinkText,
   type BlockData,
 } from './block-parts.js';
-import { OVERVIEW_COPY, jarState, periodText } from './copy.js';
+import { budgetLeft } from './budget-figures.js';
+import {
+  OVERVIEW_COPY,
+  compactMoney,
+  jarState,
+  money,
+  periodText,
+} from './copy.js';
 import { jarLook } from './visuals.js';
 
-function JarTile({
+function BucketRow({
   bucket,
   pace,
   place,
-  phone,
 }: {
   bucket: BudgetBucketView;
   pace: BudgetPace;
   place: number;
-  phone: boolean;
 }) {
-  const look = jarLook(bucket, place);
-  const state = jarState(bucket, pace);
-  const filled = percentOf(bucket.spent, bucket.limit);
-
+  const { Icon } = jarLook(bucket, place);
+  const paced = bucket.status !== null;
+  const warns = paced && bucket.status !== 'on_pace';
   return (
-    <li
-      className={cn(
-        'flex flex-col gap-3 rounded-lg p-4 lg:p-[18px]',
-        phone && 'w-[158px] flex-none snap-start',
-        look.tile,
-      )}
-    >
-      <div className="flex items-center justify-between gap-2">
+    <li className="flex flex-col gap-2 border-t border-border py-3 first:border-t-0">
+      <div className="flex items-center gap-2.5">
         <span
+          aria-hidden="true"
           className={cn(
-            'flex size-10 flex-none items-center justify-center rounded-full bg-card',
-            look.text,
+            'flex size-7 flex-none items-center justify-center rounded-icon-sm',
+            warns
+              ? 'bg-warning-soft text-warning'
+              : 'bg-primary-soft text-primary',
           )}
         >
-          <look.Icon aria-hidden="true" className="size-5" strokeWidth={2} />
+          <Icon className="size-[15px]" strokeWidth={2} />
         </span>
-        <span className={cn('text-small font-bold tabular-nums', look.text)}>
-          {state.percent.toString()}%
-        </span>
-      </div>
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="truncate text-body-sm font-semibold text-ink-900">
+        <span className="min-w-0 flex-1 truncate text-body font-semibold text-text">
           {bucket.name}
         </span>
-        {/* A long amount wraps its line rather than leave the tile. */}
-        <AmountText
-          amount={state.amount}
-          currencyTone="muted-on-tint"
-          size={20}
-          className="whitespace-normal text-ink-900 [overflow-wrap:anywhere] lg:max-xl:text-legacy-body"
-        />
         <span
-          className={cn(
-            'text-caption font-semibold',
-            state.urgent ? 'text-danger-fg' : 'text-ink-600',
-          )}
+          className="text-caption font-semibold whitespace-nowrap text-text-2 tabular-nums"
+          title={`${money(bucket.spent)} / ${money(bucket.limit)}`}
         >
-          {state.caption}
+          {compactMoney(bucket.spent < 0n ? 0n : bucket.spent)} /{' '}
+          {compactMoney(bucket.limit)}
         </span>
       </div>
-      <div
-        aria-hidden="true"
-        className="mt-auto h-2.5 overflow-hidden rounded-full bg-card"
+      <Bar
+        percent={percentOf(bucket.spent, bucket.limit)}
+        fill={warns ? 'bg-warning' : 'bg-primary'}
+        pace={paced ? pacePercent(pace) : undefined}
+      />
+      <span
+        className={cn(
+          'text-caption font-medium',
+          warns ? 'text-warning' : 'text-text-muted',
+        )}
       >
-        <div
-          className={cn('h-full rounded-full', look.bar)}
-          style={{ width: `${filled}%` }}
-        />
-      </div>
+        {bucket.status === null
+          ? jarState(bucket, pace).caption
+          : paceText(
+              bucket.status,
+              bucket.spent,
+              bucket.limit,
+              bucket.expected,
+            )}
+      </span>
     </li>
   );
 }
 
-/** On a phone the tiles swipe sideways, two to a page. */
-function JarSwipe({
-  buckets,
-  pace,
-}: {
-  buckets: readonly BudgetBucketView[];
-  pace: BudgetPace;
-}) {
-  const pages = Math.ceil(buckets.length / 2);
-  const [page, setPage] = useState(0);
-
+function Summary({ view }: { view: BudgetView }) {
+  const figure = budgetLeft(view);
+  if (!figure) return null;
+  const { elapsedDays, totalDays } = view.pace;
   return (
-    <div className="flex flex-col gap-2.5">
-      <ul
-        className="-mr-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto pr-4 [scrollbar-width:none]"
-        onScroll={(event) => {
-          const { scrollLeft, scrollWidth, clientWidth } = event.currentTarget;
-          const most = scrollWidth - clientWidth;
-          setPage(most > 0 ? Math.round((scrollLeft / most) * (pages - 1)) : 0);
-        }}
-      >
-        {buckets.map((bucket, place) => (
-          <JarTile
-            key={bucket.id}
-            phone
-            bucket={bucket}
-            pace={pace}
-            place={place}
-          />
-        ))}
-      </ul>
-      {pages > 1 ? (
-        <div
-          aria-hidden="true"
-          data-testid="jar-dots"
-          className="flex justify-center gap-1.5"
-        >
-          {Array.from({ length: pages }, (_, index) => (
-            <span
-              key={index}
-              className={cn(
-                'h-1.5 rounded-full',
-                index === Math.min(page, pages - 1)
-                  ? 'w-[18px] bg-ink-900'
-                  : 'w-1.5 bg-ink-300',
-              )}
-            />
-          ))}
-        </div>
-      ) : null}
+    <div className="mt-3.5 flex flex-col gap-2 rounded-[12px] bg-surface-2 p-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-caption font-medium text-text-muted">
+          {OVERVIEW_COPY.spentThisPeriod}
+        </span>
+        <span className="text-small font-bold whitespace-nowrap text-text tabular-nums">
+          {compactMoney(figure.spent < 0n ? 0n : figure.spent)}{' '}
+          <span className="font-medium text-text-muted">
+            / {compactMoney(figure.income)}
+          </span>
+        </span>
+      </div>
+      <Bar
+        percent={percentOf(figure.spent, figure.income)}
+        fill={figure.state === 'on_pace' ? 'bg-primary' : 'bg-warning'}
+      />
+      <span className="text-caption font-medium text-text-muted">
+        Ngày {elapsedDays}/{totalDays} · nhịp {figure.pace}% · còn{' '}
+        {money(figure.perDay)}/ngày
+      </span>
     </div>
   );
-}
-
-function titleOf(view: BudgetView | undefined, phone: boolean): string {
-  if (!view?.plan) return OVERVIEW_COPY.jarsTitle;
-  const method = METHOD_COPY[view.plan.method].name;
-  return phone
-    ? `${OVERVIEW_COPY.jarsTitle} · ${method}`
-    : `${OVERVIEW_COPY.jarsTitle} ${periodText(view.period)} · ${method}`;
 }
 
 export function JarsBlock({
@@ -159,24 +130,27 @@ export function JarsBlock({
 }) {
   const view = budget.data;
   const buckets = view?.buckets.filter((each) => each.parentId === null) ?? [];
-  const title = titleOf(view, phone);
-  const link = !phone
-    ? OVERVIEW_COPY.jarsLink
-    : view?.plan?.method === 'jars'
+  const title = view?.plan
+    ? `${OVERVIEW_COPY.jarsTitle} ${periodText(view.period)}`
+    : OVERVIEW_COPY.jarsTitle;
+  const method = view?.plan ? METHOD_COPY[view.plan.method].name : null;
+  const link =
+    phone && view?.plan?.method === 'jars'
       ? `Cả ${buckets.length} lọ`
-      : OVERVIEW_COPY.jarsAll;
+      : OVERVIEW_COPY.jarsLink;
 
   return (
-    <section aria-label={title} className="flex min-w-0 flex-col gap-3">
-      <div className="flex items-center justify-between gap-3 px-1">
-        <h2 className={BLOCK_TITLE}>{title}</h2>
-        {view?.plan ? (
+    <BlockCard
+      title={title}
+      subtitle={method ?? undefined}
+      aside={
+        view?.plan ? (
           <Link to="/budget" className={MORE_LINK}>
             <MoreLinkText>{link}</MoreLinkText>
           </Link>
-        ) : null}
-      </div>
-
+        ) : null
+      }
+    >
       {!view ? (
         budget.failed ? (
           <BlockError
@@ -187,45 +161,48 @@ export function JarsBlock({
           <BlockSkeleton label={OVERVIEW_COPY.jarsLoading} />
         )
       ) : !view.plan ? (
-        <Card className="flex flex-col items-start gap-2 p-5 lg:p-7">
-          <span className="text-legacy-body font-bold text-ink-900">
+        <div className="mt-3 flex flex-col items-start gap-2">
+          <span className="text-body font-semibold text-text">
             {OVERVIEW_COPY.noPlanTitle}
           </span>
-          <span className="text-body-sm text-ink-600">
+          <span className="text-small text-text-muted">
             {OVERVIEW_COPY.noPlanText}
           </span>
           <Link
             to="/budget"
-            className={cn(buttonVariants({ variant: 'primary' }), 'mt-1 h-11')}
+            className="mt-1 inline-flex h-9.5 items-center rounded-control bg-primary px-3.5 text-small font-semibold text-on-primary outline-hidden focus-visible:shadow-halo-button max-md:h-11"
           >
             {OVERVIEW_COPY.noPlanAction}
           </Link>
-        </Card>
+        </div>
       ) : buckets.length === 0 ? (
-        <Card className="p-5">
-          <p className="text-body-sm text-ink-600">{OVERVIEW_COPY.noBuckets}</p>
-        </Card>
-      ) : phone ? (
-        <JarSwipe buckets={buckets} pace={view.pace} />
+        <p className="mt-3 text-small text-text-muted">
+          {OVERVIEW_COPY.noBuckets}
+        </p>
       ) : (
-        <ul
-          className="grid gap-5"
-          style={{
-            // Six to a row as drawn; fewer than three do not stretch over it.
-            gridTemplateColumns: `repeat(${Math.min(Math.max(buckets.length, 3), 6)}, minmax(0, 1fr))`,
-          }}
-        >
-          {buckets.map((bucket, place) => (
-            <JarTile
-              key={bucket.id}
-              phone={false}
-              bucket={bucket}
-              pace={view.pace}
-              place={place}
-            />
-          ))}
-        </ul>
+        <>
+          <Summary view={view} />
+          <ul className="mt-1 flex flex-col">
+            {buckets.map((bucket, place) => (
+              <BucketRow
+                key={bucket.id}
+                bucket={bucket}
+                pace={view.pace}
+                place={place}
+              />
+            ))}
+          </ul>
+          {buckets.some((each) => each.status !== null) ? (
+            <p className="flex items-center gap-1.5 text-caption font-medium text-text-muted">
+              <span
+                aria-hidden="true"
+                className="h-2.5 w-0.5 rounded-[1px] bg-text opacity-55"
+              />
+              {OVERVIEW_COPY.paceLegend}
+            </p>
+          ) : null}
+        </>
       )}
-    </section>
+    </BlockCard>
   );
 }

@@ -1,153 +1,117 @@
-/** The hero and the two month cards: S-Overview-Desktop:30-51, mobile:24-32. */
-import type { Overview, OverviewInsights } from '@fintrack/shared';
-import { AmountText, Card, Skeleton, cn } from '@fintrack/ui';
+/** The total beside the wallets, and the figure cards of the month. */
+import type {
+  BudgetView,
+  DebtsView,
+  Overview,
+  OverviewInsights,
+} from '@fintrack/shared';
+import { AmountText, Card, cn } from '@fintrack/ui';
 import {
   ArrowDownLeft,
   ArrowDownRight,
-  ArrowLeftRight,
   ArrowUpRight,
-  Plus,
-  Sparkle,
+  ChartPie,
+  CreditCard,
   type LucideIcon,
 } from 'lucide-react';
-import { formatMonthChipLabel, formatShortMonth } from '../lib/date.js';
-import { useTransactionModal } from '../transactions/add-transaction-context.js';
-import { AssetsChart } from './assets-chart.js';
-import type { BlockData } from './block-parts.js';
-import { OVERVIEW_COPY, daysLeftText, incomeBreakdown } from './copy.js';
+import type { ReactNode } from 'react';
+import { formatMonthChipLabel } from '../lib/date.js';
+import {
+  Badge,
+  BlockError,
+  BlockSkeleton,
+  type BlockData,
+} from './block-parts.js';
+import { budgetLeft } from './budget-figures.js';
+import {
+  OVERVIEW_COPY,
+  compactMoney,
+  daysLeftText,
+  incomeBreakdown,
+} from './copy.js';
 
-function HeroAction({
-  Icon,
-  label,
-  onClick,
-  main = false,
-}: {
-  Icon: LucideIcon;
-  label: string;
-  onClick: () => void;
-  main?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex cursor-pointer flex-col items-center gap-2 rounded-lg outline-hidden focus-visible:shadow-button-ring"
-    >
-      <span
-        className={cn(
-          'flex size-13 items-center justify-center rounded-full lg:size-14',
-          main ? 'bg-card text-brand-600' : 'bg-brand-700 text-hero-foreground',
-        )}
-      >
-        <Icon aria-hidden="true" className="size-[22px]" strokeWidth={2.2} />
-      </span>
-      <span className="text-small font-semibold text-hero-foreground">
-        {label}
-      </span>
-    </button>
-  );
+/** "Tổng tài sản · 4 ví", or without the count while the wallets load. */
+export function totalLabel(wallets: number | undefined): string {
+  return wallets === undefined
+    ? OVERVIEW_COPY.totalAssets
+    : `${OVERVIEW_COPY.totalAssets} · ${wallets} ${OVERVIEW_COPY.wallets.toLowerCase()}`;
 }
 
-/** What this month changed, as the white pill under the total says it. */
-function MonthChange({ net }: { net: bigint }) {
-  const Arrow = net >= 0n ? ArrowUpRight : ArrowDownRight;
-  return (
-    <span className="inline-flex h-8 items-center gap-1.5 self-start rounded-full bg-card px-3.5 text-small font-bold text-brand-700 tabular-nums">
-      <Arrow aria-hidden="true" className="size-3.5" strokeWidth={2.6} />
-      <AmountText
-        amount={net < 0n ? -net : net}
-        kind={net > 0n ? 'income' : net < 0n ? 'expense' : 'balance'}
-        currencyTone="muted"
-        size={15}
-        className="text-small font-bold text-brand-700"
-      />
-      <span>{OVERVIEW_COPY.thisMonth}</span>
-    </span>
-  );
-}
-
-export function Hero({
+export function TotalAssets({
   overview,
-  insights,
-  phone,
-  className,
+  wallets,
 }: {
   overview: Overview;
-  /** The chart's months; the phone artboard draws no chart. */
-  insights: BlockData<OverviewInsights>;
-  phone: boolean;
-  className?: string;
+  wallets: number | undefined;
 }) {
-  const { openAddTransaction, openQuickAdd } = useTransactionModal();
-
+  const net = overview.monthIncome - overview.monthExpense;
+  const Arrow = net >= 0n ? ArrowUpRight : ArrowDownRight;
   return (
-    <Card
-      tone="hero"
-      padding="none"
-      className={cn(
-        'flex flex-wrap gap-x-8 gap-y-5 rounded-xl px-5 py-[22px] lg:rounded-2xl lg:px-9 lg:py-8',
-        className,
-      )}
-    >
-      <div className="flex flex-none flex-col justify-between gap-5 lg:gap-6">
-        <div className="flex flex-col gap-2">
-          <span className="text-legacy-body font-semibold text-hero-label">
-            {OVERVIEW_COPY.totalAssets}
-          </span>
-          <AmountText
-            amount={overview.totalAssets}
-            kind="balance"
-            currencyTone="hero"
-            size={phone ? 36 : 52}
-          />
-          <MonthChange net={overview.monthIncome - overview.monthExpense} />
-        </div>
-        <div className="flex items-center gap-6">
-          <HeroAction
-            main
-            Icon={Plus}
-            label={OVERVIEW_COPY.add}
-            onClick={() => openAddTransaction('expense')}
-          />
-          <HeroAction
-            Icon={ArrowLeftRight}
-            label={OVERVIEW_COPY.transfer}
-            onClick={() => openAddTransaction('transfer')}
-          />
-          <HeroAction
-            Icon={Sparkle}
-            label={OVERVIEW_COPY.quickAdd}
-            onClick={() => openQuickAdd()}
-          />
-        </div>
-      </div>
-
-      {phone ? null : insights.data ? (
-        <AssetsChart series={insights.data.assets} />
-      ) : insights.failed ? (
-        <div className="flex min-w-60 flex-1 flex-col items-center justify-center gap-3">
-          <p role="alert" className="text-body-sm font-semibold">
-            {OVERVIEW_COPY.chartError}
-          </p>
-          <button
-            type="button"
-            onClick={insights.retry}
-            aria-label={`${OVERVIEW_COPY.retry}: ${OVERVIEW_COPY.chartError}`}
-            className="inline-flex h-11 cursor-pointer items-center rounded-full bg-card px-5 text-body-sm font-bold text-brand-700 outline-hidden focus-visible:shadow-button-ring"
-          >
-            {OVERVIEW_COPY.retry}
-          </button>
-        </div>
-      ) : (
-        <div
-          role="status"
-          aria-label={OVERVIEW_COPY.chartLoading}
-          className="flex min-w-60 flex-1 flex-col justify-end"
+    <div className="flex flex-col gap-1">
+      <span className="text-small text-text-muted">{totalLabel(wallets)}</span>
+      <div className="flex flex-wrap items-center gap-3">
+        <AmountText
+          amount={overview.totalAssets}
+          className="text-display leading-10 text-text"
+        />
+        <span
+          className={cn(
+            'inline-flex h-6 items-center gap-1 rounded-badge px-2 text-caption font-semibold whitespace-nowrap',
+            net >= 0n
+              ? 'bg-success-soft text-success'
+              : 'bg-surface-2 text-text-2',
+          )}
         >
-          <Skeleton className="h-[140px] rounded-lg opacity-30" />
+          <Arrow aria-hidden="true" className="size-3" strokeWidth={2.6} />
+          <AmountText
+            amount={net < 0n ? -net : net}
+            kind={net > 0n ? 'income' : net < 0n ? 'expense' : 'balance'}
+            className="text-caption leading-4 font-semibold text-current"
+          />
+          <span>{OVERVIEW_COPY.thisMonth}</span>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function FigureCard({
+  label,
+  Icon,
+  value,
+  children,
+}: {
+  label: string;
+  Icon: LucideIcon;
+  /** Left out where there is no figure to give. */
+  value?: bigint;
+  children?: ReactNode;
+}) {
+  return (
+    <section aria-label={label} className="flex min-w-0">
+      <Card className="flex min-w-0 flex-1 flex-col gap-2.5 p-4.5 max-md:p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-small text-text-muted">{label}</span>
+          <span
+            aria-hidden="true"
+            className="flex size-7 flex-none items-center justify-center rounded-icon-sm bg-surface-2 text-text-2"
+          >
+            <Icon className="size-[15px]" strokeWidth={2} />
+          </span>
         </div>
-      )}
-    </Card>
+        <div className="flex flex-col gap-2">
+          {value === undefined ? null : (
+            <AmountText
+              amount={value}
+              className="truncate text-amount leading-7 text-text max-md:text-[18px] max-md:leading-[26px]"
+            />
+          )}
+          <div className="flex flex-wrap items-center gap-1.5 text-caption font-medium text-text-muted">
+            {children}
+          </div>
+        </div>
+      </Card>
+    </section>
   );
 }
 
@@ -156,20 +120,14 @@ export function MonthCards({
   insights,
   month,
   today,
-  phone,
-  className,
 }: {
   overview: Overview;
   insights: OverviewInsights | undefined;
   /** `YYYY-MM` on the workspace's clock. */
   month: string;
   today: string;
-  phone: boolean;
-  className?: string;
 }) {
-  const label = phone
-    ? formatShortMonth(month)
-    : formatMonthChipLabel(month).toLowerCase();
+  const label = formatMonthChipLabel(month).toLowerCase();
   const ratio =
     overview.monthIncome > 0n
       ? (overview.monthExpense * 100n) / overview.monthIncome
@@ -179,85 +137,112 @@ export function MonthCards({
     insights?.month === month
       ? incomeBreakdown(insights.income.categories)
       : '';
-
   return (
-    <div
-      className={cn('grid grid-cols-2 gap-2.5 lg:flex lg:flex-col', className)}
-    >
-      <Card
-        tone="income"
-        padding="none"
-        className="flex flex-col justify-between gap-1 rounded-lg px-4 py-3.5 lg:flex-1 lg:gap-2 lg:rounded-xl lg:p-6"
+    <>
+      <FigureCard
+        label={`Thu ${label}`}
+        Icon={ArrowUpRight}
+        value={overview.monthIncome}
       >
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-small font-bold text-tint-green-fg lg:text-body-sm">
-            Thu {label}
-          </span>
-          {phone ? null : (
-            <span className="flex size-10 items-center justify-center rounded-full bg-card text-success-fg">
-              <ArrowUpRight
-                aria-hidden="true"
-                className="size-[18px]"
-                strokeWidth={2.4}
-              />
-            </span>
-          )}
-        </div>
-        <AmountText
-          amount={overview.monthIncome}
-          currencyTone="income"
-          size={phone ? 20 : 30}
-        />
-        {!phone && sources ? (
-          <span className="text-small font-semibold text-tint-green-fg">
-            {sources}
-          </span>
-        ) : null}
-      </Card>
-
-      <Card
-        padding="none"
-        className="flex flex-col justify-between gap-1.5 rounded-lg px-4 py-3.5 lg:flex-1 lg:gap-2 lg:rounded-xl lg:p-6"
+        {sources}
+      </FigureCard>
+      <FigureCard
+        label={`Chi ${label}`}
+        Icon={ArrowDownLeft}
+        value={overview.monthExpense}
       >
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-small font-bold text-ink-600 lg:text-body-sm">
-            Chi {label}
-          </span>
-          {phone ? null : (
-            <span className="flex size-10 items-center justify-center rounded-full bg-ink-100 text-ink-900">
-              <ArrowDownLeft
-                aria-hidden="true"
-                className="size-[18px]"
-                strokeWidth={2.4}
-              />
-            </span>
-          )}
-        </div>
-        <AmountText
-          amount={overview.monthExpense}
-          currencyTone="muted"
-          size={phone ? 20 : 30}
-        />
-        {phone ? null : (
+        {ratio === null ? null : (
           <>
-            {ratio === null ? null : (
-              <div
-                aria-hidden="true"
-                className="h-2.5 overflow-hidden rounded-full bg-ink-100"
-              >
-                <div
-                  className="h-full rounded-full bg-ink-900"
-                  style={{ width: `${ratio > 100n ? 100n : ratio}%` }}
-                />
-              </div>
-            )}
-            <span className="text-small font-semibold text-ink-500">
-              {ratio === null ? '' : `${ratio}% thu nhập · `}
-              {daysLeftText(today)}
-            </span>
+            <Badge tone="plain">{ratio.toString()}%</Badge>
+            <span>{OVERVIEW_COPY.incomeShare}</span>
+            <span aria-hidden="true">·</span>
           </>
         )}
-      </Card>
+        <span>{daysLeftText(today)}</span>
+      </FigureCard>
+    </>
+  );
+}
+
+const PACE_BADGE = {
+  on_pace: { tone: 'success', text: OVERVIEW_COPY.onPace },
+  ahead: { tone: 'warning', text: OVERVIEW_COPY.aheadOfPace },
+  over: { tone: 'warning', text: OVERVIEW_COPY.overPlan },
+} as const;
+
+function BudgetLeftCard({ budget }: { budget: BlockData<BudgetView> }) {
+  const figure = budget.data ? budgetLeft(budget.data) : null;
+  return (
+    <FigureCard
+      label={OVERVIEW_COPY.budgetLeft}
+      Icon={ChartPie}
+      value={figure?.left}
+    >
+      {figure ? (
+        <>
+          <Badge tone={PACE_BADGE[figure.state].tone}>
+            {PACE_BADGE[figure.state].text}
+          </Badge>
+          <span className="tabular-nums">
+            {compactMoney(figure.perDay)}/ngày
+          </span>
+        </>
+      ) : budget.data ? (
+        <span>{OVERVIEW_COPY.noPlanShort}</span>
+      ) : budget.failed ? (
+        <BlockError message={OVERVIEW_COPY.jarsError} onRetry={budget.retry} />
+      ) : (
+        <BlockSkeleton label={OVERVIEW_COPY.jarsLoading} className="flex-1" />
+      )}
+    </FigureCard>
+  );
+}
+
+function DebtCard({ debts }: { debts: BlockData<DebtsView> }) {
+  const owing = debts.data?.debts.filter((each) => each.owed > 0n).length;
+  return (
+    <FigureCard
+      label={OVERVIEW_COPY.debtOwed}
+      Icon={CreditCard}
+      value={debts.data?.totals.owed}
+    >
+      {debts.data ? (
+        <span>{owing ? `${owing} khoản nợ` : OVERVIEW_COPY.noDebts}</span>
+      ) : debts.failed ? (
+        <BlockError message={OVERVIEW_COPY.debtsError} onRetry={debts.retry} />
+      ) : (
+        <BlockSkeleton label={OVERVIEW_COPY.debtsLoading} className="flex-1" />
+      )}
+    </FigureCard>
+  );
+}
+
+/** The four cards from 768px: two to a row until there is room for four. */
+export function FigureCards({
+  overview,
+  insights,
+  budget,
+  debts,
+  month,
+  today,
+}: {
+  overview: Overview;
+  insights: OverviewInsights | undefined;
+  budget: BlockData<BudgetView>;
+  debts: BlockData<DebtsView>;
+  month: string;
+  today: string;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+      <MonthCards
+        overview={overview}
+        insights={insights}
+        month={month}
+        today={today}
+      />
+      <BudgetLeftCard budget={budget} />
+      <DebtCard debts={debts} />
     </div>
   );
 }

@@ -1,16 +1,15 @@
-/** What comes up in the next 14 days: S-Overview-Desktop:131-143. */
+/** What comes up in the next 14 days, with a tile for each day (ADR-048). */
 import type { OverviewInsights, UpcomingPayment } from '@fintrack/shared';
-import { AmountText, cn } from '@fintrack/ui';
+import { AmountText } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
-import { CreditCard, Repeat } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { DEBT_DETAIL_PATH } from '../debts/path.js';
 import { RECURRING_RULES_PATH } from '../recurring/path.js';
 import { BlockError, BlockSkeleton, type BlockData } from './block-parts.js';
-import { OVERVIEW_COPY, money, upcomingLine } from './copy.js';
+import { OVERVIEW_COPY, upcomingLine } from './copy.js';
 
 const ROW =
-  'flex min-h-16 items-center gap-3.5 rounded-md py-1.5 outline-hidden hover:bg-ink-50 focus-visible:shadow-button-ring';
+  'flex min-h-15 items-center gap-3 rounded-control outline-hidden hover:bg-surface-2 focus-visible:shadow-halo-button';
 
 /** A debt opens itself; a recurring expense opens the rules. */
 function PaymentLink({
@@ -31,12 +30,6 @@ function PaymentLink({
   );
 }
 
-export function upcomingSummary(
-  upcoming: OverviewInsights['upcoming'],
-): string {
-  return `${upcoming.payments.length} khoản · ${money(upcoming.total)}`;
-}
-
 export function UpcomingBody({
   insights,
   today,
@@ -49,54 +42,61 @@ export function UpcomingBody({
       <BlockError
         message={OVERVIEW_COPY.upcomingError}
         onRetry={insights.retry}
-        className="p-3"
       />
     ) : (
       <BlockSkeleton label={OVERVIEW_COPY.upcomingLoading} />
     );
   }
-  const { payments } = insights.data.upcoming;
+  const { payments, total } = insights.data.upcoming;
   if (payments.length === 0) {
     return (
-      <p className="py-6 text-center text-body-sm text-ink-600">
+      <p className="py-6 text-center text-small text-text-muted">
         {OVERVIEW_COPY.upcomingEmpty}
       </p>
     );
   }
   return (
-    <ul className="flex flex-col">
-      {payments.map((payment) => {
-        const Icon = payment.type === 'debt' ? CreditCard : Repeat;
-        return (
-          <li key={`${payment.type}:${payment.id}`}>
+    <div className="mt-1.5 flex flex-col">
+      <ul className="flex flex-col">
+        {payments.map((payment) => (
+          <li
+            key={`${payment.type}:${payment.id}`}
+            className="border-t border-border first:border-t-0"
+          >
             <PaymentLink payment={payment}>
               <span
-                className={cn(
-                  'flex size-11 shrink-0 items-center justify-center rounded-full',
-                  payment.type === 'debt'
-                    ? 'bg-tint-peach-bg text-tint-peach-fg'
-                    : 'bg-tint-blue-bg text-tint-blue-fg',
-                )}
+                aria-hidden="true"
+                className="flex h-11 w-10.5 flex-none flex-col items-center justify-center rounded-icon bg-surface-2"
               >
-                <Icon aria-hidden="true" className="size-5" strokeWidth={2} />
+                <span className="text-[15px] leading-[18px] font-bold text-text tabular-nums">
+                  {payment.dueOn.slice(8)}
+                </span>
+                <span className="text-[11px] leading-[13px] font-semibold text-text-muted">
+                  TH {Number(payment.dueOn.slice(5, 7))}
+                </span>
               </span>
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="truncate text-legacy-body font-semibold text-ink-900">
+              <span className="flex min-w-0 flex-1 flex-col gap-px">
+                <span className="truncate text-body font-semibold text-text">
                   {payment.name}
                 </span>
-                <span className="text-small text-ink-500">
+                <span className="text-caption font-medium text-text-muted">
                   {upcomingLine(payment, today)}
                 </span>
               </span>
               <AmountText
                 amount={payment.amount}
-                size={15}
-                className="shrink-0 text-ink-900"
+                className="shrink-0 text-body leading-5 font-bold"
               />
             </PaymentLink>
           </li>
-        );
-      })}
-    </ul>
+        ))}
+      </ul>
+      <div className="mt-1 flex items-center justify-between gap-3 border-t border-border pt-3">
+        <span className="text-small text-text-muted">
+          Tổng {payments.length} khoản sắp tới
+        </span>
+        <AmountText amount={total} className="text-body leading-5 font-bold" />
+      </div>
+    </div>
   );
 }

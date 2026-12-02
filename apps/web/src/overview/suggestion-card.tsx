@@ -1,6 +1,6 @@
-/** One suggestion at a time: S-Overview-Desktop:101-108, mobile:55-60. */
+/** One suggestion at a time, as the warning card of Main draws it (ADR-048). */
 import type { OverviewSuggestion } from '@fintrack/shared';
-import { cn } from '@fintrack/ui';
+import { Button, cn } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
 import {
   ChartPie,
@@ -60,16 +60,15 @@ function ActionLink({
   }
 }
 
-const BUTTON =
-  'inline-flex h-10 items-center rounded-full px-4 text-small font-bold outline-hidden focus-visible:shadow-button-ring lg:h-9 lg:px-3.5';
+/** The primary button of the redesign at 34px, for a link. */
+const ACTION =
+  'inline-flex h-8.5 items-center rounded-control bg-primary px-3.5 text-small font-semibold text-on-primary outline-hidden hover:brightness-[0.94] focus-visible:shadow-halo-button max-md:h-11 dark:hover:brightness-[1.08]';
 
 export function SuggestionCard({
   suggestion,
-  phone,
   onLater,
 }: {
   suggestion: OverviewSuggestion;
-  phone: boolean;
   onLater: () => void;
 }) {
   const Icon = ICONS[suggestion.type];
@@ -78,33 +77,31 @@ export function SuggestionCard({
   return (
     <section
       aria-label={OVERVIEW_COPY.suggestionTitle}
-      className={cn(
-        'flex flex-none gap-3 rounded-xl bg-warning-bg p-5 lg:gap-4 lg:px-[22px]',
-        phone ? 'flex-col' : 'items-start',
-      )}
+      className="flex items-start gap-3 rounded-card border border-warning-border bg-warning-soft p-4"
     >
-      <span className="flex size-12 flex-none items-center justify-center rounded-full bg-card text-warning-fg">
-        <Icon aria-hidden="true" className="size-[22px]" strokeWidth={2} />
+      <span
+        aria-hidden="true"
+        className="flex size-8.5 flex-none items-center justify-center rounded-control bg-surface text-warning"
+      >
+        <Icon className="size-[17px]" strokeWidth={2} />
       </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <h2 className="text-[16px] leading-[22px] font-bold tracking-[-0.02em] break-words text-ink-900 max-lg:text-h3">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <h2 className="text-body font-semibold break-words text-text">
           {words.title}
         </h2>
-        <p className="text-body-sm break-words text-ink-700">{words.text}</p>
-        <div className="flex flex-wrap gap-2 pt-2">
-          <ActionLink
-            suggestion={suggestion}
-            className={cn(BUTTON, 'bg-warning-fg text-card')}
-          >
+        <p className="text-small break-words text-text-2">{words.text}</p>
+        <div className="flex flex-wrap gap-2 pt-3">
+          <ActionLink suggestion={suggestion} className={ACTION}>
             {words.action}
           </ActionLink>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={onLater}
-            className={cn(BUTTON, 'cursor-pointer bg-card text-ink-900')}
+            className={cn('border-warning-border text-text max-md:h-11')}
           >
             {OVERVIEW_COPY.suggestionLater}
-          </button>
+          </Button>
         </div>
       </div>
     </section>

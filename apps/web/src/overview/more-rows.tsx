@@ -1,5 +1,5 @@
-/** "Xem thêm" on a phone: summary rows that open in place (mobile:78-89). */
-import { cn } from '@fintrack/ui';
+/** "Xem thêm" on a phone: summary rows that open in place. */
+import { Card, cn } from '@fintrack/ui';
 import { ChevronRight, type LucideIcon } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { OVERVIEW_COPY } from './copy.js';
@@ -25,38 +25,39 @@ function Row({ row }: { row: MoreRow }) {
   const expanded = open || row.failed;
 
   return (
-    <li className="flex flex-col gap-2.5 border-b-2 border-ink-100 py-4 last:border-b-0">
+    <li className="flex flex-col gap-2.5 border-t border-border py-3 first:border-t-0">
       <button
         type="button"
         aria-expanded={expanded}
         aria-controls={expanded ? bodyId : undefined}
         onClick={() => setOpen(!expanded)}
-        className="flex min-h-11 w-full cursor-pointer flex-col gap-2.5 rounded-md text-left outline-hidden focus-visible:shadow-button-ring"
+        className="flex min-h-11 w-full cursor-pointer flex-col gap-2.5 rounded-control text-left outline-hidden focus-visible:shadow-halo-button"
       >
         <span className="flex w-full items-center gap-3">
           <span
+            aria-hidden="true"
             className={cn(
-              'flex size-11 flex-none items-center justify-center rounded-full',
+              'flex size-9 flex-none items-center justify-center rounded-icon',
               row.tint,
             )}
           >
-            <row.Icon aria-hidden="true" className="size-5" strokeWidth={2} />
+            <row.Icon className="size-[17px]" strokeWidth={2} />
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-legacy-body font-semibold text-ink-900">
+            <span className="text-body font-semibold text-text">
               {row.title}
             </span>
-            <span className="truncate text-small text-ink-600">
+            <span className="truncate text-caption font-medium text-text-muted">
               {row.summary}
             </span>
           </span>
-          <span className="text-legacy-body font-semibold whitespace-nowrap text-ink-900 tabular-nums">
+          <span className="text-body font-semibold whitespace-nowrap text-text tabular-nums">
             {row.value}
           </span>
           <ChevronRight
             aria-hidden="true"
             className={cn(
-              'size-[18px] flex-none text-ink-500',
+              'size-4 flex-none text-text-muted',
               expanded && 'rotate-90',
             )}
             strokeWidth={2.4}
@@ -71,15 +72,15 @@ function Row({ row }: { row: MoreRow }) {
 
 export function MoreRows({ rows }: { rows: readonly MoreRow[] }) {
   return (
-    <section aria-label={OVERVIEW_COPY.more} className="flex flex-col gap-3">
-      <h2 className="px-1 text-h3 font-bold tracking-[-0.02em] text-ink-900">
-        {OVERVIEW_COPY.more}
-      </h2>
-      <ul className="flex flex-col rounded-xl bg-card px-4">
-        {rows.map((row) => (
-          <Row key={row.id} row={row} />
-        ))}
-      </ul>
+    <section aria-label={OVERVIEW_COPY.more} className="flex flex-col gap-2.5">
+      <h2 className="px-1 text-h2 text-text">{OVERVIEW_COPY.more}</h2>
+      <Card className="p-0 px-4">
+        <ul className="flex flex-col">
+          {rows.map((row) => (
+            <Row key={row.id} row={row} />
+          ))}
+        </ul>
+      </Card>
     </section>
   );
 }

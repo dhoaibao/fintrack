@@ -445,8 +445,20 @@ describe('search', () => {
 });
 
 describe('the page beside the shell', () => {
+  it.each([
+    ['/', true],
+    ['/budget', false],
+    ['/goals', false],
+  ])('leaves search to the screen on %s: %s', async (path, own) => {
+    renderAt(path);
+
+    const search = await screen.findByRole('button', { name: 'Tìm kiếm' });
+
+    expect(screen.getByRole('main').contains(search)).toBe(own);
+  });
+
   it('keeps 16px of margin on a phone and 32px beside the sidebar', async () => {
-    renderAt('/');
+    renderAt('/budget');
     const main = await screen.findByRole('main');
 
     expect(main.className.split(' ')).toEqual(

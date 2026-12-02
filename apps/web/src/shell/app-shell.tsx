@@ -1,7 +1,7 @@
 import { Button, RedesignScope, cn } from '@fintrack/ui';
 import { Link, Outlet, useLocation } from '@tanstack/react-router';
 import { Plus, Search } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { AI_PROVIDERS_PATH } from '../ai-providers/path.js';
 import { DEBTS_PATH } from '../debts/path.js';
 import { GOALS_PATH } from '../goals/path.js';
@@ -18,8 +18,12 @@ import {
 import { AccountMenu, Avatar, useAccount } from './account-menu.js';
 import { CommandPalette, usePaletteShortcuts } from './command-palette.js';
 import { BOTTOM_ITEMS, type NavItem } from './nav-items.js';
+import { ShellContext } from './shell-context.js';
 import { Sidebar } from './sidebar.js';
 import { useLongPress } from './use-long-press.js';
+
+/** The screens that are redesigned: they draw their own header (ADR-048). */
+const REDESIGNED: readonly string[] = ['/'];
 
 /** Where the phone bar gives way to the sidebar, and old screens to wide ones. */
 const BELOW_OLD_DESKTOP = '(max-width: 1023px)';
@@ -225,10 +229,26 @@ function AppShellContent() {
   const current = detailOf ?? location.pathname;
   const section =
     location.pathname === RECURRING_RULES_PATH ? '/transactions' : current;
+  const redesigned = REDESIGNED.includes(location.pathname);
+  const actions = useMemo(
+    () => ({
+      openSearch: openPalette,
+      openNotifications: notifications.open,
+      unread: notifications.unread,
+    }),
+    [openPalette, notifications.open, notifications.unread],
+  );
 
   return (
-    // The ground stays the one of the screens until their parts (ADR-047).
-    <div className="min-h-screen bg-background text-foreground md:flex dark:bg-bg">
+    // A screen keeps the ground it was drawn on until its part (ADR-047).
+    <div
+      className={cn(
+        'min-h-screen md:flex',
+        redesigned
+          ? 'bg-bg text-text'
+          : 'bg-background text-foreground dark:bg-bg',
+      )}
+    >
       {searching ? (
         <CommandPalette onClose={() => setSearching(false)} />
       ) : null}
@@ -240,22 +260,29 @@ function AppShellContent() {
       )}
 
       <div className="min-w-0 md:flex-1">
-        <RedesignScope>
-          <ShellHeader
-            subPage={subPage}
-            unread={notifications.unread}
-            onSearch={openPalette}
-            onBell={notifications.open}
-            addHandlers={addButtonHandlers}
-          />
-        </RedesignScope>
+        {redesigned ? null : (
+          <RedesignScope>
+            <ShellHeader
+              subPage={subPage}
+              unread={notifications.unread}
+              onSearch={openPalette}
+              onBell={notifications.open}
+              addHandlers={addButtonHandlers}
+            />
+          </RedesignScope>
+        )}
         <main
           className={cn(
-            'mx-auto w-full max-w-[1200px] px-4 pt-2 md:px-8 md:pb-14 lg:pt-4',
+            'mx-auto w-full max-w-[1200px] md:px-8',
+            // A redesigned screen pads itself on a phone, where a band of it
+            // may reach the edges.
+            redesigned ? 'md:pt-7 md:pb-12' : 'px-4 pt-2 md:pb-14 lg:pt-4',
             subPage ? 'pb-8' : 'pb-32',
           )}
         >
-          <Outlet />
+          <ShellContext value={actions}>
+            <Outlet />
+          </ShellContext>
         </main>
       </div>
 

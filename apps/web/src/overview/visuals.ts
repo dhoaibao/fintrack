@@ -2,7 +2,9 @@
 import type {
   BudgetBucketView,
   Category,
+  CategoryColorToken,
   OverviewCategory,
+  Wallet,
 } from '@fintrack/shared';
 import {
   BookOpen,
@@ -79,6 +81,46 @@ export function jarLook(bucket: BudgetBucketView, place: number): JarLook {
   const byKey = bucket.key === null ? undefined : TILE_BY_KEY[bucket.key];
   return TILES[byKey ?? place % TILES.length]!;
 }
+
+/** A wallet keeps one color, that of its type (ADR-048). */
+const WALLET_LOOKS = {
+  bank: {
+    fill: 'bg-wallet-indigo',
+    shadow:
+      'shadow-[0_12px_24px_-16px_var(--color-wallet-indigo)] dark:shadow-[inset_0_0_0_1px_var(--color-wallet-glow)]',
+  },
+  ewallet: {
+    fill: 'bg-wallet-magenta',
+    shadow:
+      'shadow-[0_12px_24px_-16px_var(--color-wallet-magenta)] dark:shadow-[inset_0_0_0_1px_var(--color-wallet-glow)]',
+  },
+  cash: {
+    fill: 'bg-wallet-teal',
+    shadow:
+      'shadow-[0_12px_24px_-16px_var(--color-wallet-teal)] dark:shadow-[inset_0_0_0_1px_var(--color-wallet-glow)]',
+  },
+  credit: {
+    fill: 'bg-wallet-slate',
+    shadow:
+      'shadow-[0_12px_24px_-16px_var(--color-wallet-slate)] dark:shadow-[inset_0_0_0_1px_var(--color-wallet-glow)]',
+  },
+} as const;
+
+export function walletLook(type: Wallet['type']) {
+  return WALLET_LOOKS[type];
+}
+
+/** The solid color of each category tint, for its part of a bar. */
+export const TINT_BARS: Record<CategoryColorToken, string> = {
+  blue: 'bg-tint-blue-fg',
+  mint: 'bg-tint-mint-fg',
+  violet: 'bg-tint-violet-fg',
+  peach: 'bg-tint-peach-fg',
+  pink: 'bg-tint-pink-fg',
+  sky: 'bg-tint-sky-fg',
+  green: 'bg-tint-green-fg',
+  amber: 'bg-tint-amber-fg',
+};
 
 /** The chart colours, in the order of F06. */
 const CHART_TOKENS = [

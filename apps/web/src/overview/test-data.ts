@@ -14,6 +14,8 @@ import type {
 import { vi } from 'vitest';
 import { fund, id, sinking } from '../goals/test-data.js';
 
+import { sampleView } from '../debts/test-data.js';
+
 export const WS_ID = '11111111-1111-4111-8111-111111111111';
 export const CASH_ID = '22222222-2222-4222-8222-222222222222';
 export const BANK_ID = '22222222-2222-4222-8222-222222222223';
@@ -331,7 +333,30 @@ export interface Answers {
   budget?: Answer;
   goals?: Answer;
   transactions?: Answer;
+  debts?: Answer;
+  wallets?: Answer;
 }
+
+export const WALLETS = {
+  wallets: [
+    {
+      id: CASH_ID,
+      type: 'cash',
+      name: 'Tiền mặt',
+      openingBalance: 0n,
+      creditLimit: null,
+      balance: 1_000_000n,
+    },
+    {
+      id: BANK_ID,
+      type: 'bank',
+      name: 'Vietcombank',
+      openingBalance: 0n,
+      creditLimit: null,
+      balance: 185_400_000n,
+    },
+  ],
+};
 
 /**
  * A fetch with the artboard's figures; an answer of its own replaces one read,
@@ -345,6 +370,8 @@ export function overviewFetch(answers: Answers = {}) {
     budget: BUDGET,
     goals: GOALS,
     transactions: EARLIER,
+    debts: sampleView(),
+    wallets: WALLETS,
     ...answers,
   };
   const reply = (answer: Answer) =>
@@ -368,28 +395,7 @@ export function overviewFetch(answers: Answers = {}) {
         ],
       });
     }
-    if (url === `${base}/wallets`) {
-      return json({
-        wallets: [
-          {
-            id: CASH_ID,
-            type: 'cash',
-            name: 'Tiền mặt',
-            openingBalance: 0n,
-            creditLimit: null,
-            balance: 1_000_000n,
-          },
-          {
-            id: BANK_ID,
-            type: 'bank',
-            name: 'Vietcombank',
-            openingBalance: 0n,
-            creditLimit: null,
-            balance: 185_400_000n,
-          },
-        ],
-      });
-    }
+    if (url === `${base}/wallets`) return reply(all.wallets);
     if (url === `${base}/categories`) {
       return json({ categories: CATEGORIES });
     }
@@ -397,6 +403,7 @@ export function overviewFetch(answers: Answers = {}) {
     if (url === `${base}/overview/insights`) return reply(all.insights);
     if (url.startsWith(`${base}/budget`)) return reply(all.budget);
     if (url === `${base}/goals`) return reply(all.goals);
+    if (url === `${base}/debts`) return reply(all.debts);
     if (url.startsWith(`${base}/transactions`)) {
       return reply(all.transactions);
     }
@@ -407,7 +414,8 @@ export function overviewFetch(answers: Answers = {}) {
 /** A viewport of a phone, for `matchMedia`. */
 export function phoneMedia() {
   return (query: string) => ({
-    matches: query.includes('1023px'),
+    // The shell and the overview ask for 767px, older screens for 1023px.
+    matches: query.includes('max-width'),
     media: query,
     onchange: null,
     addListener: () => {},

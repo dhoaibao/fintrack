@@ -112,6 +112,36 @@ async function expectNoSidewaysScroll(page: Page) {
   ).toBe(0);
 }
 
+/** The budget card, named by its period. */
+const BUDGET = /^Ngân sách (tháng|\d)/;
+
+/** Search, the bell, quick add, and add, from the header or the band. */
+async function useHeader(page: Page) {
+  const phone = page.viewportSize()!.width < 768;
+  const opens = async (button: string | RegExp, dialog: string) => {
+    await page.getByRole('button', { name: button }).first().click();
+    const shown = page.getByRole('dialog', { name: dialog });
+    await expect(shown).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(shown).toBeHidden();
+  };
+  await opens('Tìm kiếm', 'Tìm nhanh');
+  await opens(/^Thông báo/, 'Thông báo');
+  await opens('Nhập AI', 'Nhập nhanh bằng AI');
+  if (phone) {
+    await page
+      .getByRole('navigation', { name: 'Điều hướng dưới' })
+      .getByRole('button', { name: 'Thêm giao dịch' })
+      .click();
+    const form = page.getByRole('dialog', { name: 'Thêm giao dịch' });
+    await expect(form).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(form).toBeHidden();
+  } else {
+    await opens('Thêm giao dịch', 'Thêm giao dịch');
+  }
+}
+
 const shot = (path: string) => ({
   path,
   animations: 'disabled' as const,
@@ -131,10 +161,16 @@ test('the overview shows the seeded figures on a desktop', async ({
   await expect(
     page.getByRole('heading', { name: /^Chào buổi (sáng|chiều|tối), / }),
   ).toBeVisible();
-  await expect(page.getByText('Tổng tài sản')).toBeVisible();
+  await expect(page.getByText(/^Tổng tài sản · \d+ ví$/)).toBeVisible();
   await expect(page.getByRole('img', { name: /^Tổng tài sản/ })).toBeVisible();
+  await expect(
+    page.getByRole('list', { name: 'Ví' }).getByRole('listitem').first(),
+  ).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Nợ còn lại' })).toContainText(
+    '₫',
+  );
 
-  const jars = page.getByRole('region', { name: /^Ngân sách .* 6 chiếc lọ$/ });
+  const jars = page.getByRole('region', { name: BUDGET });
   await expect(jars.getByRole('listitem')).toHaveCount(6);
 
   const recent = page.getByRole('region', { name: 'Giao dịch gần đây' });
@@ -158,18 +194,18 @@ test('the overview shows the seeded figures on a desktop', async ({
     page.getByRole('region', { name: 'Mục tiêu & quỹ' }).getByText('Tết e2e'),
   ).toBeVisible();
   const upcoming = page.getByRole('region', { name: 'Sắp đến hạn' });
-  await expect(upcoming.getByText('1 khoản · 1.650.000 ₫')).toBeVisible();
+  await expect(upcoming.getByText('Tổng 1 khoản sắp tới')).toBeVisible();
 
-  // The two cards of a row share its height.
-  for (const [left, right] of [
-    ['transactions', 'side'],
-    ['goals', 'upcoming'],
-  ]) {
-    const first = await page.locator(`[data-block="${left}"]`).boundingBox();
-    const second = await page.locator(`[data-block="${right}"]`).boundingBox();
-    expect(Math.abs(first!.height - second!.height)).toBeLessThan(1);
-  }
+  // From 1280px the side column stands beside the main one.
+  const columns = async () => ({
+    main: (await page.locator('[data-block="main"]').boundingBox())!,
+    side: (await page.locator('[data-block="side"]').boundingBox())!,
+  });
+  const wide = await columns();
+  expect(wide.side.x).toBeGreaterThan(wide.main.x + wide.main.width);
+  expect(Math.round(wide.side.width)).toBe(352);
   await expectNoSidewaysScroll(page);
+  await useHeader(page);
   await page.screenshot(shot(testInfo.outputPath('desktop.png')));
 
   await page
@@ -180,7 +216,7 @@ test('the overview shows the seeded figures on a desktop', async ({
   await page.screenshot(shot(testInfo.outputPath('desktop-tooltip.png')));
 
   // Every legend row keeps room for its name.
-  const names = categories.getByRole('button').locator('span:nth-child(2)');
+  const names = categories.getByRole('listitem').locator('span:nth-child(2)');
   const expectWholeNames = async () => {
     for (const name of await names.all()) {
       expect(
@@ -231,6 +267,9 @@ test('the overview shows the seeded figures on a desktop', async ({
   await page.setViewportSize({ width: 1024, height: 800 });
   await expect(jars).toBeVisible();
   await expectNoSidewaysScroll(page);
+  const narrow = await columns();
+  expect(narrow.side.y).toBeGreaterThan(narrow.main.y + narrow.main.height - 1);
+  await useHeader(page);
   await expect(months).toHaveCount(12);
   await expectWholeNames();
   await page.screenshot(shot(testInfo.outputPath('desktop-1024.png')));
@@ -246,10 +285,13 @@ test('the overview fits a phone and opens its rows', async ({
   await seed(page);
   await page.goto('/');
 
-  await expect(page.getByText('Tổng tài sản')).toBeVisible();
-  const jars = page.getByRole('region', { name: 'Ngân sách · 6 chiếc lọ' });
+  await expect(page.getByText(/^Tổng tài sản · \d+ ví$/)).toBeVisible();
+  const jars = page.getByRole('region', { name: BUDGET });
   await expect(jars.getByRole('link', { name: 'Cả 6 lọ' })).toBeVisible();
-  await expect(page.getByTestId('jar-dots')).toBeVisible();
+  await expect(
+    page.getByRole('list', { name: 'Ví' }).getByRole('listitem').first(),
+  ).toBeVisible();
+  await useHeader(page);
   const todays = page.getByRole('region', { name: 'Giao dịch hôm nay' });
   await expect(todays.getByText('Cơm trưa')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Gợi ý' })).toBeVisible();
@@ -311,7 +353,9 @@ test('a new workspace keeps its layout after a reload', async ({
   await expect(page.getByRole('region', { name: 'Sắp đến hạn' })).toHaveCount(
     0,
   );
-  const goals = await page.locator('[data-block="goals"]').boundingBox();
-  // The whole width beside the sidebar: 1440 less 248 and two margins of 32.
-  expect(goals!.width).toBeGreaterThan(1120);
+  await page.getByRole('button', { name: 'Tùy chỉnh' }).click();
+  await dialog.getByRole('button', { name: 'Khôi phục mặc định' }).click();
+  await dialog.getByRole('button', { name: 'Xong' }).click();
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Sắp đến hạn' })).toBeVisible();
 });

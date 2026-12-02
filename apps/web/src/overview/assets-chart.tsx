@@ -1,7 +1,13 @@
-/** Total assets over the months, drawn on the hero (S-Overview-Desktop, F06). */
+/** Total assets over the months, in the card that will hold cash flow (ADR-048). */
 import type { OverviewInsights } from '@fintrack/shared';
-import { cn } from '@fintrack/ui';
+import { SegmentedControl, cn } from '@fintrack/ui';
 import { useState } from 'react';
+import {
+  BlockCard,
+  BlockError,
+  BlockSkeleton,
+  type BlockData,
+} from './block-parts.js';
 import {
   CHART_HEIGHT,
   CHART_WIDTH,
@@ -17,24 +23,17 @@ import {
 import { OVERVIEW_COPY, money } from './copy.js';
 
 const RANGES = [
-  { id: '6m', label: '6T' },
-  { id: '1y', label: '1N' },
-] as const;
-type Range = (typeof RANGES)[number]['id'];
+  { value: '6m', label: '6T' },
+  { value: '1y', label: '1N' },
+];
 
 /** A place along the chart; shifting by as much keeps a label inside it. */
 function along(percent: number) {
   return { left: `${percent}%`, transform: `translateX(-${percent}%)` };
 }
 
-export function AssetsChart({
-  series,
-}: {
-  series: OverviewInsights['assets'];
-}) {
-  const [range, setRange] = useState<Range>('1y');
+function Plot({ shown }: { shown: OverviewInsights['assets'] }) {
   const [active, setActive] = useState<number | null>(null);
-  const shown = range === '6m' ? series.slice(-HALF_YEAR) : series;
   const totals = shown.map((each) => each.total);
   const points = chartPoints(totals);
   const percentAt = (index: number) =>
@@ -44,35 +43,9 @@ export function AssetsChart({
   const slice = 100 / Math.max(shown.length - 1, 1);
 
   return (
-    <div className="flex min-w-60 flex-1 flex-col justify-end gap-2.5">
+    <div className="mt-4 flex flex-col gap-2.5">
       <div
-        role="group"
-        aria-label={OVERVIEW_COPY.chartRange}
-        className="flex justify-end gap-1"
-      >
-        {RANGES.map((each) => (
-          <button
-            key={each.id}
-            type="button"
-            aria-pressed={range === each.id}
-            onClick={() => {
-              setRange(each.id);
-              setActive(null);
-            }}
-            className={cn(
-              'inline-flex h-[30px] cursor-pointer items-center rounded-full px-3 text-caption outline-hidden focus-visible:shadow-button-ring',
-              range === each.id
-                ? 'bg-card font-bold text-brand-700'
-                : 'font-semibold text-hero-currency',
-            )}
-          >
-            {each.label}
-          </button>
-        ))}
-      </div>
-
-      <div
-        className="relative h-[140px] text-hero-foreground"
+        className="relative h-35 text-primary"
         onMouseLeave={() => setActive(null)}
       >
         <svg
@@ -109,7 +82,7 @@ export function AssetsChart({
               onFocus={() => setActive(index)}
               onClick={() => setActive(index)}
               onBlur={() => setActive(null)}
-              className="absolute inset-y-0 rounded-xs outline-hidden focus-visible:ring-2 focus-visible:ring-card"
+              className="absolute inset-y-0 rounded-badge outline-hidden focus-visible:shadow-halo-button"
               style={
                 shown.length === 1
                   ? { left: 0, width: '100%' }
@@ -122,11 +95,11 @@ export function AssetsChart({
         {point && active !== null ? (
           <div aria-hidden="true" className="pointer-events-none">
             <span
-              className="absolute inset-y-0 w-px bg-card"
+              className="absolute inset-y-0 w-px bg-border-strong"
               style={along(percentAt(active))}
             />
             <span
-              className="absolute -mt-1.5 size-3 rounded-full bg-card ring-2 ring-ink-900"
+              className="absolute -mt-1.5 size-3 rounded-full bg-primary ring-2 ring-surface"
               style={{
                 ...along(percentAt(active)),
                 top: `${(points[active]!.y / CHART_HEIGHT) * 100}%`,
@@ -136,15 +109,15 @@ export function AssetsChart({
               data-testid="chart-tooltip"
               // In the half that the point is not in, so it stays in sight.
               className={cn(
-                'absolute flex flex-col gap-0.5 rounded-md bg-ink-900 px-3.5 py-2.5 whitespace-nowrap text-card',
+                'absolute flex flex-col gap-0.5 rounded-notice border border-border bg-surface px-3 py-2.5 whitespace-nowrap text-text shadow-popover dark:border-border-strong dark:bg-surface-2',
                 points[active]!.y < CHART_HEIGHT / 2 ? 'bottom-0' : 'top-0',
               )}
               style={along(percentAt(active))}
             >
-              <span className="text-caption font-semibold text-ink-400">
+              <span className="text-caption font-medium text-text-muted">
                 {tooltipMonth(point.month)}
               </span>
-              <span className="text-[16px] font-bold tabular-nums">
+              <span className="text-body font-semibold tabular-nums">
                 {money(point.total)}
               </span>
             </div>
@@ -154,7 +127,7 @@ export function AssetsChart({
 
       <div
         aria-hidden="true"
-        className="relative h-4 text-caption font-semibold text-hero-currency"
+        className="relative h-4 text-overline tracking-normal text-text-muted"
       >
         {labelledIndexes(shown.length).map((index) => (
           <span
@@ -169,5 +142,46 @@ export function AssetsChart({
         ))}
       </div>
     </div>
+  );
+}
+
+export function AssetsCard({
+  insights,
+}: {
+  insights: BlockData<OverviewInsights>;
+}) {
+  const [range, setRange] = useState('1y');
+  const series = insights.data?.assets;
+  const shown = series && range === '6m' ? series.slice(-HALF_YEAR) : series;
+  return (
+    <BlockCard
+      title={OVERVIEW_COPY.chartTitle}
+      subtitle={shown ? `${shown.length} tháng gần nhất` : undefined}
+      aside={
+        series ? (
+          <SegmentedControl
+            label={OVERVIEW_COPY.chartRange}
+            options={RANGES}
+            value={range}
+            onValueChange={setRange}
+          />
+        ) : null
+      }
+    >
+      {shown ? (
+        // A new range starts without a pointed month.
+        <Plot key={range} shown={shown} />
+      ) : insights.failed ? (
+        <BlockError
+          message={OVERVIEW_COPY.chartError}
+          onRetry={insights.retry}
+        />
+      ) : (
+        <BlockSkeleton
+          label={OVERVIEW_COPY.chartLoading}
+          className="min-h-35"
+        />
+      )}
+    </BlockCard>
   );
 }

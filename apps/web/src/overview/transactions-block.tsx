@@ -1,17 +1,18 @@
 /**
- * The rows of S01: the latest ones on a wide screen, today's ones on a phone
- * (S-Overview-Desktop:80-98, S-Overview-Mobile:61-71).
+ * The rows of S01: the latest ones on a wide screen, narrowed by kind, and
+ * today's ones on a phone (ADR-048).
  */
 import type {
   Category,
   Transaction,
+  TransactionKind,
   TransactionList,
   Wallet,
 } from '@fintrack/shared';
-import { AmountText, Button, Card, cn } from '@fintrack/ui';
+import { AmountText, Button, Chip, cn } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { addDaysToIsoDate, formatTimeInZone } from '../lib/date.js';
 import { useTransactionModal } from '../transactions/add-transaction-context.js';
 import {
@@ -22,7 +23,7 @@ import {
 } from '../transactions/category-visuals.js';
 import { EmptyTransactions } from '../transactions/empty-transactions.js';
 import {
-  BLOCK_TITLE,
+  BlockCard,
   BlockError,
   BlockSkeleton,
   MORE_LINK,
@@ -30,8 +31,9 @@ import {
   type BlockData,
 } from './block-parts.js';
 import { OVERVIEW_COPY, shortDay } from './copy.js';
+import { walletLook } from './visuals.js';
 
-/** The rows that the desktop card holds, as the artboard draws it. */
+/** The rows that the desktop card holds, as the board draws it. */
 export const RECENT_ROWS = 6;
 
 /** The names that a row needs beside the transaction itself. */
@@ -41,22 +43,22 @@ export interface RowNames {
   timezone: string;
 }
 
+const COLUMNS = 'grid grid-cols-[minmax(0,1fr)_168px_56px_128px] gap-3';
+
+const FILTERS: readonly { kind: TransactionKind | null; label: string }[] = [
+  { kind: null, label: OVERVIEW_COPY.filterAll },
+  { kind: 'expense', label: OVERVIEW_COPY.filterExpense },
+  { kind: 'income', label: OVERVIEW_COPY.filterIncome },
+  { kind: 'transfer', label: OVERVIEW_COPY.filterTransfer },
+];
+
 function SourceMark({ source }: { source: Transaction['source'] }) {
   // The same marks as on S03.
-  const mark =
-    source === 'quick_add'
-      ? { label: 'AI', colors: 'bg-brand-100 text-brand-700' }
-      : source === 'recurring'
-        ? { label: 'Định kỳ', colors: 'bg-ink-100 text-ink-600' }
-        : null;
-  return mark ? (
-    <span
-      className={cn(
-        'inline-flex h-5 shrink-0 items-center rounded-full px-[7px] text-[11px] font-semibold whitespace-nowrap',
-        mark.colors,
-      )}
-    >
-      {mark.label}
+  const label =
+    source === 'quick_add' ? 'AI' : source === 'recurring' ? 'Định kỳ' : null;
+  return label ? (
+    <span className="inline-flex h-4.5 shrink-0 items-center rounded-badge bg-primary-soft px-2 text-caption font-semibold whitespace-nowrap text-primary">
+      {label}
     </span>
   ) : null;
 }
@@ -68,77 +70,109 @@ function TransactionRow({
 }: {
   tx: Transaction;
   names: RowNames;
-  /** The phone artboard puts the mark under the title. */
   phone: boolean;
 }) {
   const { categoryById, walletById, timezone } = names;
   const { Icon, tint } = getTransactionVisual(tx, categoryById);
+  const category = getTransactionCategoryLabel(tx, categoryById);
+  const wallet = getTransactionWalletLabel(tx, walletById);
+  const walletType = walletById.get(tx.walletId)?.type;
+  const time = formatTimeInZone(tx.occurredAt, timezone);
+  const amount = (
+    <AmountText
+      amount={tx.amount}
+      kind={tx.kind}
+      className={cn(
+        'text-right text-body leading-5 font-bold',
+        tx.kind === 'transfer' && 'text-text',
+      )}
+    />
+  );
 
   return (
-    <li>
+    <li className="border-t border-border first:border-t-0">
       <Link
         to="/transactions"
         search={{ tx: tx.id }}
-        className="flex min-h-16 items-center gap-3.5 rounded-md py-1.5 outline-hidden hover:bg-ink-50 focus-visible:shadow-button-ring"
+        className={cn(
+          'min-h-14.5 items-center rounded-control outline-hidden hover:bg-surface-2 focus-visible:shadow-halo-button',
+          phone ? 'flex gap-3' : cn(COLUMNS, 'px-3'),
+        )}
       >
-        <span
-          className={cn(
-            'flex size-11 shrink-0 items-center justify-center rounded-full',
-            tint.bg,
-            tint.fg,
-          )}
-        >
-          <Icon aria-hidden="true" className="size-5" strokeWidth={2} />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate text-legacy-body font-semibold text-ink-900">
-              {getTransactionDisplayTitle(tx, categoryById)}
-            </span>
-            {phone ? null : <SourceMark source={tx.source} />}
+        <span className="flex min-w-0 flex-1 items-center gap-3">
+          <span
+            className={cn(
+              'flex size-9 shrink-0 items-center justify-center rounded-icon',
+              tint.bg,
+              tint.fg,
+            )}
+          >
+            <Icon aria-hidden="true" className="size-[17px]" strokeWidth={2} />
           </span>
-          <span className="flex min-w-0 items-center gap-1.5">
-            {phone ? <SourceMark source={tx.source} /> : null}
-            <span className="truncate text-small text-ink-600">
-              {getTransactionCategoryLabel(tx, categoryById)} ·{' '}
-              {getTransactionWalletLabel(tx, walletById)} ·{' '}
-              {formatTimeInZone(tx.occurredAt, timezone)}
+          <span className="flex min-w-0 flex-col gap-px">
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate text-body font-semibold text-text">
+                {getTransactionDisplayTitle(tx, categoryById)}
+              </span>
+              <SourceMark source={tx.source} />
+            </span>
+            <span className="truncate text-caption font-medium text-text-muted">
+              {phone ? `${category} · ${wallet} · ${time}` : category}
             </span>
           </span>
         </span>
-        <AmountText
-          amount={tx.amount}
-          kind={tx.kind}
-          currencyTone={tx.kind === 'income' ? 'income' : 'muted-on-tint'}
-          className={cn('shrink-0', tx.kind === 'transfer' && 'text-ink-600')}
-          size={15}
-        />
+        {phone ? null : (
+          <>
+            <span className="flex min-w-0 items-center gap-2 text-small text-text-2">
+              {walletType ? (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'size-2 flex-none rounded-[3px]',
+                    walletLook(walletType).fill,
+                  )}
+                />
+              ) : null}
+              <span className="truncate">{wallet}</span>
+            </span>
+            <span className="text-small text-text-muted tabular-nums">
+              {time}
+            </span>
+          </>
+        )}
+        {amount}
       </Link>
     </li>
   );
 }
 
-/** One day's label and what it added up to; transfers change nothing. */
+/** One day's label, its count, and what it added up to; transfers add nothing. */
 function DayGroup({
   label,
+  detail,
   net,
   children,
 }: {
   label: string;
-  net: bigint;
+  detail: string;
+  /** Left out while the rows are narrowed to one kind. */
+  net?: bigint;
   children: ReactNode;
 }) {
   return (
     <li className="flex flex-col">
-      <div className="flex items-baseline justify-between gap-2 pt-4 pb-1.5">
-        <h3 className="text-legacy-body font-bold text-ink-900">{label}</h3>
-        <AmountText
-          amount={net < 0n ? -net : net}
-          kind={net > 0n ? 'income' : net < 0n ? 'expense' : 'balance'}
-          currencyTone="muted"
-          size={15}
-          className="text-small font-semibold text-ink-500"
-        />
+      <div className="mt-1.5 flex h-9 items-center justify-between gap-2 rounded-icon-sm bg-surface-2 px-3">
+        <h3 className="text-caption font-semibold text-text-2">
+          {label}{' '}
+          <span className="font-medium text-text-muted">· {detail}</span>
+        </h3>
+        {net === undefined ? null : (
+          <AmountText
+            amount={net < 0n ? -net : net}
+            kind={net > 0n ? 'income' : net < 0n ? 'expense' : 'balance'}
+            className="text-caption leading-4 font-semibold text-text-muted"
+          />
+        )}
       </div>
       <ul className="flex flex-col">{children}</ul>
     </li>
@@ -191,6 +225,37 @@ function netOf(transactions: readonly Transaction[]): bigint {
   );
 }
 
+interface LoadedDay {
+  date: string;
+  net: bigint;
+  transactions: readonly Transaction[];
+}
+
+/** The first rows of one kind, or of every kind, over the loaded days. */
+function narrowed(
+  days: readonly LoadedDay[],
+  kind: TransactionKind | null,
+): (LoadedDay & { count: number })[] {
+  let room = RECENT_ROWS;
+  const kept: (LoadedDay & { count: number })[] = [];
+  for (const day of days) {
+    const matching = day.transactions.filter(
+      (tx) => kind === null || tx.kind === kind,
+    );
+    const transactions = matching.slice(0, room);
+    if (transactions.length === 0) continue;
+    room -= transactions.length;
+    kept.push({ ...day, transactions, count: matching.length });
+  }
+  return kept;
+}
+
+const allLink = (
+  <Link to="/transactions" search={{}} className={MORE_LINK}>
+    <MoreLinkText>{OVERVIEW_COPY.recentAll}</MoreLinkText>
+  </Link>
+);
+
 /**
  * Today's rows are those of `/overview`; the days before come from a read of
  * their own, so each part loads and fails by itself.
@@ -209,67 +274,103 @@ export function RecentBlock({
   /** `/overview` counts no money and no row today. */
   monthEmpty: boolean;
 }) {
+  const [kind, setKind] = useState<TransactionKind | null>(null);
   const rows = names.data;
   if (!rows) {
-    return names.failed ? (
-      <BlockError
-        message={OVERVIEW_COPY.transactionsError}
-        onRetry={names.retry}
-        className="h-full"
-      />
-    ) : (
-      <BlockSkeleton
-        label={OVERVIEW_COPY.transactionsLoading}
-        className="min-h-[420px]"
-      />
+    return (
+      <BlockCard title={OVERVIEW_COPY.recentTitle} aside={allLink}>
+        {names.failed ? (
+          <BlockError
+            message={OVERVIEW_COPY.transactionsError}
+            onRetry={names.retry}
+          />
+        ) : (
+          <BlockSkeleton label={OVERVIEW_COPY.transactionsLoading} />
+        )}
+      </BlockCard>
     );
   }
 
-  const shown = todays.slice(0, RECENT_ROWS);
-  const earlier = list.data
-    ? earlierDays(
-        list.data.days,
-        today,
-        RECENT_ROWS - shown.length,
-        new Set(todays.map((tx) => tx.id)),
-      )
-    : [];
   // A month with transfers only counts no money, yet it has rows to show.
   const nothingBefore =
     list.data !== undefined && !list.data.days.some((day) => day.date < today);
   if (monthEmpty && nothingBefore) return <EmptyTransactions />;
 
+  const earlier = list.data
+    ? earlierDays(
+        list.data.days,
+        today,
+        Number.MAX_SAFE_INTEGER,
+        new Set(todays.map((tx) => tx.id)),
+      )
+    : [];
+  const days = narrowed(
+    [
+      { date: today, net: netOf(todays), transactions: todays },
+      ...earlier.map((day) => ({
+        date: day.date,
+        net: day.income - day.expense,
+        transactions: day.transactions,
+      })),
+    ],
+    kind,
+  );
+  const count = days.reduce((sum, day) => sum + day.transactions.length, 0);
+
   return (
-    <section aria-label={OVERVIEW_COPY.recentTitle} className="flex h-full">
-      <Card padding="none" className="flex min-w-0 flex-1 flex-col gap-1 p-7">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className={BLOCK_TITLE}>{OVERVIEW_COPY.recentTitle}</h2>
-          <Link to="/transactions" search={{}} className={MORE_LINK}>
-            <MoreLinkText>{OVERVIEW_COPY.recentAll}</MoreLinkText>
-          </Link>
-        </div>
+    <BlockCard
+      title={OVERVIEW_COPY.recentTitle}
+      subtitle={
+        count > 0
+          ? `${count} giao dịch trong ${days.length} ngày gần nhất`
+          : undefined
+      }
+      aside={allLink}
+    >
+      <div
+        role="group"
+        aria-label={OVERVIEW_COPY.filters}
+        className="mt-3.5 flex flex-wrap gap-1.5"
+      >
+        {FILTERS.map((filter) => (
+          <Chip
+            key={filter.label}
+            selected={kind === filter.kind}
+            onClick={() => setKind(filter.kind)}
+          >
+            {filter.label}
+          </Chip>
+        ))}
+      </div>
+      <div
+        aria-hidden="true"
+        className={cn(
+          COLUMNS,
+          'px-3 pt-3 pb-1 text-overline tracking-[0.04em] text-text-muted uppercase',
+        )}
+      >
+        <span>{OVERVIEW_COPY.columnTitle}</span>
+        <span>{OVERVIEW_COPY.columnWallet}</span>
+        <span>{OVERVIEW_COPY.columnTime}</span>
+        <span className="text-right">{OVERVIEW_COPY.columnAmount}</span>
+      </div>
+      {count === 0 ? (
+        <p className="py-4 text-center text-small text-text-muted">
+          {kind === null ? OVERVIEW_COPY.todayEmpty : OVERVIEW_COPY.filterEmpty}
+        </p>
+      ) : (
         <ul className="flex flex-col">
-          {shown.length > 0 ? (
-            <DayGroup label={OVERVIEW_COPY.today} net={netOf(todays)}>
-              {shown.map((tx) => (
-                <TransactionRow
-                  key={tx.id}
-                  tx={tx}
-                  names={rows}
-                  phone={false}
-                />
-              ))}
-            </DayGroup>
-          ) : (
-            <li className="py-4 text-center text-body-sm text-ink-500">
+          {kind === null && todays.length === 0 ? (
+            <li className="py-3 text-center text-small text-text-muted">
               {OVERVIEW_COPY.todayEmpty}
             </li>
-          )}
-          {earlier.map((day) => (
+          ) : null}
+          {days.map((day) => (
             <DayGroup
               key={day.date}
               label={dayName(day.date, today)}
-              net={day.income - day.expense}
+              detail={`${shortDay(day.date)} · ${day.count} giao dịch`}
+              net={kind === null ? day.net : undefined}
             >
               {day.transactions.map((tx) => (
                 <TransactionRow
@@ -282,20 +383,13 @@ export function RecentBlock({
             </DayGroup>
           ))}
         </ul>
-        {list.data ? null : list.failed ? (
-          <BlockError
-            message={OVERVIEW_COPY.earlierError}
-            onRetry={list.retry}
-            className="p-3"
-          />
-        ) : (
-          <BlockSkeleton
-            label={OVERVIEW_COPY.transactionsLoading}
-            className="h-16 flex-none rounded-md"
-          />
-        )}
-      </Card>
-    </section>
+      )}
+      {list.data ? null : list.failed ? (
+        <BlockError message={OVERVIEW_COPY.earlierError} onRetry={list.retry} />
+      ) : (
+        <BlockSkeleton label={OVERVIEW_COPY.transactionsLoading} />
+      )}
+    </BlockCard>
   );
 }
 
@@ -311,31 +405,28 @@ export function TodayBlock({
   const rows = names.data;
 
   return (
-    <section
-      aria-label={OVERVIEW_COPY.todayTitle}
-      className="flex flex-col gap-2"
-    >
-      <div className="flex items-center justify-between gap-3 px-1">
-        <h2 className={BLOCK_TITLE}>{OVERVIEW_COPY.todayTitle}</h2>
+    <BlockCard
+      title={OVERVIEW_COPY.todayTitle}
+      aside={
         <Link to="/transactions" search={{}} className={MORE_LINK}>
           <MoreLinkText>{OVERVIEW_COPY.todayAll}</MoreLinkText>
         </Link>
-      </div>
+      }
+    >
       {transactions.length === 0 ? (
-        <Card className="flex flex-col items-center gap-3 px-4 py-8 text-center">
-          <p className="text-body-sm text-ink-500">
+        <div className="flex flex-col items-center gap-3 py-6 text-center">
+          <p className="text-small text-text-muted">
             {OVERVIEW_COPY.todayEmpty}
           </p>
           <Button
             variant="secondary"
-            size="md"
+            size="lg"
             onClick={() => openAddTransaction('expense')}
-            className="h-11"
           >
-            <Plus aria-hidden="true" className="size-4" strokeWidth={2.4} />
+            <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
             {OVERVIEW_COPY.addTransaction}
           </Button>
-        </Card>
+        </div>
       ) : !rows ? (
         names.failed ? (
           <BlockError
@@ -346,16 +437,18 @@ export function TodayBlock({
           <BlockSkeleton label={OVERVIEW_COPY.transactionsLoading} />
         )
       ) : (
-        <Card padding="none" className="px-4 pb-2">
-          <ul className="flex flex-col">
-            <DayGroup label={OVERVIEW_COPY.today} net={netOf(transactions)}>
-              {transactions.map((tx) => (
-                <TransactionRow key={tx.id} tx={tx} names={rows} phone />
-              ))}
-            </DayGroup>
-          </ul>
-        </Card>
+        <ul className="mt-1.5 flex flex-col">
+          <DayGroup
+            label={OVERVIEW_COPY.today}
+            detail={`${transactions.length} giao dịch`}
+            net={netOf(transactions)}
+          >
+            {transactions.map((tx) => (
+              <TransactionRow key={tx.id} tx={tx} names={rows} phone />
+            ))}
+          </DayGroup>
+        </ul>
       )}
-    </section>
+    </BlockCard>
   );
 }
