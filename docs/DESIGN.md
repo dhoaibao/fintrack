@@ -2,19 +2,15 @@
 
 Shared UI design standard for FinTrack.
 
-- Original canvas (private): https://claude.ai/artifact/AXkfbQhGTZJF5jfTQ7kKBF
-- Architecture and technology: https://claude.ai/artifact/S8yv33zCwxDohNC5tPxZjp
-
 ## Source of truth
 
-The canvas source in [`design-assets/canvas/`](design-assets/canvas/canvas.json) is the design source of truth ([ADR-004](decisions/ADR-004-design-source-of-truth.md)). Snapshot: artifact version `1795678752-3070`, retrieved 2026-11-26.
+The canvas source in [`design-assets/canvas/`](design-assets/canvas/canvas.json) is the design source of truth ([ADR-004](decisions/ADR-004-design-source-of-truth.md)). The repository is the only source of design and decisions: there is no online original to compare with or to sync from ([ADR-041](decisions/ADR-041-repository-only-sources.md)).
 
-- The canvas wins over `theme.css` and the text in this document. When one of them disagrees with it, follow the canvas and fix the other.
+- The canvas wins over `theme.css` and the text in this document. When one of them disagrees with it, follow the canvas and fix the other. A deviation from the canvas that an ADR records wins over the canvas.
 - `tokens/theme.css` is how canvas values reach code. Take values from its tokens. Where the canvas uses a font size or radius outside the token scale, use the canvas value. If the canvas uses a color with no token, add the token to `theme.css` first. Do not invent values that appear in neither.
-- The repository snapshot is authoritative. A change made in the online canvas takes effect only after it is synced into the repository.
-- Do not edit files in `design-assets/canvas/` by hand. To sync: read `project/` from the canvas, replace these files with it, check `theme.css` against the new values, and update the snapshot version and date above.
+- A design change is made in the repository: edit the artboard in `design-assets/canvas/`, then update `theme.css` and this document to match.
 
-Each `.dc.html` file is one artboard: markup with inline styles, plus a script block holding sample data and state variants. Read it as source. It references the canvas runtime (`support.js`), which is not in the repository, and the repository holds no rendered images. To see an artboard, open the original canvas linked above, and note that it may have changed since the snapshot. Page headers, section labels, and device frames present the artboard and are not necessarily product UI.
+Each `.dc.html` file is one artboard: markup with inline styles, plus a script block holding sample data and state variants. Read it as source. It references a canvas runtime (`support.js`), which is not in the repository, and the repository holds no rendered images, so there is no rendered view of an artboard. Page headers, section labels, and device frames present the artboard and are not necessarily product UI.
 
 The product UI is in Vietnamese. Quoted Vietnamese strings in these docs are literal UI copy or sample input; do not translate them in the product.
 

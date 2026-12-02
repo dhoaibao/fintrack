@@ -1,6 +1,6 @@
 # ADR-004: Design canvas as the design source of truth
 
-- Status: Accepted
+- Status: Accepted. [ADR-041](ADR-041-repository-only-sources.md) supersedes the online canvas as the origin of the files and the syncing from it.
 - Date: 2026-11-26
 - Supersedes: —
 

@@ -2,7 +2,7 @@
 
 Status: approved
 
-Original on claude.ai: https://claude.ai/artifact/S8yv33zCwxDohNC5tPxZjp. The reasons for each choice are in [ADR-001](../decisions/ADR-001-tech-stack.md), [ADR-002](../decisions/ADR-002-money-and-tenancy.md), [ADR-003](../decisions/ADR-003-ai-providers.md), [ADR-014](../decisions/ADR-014-production-deployment.md), and [ADR-015](../decisions/ADR-015-feature-first-delivery-order.md).
+The reasons for each choice are in [ADR-001](../decisions/ADR-001-tech-stack.md), [ADR-002](../decisions/ADR-002-money-and-tenancy.md), [ADR-003](../decisions/ADR-003-ai-providers.md), [ADR-014](../decisions/ADR-014-production-deployment.md), and [ADR-015](../decisions/ADR-015-feature-first-delivery-order.md).
 
 ## Goal
 
