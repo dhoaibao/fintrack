@@ -45,6 +45,9 @@ export function ContributionForm({
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  // The server refused the amount. Its message is worked out as it is drawn,
+  // from the goal as the screen holds it by then, not as it was when sent.
+  const [amountRefused, setAmountRefused] = useState(false);
   const empty = !adds && goal.saved <= 0n;
 
   const amountProblem = () => {
@@ -60,6 +63,7 @@ export function ContributionForm({
     event.preventDefault();
     if (writes.pending || empty) return;
     setFormError(null);
+    setAmountRefused(false);
     const found: Record<string, string> = {};
     const problem = amountProblem();
     if (problem) found.amount = problem;
@@ -76,21 +80,30 @@ export function ContributionForm({
         walletId,
       }),
     );
+    if (!outcome) return;
     if (outcome.ok) {
       onClose();
       onSaved(adds ? NOTICES.added(amount!) : NOTICES.taken(amount!));
       return;
     }
     const fields = serverErrors(outcome.cause, {
-      // The goal can hold less than the screen last read.
-      amount: adds
-        ? CONTRIBUTION_COPY.amountError
-        : CONTRIBUTION_COPY.tooMuch(goal.saved),
+      amount: CONTRIBUTION_COPY.amountError,
       walletId: CONTRIBUTION_COPY.walletError,
     });
+    const refused = fields.amount !== undefined;
+    delete fields.amount;
+    setAmountRefused(refused);
     if (Object.keys(fields).length > 0) setErrors(fields);
-    else setFormError(errorMessage(outcome.cause));
+    else if (!refused) setFormError(errorMessage(outcome.cause));
   }
+
+  const amountError =
+    errors.amount ??
+    (amountRefused
+      ? adds
+        ? CONTRIBUTION_COPY.amountError
+        : CONTRIBUTION_COPY.tooMuch(goal.saved)
+      : undefined);
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
@@ -101,9 +114,10 @@ export function ContributionForm({
           value={amount}
           autoFocus
           disabled={writes.pending || empty}
-          error={errors.amount}
+          error={amountError}
           onValueChange={(next) => {
             setAmount(next);
+            setAmountRefused(false);
             setFormError(null);
             setErrors((previous) => without(previous, 'amount'));
           }}

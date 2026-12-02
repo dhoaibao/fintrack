@@ -77,6 +77,15 @@ export function useGoalActions({
   const latest = useRef(0);
 
   function show(what: Opening) {
+    // Both sheets need the wallets: say so, rather than do nothing.
+    if (wallets.isError && wallets.data === undefined) {
+      toast({
+        tone: 'error',
+        title: FORM_COPY.walletsError,
+        action: { label: 'Thử lại', onClick: () => void wallets.refetch() },
+      });
+      return;
+    }
     latest.current += 1;
     setOpening({ id: latest.current, what });
     setOpen(true);
@@ -98,10 +107,13 @@ export function useGoalActions({
   });
 
   async function change(goal: Goal, patch: UpdateGoalInput, notice: string) {
-    if (writes.pending || !workspaceId) return;
+    if (!workspaceId) return;
+    // Also the retry of its own failure, pressed at any later time: the guard
+    // is the shared one, not what this render saw.
     const outcome = await writes.run(() =>
       updateGoal(workspaceId, goal.id, patch),
     );
+    if (!outcome) return;
     if (outcome.ok) {
       toast({ tone: 'compact', title: notice });
     } else {
@@ -177,7 +189,14 @@ export function useGoalActions({
   const onSaved = (title: string) => toast({ tone: 'compact', title });
 
   const sheet = (
-    <Sheet open={open && ready} onOpenChange={setOpen}>
+    <Sheet
+      open={open && ready}
+      // A write on its way answers into this sheet, so it stays until then.
+      onOpenChange={(next) => {
+        if (!next && writes.isRunning()) return;
+        setOpen(next);
+      }}
+    >
       <SheetContent className="w-[min(460px,100%)]">
         {ready && what.type === 'form' ? (
           <>

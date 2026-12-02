@@ -63,6 +63,7 @@ function open(
     path?: string;
     role?: string;
     phone?: boolean;
+    walletsFail?: boolean;
   } = {},
 ) {
   const server = {
@@ -72,6 +73,8 @@ function open(
     refusal: null as Response | null,
     /** What the goals look like after the next accepted write. */
     after: null as GoalsView | null,
+    /** Answers the next write once it is released, whatever it is. */
+    hold: null as (() => Promise<Response>) | null,
   };
   vi.stubGlobal(
     'fetch',
@@ -92,7 +95,11 @@ function open(
           ],
         });
       }
-      if (url.endsWith('/wallets')) return json({ wallets });
+      if (url.endsWith('/wallets')) {
+        return options.walletsFail
+          ? json({ code: 'INTERNAL', message: 'no' }, 500)
+          : json({ wallets });
+      }
       const path = url.replace(`/api/workspaces/${WS_ID}`, '');
       if (method === 'GET') {
         return path === '/goals'
@@ -103,6 +110,11 @@ function open(
         call: `${method} ${path}`,
         body: init?.body ? JSON.parse(init.body as string) : undefined,
       });
+      if (server.hold) {
+        const hold = server.hold;
+        server.hold = null;
+        return hold();
+      }
       if (server.refusal) {
         const refusal = server.refusal;
         server.refusal = null;
@@ -577,5 +589,148 @@ describe('deleting a goal (AC-6)', () => {
     await user.click(await button('Tạo mục tiêu'));
 
     expect(await dialog('Tạo mục tiêu')).toBeTruthy();
+  });
+});
+
+/** A write that answers when the test says so. */
+function held() {
+  let release: (response: Response) => void = () => {};
+  const answer = () =>
+    new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+  return { answer, release: (response: Response) => release(response) };
+}
+
+const refusedField = (...path: string[]) =>
+  json(
+    {
+      code: 'VALIDATION_FAILED',
+      message: 'no',
+      details: [{ path, message: 'no' }],
+    },
+    400,
+  );
+
+describe('what the forms and actions leave to the screen (3c R1)', () => {
+  it('shows the maximum of the goals read after a refused withdrawal (R1-1)', async () => {
+    const { server, user } = open({ path: `/goals/${id(901)}` });
+    await user.click(await button('Rút ra'));
+    const form = await dialog('Rút ra từ Tết 2027');
+    await user.type(form.getByLabelText('Số tiền'), '3tr');
+    // Someone else has withdrawn in the meantime.
+    server.view = viewOf(null, [sinking(1, { saved: 2_000_000n })]);
+    server.refusal = refusedField('amount');
+
+    await user.click(form.getByRole('button', { name: 'Rút' }));
+
+    expect(
+      await form.findByText('Chỉ rút được tối đa 2.000.000 ₫.'),
+    ).toBeTruthy();
+    expect(form.queryByText('Chỉ rút được tối đa 8.500.000 ₫.')).toBeNull();
+  });
+
+  it('keeps the sheet open until its write answers (R1-2)', async () => {
+    const write = held();
+    const { server, user } = open({ path: `/goals/${id(901)}` });
+    await user.click(await button('Góp thêm'));
+    const form = await dialog('Góp thêm vào Tết 2027');
+    await user.type(form.getByLabelText('Số tiền'), '1tr');
+    server.hold = write.answer;
+    await user.click(form.getByRole('button', { name: 'Góp' }));
+    await waitFor(() => expect(server.writes).toHaveLength(1));
+
+    await user.keyboard('{Escape}');
+    expect(
+      screen.queryByRole('dialog', { name: 'Góp thêm vào Tết 2027' }),
+    ).not.toBeNull();
+
+    write.release(json({ code: 'CONFLICT', message: 'no' }, 409));
+    expect(
+      await form.findByText(
+        'Ví này đã dùng cho mục tiêu khác, hoặc quỹ đã có.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('does not send a retry while another goal write is on its way (R1-3)', async () => {
+    const write = held();
+    const { server, user } = open();
+    server.refusal = json({ code: 'INTERNAL', message: 'no' }, 500);
+    const toggle = await screen.findByRole('switch', {
+      name: 'Tự góp cho Tết 2027',
+    });
+    await user.click(toggle);
+    const retry = await screen.findByRole('button', { name: 'Thử lại' });
+    server.hold = write.answer;
+    await user.click(toggle);
+    await waitFor(() => expect(server.writes).toHaveLength(2));
+
+    await user.click(retry);
+
+    expect(server.writes).toHaveLength(2);
+    write.release(json(z.encode(goalsViewSchema, server.view)));
+  });
+
+  it('sends one delete however often it is confirmed (R1-4)', async () => {
+    const write = held();
+    const { server, user } = open({ path: `/goals/${id(901)}` });
+    await user.click(await button('Sửa mục tiêu'));
+    const form = await dialog('Sửa mục tiêu');
+    await user.click(form.getByRole('button', { name: 'Xóa mục tiêu' }));
+    server.hold = write.answer;
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Xóa',
+      }),
+    );
+    await waitFor(() => expect(server.writes).toHaveLength(1));
+
+    expect(
+      form.getByRole<HTMLButtonElement>('button', { name: 'Xóa mục tiêu' })
+        .disabled,
+    ).toBe(true);
+    expect(server.writes).toHaveLength(1);
+    write.release(new Response(null, { status: 204 }));
+  });
+
+  it('says so when the wallets cannot be read (R1-5)', async () => {
+    const { user } = open({ walletsFail: true });
+
+    await user.click(await button('Tạo mục tiêu'));
+
+    expect(
+      await screen.findByText('Không tải được danh sách ví. Vui lòng thử lại.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Tạo mục tiêu' })).toBeNull();
+  });
+
+  it('clears only the auto errors with the auto switch (R1-5)', async () => {
+    const { user } = open();
+    await user.click(await button('Tạo mục tiêu'));
+    const form = await dialog('Tạo mục tiêu');
+    await user.click(form.getByRole('switch', { name: 'Tự góp' }));
+    await user.click(form.getByRole('button', { name: 'Lưu' }));
+    expect(form.getByText('Nhập tên mục tiêu, tối đa 100 ký tự.')).toBeTruthy();
+    expect(form.getByText('Nhập số tiền tự góp lớn hơn 0.')).toBeTruthy();
+
+    await user.click(form.getByRole('switch', { name: 'Tự góp' }));
+
+    expect(form.getByText('Nhập tên mục tiêu, tối đa 100 ký tự.')).toBeTruthy();
+    expect(form.queryByText('Nhập số tiền tự góp lớn hơn 0.')).toBeNull();
+  });
+
+  it('clears the months error when the months change (R1-5)', async () => {
+    const { server, user } = open();
+    await user.click(await button('Sửa mục tiêu'));
+    const form = await dialog('Sửa quỹ khẩn cấp');
+    await user.selectOptions(form.getByLabelText('Số tháng chi tiêu'), '9');
+    server.refusal = refusedField('months');
+    await user.click(form.getByRole('button', { name: 'Lưu' }));
+    expect(await form.findByText('Chọn từ 1 đến 12 tháng.')).toBeTruthy();
+
+    await user.selectOptions(form.getByLabelText('Số tháng chi tiêu'), '8');
+
+    expect(form.queryByText('Chọn từ 1 đến 12 tháng.')).toBeNull();
   });
 });

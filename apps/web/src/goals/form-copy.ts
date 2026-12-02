@@ -46,6 +46,7 @@ export const FORM_COPY = {
   removeText: 'Ví và các giao dịch đã ghi vẫn giữ nguyên.',
   removeConfirm: 'Xóa',
   saveError: 'Không lưu được. Vui lòng thử lại.',
+  walletsError: 'Không tải được danh sách ví. Vui lòng thử lại.',
   conflict: 'Ví này đã dùng cho mục tiêu khác, hoặc quỹ đã có.',
 } as const;
 

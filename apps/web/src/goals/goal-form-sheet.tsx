@@ -212,7 +212,9 @@ export function GoalForm({
     }
   }
 
-  async function finish(outcome: GoalWriteOutcome, notice: string) {
+  async function finish(outcome: GoalWriteOutcome | null, notice: string) {
+    // Null: another goal write was on its way, and this one was not sent.
+    if (!outcome) return false;
     if (outcome.ok) {
       onClose();
       onSaved(notice);
@@ -419,7 +421,10 @@ export function GoalForm({
             label={FORM_COPY.months}
             value={String(months)}
             error={errors.months}
-            onChange={(value) => setMonths(Number(value))}
+            onChange={(value) => {
+              setMonths(Number(value));
+              edited('months');
+            }}
           >
             {Array.from(
               { length: MAX_EMERGENCY_MONTHS },
@@ -503,7 +508,14 @@ export function GoalForm({
             onChange={(next) => {
               setAutoOn(next);
               setFormError(null);
-              setErrors({});
+              // Only what the auto fields said; the others still stand.
+              setErrors((previous) =>
+                Object.fromEntries(
+                  Object.entries(previous).filter(
+                    ([field]) => !field.startsWith('auto.'),
+                  ),
+                ),
+              );
             }}
             className="min-h-11 justify-between"
           >
@@ -612,7 +624,11 @@ export function GoalForm({
               </DialogTitle>
               <DialogDescription>{FORM_COPY.removeText}</DialogDescription>
               <DialogActions>
-                <Button variant="danger-solid" onClick={() => void remove()}>
+                <Button
+                  variant="danger-solid"
+                  disabled={writes.pending}
+                  onClick={() => void remove()}
+                >
                   {FORM_COPY.removeConfirm}
                 </Button>
                 <DialogCancel asChild>
