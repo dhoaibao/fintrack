@@ -21,6 +21,7 @@ import { AppModule } from '../../src/app.module.js';
 import { users } from '../../src/auth/auth.schema.js';
 import { createApp } from '../../src/bootstrap.js';
 import { BudgetWriteService } from '../../src/budget/budget-write.service.js';
+import { BudgetService } from '../../src/budget/budget.service.js';
 import { DB } from '../../src/database/tokens.js';
 import type { Db } from '../../src/database/types.js';
 import { DebtService } from '../../src/debt/debt.service.js';
@@ -289,6 +290,24 @@ describe('notifications', () => {
     expect(await app.get(DebtService).workspacesWithDueDebts()).toContain(
       m.workspaceId,
     );
+  });
+
+  it('still makes the debt reminders when the budget read fails', async () => {
+    const m = await member('Đạt');
+    await m.debt('Hôm nay', 0);
+    vi.spyOn(app.get(BudgetService), 'getView').mockRejectedValue(
+      new Error('budget down'),
+    );
+
+    await expect(center.checkWorkspace(m.workspaceId)).rejects.toThrow(
+      'budget down',
+    );
+    const payloads = (await m.list()).notifications.map((each) => each.payload);
+    expect(payloads).toHaveLength(1);
+    expect(payloads[0]).toMatchObject({
+      type: 'debt_due',
+      debtName: 'Hôm nay',
+    });
   });
 
   it("lists, reads, and switches only the member's own (AC-4)", async () => {

@@ -209,10 +209,27 @@ export class NotificationCenterService {
    */
   async checkWorkspace(workspaceId: string): Promise<number> {
     const validWorkspaceId = idSchema.parse(workspaceId);
-    const candidates = [
-      ...(await this.jarAlerts(validWorkspaceId)),
-      ...(await this.debtReminders(validWorkspaceId)),
-    ];
+    // The two checks read different modules: one that fails must not keep the
+    // other's reminders from being made. The first error is thrown at the end,
+    // so the planning run still counts the workspace as failed.
+    const gathered = await Promise.allSettled([
+      this.jarAlerts(validWorkspaceId),
+      this.debtReminders(validWorkspaceId),
+    ]);
+    const candidates = gathered.flatMap((each) =>
+      each.status === 'fulfilled' ? each.value : [],
+    );
+    const failure = gathered.find((each) => each.status === 'rejected');
+    const made = await this.makeRows(validWorkspaceId, candidates);
+    if (failure) throw failure.reason;
+    return made;
+  }
+
+  /** Makes the rows of the given candidates for every member. */
+  private async makeRows(
+    validWorkspaceId: string,
+    candidates: Candidate[],
+  ): Promise<number> {
     if (candidates.length === 0) return 0;
 
     const members = await this.workspaceAccess.listMemberIds(validWorkspaceId);
