@@ -1,88 +1,92 @@
 # FinTrack · Design standard
 
-Shared UI design standard for FinTrack, a Vietnamese personal finance app. The look is bold color used on purpose, a clear weight hierarchy, large radii, round buttons, and flat white cards on a gray-blue background. There is no sidebar and no dark mode.
+Shared UI design standard for FinTrack, a Vietnamese personal finance app. Indigo is the one accent, on a light blue-gray ground or, in Dark, a deep indigo one. Cards are quiet white surfaces with a hairline stroke, text carries the hierarchy, and color is kept for meaning.
+
+A [redesign](specs/ui-redesign.md) is landing part by part ([ADR-043](decisions/ADR-043-ui-redesign-foundations.md)). The foundations below are the standard for every redesigned part. The rules and token sets marked "not yet redesigned", the component patterns, and the screens describe the product as it still is; each part rewrites what it replaces.
 
 ## Source of truth
 
 Design has two sources, both in the repository ([ADR-042](decisions/ADR-042-design-md-source.md)):
 
-- [`packages/ui/src/theme.css`](../packages/ui/src/theme.css) is the only file that holds token values, and it wins for them.
-- This document holds everything else: rules, component patterns, screen layouts, and the font sizes and radii outside the token scale.
+- [`packages/ui/src/theme.css`](../packages/ui/src/theme.css) is the only file that holds token values, and it wins for them. The one exception is the app icon, whose files carry its colors.
+- This document holds everything else: rules, component patterns, screen layouts, and the font sizes and radii outside the token scales.
 
 How to use and change them:
 
 - Take colors from the tokens. If a color has no token, add the token to `theme.css` first. Take font sizes and radii from the tokens, or from the lists below. Do not invent values.
 - A design change is made here and in `theme.css`, together with the code. A change that departs from an accepted decision still needs an ADR.
-- Until [ADR-042](decisions/ADR-042-design-md-source.md) the design source was a set of canvas artboards, which could not be rendered and have been removed. A deviation from an artboard that an earlier ADR records stays decided, and this document describes the result.
-- Earlier ADRs, specs, and code comments name artboards such as `S-Tx-Desktop` or `C-Controls`. A design rule that they state still applies; a comparison still to be made is made against this document. The cited text is in the git history at commit `bad175c`.
+- Until [ADR-042](decisions/ADR-042-design-md-source.md) the design source was a set of canvas artboards, which could not be rendered and have been removed. A deviation from an artboard that an earlier ADR records stays decided until a redesigned part replaces the screen.
+- Earlier ADRs, specs, and code comments name artboards such as `S-Tx-Desktop` or `C-Controls`. A design rule that they state still applies to screens not yet redesigned; a comparison still to be made is made against this document. The cited text is in the git history at commit `bad175c`.
 - Layout detail that this document does not carry is found only in the product code and the git history.
 
-The product UI is in Vietnamese. Quoted Vietnamese strings in these docs are literal UI copy or sample input; do not translate them in the product. Product widths are 1440px for desktop and 390px for mobile. The desktop shell starts at 1024px (`lg`).
+The product UI is in Vietnamese. Quoted Vietnamese strings in these docs are literal UI copy or sample input; do not translate them in the product. Product widths are 1440px for desktop and 390px for mobile.
 
-## Non-negotiable rules
+## Rules for every screen
 
-- **Font weight:** 800 only for money amounts of 36px and above. 700 for headings, money amounts in cards and rows, and jar names. 600 for labels, buttons, chips, and tabs, and for the jar names, card titles, empty-screen titles, and detail rows that the screens already set at 600. 500 for body text and secondary lines.
-- **Secondary text:** use `ink-500` only on a white background. On a gray or tinted background use `ink-600`. Never use `ink-400` for text on a light background. On the dark toast, the secondary line is `ink-400` ([ADR-007](decisions/ADR-007-overlay-components.md)).
-- **Money amounts:**
-  - The ₫ symbol is a separate span, about 60% of the number's size, colored `ink-500` (`hero-currency` on the hero).
-  - Use a true minus sign "−", a dot as the thousands separator, and `tabular-nums`.
-  - Income is `success-fg`; expenses use the normal text color. Do not color expenses red.
-- **Control heights:** buttons are 36, 48, or 56px; inputs are 48px. Screens also use 40px for compact actions (such as the suggestion action on a phone), 44px for page header actions and the empty-state action, and 52px for dialog, sheet, and detail actions. On mobile the 44px touch target minimum still applies.
+- **Money amounts:** a true minus sign "−", a dot as the thousands separator, and `tabular-nums`. The ₫ symbol is a separate, smaller span in a muted color. Income takes the success color; expenses keep the normal text color. Do not color expenses red.
 - **Dates:** `dd/mm/yyyy`; weeks start on Monday. The default timezone is Asia/Ho_Chi_Minh; the workspace timezone applies ([ADR-002](decisions/ADR-002-money-and-tenancy.md)).
+- **Mobile:** touch targets of at least 44px.
+- **Category and jar colors:** always use a tint pair (background and text of the same name). Do not mix pairs.
+- **Words with color:** a state is never told by color alone.
+- **No emoji.** Icons are lucide-react.
+
+## Rules for redesigned screens
+
+- **Font:** Inter at 400, 500, 600, and 700. 700 for titles and amounts; 600 for labels, buttons, and card titles; 500 for content. Nothing below 11px.
+- **Contrast:** secondary text keeps at least 4.5:1 in both themes.
+- **Money:** the ₫ symbol is 62% of the number's size, in `text-muted`. Money in has a "+" and `success`.
+- **Color has one job each:** `primary` (indigo) is the only accent, for the main action, links, the selected item, and the main series of a chart. `success` is only for money in and good states. `warning` (orange) is only for warnings, due items, and spending ahead of pace. `danger` is only for deleting and errors.
+- **Fixed colors:** a wallet and a category keep their colors; filtering does not change them.
+- **Two themes:** every redesigned screen works in Light and Dark. Use token names only, so that a theme changes values and nothing else.
+- **Elevation:** a card is `surface` with a 1px `border` and `shadow-card`; in Dark the shadow is gone and the stroke stays. An overlay layer (dialog, sheet, toast, menu) takes `shadow-overlay`; in Dark it sits on `surface-2` with a `border-strong` stroke.
+
+## Rules for screens not yet redesigned
+
+- **Font weight:** 700 for headings, money amounts, and jar names. 600 for labels, buttons, chips, and tabs, and for the jar names, card titles, empty-screen titles, and detail rows that the screens already set at 600. 500 for body text and secondary lines.
+- **Secondary text:** use `ink-500` only on a white background. On a gray or tinted background use `ink-600`. Never use `ink-400` for text on a light background. On the dark toast, the secondary line is `ink-400` ([ADR-007](decisions/ADR-007-overlay-components.md)).
+- **Money amounts:** the ₫ symbol is about 60% of the number's size, colored `ink-500` (`hero-currency` on the hero). Income is `success-fg`.
+- **Control heights:** buttons are 36, 48, or 56px; inputs are 48px. Screens also use 40px for compact actions (such as the suggestion action on a phone), 44px for page header actions and the empty-state action, and 52px for dialog, sheet, and detail actions.
 - **Cards:** flat, white on the `ink-bg` background, no border, no shadow, `radius-xl`. Shadows are only for overlay layers. Two cards mark a state with a line: the S04 cover confirmation (2px `brand-600` border) and the chosen S08 method (inset ring).
 - **Selected items:** tabs, chips, and select buttons use an `ink-900` background with white text.
 - **Secondary actions:** every secondary action, including neutral round icon buttons, uses `secondary`, not the lighter `ink-100` ([ADR-006](decisions/ADR-006-design-system-foundation.md)). This covers actions only; inputs, chips, panels, and the ghost hover keep their own fills.
-- **Category and jar colors:** always use a tint pair (background and text of the same name). Do not mix pairs.
 - **Charts:** assign colors in order from `chart-1` to `chart-7`, bound to a fixed category; they do not change when filtering. Orange, sky, and green always come with a text label.
 - **Category proportions:** use a segmented bar (28px high, 4px gap, `radius-xs`), not a donut. Rows, tiles, and previews use the compact form (10 to 12px high, 3px gaps, 4px corners).
-- **Mobile:** touch targets of at least 44px. The bottom bar is a floating white pill; the active item shows its text, the others show only an icon; the Add button is separate, on the right.
+- **Mobile bar:** a floating white pill; the active item shows its text, the others show only an icon; the Add button is separate, on the right.
 - **Budget pace:** always include a line of text ("Còn dư 2,33 tr so với nhịp", meaning 2.33 million under pace, or "Vượt nhịp 106.000 ₫", meaning 106,000 ₫ over pace); never show only the marker. A closed jar row on a phone is the exception: it shows the marker with a status pill, and the line appears when the row is opened.
 
 ## Tokens
 
-Values are in [`theme.css`](../packages/ui/src/theme.css). `packages/ui/src/styles.css` maps the semantic variables to utilities and adds `shadow-focus-ring` (the field halo, from `focus-ring`) and `shadow-button-ring` (keyboard focus on a button: a 3px `card` gap, then a ring of `ring` out to 6px).
+Values are in [`theme.css`](../packages/ui/src/theme.css). `packages/ui/src/styles.css` maps its variables to utilities.
 
-### Semantic variables
+### Themes
+
+Dark values apply under `[data-theme='dark']`, on any element, and the `dark:` variant keys on the same attribute. No style follows the color scheme of the system by itself. The product does not set the attribute until the whole redesign has landed.
+
+### Colors of the redesign
 
 | Token | Use |
 | --- | --- |
-| `background`, `foreground` | App background and default text |
-| `card`, `card-foreground` | Cards |
-| `popover`, `popover-foreground` | Popovers |
-| `primary`, `primary-foreground` | Main action |
-| `secondary`, `secondary-foreground` | Every secondary action |
-| `muted`, `muted-foreground` | Muted fill; secondary text on white only |
-| `muted-foreground-on-tint` | Secondary text on gray or tint |
-| `accent`, `accent-foreground` | Soft brand fill and its text |
-| `destructive`, `destructive-foreground` | Destructive action |
-| `border`, `input` | 2px strokes of dividers and fields |
-| `ring` | Focus ring |
-| `radius` | shadcn base radius (card) |
-| `hero`, `hero-foreground`, `hero-label`, `hero-currency` | Total assets hero: fill, amount, labels, ₫ |
-| `shadow-overlay`, `focus-ring`, `scrim` | Overlay shadow, field halo, page behind an overlay |
-| `font-sans` | "Be Vietnam Pro", served by the app, weights 500 to 800 ([ADR-006](decisions/ADR-006-design-system-foundation.md)) |
+| `bg` | App background |
+| `surface` | Card, sidebar, input |
+| `surface-2` | Secondary ground, group row, segmented control; overlay in Dark |
+| `surface-3` | Progress track |
+| `border` | Card stroke, rule |
+| `border-strong` | Stressed stroke, switch off |
+| `text` | Titles, amounts |
+| `text-2` | Body, labels |
+| `text-muted` | Notes, secondary lines, ₫ |
+| `primary`, `primary-hover` | Main button, link, selected item |
+| `primary-soft` | Soft ground of a badge or a selected item |
+| `on-primary` | Text on `primary` |
+| `band` | Header band on a phone |
+| `success`, `success-soft` | Money in, done, on pace |
+| `warning`, `warning-soft`, `warning-border` | Warning, due, over pace |
+| `danger` | Delete, error |
+| `wallet-indigo`, `wallet-magenta`, `wallet-teal`, `wallet-slate` | Solid fill of a wallet card, the same in both themes |
 
-### Color scales
+The utilities carry the token name: `bg-surface`, `text-text-muted`, `border-border-strong`.
 
-| Tokens | Use |
-| --- | --- |
-| `brand-50` | Selected row, newly saved row, selected option card |
-| `brand-100`, `brand-200`, `brand-300` | Soft fills and their hover and pressed states; `brand-200` labels on the hero |
-| `brand-400`, `brand-500` | Toast countdown bar; decoration on blue |
-| `brand-600`, `brand-700` | Primary and hover; controls on the hero; links |
-| `brand-800`, `brand-900` | Primary pressed; strong text on `brand-100` |
-| `ink-bg` | App background |
-| `ink-50` | Inset panel, table header row |
-| `ink-100` | Neutral chip, track, input panel, row dividers |
-| `ink-200`, `ink-300` | Strokes, skeletons; empty radio, checkbox, switch off, sheet handle |
-| `ink-400` | Icons and borders; text only on the dark toast and dark bars |
-| `ink-500`, `ink-600` | Secondary text on white; on gray or tint |
-| `ink-700`, `ink-800` | Ghost button text; controls on dark surfaces |
-| `ink-900` | Text, selected items, dark button, toast, chart tooltip, pace marker |
-| `chart-1`, `chart-2`, `chart-3`, `chart-4`, `chart-5`, `chart-6`, `chart-7` | Series colors in fixed order. `chart-4`, `chart-6`, `chart-7` are under 3:1 on white and need a text label |
-| `chart-other` | Only "Khác" |
-
-### Tint pairs and status
+### Tint pairs
 
 | Pair (background, text) | Typical use |
 | --- | --- |
@@ -94,22 +98,81 @@ Values are in [`theme.css`](../packages/ui/src/theme.css). `packages/ui/src/styl
 | `tint-sky-bg`, `tint-sky-fg` | Travel, internet |
 | `tint-green-bg`, `tint-green-fg` | Savings, income, emergency fund |
 | `tint-amber-bg`, `tint-amber-fg` | Bills, upcoming |
+
+Both sets of screens use these pairs, and they have a Light and a Dark value. Category records name one of the eight (`categoryColorTokenSchema` in `packages/shared`).
+
+### Tokens of screens not yet redesigned
+
+Light only. They go away once no source uses them.
+
+| Token | Use |
+| --- | --- |
+| `background`, `foreground` | App background and default text |
+| `card`, `card-foreground` | Cards |
+| `popover`, `popover-foreground` | Popovers |
+| `primary-foreground` | Text on a `brand-600` action |
+| `secondary`, `secondary-foreground` | Every secondary action |
+| `muted`, `muted-foreground` | Muted fill; secondary text on white only |
+| `muted-foreground-on-tint` | Secondary text on gray or tint |
+| `accent`, `accent-foreground` | Soft brand fill and its text |
+| `destructive`, `destructive-foreground` | Destructive action |
+| `input` | 2px strokes of fields |
+| `ring` | Focus ring |
+| `radius` | shadcn base radius (card) |
+| `hero`, `hero-foreground`, `hero-label`, `hero-currency` | Total assets hero: fill, amount, labels, ₫ |
+| `shadow-legacy-overlay`, `focus-ring`, `scrim` | Overlay shadow, field halo, page behind an overlay |
+| `brand-50` | Selected row, newly saved row, selected option card |
+| `brand-100`, `brand-200`, `brand-300` | Soft fills and their hover and pressed states; `brand-200` labels on the hero |
+| `brand-400`, `brand-500` | Toast countdown bar; decoration on blue |
+| `brand-600`, `brand-700` | Main action and hover; controls on the hero; links |
+| `brand-800`, `brand-900` | Pressed; strong text on `brand-100` |
+| `ink-bg` | App background |
+| `ink-50` | Inset panel, table header row |
+| `ink-100` | Neutral chip, track, input panel, row dividers |
+| `ink-200`, `ink-300` | Strokes, skeletons; empty radio, checkbox, switch off, sheet handle |
+| `ink-400` | Icons and borders; text only on the dark toast and dark bars |
+| `ink-500`, `ink-600` | Secondary text on white; on gray or tint |
+| `ink-700`, `ink-800` | Ghost button text; controls on dark surfaces |
+| `ink-900` | Text, selected items, dark button, toast, chart tooltip, pace marker |
+| `chart-1`, `chart-2`, `chart-3`, `chart-4`, `chart-5`, `chart-6`, `chart-7` | Series colors in fixed order. `chart-4`, `chart-6`, `chart-7` are under 3:1 on white and need a text label |
+| `chart-other` | Only "Khác" |
 | `success-bg`, `success-fg`, `success-border` | Done, on pace, income; `success-border` is also the status dot |
-| `warning-bg`, `warning-fg`, `warning-border` | Faster than pace, behind, needs a look |
+| `warning-bg`, `warning-fg`, `legacy-warning-border` | Faster than pace, behind, needs a look |
 | `danger-bg`, `danger-fg`, `danger-border` | Errors, over limit, soft danger button |
 | `danger-solid`, `danger-bg-hover` | Confirm-delete button and unread dot; soft danger hover |
 
-Category records name one of the eight tints (`categoryColorTokenSchema` in `packages/shared`). Icons are lucide-react with a 2px stroke (2.4 to 2.6 on small action icons); an icon that stands alone sits in a tint circle, 20px in 44px.
+`packages/ui/src/styles.css` adds `shadow-focus-ring` (the field halo, from `focus-ring`) and `shadow-button-ring` (keyboard focus on a button: a 3px `card` gap, then a ring of `ring` out to 6px).
 
 ## Typography
 
+The font is Inter (`font-sans`), served by the app.
+
+### Redesigned screens
+
+Sizes are the same in both themes.
+
+| Token | Size / line | Weight | Tracking | Use |
+| --- | --- | --- | --- | --- |
+| `text-display` | 34 / 40 | 700 | -0.03em | Total assets on the overview |
+| `text-h1` | 26 / 34 | 700 | -0.025em | Desktop page title |
+| `text-amount` | 22 / 28 | 700 | -0.02em | Amount on a figure card (20px on a wallet card) |
+| `text-h2` | 16 / 22 | 700 | none | Section title on a phone |
+| `text-card-title` | 15 / 22 | 600 | none | Title in a card |
+| `text-body` | 14 / 20 | 500, or 600 | none | Row name, content, large button |
+| `text-small` | 13 / 18 | 500, or 600 | none | Description, button, field label |
+| `text-caption` | 12 / 16 | 500, or 600 | none | Secondary line, badge, note |
+| `text-overline` | 11 / 14 | 600 | 0.06em, uppercase | Sidebar group, column header |
+
+`text-small` and `text-caption` serve both sets and carry no weight of their own.
+
+### Screens not yet redesigned
+
 | Token | Weight | Tracking | Use |
 | --- | --- | --- | --- |
-| `text-display` | 800 | -0.04em | Large money amounts only |
-| `text-h1` | 700 | -0.03em | Desktop page title |
-| `text-h2` | 700 | -0.02em | Section and settings page title |
+| `text-legacy-h1` | 700 | -0.03em | Desktop page title |
+| `text-legacy-h2` | 700 | -0.02em | Section and settings page title |
 | `text-h3` | 700 | -0.02em | Card title, sheet title |
-| `text-body` | 500 | none | Body; row title at 600 |
+| `text-legacy-body` | 500 | none | Body; row title at 600 |
 | `text-body-sm` | 500 (600 as label) | none | Dense text, buttons, tabs, table rows |
 | `text-small` | 500 | none | Secondary lines |
 | `text-caption` | 600 | none | Badges, table header, hints |
@@ -136,6 +199,26 @@ Money amounts use `AmountText` (`packages/ui`) at one of these number and ₫ pa
 
 ## Radius, spacing, and elevation
 
+### Redesigned screens
+
+| Token | Size | Use |
+| --- | --- | --- |
+| `radius-kbd` | 5px | Keyboard key |
+| `radius-badge` | 6px | Badge |
+| `radius-icon-sm` | 8px | Small icon box |
+| `radius-control` | 9px | Button, input |
+| `radius-icon` | 10px | Icon box, date cell |
+| `radius-notice` | 14px | Warning card; floating layer of a picker |
+| `radius-card` | 16px | Card, wallet card |
+| `radius-sheet` | 28px | Bottom sheet, header band on a phone |
+
+Chips and switches are fully round.
+
+- Spacing steps: 4 (icon and text), 6 (badge), 8 (group of buttons), 12 (inside a row), 16 (between cards), 20 (card padding), 24 (between regions), 32 (page margin), 48 (page end).
+- Elevation: `shadow-card` and `shadow-overlay`, as the rules above say.
+
+### Screens not yet redesigned
+
 | Token | Use |
 | --- | --- |
 | `radius-xs` | Checkbox, keyboard key, segment of a proportion bar |
@@ -147,9 +230,26 @@ Money amounts use `AmountText` (`packages/ui`) at one of these number and ₫ pa
 
 - Outside the scale: fully round (buttons, chips, tabs, badges, bars, icon circles); 20px AI provider banners and the provider form note; 14px provider letter tile; 4px segments of the compact bar; 3px and 2px on the pace marker and thin chart marks.
 - Spacing steps: 4, 8, 12, 16, 20, 24, 32, 48. Desktop grid gap 20px; card padding 24 to 28px; phone stack gap 14px, page side padding 16px.
-- Shadows: `shadow-overlay` (dialog, sheet, popover, toast, floating bar of selected rows), `shadow-nav` (bottom bar), `shadow-fab` (Add button). A ring drawn inside a card to mark a state (item confidence, focus) is not elevation.
+- Shadows: `shadow-legacy-overlay` (dialog, sheet, popover, toast, floating bar of selected rows), `shadow-nav` (bottom bar), `shadow-fab` (Add button). A ring drawn inside a card to mark a state (item confidence, focus) is not elevation.
 - Fixed heights: top bar 76px; list row 64px (icon 44px); table row 60px (icon 36px); table header 40px; bottom bar 64px; Add button 64px.
-- Motion: none on dialogs, sheets, and toasts. Skeleton pulse and button spinner only; the skeleton stops under reduced motion, the toast countdown does not.
+
+Motion, on all screens: none on dialogs, sheets, and toasts. Skeleton pulse and button spinner only; the skeleton stops under reduced motion, the toast countdown does not.
+
+## Layout of the redesign
+
+The shell part builds this; until then the shell of F07 stands, with the desktop shell from 1024px.
+
+| Width | Shell |
+| --- | --- |
+| From 1280px | Sidebar of 248px, page margin 32px, content up to 1136px on a 12-column grid with 16px gaps. A side column is 352px |
+| 768 to 1279px | The sidebar collapses to icons, 72px |
+| Below 768px | Margin 16px, a header band and a bottom navigation bar, touch targets of at least 44px |
+
+## Icons and the app icon
+
+Icons are lucide-react with a 2px stroke and round caps. On redesigned screens: 14px in a badge or key, 16px in a button or input, 17px in a 36px icon box, 18px in the sidebar, 20px in a 44px icon box, 22px in the bottom bar. Screens not yet redesigned use 2.4 to 2.6 strokes on small action icons, and an icon that stands alone sits in a tint circle, 20px in 44px.
+
+The app icon is two stacked wallet cards with a rising balance line that ends in an orange dot, on the indigo of the Light `primary`, with corners rounded at 28% of the side. It keeps its colors in both themes. Do not recolor the cards, add a shadow, stretch it, or place it on a busy image; around the horizontal logo with the name, leave at least half the icon's height free. The sources are in `apps/web/icons`; `pnpm --filter @fintrack/e2e icons` renders the exports into `apps/web/public`. The link-preview image is not made yet ([ADR-043](decisions/ADR-043-ui-redesign-foundations.md#app-icon)).
 
 ## Component and screen codes
 
@@ -173,17 +273,19 @@ Money amounts use `AmountText` (`packages/ui`) at one of these number and ₫ pa
 
 ## Component patterns
 
+F01 to F07 describe the components as they are before the redesign, in the tokens of screens not yet redesigned.
+
 Components live in `packages/ui`, written by hand in the shadcn/ui pattern over Radix behavior ([ADR-006](decisions/ADR-006-design-system-foundation.md), [ADR-007](decisions/ADR-007-overlay-components.md)).
 
 ### F01 Tokens
 
-The values are in `theme.css`; their roles, type, radius, and elevation are in the sections above.
+The values are in `theme.css`; their roles, type, radius, and elevation are in the sections above, under "not yet redesigned".
 
 ### F02 Controls
 
 | Button variant | Rest, hover, pressed | Text |
 | --- | --- | --- |
-| primary | `primary`, `brand-700`, `brand-800` | `primary-foreground` |
+| primary | `brand-600`, `brand-700`, `brand-800` | `primary-foreground` |
 | dark | `ink-900`, `ink-800`, `ink-700` | white |
 | soft | `brand-100`, `brand-200`, `brand-300` | `brand-700` |
 | secondary | `secondary`, `ink-300`, `ink-400` | `secondary-foreground` |
@@ -191,15 +293,15 @@ The values are in `theme.css`; their roles, type, radius, and elevation are in t
 | danger | `danger-bg`, `danger-bg-hover`, `danger-border` | `danger-fg` |
 | danger-solid | `danger-solid`, `danger-fg`, `danger-fg` | white |
 
-- Sizes: 36 (`text-small`, side padding 16), 48 default (`text-body-sm`, 22), 56 (`text-body`, 28). Round icon buttons: 36, 48, 56.
+- Sizes: 36 (`text-small`, side padding 16), 48 default (`text-body-sm`, 22), 56 (`text-legacy-body`, 28). Round icon buttons: 36, 48, 56.
 - Keyboard focus is `shadow-button-ring`. Disabled is 40% opacity. A loading button is disabled and shows a spinner; an icon button shows the spinner alone.
-- Hero quick actions: 56px circles (52px on a phone) with a `text-small` label below; the main one white with a `primary` icon, the others `brand-700`.
+- Hero quick actions: 56px circles (52px on a phone) with a `text-small` label below; the main one white with a `brand-600` icon, the others `brand-700`.
 - **Input:** 48px, `radius-md`, 2px `input` stroke, side padding 16, label above in `text-small` 600. Focus: `brand-600` stroke with `shadow-focus-ring`. Error: `danger-solid` stroke, kept on focus, with an icon and a `danger-fg` line that says how to fix it. Disabled: `ink-100` fill, no stroke, `ink-500`. A select field leads with a 32px tint circle and ends with a chevron. Search is a round `ink-100` field.
-- **Money input** (`MoneyInput`): an `ink-100` panel, `radius-lg`, padding 20; label, then the sign, a typeable amount (44px, 800) and ₫; white quick chips "+10k", "+50k", "+100k", "+500k" (44px on a phone, 36 on desktop); error line below. The transaction form adds a "Chi" and "Thu" pill toggle; "Thu" selected is `success-fg`. Text is read with the VND parser, so "500" is an error. The panel shows the focus ring while the amount has focus.
+- **Money input** (`MoneyInput`): an `ink-100` panel, `radius-lg`, padding 20; label, then the sign, a typeable amount (44px, 700) and ₫; white quick chips "+10k", "+50k", "+100k", "+500k" (44px on a phone, 36 on desktop); error line below. The transaction form adds a "Chi" and "Thu" pill toggle; "Thu" selected is `success-fg`. Text is read with the VND parser, so "500" is an error. The panel shows the focus ring while the amount has focus.
 - **Tabs:** round track (`ink-bg`, or white on the page) with 5px padding; items 40px, side padding 18, 600; active `ink-900`. A list that does not fit scrolls sideways.
 - **Filter chip:** 40px on desktop, 44px on a phone, `ink-100` with `ink-700`; selected `ink-900` with white. A count is a 24px round badge (white, or `ink-700` when selected); without it the padding is even.
-- **Checkbox** 22px, `radius-xs`, 2px `ink-300`, checked `primary` with a white check. **Radio** 22px circle; checked is a 7px `brand-600` ring.
-- **Switch:** track 44 by 26px, `primary` on and `ink-300` off, 20px white knob; its target is 44px.
+- **Checkbox** 22px, `radius-xs`, 2px `ink-300`, checked `brand-600` with a white check. **Radio** 22px circle; checked is a 7px `brand-600` ring.
+- **Switch:** track 44 by 26px, `brand-600` on and `ink-300` off, 20px white knob; its target is 44px.
 - **Badge:** round pill, 22 to 28px, `text-caption` 700, a status or tint pair. Examples: "Đúng nhịp", "Sắp hết", "Vượt hạn mức", "AI" (blue), "Định kỳ" (violet in a status badge, neutral as a row tag), "Nháp" (`ink-200`). The unread count is `danger-solid`.
 
 ### F03 Finance cards
@@ -215,7 +317,7 @@ The values are in `theme.css`; their roles, type, radius, and elevation are in t
 ### F04 Lists, tables, filters
 
 - The list is the main form, on phones and narrow columns. A table is only for wide screens where columns are compared.
-- **Day group:** header with the day (`text-body`, bold) and its total (`text-small`, `ink-500`).
+- **Day group:** header with the day (`text-legacy-body`, bold) and its total (`text-small`, `ink-500`).
 - **Row:** 64px; 44px tint circle; title 15px 600 with an optional 20px tag ("AI" blue, "Định kỳ" neutral); sub line "Category · Wallet · time" in 13px; amount right, 700. A transfer amount is muted and unsigned.
 - **Table:** header 40px on `ink-50`, `radius-md`, caption text; rows 60px. A selected row is `brand-50` with `radius-md`; a bulk action bar is a dark pill floating at the bottom center ("2 đã chọn", danger-solid "Xóa"). On a phone, swiping a row left reveals edit (`ink-900`) and delete (`danger-solid`) circles on `danger-bg`.
 - **Filters are chips:** on desktop in the toolbar above the list; on a phone in a bottom sheet "Bộ lọc" with "Đặt lại", chip groups ("Thời gian", "Loại", "Danh mục"), and a fixed 56px button "Xem N giao dịch".
@@ -225,7 +327,7 @@ The table, chips, and rows are in the product; multi-select, swipe, the filter s
 
 ### F05 Feedback and states
 
-- **Toast:** `ink-900`, `radius-lg`, `shadow-overlay`, 420px from the `sm` breakpoint, 16px side margins below it. A 36px tone circle (success `brand-600`, AI `ink-800` with `brand-300`, error `danger-solid`), title 600, second line `ink-400`, action pill on `ink-800` (44px below `lg`), close button, and a 3px `brand-400` countdown bar with "Hoàn tác". A compact toast is a 40px pill with a check.
+- **Toast:** `ink-900`, `radius-lg`, `shadow-legacy-overlay`, 420px from the `sm` breakpoint, 16px side margins below it. A 36px tone circle (success `brand-600`, AI `ink-800` with `brand-300`, error `danger-solid`), title 600, second line `ink-400`, action pill on `ink-800` (44px below `lg`), close button, and a 3px `brand-400` countdown bar with "Hoàn tác". A compact toast is a 40px pill with a check.
   - Closes after 4 s, or 8 s with "Hoàn tác"; paused by hover or focus. An error does not close itself and always has an action. At most 3, newest at the bottom; a swipe right dismisses.
   - Below `sm`, a self-closing toast has no close button; an error has a 44px one.
   - Place: bottom center, 24px up from `sm`, 104px up below it (above the bottom bar). While a modal dialog or sheet is open, at the top: 16px down below `sm`, else 24px ([ADR-027](decisions/ADR-027-toast-placement-and-key-hints.md)).
@@ -247,13 +349,15 @@ The table, chips, and rows are in the product; multi-select, swipe, the filter s
 
 ### F07 App shell and command palette
 
-**Desktop (from 1024px).** No sidebar. A 76px top bar: logo box (`radius-sm`, `ink-900`) and "FinTrack" at the left; centered white pill of tabs "Tổng quan", "Giao dịch", "Ngân sách", "Mục tiêu", "Nợ" (40px, active `ink-900`); at the right "Tìm" with the key hint ("⌘K" on Apple devices, else "Ctrl K"), a 44px bell with a red dot while unread, a 44px peach avatar that links to settings, and "Đăng xuất". The two sides share the space equally. Content is centered, at most 1200px, a 12-column grid with 20px gaps, padding 16px above and 56px below. A page header has the title (`text-h1`) and context line at the left, actions (44px pills, the primary last) at the right.
+**Desktop (from 1024px).** No sidebar. A 76px top bar: logo box (`radius-sm`, `ink-900`) and "FinTrack" at the left; centered white pill of tabs "Tổng quan", "Giao dịch", "Ngân sách", "Mục tiêu", "Nợ" (40px, active `ink-900`); at the right "Tìm" with the key hint ("⌘K" on Apple devices, else "Ctrl K"), a 44px bell with a red dot while unread, a 44px peach avatar that links to settings, and "Đăng xuất". The two sides share the space equally. Content is centered, at most 1200px, a 12-column grid with 20px gaps, padding 16px above and 56px below. A page header has the title (`text-legacy-h1`) and context line at the left, actions (44px pills, the primary last) at the right.
 
 **Mobile (below 1024px).** Header: avatar (settings), "Xin chào" and the user's name, bell, "Đăng xuất". Content padding 16px, clear of the bar. A floating white pill bar 24px from the bottom with four tabs ("Nợ" shares the "Mục tiêu" tab); the active one is a dark pill with its label. The 64px Add button stands apart at the right: tap opens the transaction form, long press opens quick add. The page fades into the background behind the bar. Sub-pages (S07, notification settings, recurring rules, one goal, one debt) hide both and have their own header: 44px round back, 17px title, optional round action.
 
 **Command palette** ([ADR-018](decisions/ADR-018-command-palette.md), from 1024px). Opens with ⌘K, Ctrl+K, or "Tìm". A 600px panel near the top, `radius-2xl`, padding 14; a 56px round `ink-100` field ("Tìm màn hình hoặc gõ khoản chi", "Esc" key). Text with an amount shows a `brand-100` preview: "Thêm giao dịch", what was understood ("Bộ quy tắc đã hiểu câu bạn gõ"), a pill "↵ Lưu" or "↵ Kiểm tra", and value chips (amount, category, wallet, date); the chosen preview has a ring. Below, "ĐI TỚI" screen rows and "THAO TÁC" actions: 48px, `radius-md`, 32px icon circle, key caps; the active row is `ink-50`. "G" then "T" opens transactions.
 
 ## Screens
+
+S01 to S08 describe the screens as they are before the redesign.
 
 ### S01 Overview
 
@@ -279,7 +383,7 @@ Each block loads and fails by itself ([ADR-039](decisions/ADR-039-overview.md)).
 Opened by "Nhập AI", the palette, or a long press on Add. Rules: [ADR-017](decisions/ADR-017-quick-add-screen-deviations.md), [ADR-023](decisions/ADR-023-quick-add-ai-states.md), [ADR-031](decisions/ADR-031-pending-items.md), [ADR-027](decisions/ADR-027-toast-placement-and-key-hints.md), [ADR-021](decisions/ADR-021-ai-parse-chain.md).
 
 **1440px:** a 720px dialog on `background`, padding 24, gap 16.
-- Header: 44px `primary` icon circle, "Nhập nhanh bằng AI", "Gõ như nhắn tin. Nhiều khoản cách nhau bằng dấu phẩy hoặc xuống dòng.", close.
+- Header: 44px `brand-600` icon circle, "Nhập nhanh bằng AI", "Gõ như nhắn tin. Nhiều khoản cách nhau bằng dấu phẩy hoặc xuống dòng.", close.
 - Sentence field: white, `radius-lg`, 2px stroke, at least 120px, text 17px 600; mic and receipt buttons (off, "Sắp có"); hint button "⌘ ↵ để phân tích" (or "Ctrl ↵").
 - Before a result: "Gõ thử" sample chips, the no-provider notice, 56px "Phân tích".
 - Result: "Tách được N giao dịch" and a pill with a green dot, the provider or "Bộ quy tắc", and seconds; item cards; the checkbox "Ghi nhớ cách tôi sửa để lần sau đoán đúng hơn"; a white bar with "Tổng chi sẽ ghi", "+N khoản chờ chọn", "Lưu N khoản đã chắc" (secondary, only when some wait) and "Lưu N giao dịch".
@@ -366,7 +470,7 @@ Rules: [ADR-019](decisions/ADR-019-ai-provider-calls.md), [ADR-020](decisions/AD
 
 **1440px**
 - Settings card (3 columns): "Cài đặt", 48px rows, `radius-md`, active `ink-900`; it lists only built sections ("Nhà cung cấp AI", "Thông báo").
-- Content (9): title (`text-h2`) and description, "Thêm nhà cung cấp" (at 5: off, "Tối đa 5 nhà cung cấp").
+- Content (9): title (`text-legacy-h2`) and description, "Thêm nhà cung cấp" (at 5: off, "Tối đa 5 nhà cung cấp").
 - "Thứ tự dự phòng khi nhập nhanh": draggable `radius-lg` cards in a row with arrows between, wrapping; position circle (first `brand-600`), name, status pill; the rule engine last, "Luôn chạy được", no handle; an explanation under it.
 - Three figure cards: parses of the month, correct without edits, average time.
 - "Nhà cung cấp đã thêm" with "N / 3 chuẩn API": rows with a 44px letter tile (14px radius), name and protocol badge, model, "••••" and last 4 in monospace, base URL; status pill, "Kiểm tra", edit, switch. A danger banner (20px radius) for the first failing profile ("Cập nhật key" or "Sửa").
@@ -395,14 +499,14 @@ Each empty screen has one main next step and a short plain explanation. Neutral 
 
 ## Verification checklist
 
-- The screen matches its section here, and the F01–F07 patterns it uses, at 1440px and 390px; deviations are recorded in an ADR.
-- Colors come from tokens in `packages/ui/src/theme.css`; font sizes and radii come from the tokens or the lists above.
+- The screen matches its section here, and the component patterns it uses, at 1440px and 390px; a redesigned screen does so in Light and Dark. Deviations are recorded in an ADR.
+- Colors come from tokens in `packages/ui/src/theme.css`; font sizes and radii come from the tokens or the lists above. A redesigned screen uses no token of screens not yet redesigned.
 - Every non-negotiable rule that applies is met, apart from the exceptions that the rule names or that an ADR records.
 - UI copy is in Vietnamese and contains no emoji.
 - Self-audit:
-  - Type: weights and sizes follow the tables; 800 only on large amounts.
+  - Type: weights and sizes follow the tables; no weight above 700.
   - Color: tint pairs are not mixed; secondary text suits its ground; no red expenses.
-  - Composition: reuses the grid and card patterns; no new surface style, border, or shadow.
+  - Composition: reuses the grid and card patterns; no new surface style, border, or shadow beyond the rules of the screen's set.
   - Interaction: hover, focus, disabled, loading, empty, and error states exist; every control does something or is visibly off.
   - Truth: copy claims only what happened (for example, no AI claim when the rules read the text); no invented figures.
   - Responsive and access: 44px targets, keyboard reach, accessible names, text beside color and beside the pace marker.

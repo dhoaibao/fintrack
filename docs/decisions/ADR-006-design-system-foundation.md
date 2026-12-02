@@ -1,6 +1,6 @@
 # ADR-006: Design system foundation
 
-- Status: Accepted
+- Status: Accepted; the Fonts section, and the secondary-action fill for redesigned components, are superseded by [ADR-043](ADR-043-ui-redesign-foundations.md)
 - Date: 2026-11-26
 - Supersedes: —
 

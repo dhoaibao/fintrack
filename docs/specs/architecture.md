@@ -131,7 +131,6 @@ Features are built first and verified on a local machine; deployment comes last 
 
 - Native iOS/Android apps.
 - Automatic bank sync (open banking).
-- Dark mode.
 
 ## Open decisions
 
