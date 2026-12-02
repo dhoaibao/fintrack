@@ -591,6 +591,10 @@ describe('Toast over a modal overlay', () => {
 describe('Toast outside act()', () => {
   const globals = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const rendered = () => new Promise((resolve) => setTimeout(resolve, 100));
+  // The pause follows Radix on timers of its own, so a busy machine can need
+  // longer than one fixed wait.
+  const paused = () =>
+    vi.waitFor(() => expect(bar()?.style.animationPlayState).toBe('paused'));
 
   beforeEach(() => {
     vi.useRealTimers();
@@ -604,17 +608,15 @@ describe('Toast outside act()', () => {
     region().querySelector('ol')!.focus();
 
     api.current.toast({ title: 'Đã lưu', undo: vi.fn() });
-    await rendered();
 
-    expect(bar()?.style.animationPlayState).toBe('paused');
+    await paused();
   });
 
   it('runs the next toast after the last one left while paused', async () => {
     const id = api.current.toast({ title: 'Đã lưu', undo: vi.fn() });
     await rendered();
     region().dispatchEvent(new Event('pointermove', { bubbles: true }));
-    await rendered();
-    expect(bar()?.style.animationPlayState).toBe('paused');
+    await paused();
     api.current.dismiss(id);
     await rendered();
 
