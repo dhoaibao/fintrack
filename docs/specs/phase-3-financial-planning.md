@@ -39,7 +39,7 @@ Approved on 2026-11-30. [ADR-033](../decisions/ADR-033-recurring-and-period-job.
 
 - **2a:** the worker and the period close job. Built, with the choices in the [2a amendment of ADR-033](../decisions/ADR-033-recurring-and-period-job.md#amendment-what-2a-settled). S2-AC-6 is still pending: it waits for a full period of the user's own data.
 - **2b:** recurring rules in the backend, their API, the creation job, the `recurring` source, and the "Định kỳ" (recurring) tag. Built, with the choices in [ADR-034](../decisions/ADR-034-recurring-rules-backend.md).
-- **2c:** the screen that manages rules. Its design is accepted in [ADR-035](../decisions/ADR-035-recurring-rules-screen.md).
+- **2c:** the screen that manages rules. Its design is accepted in [ADR-035](../decisions/ADR-035-recurring-rules-screen.md). Built.
 
 Acceptance criteria of the slice, numbered apart from those of the phase:
 
@@ -127,6 +127,20 @@ Acceptance criteria of the slice:
 | **S6-AC-5:** the owner's confirmation writes one transfer, once, and a replay, a concurrent one, an older period, a larger amount, or a foreign wallet writes nothing. | Integration test |
 | **S6-AC-6:** on both layouts the owner turns the rules on, closes a period, and moves the leftover; a member cannot. | Component and browser tests |
 | **S6-AC-7:** the S04 block matches its artboard at 1440px, apart from the deviations in ADR-040. | Comparison in a browser |
+
+### State of the acceptance criteria on 2026-12-02
+
+Every slice is built. The Status line above stays `draft` until AC-6 is met.
+
+| Criterion | State | Evidence |
+| --- | --- | --- |
+| **AC-1:** pace formula | Met | `packages/shared/src/budget.spec.ts`: periods from the 25th, at the start, middle, and end, and a leap February |
+| **AC-2:** switching methods keeps every transaction | Met | `apps/api/test/integration/budget.int-spec.ts`: a switch regroups spending and leaves the unmapped lines as they were |
+| **AC-3:** Avalanche costs less than Snowball | Met | `packages/shared/src/debt.spec.ts` on the S06 sample (S4-AC-1) |
+| **AC-4:** the recurring job runs twice without duplicates | Met | the recurring creation integration tests (S2-AC-1) |
+| **AC-5:** the emergency fund's runway from 3 periods | Met | `packages/shared/src/goal.spec.ts` |
+| **AC-6:** a full period closes on real data without editing the database | Pending | It needs one full period of the user's own data (S2-AC-6). The close by hand and the job are covered by integration tests, which is not the same evidence. |
+| **AC-7:** S01, S04, S05, and S06 match their artboards | Met, with recorded deviations | Browser comparisons in [ADR-036](../decisions/ADR-036-goals-and-funds.md), [ADR-037](../decisions/ADR-037-debts.md), and [ADR-039](../decisions/ADR-039-overview.md); S04 in slice 1 and [ADR-040](../decisions/ADR-040-budget-automation-rules.md) |
 
 ## Requirements
 

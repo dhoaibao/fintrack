@@ -69,7 +69,7 @@ Run every command from the repository root.
    pnpm dev
    ```
 
-The worker creates recurring transactions and closes budget periods ([ADR-033](../decisions/ADR-033-recurring-and-period-job.md), [ADR-034](../decisions/ADR-034-recurring-rules-backend.md)). It runs once when it starts and then every hour, on the database in `DATABASE_URL`. In each workspace it first creates the transactions that recurring rules owe up to today, at most 100 for each rule, and then closes each period that ended before yesterday in the workspace's timezone, oldest first. A period waits while a rule still owes a date in it. A closed period cannot be opened again. Until the screen for rules exists, a rule is created through `POST /api/workspaces/:workspaceId/recurring-rules`.
+The worker creates recurring transactions, makes goal contributions, closes budget periods, splits the income of a plan on payday where the owner turned that on, and makes notifications and their email ([ADR-033](../decisions/ADR-033-recurring-and-period-job.md), [ADR-034](../decisions/ADR-034-recurring-rules-backend.md)). It runs once when it starts and then every hour, on the database in `DATABASE_URL`. In each workspace it first creates the transactions that recurring rules owe up to today, at most 100 for each rule, and then closes each period that ended before yesterday in the workspace's timezone, oldest first. A period waits while a rule still owes a date in it. A closed period cannot be opened again. Rules are managed on the recurring rules screen ([ADR-035](../decisions/ADR-035-recurring-rules-screen.md)). After the close, the split of income and the notifications follow in each workspace ([ADR-038](../decisions/ADR-038-notifications.md), [ADR-040](../decisions/ADR-040-budget-automation-rules.md)).
 
 To check UI components against the design canvas, start the component gallery and open `http://127.0.0.1:5180/gallery.html`. It needs neither Docker nor the API, and it is not part of the production build.
 
@@ -115,9 +115,9 @@ Keep `pnpm dev` running and use a second terminal.
    curl -fsS http://localhost:5173/ | grep '<title>FinTrack</title>'
    ```
 
-4. In the `pnpm dev` output, the worker has logged `pg-boss started` and `planning run scheduled every hour`. It also logs `created N recurring transaction(s)` and `closed N budget period(s)` when it does either.
+4. In the `pnpm dev` output, the worker has logged `pg-boss started` and `planning run scheduled every hour`. It also logs `created N recurring transaction(s)`, `made N goal contribution(s)`, `closed N budget period(s)`, `split the income of N budget plan(s)`, and `made N notification(s)` when it does any of them.
 
-5. The tables exist. Expected output: `accounts`, `categories`, `rate_limits`, `sessions`, `transaction_splits`, `transactions`, `users`, `verifications`, `wallets`, `workspace_members`, and `workspaces`, one per line.
+5. The tables exist. Expected output: one line for each table that the modules describe in `apps/api/src/<module>/<module>.schema.ts`, such as `budget_plans`, `debts`, `goals`, `notifications`, `recurring_rules`, `transactions`, and `workspaces`.
 
    ```sh
    docker compose -f infra/docker-compose.dev.yml exec -T postgres psql -U fintrack -d fintrack -Atc "select table_name from information_schema.tables where table_schema = 'public' order by 1"

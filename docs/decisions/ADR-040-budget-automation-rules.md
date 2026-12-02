@@ -36,7 +36,7 @@ On 2026-11-30 the user asked for the rest of phase 3 to be built by recommendati
 - The offer is for the newest closed period only: its frozen income less its frozen spending total, when above 0. It is shown as a total of up to 30 digits.
 - The owner confirms with `POST /budget/leftover`: the period, an amount, and two different wallets. Under the budget lock it requires that the switch is on, that the period is the newest closed one, that it was not moved already, that the amount is above 0 and no more than the leftover, and that the wallets pass the checks of a manual transfer. It then records one transfer, source `transfer`, dated now, titled "Chuyển sang Tiết kiệm" as S01 draws it, and sets `leftover_period_start`. The offer is gone after that.
 - A second confirmation, one made at the same time, and one for an older period answer 409 and write nothing. A larger amount or a wallet of another workspace answers 400. The owner may move less than the leftover, once.
-- The confirmation carries no revision. The offer comes from a snapshot that never changes, and the planning run changes the revision every day.
+- The confirmation carries no revision. The offer comes from a snapshot that never changes, while the planning run moves the revision whenever it closes a period or splits an income, which would make a valid confirmation fail.
 - The move changes no limit, no mapping, and no snapshot.
 
 ### The screen
