@@ -91,16 +91,13 @@ test('toasts keep off the buttons of a sheet, and the keys are named for the dev
 
   await test.step('the palette key fits the header at 1024px', async () => {
     await page.setViewportSize({ width: 1024, height: 800 });
-    const search = page.getByRole('button', { name: 'Tìm', exact: true });
+    const search = page.getByRole('button', { name: 'Tìm kiếm' });
     await expect(search.locator('kbd')).toHaveText(PALETTE_KEYS);
     await expectApart(
       search,
       page.getByRole('navigation', { name: 'Điều hướng', exact: true }),
     );
-    await expectApart(
-      search,
-      page.getByRole('link', { name: 'Cài đặt', exact: true }),
-    );
+    await expectApart(search, page.getByRole('button', { name: /^Thông báo/ }));
   });
 
   await test.step('the parse key fits one line at 320px', async () => {

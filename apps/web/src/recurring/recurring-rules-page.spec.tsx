@@ -160,7 +160,8 @@ function open(server: ReturnType<typeof createServer>) {
 
 function onAPhone() {
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query === '(max-width: 1023px)',
+    // The screens ask for 1023px, the shell for 767px (ADR-047).
+    matches: query.startsWith('(max-width:'),
     media: query,
     addEventListener: () => {},
     removeEventListener: () => {},
@@ -633,8 +634,10 @@ describe('the recurring rule screen', () => {
     expect(
       screen.getByRole('button', { name: 'Thêm lịch định kỳ' }),
     ).toBeTruthy();
-    const greeting = screen.getByText('Xin chào').closest('header')!;
-    expect(greeting.className.split(' ')).toContain('hidden');
+    expect(screen.queryByRole('button', { name: 'Tài khoản' })).toBeNull();
+    expect(
+      screen.queryByRole('navigation', { name: 'Điều hướng dưới' }),
+    ).toBeNull();
     await user.click(
       screen.getByRole('button', { name: 'Quay lại giao dịch' }),
     );

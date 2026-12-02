@@ -177,7 +177,7 @@ test('the owner manages a recurring rule at both widths', async ({
 
     await page.goto('/transactions');
     await expect(
-      page.getByRole('link', { name: entry, exact: true }),
+      page.getByRole('main').getByRole('link', { name: entry, exact: true }),
     ).toBeInViewport({ ratio: 1 });
     // The entry must not push the title onto a second line.
     const heading = page.getByRole('heading', { name: 'Giao dịch', level: 1 });
@@ -187,7 +187,7 @@ test('the owner manages a recurring rule at both widths', async ({
     await expect(page.getByText('Chưa có giao dịch nào')).toBeVisible();
     await shot('entry');
     await activate(
-      page.getByRole('link', { name: entry, exact: true }),
+      page.getByRole('main').getByRole('link', { name: entry, exact: true }),
       viewport,
     );
     await expect(page).toHaveURL(/\/transactions\/recurring$/);

@@ -7,12 +7,22 @@ import {
   type MerchantRule,
   type Wallet,
 } from '@fintrack/shared';
-import { Dialog, DialogContent, DialogTitle, cn } from '@fintrack/ui';
+import {
+  Dialog,
+  DialogCloseButton,
+  DialogContent,
+  DialogTitle,
+  RedesignScope,
+  cn,
+} from '@fintrack/ui';
 import { useNavigate } from '@tanstack/react-router';
 import {
   ArrowLeftRight,
+  ChevronRight,
+  Cpu,
   LayoutGrid,
   Plus,
+  Search,
   Sparkle,
   type LucideIcon,
 } from 'lucide-react';
@@ -25,6 +35,7 @@ import {
 } from 'react';
 import { AI_PROVIDERS_PATH } from '../ai-providers/path.js';
 import { addDaysToIsoDate, getTodayIsoDate } from '../lib/date.js';
+import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import {
   useActiveWorkspace,
   useCategoriesQuery,
@@ -65,7 +76,7 @@ const SCREENS = [
   {
     to: AI_PROVIDERS_PATH,
     label: 'Nhà cung cấp AI',
-    icon: Sparkle,
+    icon: Cpu,
     keys: [],
   },
 ] as const;
@@ -130,11 +141,9 @@ function isSameItem({ parsed: a }: DraftItem, { parsed: b }: DraftItem) {
   );
 }
 
-function isDesktop(): boolean {
-  return !(
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(max-width: 1023px)').matches
-  );
+/** The shortcuts belong to the shell with a side; a phone has none. */
+function hasShortcuts(): boolean {
+  return !window.matchMedia(PHONE_QUERY).matches;
 }
 
 function isDialogOpen(): boolean {
@@ -162,7 +171,8 @@ export function usePaletteShortcuts(onOpen: () => void) {
       const startedAt = gPressedAt.current;
       gPressedAt.current = null;
       // A key that belongs to an input method, as with Telex.
-      if (event.isComposing || event.key === 'Process' || !isDesktop()) return;
+      if (event.isComposing || event.key === 'Process' || !hasShortcuts())
+        return;
       const key = event.key.toLowerCase();
       const command = event.metaKey || event.ctrlKey;
       if (key === 'k' && command && !event.altKey && !event.shiftKey) {
@@ -189,11 +199,14 @@ export function usePaletteShortcuts(onOpen: () => void) {
   }, [navigate, onOpen]);
 }
 
+const KEY_CAP =
+  'inline-flex h-5.5 min-w-5.5 flex-none items-center justify-center rounded-kbd border border-border bg-surface-2 px-1.5 font-sans text-overline tracking-normal text-text-muted';
+
 function Chip({ name, value }: { name: string; value: string }) {
   return (
-    <span className="inline-flex h-[30px] items-center gap-1.5 rounded-full bg-card px-3 text-small">
-      <span className="font-semibold text-ink-500">{name}</span>
-      <strong className="font-bold">{value}</strong>
+    <span className="inline-flex h-6.5 items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 text-caption">
+      <span className="font-medium text-text-muted">{name}</span>
+      <strong className="font-semibold tabular-nums">{value}</strong>
     </span>
   );
 }
@@ -215,32 +228,46 @@ function CommandRow({
       role="option"
       aria-selected={active}
       className={cn(
-        'flex h-12 cursor-pointer items-center gap-3 rounded-md px-3',
-        active && 'bg-ink-50',
+        'flex h-11 flex-none cursor-pointer items-center gap-3 rounded-control px-2.5',
+        active && 'bg-primary-soft',
       )}
       {...rest}
     >
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-ink-100 text-ink-700">
-        <Icon aria-hidden="true" className="size-4" strokeWidth={2} />
+      <span
+        className={cn(
+          'flex size-7 shrink-0 items-center justify-center rounded-icon-sm',
+          active ? 'bg-surface text-primary' : 'bg-surface-2 text-text-2',
+        )}
+      >
+        <Icon aria-hidden="true" className="size-[15px]" strokeWidth={2} />
       </span>
-      <span className="flex-1 text-body-sm font-semibold">{command.label}</span>
+      <span className="flex-1 text-body text-text">{command.label}</span>
       <span aria-hidden="true" className="flex gap-1">
         {command.keys.map((key) => (
-          <kbd
-            key={key}
-            className="inline-flex h-6 min-w-6 items-center justify-center rounded-xs bg-ink-100 px-1.5 font-sans text-caption font-semibold text-ink-600"
-          >
+          <kbd key={key} className={KEY_CAP}>
             {key}
           </kbd>
         ))}
       </span>
+      {active ? (
+        <ChevronRight
+          aria-hidden="true"
+          className="size-3.5 flex-none text-primary"
+          strokeWidth={2}
+        />
+      ) : null}
     </div>
   );
 }
 
-const HEADING = 'px-3 pt-1.5 text-caption font-semibold text-ink-500';
+const HEADING = 'px-2.5 pt-2 pb-1 text-overline text-text-muted uppercase';
+const FOOTER_KEYS = [
+  ['↑↓', 'di chuyển'],
+  ['↵', 'chọn'],
+  ['Esc', 'đóng'],
+] as const;
 
-/** The command palette of C-Shell.dc.html:201-231. Mounted only while open. */
+/** The command palette (ADR-018, ADR-047). Mounted only while open. */
 export function CommandPalette({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const {
@@ -256,6 +283,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const { parse, cancel } = useParse(workspaceId);
   const saveMutation = useSaveQuickAddMutation(workspaceId ?? '');
   const listId = useId();
+  const phone = useMediaQuery(PHONE_QUERY);
 
   const [text, setText] = useState('');
   const [selected, setSelected] = useState(0);
@@ -427,162 +455,175 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   );
 
   return (
-    <Dialog open onOpenChange={handleOpenChange}>
-      <DialogContent
-        aria-describedby={undefined}
-        onEscapeKeyDown={(event) => {
-          if (event.isComposing) event.preventDefault();
-        }}
-        onCloseAutoFocus={(event) => {
-          // Without a trigger, Radix would leave the focus nowhere.
-          event.preventDefault();
-          if (!leaving.current && openedFrom instanceof HTMLElement) {
-            openedFrom.focus();
-          }
-        }}
-        // Held near the top, so that the field stays put as the list changes.
-        className="mt-[12vh] mb-auto w-[min(600px,calc(100%-2rem))] max-h-[76vh] items-stretch gap-2.5 p-3.5 text-left *:shrink-0"
-      >
-        <DialogTitle className="sr-only">Tìm nhanh</DialogTitle>
-        <div className="flex h-14 items-center gap-3 rounded-full bg-ink-100 px-[18px] focus-within:shadow-focus-ring">
-          <Sparkle
-            aria-hidden="true"
-            className="size-5 shrink-0 text-brand-600"
-            strokeWidth={2}
-          />
-          <input
-            role="combobox"
-            aria-label="Tìm màn hình hoặc gõ khoản chi"
-            aria-expanded="true"
-            aria-controls={listId}
-            aria-activedescendant={count > 0 ? optionId(active) : undefined}
-            autoFocus
-            autoComplete="off"
-            spellCheck={false}
-            value={text}
-            // What is being saved stays as it reads.
-            readOnly={working}
-            placeholder="Tìm màn hình hoặc gõ khoản chi"
-            onChange={(event) => {
-              setText(event.target.value);
-              setSelected(0);
-            }}
-            onKeyDown={handleKeyDown}
-            className="min-w-0 flex-1 bg-transparent text-[17px] font-semibold text-ink-900 outline-hidden placeholder:font-medium placeholder:text-ink-500"
-          />
-          <kbd className="inline-flex h-[30px] items-center rounded-full bg-card px-2.5 font-sans text-caption font-semibold text-ink-500">
-            Esc
-          </kbd>
-        </div>
-
-        {/* One gap between all of them, as on the canvas. */}
-        <div
-          id={listId}
-          role="listbox"
-          aria-label="Kết quả"
-          className="flex flex-col gap-2.5 empty:hidden"
+    <RedesignScope>
+      <Dialog open onOpenChange={handleOpenChange}>
+        <DialogContent
+          aria-describedby={undefined}
+          onEscapeKeyDown={(event) => {
+            if (event.isComposing) event.preventDefault();
+          }}
+          onCloseAutoFocus={(event) => {
+            // Without a trigger, Radix would leave the focus nowhere.
+            event.preventDefault();
+            if (!leaving.current && openedFrom instanceof HTMLElement) {
+              openedFrom.focus();
+            }
+          }}
+          // Held near the top, so that the field stays put as the list changes.
+          className="mt-[12vh] mb-auto max-h-[76vh] w-[min(600px,calc(100%-2rem))] gap-0 overflow-hidden p-0"
         >
-          {drafts ? (
+          <DialogTitle className="sr-only">Tìm nhanh</DialogTitle>
+          <div className="flex h-13 shrink-0 items-center gap-2.5 border-b border-border px-3.5">
+            <Search
+              aria-hidden="true"
+              className="size-4.5 shrink-0 text-primary"
+              strokeWidth={2}
+            />
+            <input
+              role="combobox"
+              aria-label="Tìm màn hình hoặc gõ khoản chi"
+              aria-expanded="true"
+              aria-controls={listId}
+              aria-activedescendant={count > 0 ? optionId(active) : undefined}
+              autoFocus
+              autoComplete="off"
+              spellCheck={false}
+              value={text}
+              // What is being saved stays as it reads.
+              readOnly={working}
+              placeholder="Tìm màn hình hoặc gõ khoản chi"
+              onChange={(event) => {
+                setText(event.target.value);
+                setSelected(0);
+              }}
+              onKeyDown={handleKeyDown}
+              className="min-w-0 flex-1 bg-transparent text-[16px] leading-[23px] font-medium text-text outline-hidden placeholder:text-text-muted"
+            />
+            {/* A phone has no Esc key. */}
+            {phone ? <DialogCloseButton /> : <kbd className={KEY_CAP}>Esc</kbd>}
+          </div>
+
+          <div className="min-h-0 overflow-y-auto">
             <div
-              id={optionId(0)}
-              role="option"
-              aria-selected={active === 0}
-              aria-disabled={working}
-              onClick={() => activate(0)}
-              onMouseMove={() => !busy.current && setSelected(0)}
-              className={cn(
-                'flex cursor-pointer flex-col gap-3 rounded-lg bg-brand-100 p-4',
-                active === 0 && 'ring-2 ring-brand-300',
-              )}
+              id={listId}
+              role="listbox"
+              aria-label="Kết quả"
+              className="flex flex-col pb-2 empty:hidden"
             >
-              <div className="flex items-center gap-3">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-600 text-primary-foreground">
-                  <Plus
-                    aria-hidden="true"
-                    className="size-5"
-                    strokeWidth={2.6}
-                  />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-legacy-body font-bold text-brand-900">
-                    Thêm giao dịch
-                  </span>
-                  <span className="text-small font-semibold text-brand-700">
-                    {only
-                      ? savesOnEnter || working
-                        ? 'Bộ quy tắc đã hiểu câu bạn gõ'
-                        : 'Mở Nhập AI để kiểm tra rồi lưu'
-                      : `Tách được ${drafts.length} giao dịch, mở Nhập AI để kiểm tra`}
-                  </span>
-                </span>
-                <span
-                  role="status"
-                  className="inline-flex h-8 shrink-0 items-center rounded-full bg-card px-3 text-small font-bold text-brand-700"
+              {drafts ? (
+                <div
+                  id={optionId(0)}
+                  role="option"
+                  aria-selected={active === 0}
+                  aria-disabled={working}
+                  onClick={() => activate(0)}
+                  onMouseMove={() => !busy.current && setSelected(0)}
+                  className={cn(
+                    'm-2.5 mb-0 flex cursor-pointer flex-col gap-2.5 rounded-[12px] border border-primary/30 bg-primary-soft p-3',
+                    active === 0 && 'shadow-halo-field',
+                  )}
                 >
-                  {working
-                    ? 'Đang lưu…'
-                    : savesOnEnter
-                      ? '↵ Lưu'
-                      : '↵ Kiểm tra'}
-                </span>
-              </div>
-              {only ? (
-                <div className="flex flex-wrap gap-1.5 pl-14">
-                  <Chip
-                    name="Số tiền"
-                    value={
-                      only.amount === null
-                        ? UNREAD
-                        : `${only.kind === 'expense' ? '−' : '+'}${formatVnd(only.amount)} ₫`
-                    }
-                  />
-                  <Chip name="Danh mục" value={categoryName(only.categoryId)} />
-                  <Chip name="Ví" value={walletName(only.walletId)} />
-                  <Chip name="Ngày" value={dayName(only.occurredAt)} />
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-control bg-primary text-on-primary">
+                      <Plus
+                        aria-hidden="true"
+                        className="size-4"
+                        strokeWidth={2}
+                      />
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col gap-px">
+                      <span className="text-body font-semibold text-text">
+                        Thêm giao dịch
+                      </span>
+                      <span className="text-caption leading-[17px] font-medium text-text-muted">
+                        {only
+                          ? savesOnEnter || working
+                            ? 'Bộ quy tắc đã hiểu câu bạn gõ'
+                            : 'Mở Nhập AI để kiểm tra rồi lưu'
+                          : `Tách được ${drafts.length} giao dịch, mở Nhập AI để kiểm tra`}
+                      </span>
+                    </span>
+                    <span role="status" className={KEY_CAP}>
+                      {working
+                        ? 'Đang lưu…'
+                        : savesOnEnter
+                          ? '↵ Lưu'
+                          : '↵ Kiểm tra'}
+                    </span>
+                  </div>
+                  {only ? (
+                    <div className="flex flex-wrap gap-1.5 pl-10.5">
+                      <Chip
+                        name="Số tiền"
+                        value={
+                          only.amount === null
+                            ? UNREAD
+                            : `${only.kind === 'expense' ? '−' : '+'}${formatVnd(only.amount)} ₫`
+                        }
+                      />
+                      <Chip
+                        name="Danh mục"
+                        value={categoryName(only.categoryId)}
+                      />
+                      <Chip name="Ví" value={walletName(only.walletId)} />
+                      <Chip name="Ngày" value={dayName(only.occurredAt)} />
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {screens.length > 0 ? (
+                <div
+                  role="group"
+                  aria-label="Màn hình"
+                  className="flex flex-col px-2"
+                >
+                  <span aria-hidden="true" className={HEADING}>
+                    Màn hình
+                  </span>
+                  {screens.map((screen, index) => row(screen, offset + index))}
+                </div>
+              ) : null}
+              {actions.length > 0 ? (
+                <div
+                  role="group"
+                  aria-label="Thao tác"
+                  className="flex flex-col px-2"
+                >
+                  <span aria-hidden="true" className={HEADING}>
+                    Thao tác
+                  </span>
+                  {actions.map((action, index) =>
+                    row(action, offset + screens.length + index),
+                  )}
                 </div>
               ) : null}
             </div>
-          ) : null}
 
-          {screens.length > 0 ? (
-            <div
-              role="group"
-              aria-label="Đi tới"
-              className="flex flex-col gap-2.5"
-            >
-              <span aria-hidden="true" className={HEADING}>
-                ĐI TỚI
-              </span>
-              {screens.map((screen, index) => row(screen, offset + index))}
-            </div>
-          ) : null}
-          {actions.length > 0 ? (
-            <div
-              role="group"
-              aria-label="Thao tác"
-              className="flex flex-col gap-2.5"
-            >
-              <span aria-hidden="true" className={HEADING}>
-                THAO TÁC
-              </span>
-              {actions.map((action, index) =>
-                row(action, offset + screens.length + index),
-              )}
-            </div>
-          ) : null}
-        </div>
+            {count === 0 ? (
+              <p role="status" className="px-4.5 py-3 text-body text-text-2">
+                {reading.type === 'over-limit'
+                  ? 'Mỗi lần nhập tối đa 500 ký tự và 20 khoản.'
+                  : 'Không có kết quả'}
+              </p>
+            ) : null}
+          </div>
 
-        {count === 0 ? (
-          <p
-            role="status"
-            className="px-3 py-2 text-body-sm font-semibold text-ink-600"
-          >
-            {reading.type === 'over-limit'
-              ? 'Mỗi lần nhập tối đa 500 ký tự và 20 khoản.'
-              : 'Không có kết quả'}
-          </p>
-        ) : null}
-      </DialogContent>
-    </Dialog>
+          {phone ? null : (
+            <div
+              aria-hidden="true"
+              className="flex shrink-0 gap-3.5 border-t border-border px-3.5 py-2.5 text-caption font-medium text-text-muted"
+            >
+              {FOOTER_KEYS.map(([key, what]) => (
+                <span key={key} className="flex items-center gap-1.5">
+                  <kbd className={KEY_CAP}>{key}</kbd>
+                  {what}
+                </span>
+              ))}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </RedesignScope>
   );
 }

@@ -21,13 +21,25 @@ vi.mock('../lib/auth-client.js', () => ({
   },
 }));
 
+const setWidth = (width: number) =>
+  Object.defineProperty(window, 'innerWidth', {
+    value: width,
+    writable: true,
+    configurable: true,
+  });
+
 beforeEach(() => {
+  window.localStorage.clear();
   vi.stubGlobal('fetch', vi.fn(createAiServer([profile(1)]).fetch));
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  setWidth(1024);
+  vi.unstubAllGlobals();
+});
 
-function renderAt(path: string) {
+function renderAt(path: string, width = 1440) {
+  setWidth(width);
   const router = createAppRouter(
     createMemoryHistory({ initialEntries: [path] }),
   );
@@ -35,39 +47,39 @@ function renderAt(path: string) {
   return router;
 }
 
-const bottomBar = () =>
-  screen.getByRole('navigation', { name: 'Điều hướng dưới' }).parentElement!;
+const profiles = () => screen.findByRole('list', { name: 'Thứ tự dự phòng' });
 
 describe('the ways into the settings', () => {
   it.each([
-    ['of the desktop top bar', 0],
-    ['of the phone header', 1],
-  ])('opens S07 from the avatar %s', async (_where, index) => {
+    ['the user block of the sidebar', 1440, 'menuitem'],
+    ['the avatar of the rail', 1024, 'menuitem'],
+    ['the avatar of the phone header', 390, 'button'],
+  ])('opens S07 from %s', async (_where, width, role) => {
     const user = userEvent.setup();
-    const router = renderAt('/budget');
-    const avatars = await screen.findAllByRole('link', { name: 'Cài đặt' });
-    expect(avatars.map((avatar) => avatar.textContent)).toEqual(['MA', 'MA']);
+    const router = renderAt('/budget', width);
 
-    await user.click(avatars[index]!);
+    await user.click(await screen.findByRole('button', { name: 'Tài khoản' }));
+    await user.click(await screen.findByRole(role, { name: 'Cài đặt' }));
 
-    expect(
-      await screen.findByRole('list', { name: 'Thứ tự dự phòng' }),
-    ).toBeTruthy();
+    expect(await profiles()).toBeTruthy();
     expect(router.state.location.pathname).toBe('/settings/ai-providers');
   });
 
-  it('keeps the way to sign out beside the avatar', async () => {
+  it('keeps the way to sign out in the same menu', async () => {
+    const user = userEvent.setup();
     renderAt('/');
 
+    await user.click(await screen.findByRole('button', { name: 'Tài khoản' }));
+
     expect(
-      await screen.findAllByRole('button', { name: 'Đăng xuất' }),
-    ).toHaveLength(2);
+      await screen.findByRole('menuitem', { name: 'Đăng xuất' }),
+    ).toBeTruthy();
   });
 
   it('opens S07 from the command palette, which shows no shortcut for it', async () => {
     const user = userEvent.setup();
     const router = renderAt('/budget');
-    await user.click(await screen.findByRole('button', { name: 'Tìm' }));
+    await user.click(await screen.findByRole('button', { name: 'Tìm kiếm' }));
     const palette = await screen.findByRole('dialog', { name: 'Tìm nhanh' });
     const row = within(palette).getByRole('option', {
       name: 'Nhà cung cấp AI',
@@ -82,23 +94,18 @@ describe('the ways into the settings', () => {
   });
 
   it('hides the phone header and bottom bar on S07 only', async () => {
-    const user = userEvent.setup();
-    renderAt('/settings/ai-providers');
-    await screen.findByRole('list', { name: 'Thứ tự dự phòng' });
-    const phoneHeader = () =>
-      screen.getByText('Xin chào').closest('header')!.className.split(' ');
+    const router = renderAt('/settings/ai-providers', 390);
+    await profiles();
+    const header = () => screen.queryByRole('button', { name: 'Tài khoản' });
+    const bar = () =>
+      screen.queryByRole('navigation', { name: 'Điều hướng dưới' });
 
-    expect(phoneHeader()).toContain('hidden');
-    expect(bottomBar().className.split(' ')).toContain('hidden');
+    expect(header()).toBeNull();
+    expect(bar()).toBeNull();
 
-    await user.click(
-      within(screen.getByRole('navigation', { name: 'Điều hướng' })).getByRole(
-        'link',
-        { name: 'Tổng quan' },
-      ),
-    );
+    await router.navigate({ to: '/' });
 
-    await waitFor(() => expect(phoneHeader()).not.toContain('hidden'));
-    expect(bottomBar().className.split(' ')).not.toContain('hidden');
+    await waitFor(() => expect(header()).not.toBeNull());
+    expect(bar()).not.toBeNull();
   });
 });

@@ -26,6 +26,7 @@
   --color-text-muted: var(--text-muted);
   --color-primary-hover: var(--primary-hover);
   --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-strong: var(--primary-soft-strong);
   --color-on-primary: var(--on-primary);
   --color-band: var(--band);
   --color-success: var(--success);
@@ -41,6 +42,7 @@
   --shadow-overlay: var(--elevation-overlay);
   --shadow-popover: var(--elevation-popover);
   --shadow-segment: var(--elevation-segment);
+  --shadow-add: var(--elevation-add);
   --shadow-halo-field: var(--halo-field);
   --shadow-halo-button: var(--halo-button);
   --shadow-halo-error: var(--halo-error);

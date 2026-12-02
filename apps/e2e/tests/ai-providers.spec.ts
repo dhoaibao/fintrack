@@ -61,8 +61,9 @@ test('provider profiles are added, reordered, and deleted', async ({
     name: 'Thêm nhà cung cấp AI',
   });
 
-  await test.step('the avatar opens S07', async () => {
-    await page.getByRole('link', { name: 'Cài đặt' }).click();
+  await test.step('the account menu opens S07', async () => {
+    await page.getByRole('button', { name: 'Tài khoản' }).click();
+    await page.getByRole('menuitem', { name: 'Cài đặt' }).click();
     await expect(page).toHaveURL('/settings/ai-providers');
     await expect(page.getByText('Chưa có nhà cung cấp nào.')).toBeVisible();
   });
@@ -196,7 +197,7 @@ test('provider profiles are added, reordered, and deleted', async ({
   });
 
   await test.step('both are deleted after a confirmation', async () => {
-    await page.getByRole('link', { name: 'Cài đặt' }).click();
+    await page.getByRole('link', { name: 'Nhà cung cấp AI' }).click();
     for (const name of ['Hồ sơ Một', 'Hồ sơ Hai']) {
       await page.getByRole('button', { name: `Sửa ${name}` }).click();
       await page.getByRole('button', { name: 'Xóa nhà cung cấp' }).click();

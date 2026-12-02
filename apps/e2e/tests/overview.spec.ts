@@ -312,5 +312,6 @@ test('a new workspace keeps its layout after a reload', async ({
     0,
   );
   const goals = await page.locator('[data-block="goals"]').boundingBox();
-  expect(goals!.width).toBeGreaterThan(1190);
+  // The whole width beside the sidebar: 1440 less 248 and two margins of 32.
+  expect(goals!.width).toBeGreaterThan(1120);
 });

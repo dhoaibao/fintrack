@@ -1,5 +1,4 @@
-/** The bell of the shell: C-Shell and S-Overview (ADR-038). */
-import { cn } from '@fintrack/ui';
+/** The bell of the shell (ADR-038, ADR-047). */
 import { Bell } from 'lucide-react';
 import { useState } from 'react';
 import { DebtOverlay as Overlay } from '../debts/debt-overlay.js';
@@ -10,7 +9,7 @@ import { NotificationList } from './notification-list.js';
 import { useNotificationsQuery } from './queries.js';
 
 /**
- * One list for both headers of the shell, which each draw a button for it.
+ * The list behind the bell of the shell.
  */
 export function useNotificationCenter() {
   const { userId, workspaceId, timezone } = useActiveWorkspace();
@@ -43,28 +42,23 @@ export function useNotificationCenter() {
 export function BellButton({
   unread,
   onClick,
-  className,
 }: {
   unread: number;
   onClick: () => void;
-  className?: string;
 }) {
   return (
     <button
       type="button"
       aria-label={NOTIFICATION_COPY.bell(unread)}
       onClick={onClick}
-      className={cn(
-        'relative flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-card text-ink-900 outline-hidden hover:bg-ink-100 focus-visible:shadow-button-ring',
-        className,
-      )}
+      className="relative flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-control border border-border bg-surface text-text outline-hidden hover:brightness-[0.94] focus-visible:shadow-halo-button md:size-9.5 dark:hover:brightness-[1.08]"
     >
-      <Bell aria-hidden="true" className="size-4.5" strokeWidth={2} />
+      <Bell aria-hidden="true" className="size-[17px]" strokeWidth={2} />
       {unread > 0 ? (
-        // C-Shell.dc.html:39: a 9px dot with a white ring.
+        // A 7px dot with a ring of the button's ground.
         <span
           aria-hidden="true"
-          className="absolute top-[9px] right-[10px] size-[9px] rounded-full bg-danger-solid shadow-[0_0_0_2px_var(--card)]"
+          className="absolute top-2.5 right-[11px] size-[7px] rounded-full bg-warning shadow-[0_0_0_2px_var(--surface)] md:top-2 md:right-[9px]"
         />
       ) : null}
     </button>

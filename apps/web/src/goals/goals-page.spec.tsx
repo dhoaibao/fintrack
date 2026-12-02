@@ -145,7 +145,8 @@ function open(
   );
   if (options.phone) {
     vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === '(max-width: 1023px)',
+      // The screens ask for 1023px, the shell for 767px (ADR-047).
+      matches: query.startsWith('(max-width:'),
       media: query,
       addEventListener: () => {},
       removeEventListener: () => {},
@@ -389,9 +390,10 @@ describe('S05 without its figures (AC-3)', () => {
     open({ path: '/goals/', phone: true });
     await goalList();
 
+    expect(screen.getByRole('button', { name: 'Tài khoản' })).toBeTruthy();
     expect(
-      screen.getByText('Xin chào').closest('header')!.className.split(' '),
-    ).not.toContain('hidden');
+      screen.getByRole('navigation', { name: 'Điều hướng dưới' }),
+    ).toBeTruthy();
   });
 
   it('holds a place for a missing fund and for missing goals', async () => {
@@ -466,9 +468,10 @@ describe('one goal (AC-4)', () => {
 });
 
 describe('the shell around S05 and S06 (AC-5)', () => {
-  const classes = (element: Element) => element.className.split(' ');
+  const marked = (nav: HTMLElement, name: string) =>
+    within(nav).getByRole('link', { name }).getAttribute('aria-current');
 
-  it.each(['/goals', `/goals/${id(901)}`, '/debts'])(
+  it.each(['/goals', '/debts'])(
     'keeps the goals tab of the phone active on %s',
     async (path) => {
       open({ path, phone: true });
@@ -476,36 +479,31 @@ describe('the shell around S05 and S06 (AC-5)', () => {
         name: 'Điều hướng dưới',
       });
 
-      expect(
-        classes(within(bar).getByRole('link', { name: 'Mục tiêu' })),
-      ).toContain('bg-ink-900');
+      expect(marked(bar, 'Mục tiêu')).toBe('page');
     },
   );
 
-  it('keeps the goals tab of the desktop bar styled on a goal', async () => {
+  it('keeps the goals entry of the side marked on a goal', async () => {
     open({ path: `/goals/${id(901)}` });
-    const bar = await screen.findByRole('navigation', { name: 'Điều hướng' });
+    const side = await screen.findByRole('navigation', { name: 'Điều hướng' });
 
-    expect(
-      classes(within(bar).getByRole('link', { name: 'Mục tiêu' })),
-    ).toContain('bg-ink-900');
+    expect(marked(side, 'Mục tiêu')).toBe('page');
   });
 
   it('hides the phone header and bottom bar on a goal only', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     open({ path: `/goals/${id(901)}`, phone: true });
-    const header = () => screen.getByText('Xin chào').closest('header')!;
+    const header = () => screen.queryByRole('button', { name: 'Tài khoản' });
     const bottom = () =>
-      screen.getByRole('navigation', { name: 'Điều hướng dưới' })
-        .parentElement!;
+      screen.queryByRole('navigation', { name: 'Điều hướng dưới' });
     await screen.findByRole('img', { name: 'Đạt 56%' });
-    expect(classes(header())).toContain('hidden');
-    expect(classes(bottom())).toContain('hidden');
+    expect(header()).toBeNull();
+    expect(bottom()).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Quay lại mục tiêu' }));
 
     await goalList();
-    expect(classes(header())).not.toContain('hidden');
-    expect(classes(bottom())).not.toContain('hidden');
+    expect(header()).not.toBeNull();
+    expect(bottom()).not.toBeNull();
   });
 });

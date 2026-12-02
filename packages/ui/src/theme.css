@@ -29,6 +29,7 @@
   --primary: #4f46e5;
   --primary-hover: #4338ca;
   --primary-soft: #eef0ff;
+  --primary-soft-strong: #e0e3ff;   /* tile of the workspace */
   --on-primary: #ffffff;
   --band: #1e1b4b;                  /* band of the phone header */
 
@@ -49,6 +50,7 @@
   --elevation-overlay: 0 24px 48px -12px rgb(17 19 43 / 0.28);
   --elevation-popover: 0 16px 40px -12px rgb(0 0 0 / 0.22), 0 2px 6px rgb(0 0 0 / 0.05);  /* list, menu, tooltip */
   --elevation-segment: 0 1px 2px rgb(0 0 0 / 0.08);   /* chosen segment of a control */
+  --elevation-add: 0 10px 20px -8px #4f46e5;          /* add button of the phone bar */
 
   /* Halo of keyboard focus and of an error */
   --halo-field: 0 0 0 3px rgb(79 70 229 / 0.25);
@@ -77,6 +79,7 @@
   --primary: #818cf8;
   --primary-hover: #a5b4fc;
   --primary-soft: rgb(129 140 248 / 0.14);
+  --primary-soft-strong: rgb(129 140 248 / 0.22);
   --on-primary: #0b0c1a;
   --band: #16173d;
 
@@ -95,6 +98,7 @@
   --elevation-overlay: 0 24px 48px -12px rgb(0 0 0 / 0.6);
   --elevation-popover: 0 16px 40px -12px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
   --elevation-segment: 0 1px 2px rgb(0 0 0 / 0.4);
+  --elevation-add: 0 10px 20px -8px #818cf8;
 
   --halo-field: 0 0 0 3px rgb(129 140 248 / 0.25);
   --halo-button: 0 0 0 3px rgb(129 140 248 / 0.35);
@@ -251,6 +255,7 @@
   --radius-icon: 10px;      /* icon box, date cell */
   --radius-notice: 14px;    /* warning card */
   --radius-card: 16px;      /* card, wallet card */
+  --radius-fab: 20px;       /* add button of the phone bar */
   --radius-sheet: 24px;     /* top corners of a bottom sheet */
   --radius-band: 28px;      /* band of the phone header */
 

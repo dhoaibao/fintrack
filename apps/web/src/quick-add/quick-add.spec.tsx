@@ -1157,7 +1157,7 @@ const ruleReads = () =>
 const settle = () => act(() => new Promise((done) => setTimeout(done, 50)));
 
 async function openPalette(user: UserEvent) {
-  await user.click(await screen.findByRole('button', { name: 'Tìm' }));
+  await user.click(await screen.findByRole('button', { name: 'Tìm kiếm' }));
   await screen.findByRole('dialog', { name: 'Tìm nhanh' });
 }
 
@@ -1507,7 +1507,7 @@ describe('command palette: failures (AC-5)', () => {
     ['Esc', (user) => user.keyboard('{Escape}')],
     [
       'a click outside',
-      (user) => user.click(document.querySelector('.bg-scrim')!),
+      (user) => user.click(document.querySelector('.bg-backdrop')!),
     ],
   ];
 
@@ -1774,7 +1774,7 @@ describe('command palette: shortcuts (AC-6)', () => {
   ])('opens with %s, and Esc closes it', async (_case, keys) => {
     const user = userEvent.setup();
     renderApp();
-    const search = await screen.findByRole('button', { name: 'Tìm' });
+    const search = await screen.findByRole('button', { name: 'Tìm kiếm' });
     search.focus();
 
     expect(press(keys, search)).toBe(false);
@@ -1828,7 +1828,7 @@ describe('command palette: shortcuts (AC-6)', () => {
 
   it('goes to the transactions on G then T', async () => {
     const router = renderApp();
-    await screen.findByRole('button', { name: 'Tìm' });
+    await screen.findByRole('button', { name: 'Tìm kiếm' });
 
     press({ key: 'g' });
     press({ key: 't' });
@@ -1854,7 +1854,7 @@ describe('command palette: shortcuts (AC-6)', () => {
     ['E14: T alone', [{ key: 't' }]],
   ])('does nothing with %s', async (_case, keys) => {
     const router = renderApp();
-    await screen.findByRole('button', { name: 'Tìm' });
+    await screen.findByRole('button', { name: 'Tìm kiếm' });
 
     for (const init of keys) press(init);
     await settle();
@@ -1868,7 +1868,7 @@ describe('command palette: shortcuts (AC-6)', () => {
     [1001, '/'],
   ])('E14: a T %i ms after the G leads to %s', async (gap, path) => {
     const router = renderApp();
-    await screen.findByRole('button', { name: 'Tìm' });
+    await screen.findByRole('button', { name: 'Tìm kiếm' });
     const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
     press({ key: 'g' });
     now.mockReturnValue(1_000_000 + gap);
@@ -1893,7 +1893,7 @@ describe('command palette: shortcuts (AC-6)', () => {
     ],
   ])('E14: leaves G and T to %s', async (_case, create) => {
     const router = renderApp();
-    await screen.findByRole('button', { name: 'Tìm' });
+    await screen.findByRole('button', { name: 'Tìm kiếm' });
     const element = document.body.appendChild(create());
     try {
       press({ key: 'g' }, element);

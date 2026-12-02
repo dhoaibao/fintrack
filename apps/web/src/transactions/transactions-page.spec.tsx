@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory } from '@tanstack/react-router';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../app.js';
@@ -342,7 +342,11 @@ describe('S03 TransactionsPage', () => {
       />,
     );
 
-    const link = await screen.findByRole('link', { name });
+    // The sidebar has a "Định kỳ" too.
+    const link = await within(await screen.findByRole('main')).findByRole(
+      'link',
+      { name },
+    );
     expect(link.getAttribute('href')).toBe('/transactions/recurring');
     await user.click(link);
 

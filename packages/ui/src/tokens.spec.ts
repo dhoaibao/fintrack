@@ -189,6 +189,8 @@ describe('themes', () => {
   it.each([
     ['--danger-soft', '#fee2e2', 'rgb(248 113 113 / 0.14)'],
     ['--backdrop', 'rgb(17 19 43 / 0.42)', 'rgb(0 0 0 / 0.6)'],
+    ['--primary-soft-strong', '#e0e3ff', 'rgb(129 140 248 / 0.22)'],
+    ['--elevation-add', '0 10px 20px -8px #4f46e5', '0 10px 20px -8px #818cf8'],
     [
       '--elevation-popover',
       '0 16px 40px -12px rgb(0 0 0 / 0.22), 0 2px 6px rgb(0 0 0 / 0.05)',

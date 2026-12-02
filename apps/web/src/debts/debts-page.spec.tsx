@@ -77,7 +77,8 @@ function open(
   );
   if (options.phone) {
     vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === '(max-width: 1023px)',
+      // The screens ask for 1023px, the shell for 767px (ADR-047).
+      matches: query.startsWith('(max-width:'),
       media: query,
       addEventListener: () => {},
       removeEventListener: () => {},
@@ -106,7 +107,6 @@ const namesIn = (list: HTMLElement) =>
   within(list)
     .getAllByRole('link')
     .map((link) => link.textContent);
-const classes = (element: Element) => element.className.split(' ');
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -421,41 +421,46 @@ describe('the states of S06 (AC-4)', () => {
 });
 
 describe('the shell around a debt (AC-5)', () => {
+  const marked = (nav: HTMLElement, name: string) =>
+    within(nav).getByRole('link', { name }).getAttribute('aria-current');
+
   it.each(['/debts', `/debts/${id(601)}`])(
-    'marks Nợ on a wide screen and Mục tiêu on the phone bar on %s',
+    'marks Nợ beside the page on %s',
     async (path) => {
       open({ path });
-      const desktop = await screen.findByRole('navigation', {
+      const side = await screen.findByRole('navigation', {
         name: 'Điều hướng',
       });
-      const bar = screen.getByRole('navigation', { name: 'Điều hướng dưới' });
 
-      expect(
-        classes(within(desktop).getByRole('link', { name: 'Nợ' })),
-      ).toContain('bg-ink-900');
-      expect(
-        classes(within(bar).getByRole('link', { name: 'Mục tiêu' })),
-      ).toContain('bg-ink-900');
+      expect(marked(side, 'Nợ')).toBe('page');
     },
   );
+
+  it('marks Mục tiêu on the phone bar of the list', async () => {
+    open({ path: '/debts', phone: true });
+    const bar = await screen.findByRole('navigation', {
+      name: 'Điều hướng dưới',
+    });
+
+    expect(marked(bar, 'Mục tiêu')).toBe('page');
+  });
 
   it('hides the phone header and bottom bar on a debt only', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     open({ path: `/debts/${id(601)}`, phone: true });
-    const header = () => screen.getByText('Xin chào').closest('header')!;
+    const header = () => screen.queryByRole('button', { name: 'Tài khoản' });
     const bottom = () =>
-      screen.getByRole('navigation', { name: 'Điều hướng dưới' })
-        .parentElement!;
+      screen.queryByRole('navigation', { name: 'Điều hướng dưới' });
     await screen.findByRole('heading', { level: 1, name: 'Thẻ tín dụng VIB' });
-    expect(classes(header())).toContain('hidden');
-    expect(classes(bottom())).toContain('hidden');
+    expect(header()).toBeNull();
+    expect(bottom()).toBeNull();
 
     await user.click(
       screen.getByRole('button', { name: 'Quay lại danh sách nợ' }),
     );
 
     await debtList();
-    expect(classes(header())).not.toContain('hidden');
-    expect(classes(bottom())).not.toContain('hidden');
+    expect(header()).not.toBeNull();
+    expect(bottom()).not.toBeNull();
   });
 });

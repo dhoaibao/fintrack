@@ -16,6 +16,8 @@ describe('cn', () => {
     ['shadow-popover', 'bg-surface'],
     ['shadow-halo-error', 'bg-danger-soft'],
     ['rounded-sheet', 'bg-backdrop'],
+    ['shadow-add', 'bg-primary'],
+    ['rounded-fab', 'bg-primary-soft-strong'],
   ])('keeps both %s and %s', (first, second) => {
     expect(cn(first, second)).toBe(`${first} ${second}`);
   });
@@ -43,6 +45,8 @@ describe('cn', () => {
     ['shadow-legacy-knob', 'shadow-card'],
     ['shadow-knob', 'shadow-segment'],
     ['rounded-sheet', 'rounded-band'],
+    ['shadow-card', 'shadow-add'],
+    ['rounded-control', 'rounded-fab'],
   ])('lets the later class replace %s with %s', (first, second) => {
     expect(cn(first, second)).toBe(second);
   });

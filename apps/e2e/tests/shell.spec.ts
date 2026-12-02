@@ -1,0 +1,124 @@
+import { expect, test, type Page } from '@playwright/test';
+import { signUp } from './sign-up.js';
+
+// AC-3 of docs/specs/ui-redesign.md: every route sits in the shell at the three
+// widths, and the controls of the shell act (ADR-047).
+const ROUTES = [
+  { path: '/', subPage: false },
+  { path: '/transactions', subPage: false },
+  { path: '/transactions/recurring', subPage: true },
+  { path: '/budget', subPage: false },
+  { path: '/goals', subPage: false },
+  { path: '/debts', subPage: false },
+  { path: '/settings/ai-providers', subPage: true },
+  { path: '/settings/notifications', subPage: true },
+];
+
+const sideNav = (page: Page) =>
+  page.getByRole('navigation', { name: 'Điều hướng', exact: true });
+const bottomNav = (page: Page) =>
+  page.getByRole('navigation', { name: 'Điều hướng dưới' });
+
+// The tests have no DOM types, so the page gets its code as text.
+const overflow = (page: Page) =>
+  page.evaluate<number>(
+    'document.documentElement.scrollWidth - document.documentElement.clientWidth',
+  );
+
+async function closeWithEscape(page: Page, name: string) {
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name })).toBeHidden();
+}
+
+async function useSearchAndBell(page: Page) {
+  await page.getByRole('button', { name: 'Tìm kiếm' }).click();
+  await expect(page.getByRole('dialog', { name: 'Tìm nhanh' })).toBeVisible();
+  await closeWithEscape(page, 'Tìm nhanh');
+  await page.getByRole('button', { name: /^Thông báo/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Thông báo' })).toBeVisible();
+  await closeWithEscape(page, 'Thông báo');
+}
+
+/** The form that an add button opened, closed again. */
+async function expectForm(page: Page) {
+  const form = page.getByRole('dialog', { name: 'Thêm giao dịch' });
+  await expect(form).toBeVisible();
+  await closeWithEscape(page, 'Thêm giao dịch');
+}
+
+test('every route sits in the shell at 1440, 1024, and 390px', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(150_000);
+  await page.setExtraHTTPHeaders({ 'x-forwarded-for': '198.51.100.88' });
+  await signUp(page, request);
+
+  for (const width of [1440, 1024, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const phone = width < 768;
+    for (const { path, subPage } of ROUTES) {
+      await test.step(`${path} at ${width}px`, async () => {
+        await page.goto(path);
+        await expect(page.getByRole('main')).toBeVisible();
+        const headed = !(phone && subPage);
+
+        if (phone) {
+          await expect(sideNav(page)).toHaveCount(0);
+          await expect(bottomNav(page)).toHaveCount(subPage ? 0 : 1);
+        } else {
+          await expect(sideNav(page)).toBeVisible();
+          await expect(bottomNav(page)).toBeHidden();
+          await expect(
+            sideNav(page).locator('[aria-current="page"]'),
+          ).toHaveCount(width < 1280 && path.startsWith('/settings') ? 0 : 1);
+        }
+
+        if (headed) await useSearchAndBell(page);
+        await expect(
+          page.getByRole('button', { name: 'Tài khoản' }),
+        ).toHaveCount(headed ? 1 : 0);
+        await expect.poll(() => overflow(page)).toBe(0);
+      });
+    }
+  }
+
+  await test.step('the sidebar folds and stays folded', async () => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Thu gọn thanh bên' }).click();
+    await page.reload();
+    await page.getByRole('button', { name: 'Mở rộng thanh bên' }).click();
+    await expect(page.getByText('Không gian', { exact: true })).toBeVisible();
+  });
+
+  await test.step('the account menu stays inside a low window', async () => {
+    await page.getByRole('button', { name: 'Tài khoản' }).click();
+    const menu = page.getByRole('menu', { name: 'Tài khoản' });
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    await closeWithEscape(page, 'Tài khoản');
+    await expect(menu).toBeHidden();
+  });
+
+  await test.step('add acts at each width', async () => {
+    await page.goto('/transactions');
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: 'Thêm giao dịch' })
+      .first()
+      .click();
+    await expectForm(page);
+
+    // Between the phone and the old wide screens, the shell has the button.
+    await page.setViewportSize({ width: 900, height: 900 });
+    await page.goto('/budget');
+    await page.getByRole('button', { name: 'Thêm giao dịch' }).click();
+    await expectForm(page);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await bottomNav(page)
+      .getByRole('button', { name: 'Thêm giao dịch' })
+      .click();
+    await expectForm(page);
+  });
+});

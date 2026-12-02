@@ -24,7 +24,9 @@ test('quick add saves a sentence, marks the row, and undoes it', async ({
   const overview = page
     .getByRole('navigation', { name: 'Điều hướng', exact: true })
     .getByRole('link', { name: 'Tổng quan' });
-  const settings = page.getByRole('link', { name: 'Cài đặt', exact: true });
+  const settings = page
+    .getByRole('navigation', { name: 'Điều hướng', exact: true })
+    .getByRole('link', { name: 'Nhà cung cấp AI' });
   /** The number and the line under it of each card of the month, in order. */
   const figures = page
     .getByRole('region', { name: 'Số liệu trong tháng' })
@@ -125,7 +127,7 @@ test('quick add saves a sentence, marks the row, and undoes it', async ({
 
   await test.step('↵ on an uncertain item leaves it to S02', async () => {
     await overview.click();
-    await page.getByRole('button', { name: 'Tìm', exact: true }).click();
+    await page.getByRole('button', { name: 'Tìm kiếm' }).click();
     await search.fill('grab 52k');
     await expect(palette.getByText('↵ Kiểm tra')).toBeVisible();
     await search.press('Enter');

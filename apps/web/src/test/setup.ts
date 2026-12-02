@@ -9,6 +9,29 @@ if (typeof window !== 'undefined') {
     writable: true,
     configurable: true,
   });
+  // jsdom has no matchMedia. This one answers a width query from
+  // window.innerWidth and no other query; a "resize" event tells its listeners.
+  Object.defineProperty(window, 'matchMedia', {
+    value: (media: string) => {
+      const width = /\((min|max)-width: (\d+)px\)/.exec(media);
+      return {
+        media,
+        get matches() {
+          if (!width) return false;
+          const edge = Number(width[2]);
+          return width[1] === 'min'
+            ? window.innerWidth >= edge
+            : window.innerWidth <= edge;
+        },
+        addEventListener: (_type: string, listener: () => void) =>
+          window.addEventListener('resize', listener),
+        removeEventListener: (_type: string, listener: () => void) =>
+          window.removeEventListener('resize', listener),
+      } as unknown as MediaQueryList;
+    },
+    writable: true,
+    configurable: true,
+  });
 }
 
 if (typeof Element !== 'undefined') {

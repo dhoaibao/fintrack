@@ -174,7 +174,8 @@ function open(
   );
   if (options.phone) {
     vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === '(max-width: 1023px)',
+      // The screens ask for 1023px, the shell for 767px (ADR-047).
+      matches: query.startsWith('(max-width:'),
       media: query,
       addEventListener: () => {},
       removeEventListener: () => {},
@@ -195,9 +196,7 @@ function open(
   return { server, router, user };
 }
 
-/** The two headers of the shell each draw a bell; this takes the first. */
-const bell = async (name: string) =>
-  (await screen.findAllByRole('button', { name }))[0]!;
+const bell = (name: string) => screen.findByRole('button', { name });
 const dialog = () => screen.findByRole('dialog', { name: 'Thông báo' });
 const list = async () =>
   within(await dialog()).findByRole('list', { name: 'Thông báo' });
@@ -214,26 +213,23 @@ afterEach(() => {
 });
 
 describe('the bell (AC-1)', () => {
-  it('counts what is unread, on both headers', async () => {
-    open();
+  it.each([false, true])(
+    'counts what is unread on the bell of the shell (phone: %s)',
+    async (phone) => {
+      open({ phone });
 
-    const bells = await screen.findAllByRole('button', {
-      name: 'Thông báo, 1 chưa đọc',
-    });
+      const button = await bell('Thông báo, 1 chưa đọc');
 
-    expect(bells).toHaveLength(2);
-    for (const each of bells) {
-      expect(each.querySelector('.bg-danger-solid')).toBeTruthy();
-    }
-  });
+      expect(button.querySelector('.bg-warning')).toBeTruthy();
+    },
+  );
 
   it('shows no dot when everything is read', async () => {
     open({ list: { notifications: [], unread: 0 } });
 
-    const bells = await screen.findAllByRole('button', { name: 'Thông báo' });
+    const button = await bell('Thông báo');
 
-    expect(bells).toHaveLength(2);
-    expect(bells[0]!.querySelector('.bg-danger-solid')).toBeNull();
+    expect(button.querySelector('.bg-warning')).toBeNull();
   });
 });
 
@@ -480,9 +476,10 @@ describe('the notification settings (AC-4)', () => {
     open({ path, phone: true });
     await toggle('Lọ dùng quá 85%: Email');
 
+    expect(screen.queryByRole('button', { name: 'Tài khoản' })).toBeNull();
     expect(
-      screen.getByText('Xin chào').closest('header')!.className.split(' '),
-    ).toContain('hidden');
+      screen.queryByRole('navigation', { name: 'Điều hướng dưới' }),
+    ).toBeNull();
   });
 });
 

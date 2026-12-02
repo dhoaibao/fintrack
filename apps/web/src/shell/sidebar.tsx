@@ -1,0 +1,293 @@
+import { SegmentedControl, cn } from '@fintrack/ui';
+import { Link } from '@tanstack/react-router';
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useId, useState } from 'react';
+import { FEATURES } from '../lib/features.js';
+import { useTheme, type Theme } from '../lib/theme.js';
+import { useMediaQuery, WIDE_QUERY } from '../lib/use-media-query.js';
+import { AccountMenu, Avatar, useAccount } from './account-menu.js';
+import { FINANCE_ITEMS, SETTINGS_ITEMS, type NavItem } from './nav-items.js';
+import { WorkspaceBox } from './workspace-box.js';
+
+export const SIDEBAR_KEY = 'fintrack.sidebar';
+
+const SIDEBAR_THEMES = [
+  { value: 'light', label: 'Sáng' },
+  { value: 'dark', label: 'Tối' },
+];
+
+const FOCUS = 'outline-hidden focus-visible:shadow-halo-button';
+const CHEVRON_BUTTON = `flex size-7 flex-none cursor-pointer items-center justify-center rounded-icon-sm text-text-muted hover:bg-surface-2 ${FOCUS}`;
+
+/** Whether the person folded the sidebar away, as this device remembers it. */
+function useCollapsed() {
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem(SIDEBAR_KEY) === 'collapsed';
+    } catch {
+      return false;
+    }
+  });
+  return [
+    collapsed,
+    (next: boolean) => {
+      setCollapsed(next);
+      try {
+        window.localStorage.setItem(SIDEBAR_KEY, next ? 'collapsed' : 'open');
+      } catch {
+        // Then the choice lasts until the page closes.
+      }
+    },
+  ] as const;
+}
+
+function Logo() {
+  // The app icon, W1 (ADR-043).
+  return (
+    <img
+      src="/favicon.svg"
+      alt=""
+      width={32}
+      height={32}
+      className="flex-none"
+    />
+  );
+}
+
+function NavLink({
+  item,
+  current,
+  rail,
+}: {
+  item: NavItem;
+  current: boolean;
+  rail?: boolean;
+}) {
+  const Icon = item.icon;
+  return (
+    <Link
+      to={item.to}
+      // The shell says what is current: a rule or a debt is under another path.
+      activeOptions={{ exact: true }}
+      aria-current={current ? 'page' : undefined}
+      aria-label={rail ? item.label : undefined}
+      title={rail ? item.label : undefined}
+      className={cn(
+        'relative flex flex-none items-center rounded-control text-body',
+        FOCUS,
+        rail ? 'h-10 w-11 justify-center' : 'h-9.5 gap-3 px-2.5',
+        current
+          ? 'bg-primary-soft font-semibold text-primary'
+          : 'text-text-2 hover:bg-surface-2',
+      )}
+    >
+      {current && !rail ? (
+        <span
+          aria-hidden="true"
+          className="absolute inset-y-2 -left-3 w-[3px] rounded-r-[3px] bg-primary"
+        />
+      ) : null}
+      <Icon
+        aria-hidden="true"
+        className={rail ? 'size-[19px] flex-none' : 'size-4.5 flex-none'}
+        strokeWidth={2}
+      />
+      {rail ? null : <span className="truncate">{item.label}</span>}
+    </Link>
+  );
+}
+
+function NavGroup({
+  title,
+  items,
+  current,
+}: {
+  title: string;
+  items: readonly NavItem[];
+  current: string;
+}) {
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id} className="flex flex-col gap-0.5">
+      <span
+        id={id}
+        className="px-3 pt-4.5 pb-1.5 text-overline text-text-muted uppercase"
+      >
+        {title}
+      </span>
+      {items.map((item) => (
+        <NavLink key={item.to} item={item} current={current === item.to} />
+      ))}
+    </div>
+  );
+}
+
+function ThemeRow() {
+  const { theme, choose } = useTheme();
+  return (
+    <div className="flex items-center justify-between gap-2 px-1">
+      <span
+        aria-hidden="true"
+        className="text-caption font-medium text-text-muted"
+      >
+        Giao diện
+      </span>
+      <SegmentedControl
+        label="Giao diện"
+        options={SIDEBAR_THEMES}
+        value={theme}
+        onValueChange={(value) => choose(value as Theme)}
+      />
+    </div>
+  );
+}
+
+function FullSidebar({
+  current,
+  onCollapse,
+}: {
+  current: string;
+  onCollapse: () => void;
+}) {
+  const { name, email, initials } = useAccount();
+  return (
+    <>
+      <div className="flex flex-none items-center gap-2.5 px-2.5 pt-0.5 pb-3">
+        <Logo />
+        <span className="flex-1 text-[16px] leading-[23px] font-bold tracking-[-0.02em]">
+          FinTrack
+        </span>
+        <button
+          type="button"
+          aria-label="Thu gọn thanh bên"
+          onClick={onCollapse}
+          className={CHEVRON_BUTTON}
+        >
+          <ChevronLeft aria-hidden="true" className="size-4" strokeWidth={2} />
+        </button>
+      </div>
+      <WorkspaceBox />
+      <nav aria-label="Điều hướng" className="flex flex-col gap-0.5">
+        <NavGroup title="Tài chính" items={FINANCE_ITEMS} current={current} />
+        <NavGroup title="Cài đặt" items={SETTINGS_ITEMS} current={current} />
+      </nav>
+      <div className="min-h-6 flex-1" />
+      <div className="flex flex-none flex-col gap-2 border-t border-border pt-3">
+        {FEATURES.themeChoice ? <ThemeRow /> : null}
+        <AccountMenu
+          trigger={
+            <button
+              type="button"
+              aria-label="Tài khoản"
+              className={cn(
+                'flex w-full cursor-pointer items-center gap-2.5 rounded-[12px] border border-border p-2 text-left hover:bg-surface-2',
+                FOCUS,
+              )}
+            >
+              <Avatar initials={initials} size="sm" />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-small font-semibold text-text">
+                  {name}
+                </span>
+                <span className="truncate text-caption font-medium text-text-muted">
+                  {email}
+                </span>
+              </span>
+              <ChevronDown
+                aria-hidden="true"
+                className="size-4 flex-none text-text-muted"
+                strokeWidth={2}
+              />
+            </button>
+          }
+        />
+      </div>
+    </>
+  );
+}
+
+function Rail({
+  current,
+  onExpand,
+}: {
+  current: string;
+  /** Only where the sidebar has room to stand open. */
+  onExpand?: () => void;
+}) {
+  const { initials } = useAccount();
+  return (
+    <>
+      <span className="mb-2 flex flex-none">
+        <Logo />
+      </span>
+      {onExpand ? (
+        <button
+          type="button"
+          aria-label="Mở rộng thanh bên"
+          onClick={onExpand}
+          className={CHEVRON_BUTTON}
+        >
+          <ChevronRight aria-hidden="true" className="size-4" strokeWidth={2} />
+        </button>
+      ) : null}
+      <nav
+        aria-label="Điều hướng"
+        className="flex flex-col items-center gap-1.5"
+      >
+        {FINANCE_ITEMS.map((item) => (
+          <NavLink
+            key={item.to}
+            item={item}
+            current={current === item.to}
+            rail
+          />
+        ))}
+      </nav>
+      <div className="min-h-6 flex-1" />
+      <AccountMenu
+        trigger={
+          <button
+            type="button"
+            aria-label="Tài khoản"
+            className={cn(
+              'flex size-11 flex-none cursor-pointer items-center justify-center rounded-full',
+              FOCUS,
+            )}
+          >
+            <Avatar initials={initials} size="sm" />
+          </button>
+        }
+      />
+    </>
+  );
+}
+
+/**
+ * The side of the shell from 768px: open from 1280px unless folded away, and a
+ * rail of icons below that (ADR-047). A phone has none.
+ */
+export function Sidebar({ current }: { current: string }) {
+  const wide = useMediaQuery(WIDE_QUERY);
+  const [collapsed, setCollapsed] = useCollapsed();
+  const full = wide && !collapsed;
+
+  return (
+    <aside
+      className={cn(
+        'sticky top-0 flex h-dvh flex-none flex-col overflow-y-auto border-r border-border bg-surface text-text',
+        full
+          ? 'w-62 gap-0.5 px-3 pt-4.5 pb-4'
+          : 'w-18 items-center gap-1.5 py-4.5',
+      )}
+    >
+      {full ? (
+        <FullSidebar current={current} onCollapse={() => setCollapsed(true)} />
+      ) : (
+        <Rail
+          current={current}
+          onExpand={wide ? () => setCollapsed(false) : undefined}
+        />
+      )}
+    </aside>
+  );
+}

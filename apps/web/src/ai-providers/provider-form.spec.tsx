@@ -578,8 +578,8 @@ async function openFromBudget() {
     createMemoryHistory({ initialEntries: ['/budget'] }),
   );
   render(<App router={router} />);
-  const [avatar] = await screen.findAllByRole('link', { name: 'Cài đặt' });
-  await user.click(avatar!);
+  await user.click(await screen.findByRole('button', { name: 'Tài khoản' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Cài đặt' }));
   await user.click(await screen.findByRole('button', { name: 'Sửa Claude' }));
   return { user, router };
 }

@@ -1,16 +1,37 @@
 import { createMemoryHistory } from '@tanstack/react-router';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAiServer, profile } from '../ai-providers/test-api.js';
 import { App } from '../app.js';
 import { createAppRouter } from '../routes.js';
+import { SIDEBAR_KEY } from './sidebar.js';
 
 const signOutMock = vi.fn();
-const useSessionMock = vi.fn();
+const session = vi.hoisted(() => ({ signedIn: true }));
+const flags = vi.hoisted(() => ({
+  themeChoice: false,
+  walletManagement: false,
+}));
+
+vi.mock('../lib/features.js', () => ({ FEATURES: flags }));
 
 vi.mock('../lib/auth-client.js', () => ({
   authClient: {
-    useSession: () => useSessionMock(),
+    useSession: () => ({
+      data: session.signedIn
+        ? { user: { id: 'u1', name: 'Minh Anh', email: 'anh@example.com' } }
+        : null,
+      isPending: false,
+      isRefetching: false,
+      error: null,
+    }),
     signUp: { email: vi.fn() },
     signIn: { email: vi.fn() },
     signOut: (...args: unknown[]) => signOutMock(...args),
@@ -18,67 +39,358 @@ vi.mock('../lib/auth-client.js', () => ({
   },
 }));
 
-describe('AppShell', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    useSessionMock.mockReturnValue({
-      data: { user: { id: 'u1', name: 'Minh Anh', email: 'anh@example.com' } },
-      isPending: false,
-      isRefetching: false,
-      error: null,
-    });
-    signOutMock.mockResolvedValue({ data: { success: true }, error: null });
+const GOAL = '/goals/abcdef00-0000-4000-8000-000000000901';
+const DEBT = '/debts/abcdef00-0000-4000-8000-000000000601';
+const SUB_PAGES = [
+  '/settings/ai-providers',
+  '/settings/notifications',
+  '/transactions/recurring',
+  GOAL,
+  DEBT,
+];
+
+const setWidth = (width: number) =>
+  Object.defineProperty(window, 'innerWidth', {
+    value: width,
+    writable: true,
+    configurable: true,
   });
 
-  it('renders 5 desktop tabs and 4 mobile tabs with active ink-900 state and routes across all tabs', async () => {
-    const user = userEvent.setup();
-    const router = createAppRouter(
-      createMemoryHistory({ initialEntries: ['/'] }),
-    );
-    render(<App router={router} />);
+function renderAt(path: string, width = 1440) {
+  setWidth(width);
+  const router = createAppRouter(
+    createMemoryHistory({ initialEntries: [path] }),
+  );
+  const view = render(<App router={router} />);
+  return { router, view, user: userEvent.setup() };
+}
 
-    const desktopNav = await screen.findByRole('navigation', {
-      name: 'Điều hướng',
+const sideNav = () => screen.findByRole('navigation', { name: 'Điều hướng' });
+const bottomNav = () =>
+  screen.findByRole('navigation', { name: 'Điều hướng dưới' });
+const noBottomNav = () =>
+  screen.queryByRole('navigation', { name: 'Điều hướng dưới' });
+const account = () => screen.findByRole('button', { name: 'Tài khoản' });
+const current = (nav: HTMLElement) =>
+  within(nav)
+    .getAllByRole('link')
+    .filter((link) => link.getAttribute('aria-current') === 'page')
+    .map((link) => link.getAttribute('aria-label') ?? link.textContent);
+const names = (nav: HTMLElement) =>
+  within(nav)
+    .getAllByRole('link')
+    .map((link) => link.getAttribute('aria-label') ?? link.textContent);
+
+const FINANCE = [
+  'Tổng quan',
+  'Giao dịch',
+  'Ngân sách',
+  'Mục tiêu',
+  'Nợ',
+  'Định kỳ',
+];
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.localStorage.clear();
+  delete document.documentElement.dataset.theme;
+  flags.themeChoice = false;
+  flags.walletManagement = false;
+  session.signedIn = true;
+  signOutMock.mockImplementation(async () => {
+    session.signedIn = false;
+    return { data: { success: true }, error: null };
+  });
+  vi.stubGlobal('fetch', vi.fn(createAiServer([profile(1)]).fetch));
+});
+
+afterEach(() => {
+  setWidth(1024);
+  vi.unstubAllGlobals();
+});
+
+describe('the sidebar from 1280px', () => {
+  it('shows the logo, the workspace, both groups, and the user', async () => {
+    renderAt('/budget');
+    const nav = await sideNav();
+
+    expect(names(nav)).toEqual([...FINANCE, 'Nhà cung cấp AI', 'Thông báo']);
+    expect(within(nav).getByRole('group', { name: 'Tài chính' })).toBeTruthy();
+    expect(within(nav).getByRole('group', { name: 'Cài đặt' })).toBeTruthy();
+    expect(current(nav)).toEqual(['Ngân sách']);
+
+    const side = nav.closest('aside')!;
+    expect(side.querySelector('img')!.getAttribute('src')).toBe('/favicon.svg');
+    expect(
+      within(side).getByRole('button', { name: 'Thu gọn thanh bên' }),
+    ).toBeTruthy();
+    expect(await within(side).findByText('Cá nhân')).toBeTruthy();
+    expect(within(side).getByText('Không gian')).toBeTruthy();
+    expect((await account()).textContent).toContain('Minh Anh');
+    expect((await account()).textContent).toContain('anh@example.com');
+    expect(noBottomNav()?.className.split(' ')).toContain('md:hidden');
+  });
+
+  it.each([
+    ['/', 'Tổng quan'],
+    ['/transactions', 'Giao dịch'],
+    ['/transactions/recurring', 'Định kỳ'],
+    [GOAL, 'Mục tiêu'],
+    ['/debts', 'Nợ'],
+    [DEBT, 'Nợ'],
+    ['/settings/ai-providers', 'Nhà cung cấp AI'],
+    ['/settings/notifications', 'Thông báo'],
+  ])('marks %s as %s alone', async (path, label) => {
+    renderAt(path);
+
+    expect(current(await sideNav())).toEqual([label]);
+  });
+
+  it('goes where its links lead', async () => {
+    const { router, user } = renderAt('/');
+
+    await user.click(
+      within(await sideNav()).getByRole('link', { name: 'Mục tiêu' }),
+    );
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/goals'));
+  });
+
+  it('folds into the rail and stays so after a reload', async () => {
+    const first = renderAt('/');
+    await first.user.click(
+      await screen.findByRole('button', { name: 'Thu gọn thanh bên' }),
+    );
+
+    expect(names(await sideNav())).toEqual(FINANCE);
+    expect(window.localStorage.getItem(SIDEBAR_KEY)).toBe('collapsed');
+    first.view.unmount();
+
+    const second = renderAt('/');
+    expect(names(await sideNav())).toEqual(FINANCE);
+    await second.user.click(
+      screen.getByRole('button', { name: 'Mở rộng thanh bên' }),
+    );
+    expect(names(await sideNav())).toHaveLength(8);
+  });
+});
+
+describe('the rail from 768 to 1279px', () => {
+  it.each([768, 1024, 1279])(
+    'shows six named links and the avatar at %ipx',
+    async (width) => {
+      renderAt('/budget', width);
+      const nav = await sideNav();
+
+      expect(names(nav)).toEqual(FINANCE);
+      expect(current(nav)).toEqual(['Ngân sách']);
+      for (const link of within(nav).getAllByRole('link')) {
+        expect(link.textContent).toBe('');
+        expect(link.getAttribute('title')).toBe(
+          link.getAttribute('aria-label'),
+        );
+      }
+      expect((await account()).textContent).toBe('MA');
+      expect(screen.queryByText('Không gian')).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Mở rộng thanh bên' }),
+      ).toBeNull();
+    },
+  );
+
+  it('keeps an add button below 1024px, where the screens have none', async () => {
+    const { user } = renderAt('/budget', 900);
+    await sideNav();
+    const [inHeader] = screen.getAllByRole('button', {
+      name: 'Thêm giao dịch',
     });
-    const desktopLinks = within(desktopNav).getAllByRole('link');
-    expect(desktopLinks.map((link) => link.textContent)).toEqual([
+    expect(inHeader!.closest('header')).not.toBeNull();
+
+    await user.click(inHeader!);
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Thêm giao dịch' }),
+    ).toBeTruthy();
+  });
+
+  it('has no add button of its own from 1024px', async () => {
+    renderAt('/budget', 1024);
+    await sideNav();
+
+    const header = screen
+      .getByRole('button', { name: 'Tìm kiếm' })
+      .closest('header')!;
+    expect(
+      within(header).queryByRole('button', { name: 'Thêm giao dịch' }),
+    ).toBeNull();
+  });
+});
+
+describe('the phone shell below 768px', () => {
+  it('has four tabs around the add button, and no sidebar', async () => {
+    const { router, user } = renderAt('/', 390);
+    const bar = await bottomNav();
+
+    expect(names(bar)).toEqual([
       'Tổng quan',
       'Giao dịch',
       'Ngân sách',
       'Mục tiêu',
-      'Nợ',
     ]);
-    expect(desktopLinks[0]!.className).toContain('bg-ink-900');
-
-    const mobileNav = screen.getByRole('navigation', {
-      name: 'Điều hướng dưới',
-    });
-    const mobileLinks = within(mobileNav).getAllByRole('link');
-    expect(mobileLinks).toHaveLength(4);
-    expect(mobileLinks[0]!.textContent).toBe('Tổng quan');
-    expect(mobileLinks[1]!.textContent).toBe('');
-
+    expect(current(bar)).toEqual(['Tổng quan']);
+    expect(screen.queryByRole('navigation', { name: 'Điều hướng' })).toBeNull();
+    const header = (await account()).closest('header')!;
     expect(
-      screen.getAllByRole('button', { name: 'Thêm giao dịch' }).length,
-    ).toBeGreaterThanOrEqual(1);
+      within(header).getByRole('button', { name: 'Tìm kiếm' }),
+    ).toBeTruthy();
+    expect(
+      within(header).getByRole('button', { name: /^Thông báo/ }),
+    ).toBeTruthy();
 
-    await user.click(
-      within(desktopNav).getByRole('link', { name: 'Ngân sách' }),
-    );
-    // The budget screen loads its plan, so it starts on its skeleton.
-    expect(await screen.findByLabelText('Đang tải ngân sách')).toBeTruthy();
-
-    await user.click(
-      within(desktopNav).getByRole('link', { name: 'Mục tiêu' }),
-    );
-    // The goals screen reads its goals, so it starts on its skeleton.
-    expect(await screen.findByLabelText('Đang tải mục tiêu')).toBeTruthy();
-
-    await user.click(within(desktopNav).getByRole('link', { name: 'Nợ' }));
-    // The debt screen reads its debts, so it starts on its skeleton.
-    expect(await screen.findByLabelText('Đang tải khoản nợ')).toBeTruthy();
+    await user.click(within(bar).getByRole('link', { name: 'Ngân sách' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/budget'));
   });
 
+  it.each(['/debts', '/goals'])('keeps the goals tab on %s', async (path) => {
+    renderAt(path, 390);
+
+    expect(current(await bottomNav())).toEqual(['Mục tiêu']);
+  });
+
+  it('opens the form on a tap of the add button', async () => {
+    const { user } = renderAt('/', 390);
+
+    await user.click(
+      within(await bottomNav()).getByRole('button', { name: 'Thêm giao dịch' }),
+    );
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Thêm giao dịch' }),
+    ).toBeTruthy();
+  });
+
+  it('opens quick add when the add button is held', async () => {
+    renderAt('/', 390);
+    const add = within(await bottomNav()).getByRole('button', {
+      name: 'Thêm giao dịch',
+    });
+
+    fireEvent.pointerDown(add, { button: 0 });
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Nhập nhanh bằng AI' }),
+    ).toBeTruthy();
+  });
+
+  it.each(SUB_PAGES)(
+    'leaves %s to its own header, with no bar',
+    async (path) => {
+      renderAt(path, 390);
+      await screen.findByRole('main');
+
+      expect(noBottomNav()).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Tài khoản' })).toBeNull();
+    },
+  );
+});
+
+describe('the account menu', () => {
+  it.each([1440, 1024])(
+    'shows the user, the settings, and the way out at %ipx',
+    async (width) => {
+      const { router, user } = renderAt('/budget', width);
+      await user.click(await account());
+      const menu = await screen.findByRole('menu', { name: 'Tài khoản' });
+
+      expect(menu.textContent).toContain('Minh Anh');
+      expect(menu.textContent).toContain('anh@example.com');
+      expect(
+        within(menu)
+          .getAllByRole('menuitem')
+          .map((item) => item.textContent),
+      ).toEqual(['Cài đặt', 'Đăng xuất']);
+      expect(within(menu).queryByText('Giao diện')).toBeNull();
+
+      await user.click(within(menu).getByRole('menuitem', { name: 'Cài đặt' }));
+      await waitFor(() =>
+        expect(router.state.location.pathname).toBe('/settings/ai-providers'),
+      );
+    },
+  );
+
+  it('is a bottom sheet on a phone', async () => {
+    const { user } = renderAt('/', 390);
+    await user.click(await account());
+    const sheet = await screen.findByRole('dialog', { name: 'Tài khoản' });
+
+    expect(sheet.textContent).toContain('anh@example.com');
+    expect(within(sheet).getByRole('button', { name: 'Cài đặt' })).toBeTruthy();
+    expect(within(sheet).queryByText('Quản lý ví')).toBeNull();
+    expect(within(sheet).queryByText('Giao diện')).toBeNull();
+  });
+
+  it.each([
+    [1440, 'menuitem'],
+    [390, 'button'],
+  ])('signs out and goes to /sign-in at %ipx', async (width, role) => {
+    const { router, user } = renderAt('/', width);
+    await user.click(await account());
+
+    await user.click(await screen.findByRole(role, { name: 'Đăng xuất' }));
+
+    await waitFor(() => expect(signOutMock).toHaveBeenCalledOnce());
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/sign-in'),
+    );
+  });
+});
+
+describe('the parts behind flags', () => {
+  it('offers no theme and sets none while the flag is off', async () => {
+    window.localStorage.setItem('fintrack.theme', 'dark');
+    renderAt('/');
+    await sideNav();
+
+    expect(screen.queryByRole('radiogroup', { name: 'Giao diện' })).toBeNull();
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+  });
+
+  it('chooses the theme from the sidebar and the menu once open', async () => {
+    flags.themeChoice = true;
+    const { user } = renderAt('/');
+    const group = await screen.findByRole('radiogroup', { name: 'Giao diện' });
+    expect(
+      within(group)
+        .getAllByRole('radio')
+        .map((radio) => radio.textContent),
+    ).toEqual(['Sáng', 'Tối']);
+
+    await user.click(within(group).getByRole('radio', { name: 'Tối' }));
+    expect(document.documentElement.dataset.theme).toBe('dark');
+
+    await user.click(await account());
+    const menu = await screen.findByRole('menu', { name: 'Tài khoản' });
+    expect(
+      within(menu)
+        .getAllByRole('radio')
+        .map((radio) => radio.textContent),
+    ).toEqual(['Sáng', 'Tối', 'Hệ thống']);
+    await user.click(within(menu).getByRole('radio', { name: 'Sáng' }));
+    expect(document.documentElement.dataset.theme).toBe('light');
+  });
+
+  it('shows "Quản lý ví" as off once its flag is on', async () => {
+    flags.walletManagement = true;
+    const { user } = renderAt('/');
+    await user.click(await account());
+
+    const item = await screen.findByRole('menuitem', { name: 'Quản lý ví' });
+
+    expect(item.getAttribute('aria-disabled')).toBe('true');
+  });
+});
+
+describe('search', () => {
   it.each([
     ['MacIntel', '⌘K'],
     ['Linux x86_64', 'Ctrl K'],
@@ -86,86 +398,59 @@ describe('AppShell', () => {
     const spy = vi
       .spyOn(navigator, 'platform', 'get')
       .mockReturnValue(platform);
-    render(
-      <App
-        router={createAppRouter(createMemoryHistory({ initialEntries: ['/'] }))}
-      />,
-    );
+    renderAt('/');
 
-    const search = await screen.findByRole('button', { name: 'Tìm' });
+    const search = await screen.findByRole('button', { name: 'Tìm kiếm' });
 
     expect(search.querySelector('kbd')!.textContent).toBe(keys);
     spy.mockRestore();
   });
 
-  it('keeps a side margin from 1024px until the viewport is 1280px wide', async () => {
-    render(
-      <App
-        router={createAppRouter(createMemoryHistory({ initialEntries: ['/'] }))}
-      />,
-    );
+  it.each([1440, 800, 390])(
+    'opens the palette in the new look from the button at %ipx',
+    async (width) => {
+      const { user } = renderAt('/', width);
 
+      await user.click(await screen.findByRole('button', { name: 'Tìm kiếm' }));
+
+      const palette = await screen.findByRole('dialog', { name: 'Tìm nhanh' });
+      expect(palette.className.split(' ')).toEqual(
+        expect.arrayContaining(['rounded-card', 'bg-surface', 'p-0']),
+      );
+      expect(
+        within(palette)
+          .getAllByRole('group')
+          .map((group) => group.getAttribute('aria-label')),
+      ).toEqual(['Màn hình', 'Thao tác']);
+      // A phone has no Esc key, so it gets a button.
+      expect(
+        within(palette).queryByRole('button', { name: 'Đóng' }) !== null,
+      ).toBe(width < 768);
+    },
+  );
+
+  it.each([
+    [768, true],
+    [767, false],
+  ])('answers Ctrl+K at %ipx: %s', async (width, opens) => {
+    renderAt('/', width);
+    await screen.findByRole('button', { name: 'Tìm kiếm' });
+
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+
+    expect(screen.queryByRole('dialog', { name: 'Tìm nhanh' }) !== null).toBe(
+      opens,
+    );
+  });
+});
+
+describe('the page beside the shell', () => {
+  it('keeps 16px of margin on a phone and 32px beside the sidebar', async () => {
+    renderAt('/');
     const main = await screen.findByRole('main');
-    const bar = screen
-      .getByRole('navigation', { name: 'Điều hướng' })
-      .closest('header')!.firstElementChild!;
 
-    // The page keeps its phone margin, and the bar gets one from 1024px.
-    expect(main.className.split(' ')).toContain('px-4');
-    expect(bar.className.split(' ')).toContain('lg:px-4');
-    for (const element of [main, bar]) {
-      const classes = element.className.split(' ');
-      expect(classes).toContain('xl:px-0');
-      expect(classes).not.toContain('lg:px-0');
-    }
-  });
-
-  it('keeps the transactions tab on the rule screen, a phone sub page', async () => {
-    render(
-      <App
-        router={createAppRouter(
-          createMemoryHistory({
-            initialEntries: ['/transactions/recurring'],
-          }),
-        )}
-      />,
+    expect(main.className.split(' ')).toEqual(
+      expect.arrayContaining(['px-4', 'md:px-8', 'max-w-[1200px]']),
     );
-
-    const desktopNav = await screen.findByRole('navigation', {
-      name: 'Điều hướng',
-    });
-    const mobileNav = screen.getByRole('navigation', {
-      name: 'Điều hướng dưới',
-    });
-    for (const nav of [desktopNav, mobileNav]) {
-      const current = within(nav).getByRole('link', { current: 'page' });
-      expect(current.getAttribute('href')).toBe('/transactions');
-    }
-    // The router sets aria-current by itself, so the style is what tells that
-    // the shell treats this screen as part of the tab.
-    expect(
-      within(desktopNav).getByRole('link', { name: 'Giao dịch' }).className,
-    ).toContain('bg-ink-900');
-    expect(mobileNav.parentElement!.className.split(' ')).toContain('hidden');
-    expect(
-      screen.getByText('Xin chào').closest('header')!.className.split(' '),
-    ).toContain('hidden');
-  });
-
-  it('signs out and navigates to /sign-in when Đăng xuất is clicked', async () => {
-    const user = userEvent.setup();
-    const router = createAppRouter(
-      createMemoryHistory({ initialEntries: ['/'] }),
-    );
-    render(<App router={router} />);
-
-    const signOutButtons = await screen.findAllByRole('button', {
-      name: 'Đăng xuất',
-    });
-    await user.click(signOutButtons[0]!);
-
-    await waitFor(() => {
-      expect(signOutMock).toHaveBeenCalledOnce();
-    });
   });
 });
