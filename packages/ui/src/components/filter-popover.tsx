@@ -10,6 +10,7 @@ import { popoverAction, popoverFooter } from './date-picker-calendar.js';
 import { FieldError } from './field-error.js';
 import { FloatingLayer } from './floating-layer.js';
 import { redesignField } from './input.js';
+import { UNREADABLE_AMOUNT } from './money-input.js';
 import { RedesignScope } from './redesign-scope.js';
 
 // The filter of a list in the redesign (docs/DESIGN.md, "Filters"). The
@@ -322,7 +323,7 @@ function Amount({
         </span>
       </div>
       {invalid ? (
-        <FieldError id={errorId}>Không đọc được số tiền. Thử “35k”.</FieldError>
+        <FieldError id={errorId}>{UNREADABLE_AMOUNT}</FieldError>
       ) : null}
     </div>
   );

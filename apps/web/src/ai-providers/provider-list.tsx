@@ -1,5 +1,5 @@
 import type { AiProvider } from '@fintrack/shared';
-import { Button, cn } from '@fintrack/ui';
+import { Button, cn, Switch } from '@fintrack/ui';
 import { CircleAlert, Pencil } from 'lucide-react';
 import {
   describeFailure,
@@ -9,7 +9,6 @@ import {
   protocolInfo,
 } from './copy.js';
 import { StatusPill } from './status-pill.js';
-import { Switch } from './switch.js';
 
 const EMPTY = 'Chưa có nhà cung cấp nào.';
 

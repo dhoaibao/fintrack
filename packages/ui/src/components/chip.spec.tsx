@@ -47,6 +47,18 @@ describe('Chip', () => {
     );
   });
 
+  it('keeps the old count badge outside the redesign scope', () => {
+    render(
+      <Chip selected count={7}>
+        Ăn uống
+      </Chip>,
+    );
+
+    expect(screen.getByRole('button').querySelector('span')!.className).toBe(
+      'inline-flex h-6 min-w-6 items-center justify-center rounded-full px-[7px] text-caption font-bold bg-ink-700 text-card',
+    );
+  });
+
   it('keeps its old classes outside the redesign scope', () => {
     render(<Chip selected>Ăn uống</Chip>);
 
@@ -85,7 +97,27 @@ describe('Chip in the redesign', () => {
         'border-primary',
         'bg-primary-soft',
         'text-primary',
+        'dark:text-primary-hover',
       ]),
+    );
+  });
+
+  it.each([
+    [true, ['bg-primary', 'text-on-primary']],
+    [false, ['bg-surface-2', 'text-text-muted']],
+  ])('draws an 18px count when selected is %s', (selected, tint) => {
+    render(
+      <RedesignScope>
+        <Chip selected={selected} count={7}>
+          Ăn uống
+        </Chip>
+      </RedesignScope>,
+    );
+    const button = screen.getByRole('button');
+
+    expect(button.className.split(' ')).toContain('pr-2');
+    expect(button.querySelector('span')!.className.split(' ')).toEqual(
+      expect.arrayContaining(['h-4.5', 'text-overline', ...tint]),
     );
   });
 });

@@ -1,5 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import type { ReactElement } from 'react';
+import { RedesignScope } from './redesign-scope.js';
 import { Card } from './card.js';
 
 const classesOf = (text: string) => screen.getByText(text).className.split(' ');
@@ -31,5 +33,38 @@ describe('Card', () => {
 
     expect(classesOf('Số dư')).toContain('flex');
     expect(screen.getByText('Số dư').className).not.toMatch(/\bp-\d/);
+  });
+});
+
+describe('Card in the redesign', () => {
+  const show = (card: ReactElement) =>
+    render(<RedesignScope>{card}</RedesignScope>);
+
+  it('keeps the old classes outside the scope', () => {
+    render(<Card>Cũ</Card>);
+
+    expect(screen.getByText('Cũ').className).toBe(
+      'rounded-xl bg-card text-card-foreground p-6',
+    );
+  });
+
+  it('has a stroke, a shadow, and 20px of padding', () => {
+    show(<Card>Mới</Card>);
+
+    expect(classesOf('Mới')).toEqual(
+      expect.arrayContaining([
+        'rounded-card',
+        'border-border',
+        'bg-surface',
+        'shadow-card',
+        'p-5',
+      ]),
+    );
+  });
+
+  it('leaves the hero card to its screen', () => {
+    show(<Card tone="hero">Tổng</Card>);
+
+    expect(classesOf('Tổng')).toContain('bg-hero');
   });
 });

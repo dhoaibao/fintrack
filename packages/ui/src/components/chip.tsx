@@ -14,7 +14,7 @@ function redesignChip(selected: boolean) {
     'inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-caption font-semibold whitespace-nowrap outline-hidden focus-visible:shadow-halo-button disabled:cursor-not-allowed disabled:opacity-40',
     'max-md:relative max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2',
     selected
-      ? 'border-primary bg-primary-soft text-primary'
+      ? 'border-primary bg-primary-soft text-primary dark:text-primary-hover'
       : 'border-border bg-surface text-text-2',
   );
 }
@@ -36,7 +36,7 @@ export function Chip({
       aria-pressed={selected}
       className={cn(
         redesign
-          ? redesignChip(selected)
+          ? [redesignChip(selected), count !== undefined && 'pr-2']
           : [
               'inline-flex h-11 cursor-pointer items-center gap-2 rounded-full text-body-sm font-semibold whitespace-nowrap outline-hidden focus-visible:shadow-button-ring disabled:cursor-not-allowed disabled:opacity-40 lg:h-10',
               count === undefined ? 'px-4' : 'pr-2 pl-4',
@@ -50,9 +50,18 @@ export function Chip({
       {count === undefined ? null : (
         <span
           className={cn(
-            // 7px side padding: C-Controls.dc.html:207.
-            'inline-flex h-6 min-w-6 items-center justify-center rounded-full px-[7px] text-caption font-bold',
-            selected ? 'bg-ink-700 text-card' : 'bg-card text-ink-600',
+            redesign
+              ? [
+                  'inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1.25 text-overline font-bold tracking-normal tabular-nums',
+                  selected
+                    ? 'bg-primary text-on-primary'
+                    : 'bg-surface-2 text-text-muted',
+                ]
+              : [
+                  // 7px side padding: C-Controls.dc.html:207.
+                  'inline-flex h-6 min-w-6 items-center justify-center rounded-full px-[7px] text-caption font-bold',
+                  selected ? 'bg-ink-700 text-card' : 'bg-card text-ink-600',
+                ],
           )}
         >
           {count}

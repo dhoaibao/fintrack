@@ -1,6 +1,7 @@
 import { formatVnd } from '@fintrack/shared';
 import type { ComponentProps } from 'react';
 import { cn } from '../lib/cn.js';
+import { useRedesign } from './redesign-scope.js';
 
 // Number and ₫ pairs as drawn on the screens, and the F03 hero at 56. The
 // canvas sets a line height only at 36, 52, and 56.
@@ -64,6 +65,29 @@ const KINDS = {
   balance: { sign: '', color: '' },
 } as const;
 
+// The same numbers in the redesign, without the sizes of the old screens. Its ₫
+// is 62% of the number, never under 11px, and muted (docs/DESIGN.md, "Money").
+const REDESIGN_NUMBERS: Record<keyof typeof SIZES, string> = {
+  15: 'text-[15px] leading-[22px]',
+  18: 'text-[18px] leading-[26px] tracking-[-0.02em]',
+  20: SIZES[20].number,
+  24: 'text-[24px] leading-8 tracking-[-0.02em]',
+  30: SIZES[30].number,
+  36: SIZES[36].number,
+  40: SIZES[40].number,
+  52: SIZES[52].number,
+  56: SIZES[56].number,
+};
+
+const REDESIGN_COLORS: Record<keyof typeof KINDS, string> = {
+  income: 'text-success',
+  expense: '',
+  transfer: 'text-text-muted',
+  balance: '',
+};
+
+const REDESIGN_CURRENCY = 'text-[length:max(11px,0.62em)] text-text-muted';
+
 export type AmountTextProps = Omit<ComponentProps<'span'>, 'children'> & {
   amount: bigint;
   /** Transactions are positive and take their sign from the kind. */
@@ -84,14 +108,17 @@ export function AmountText({
     throw new RangeError(`A negative amount cannot have the kind "${kind}"`);
   }
   const { sign, color } = KINDS[kind];
+  const redesign = useRedesign();
+  const margin = SIZES[size].currency.split(' ')[0];
 
   return (
     <span
       data-money=""
       className={cn(
         'font-bold whitespace-nowrap tabular-nums',
-        SIZES[size].number,
-        color,
+        redesign
+          ? [REDESIGN_NUMBERS[size], REDESIGN_COLORS[kind]]
+          : [SIZES[size].number, color],
         className,
       )}
       {...props}
@@ -101,8 +128,9 @@ export function AmountText({
       <span
         className={cn(
           'font-semibold tracking-normal',
-          SIZES[size].currency,
-          CURRENCY_TONES[currencyTone],
+          redesign
+            ? [margin, REDESIGN_CURRENCY]
+            : [SIZES[size].currency, CURRENCY_TONES[currencyTone]],
         )}
       >
         ₫

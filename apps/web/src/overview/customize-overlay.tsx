@@ -8,8 +8,8 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
+  Switch,
 } from '@fintrack/ui';
-import { Switch } from '../ai-providers/switch.js';
 import { BLOCK_LABELS, OVERVIEW_COPY } from './copy.js';
 import { OVERVIEW_BLOCKS, type OverviewBlock } from './layout-store.js';
 

@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { RedesignScope } from './redesign-scope.js';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs.js';
 
 const classes = (element: Element) => element.className.split(' ');
@@ -93,5 +94,47 @@ describe('Tabs', () => {
     render(<Example tone={tone} />);
 
     expect(classes(screen.getByRole('tablist'))).toContain(fill);
+  });
+});
+
+describe('Tabs in the redesign', () => {
+  const show = (scoped: boolean) => {
+    const tabs = (
+      <Tabs defaultValue="a">
+        <TabsList aria-label="Loại">
+          <TabsTrigger value="a">Một</TabsTrigger>
+          <TabsTrigger value="b">Hai</TabsTrigger>
+        </TabsList>
+        <TabsContent value="a">Nội dung</TabsContent>
+      </Tabs>
+    );
+    render(scoped ? <RedesignScope>{tabs}</RedesignScope> : tabs);
+  };
+
+  it('keeps the old classes outside the scope', () => {
+    show(false);
+
+    expect(screen.getByRole('tablist').className).toBe(
+      'flex w-max gap-1 rounded-full p-[5px] bg-ink-bg',
+    );
+    expect(screen.getByRole('tab', { name: 'Một' }).className).toBe(
+      'inline-flex h-10 cursor-pointer items-center justify-center rounded-full px-4.5 text-body-sm font-semibold whitespace-nowrap text-ink-600 outline-hidden focus-visible:shadow-button-ring disabled:cursor-not-allowed disabled:opacity-40 data-[state=active]:bg-ink-900 data-[state=active]:text-card',
+    );
+  });
+
+  it('draws pills with a primary tint on the open one', () => {
+    show(true);
+
+    expect(classes(screen.getByRole('tablist'))).toEqual(
+      expect.arrayContaining(['border-border', 'bg-surface', 'p-1']),
+    );
+    expect(classes(screen.getByRole('tab', { name: 'Một' }))).toEqual(
+      expect.arrayContaining([
+        'h-9',
+        'max-md:h-8.5',
+        'data-[state=active]:bg-primary-soft',
+        'dark:data-[state=active]:text-primary-hover',
+      ]),
+    );
   });
 });

@@ -3,6 +3,7 @@ import { userEvent } from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { MoneyInput, type MoneyInputProps } from './money-input.js';
+import { RedesignScope } from './redesign-scope.js';
 
 const UNREADABLE = 'Không đọc được số tiền. Thử “35k”.';
 
@@ -333,5 +334,63 @@ describe('MoneyInput', () => {
     setup({ headerEnd: <span>Chi hay Thu</span> });
 
     expect(screen.getByText('Chi hay Thu')).toBeDefined();
+  });
+});
+
+describe('MoneyInput looks', () => {
+  const show = (scoped: boolean) => {
+    const field = (
+      <MoneyInput label="Số tiền" value={35_000n} onValueChange={vi.fn()} />
+    );
+    render(scoped ? <RedesignScope>{field}</RedesignScope> : field);
+    const input = screen.getByRole('textbox', { name: 'Số tiền' });
+    return {
+      input,
+      panel: screen.getByText('Số tiền').parentElement!.parentElement!,
+      currency: screen.getByText('₫'),
+      chip: screen.getByRole('button', { name: '+50k' }),
+    };
+  };
+
+  it('keeps the old classes outside the redesign', () => {
+    const { panel, currency, chip } = show(false);
+
+    expect(panel.className).toBe(
+      'flex flex-col gap-2.5 rounded-lg bg-ink-100 p-5 has-[[data-amount]:focus]:shadow-focus-ring',
+    );
+    expect(currency.className).toBe('text-[29px] font-semibold text-ink-600');
+    expect(chip.className).toBe(
+      'inline-flex h-11 cursor-pointer items-center rounded-full bg-card px-3.5 text-small font-semibold outline-hidden focus-visible:shadow-button-ring disabled:cursor-not-allowed disabled:opacity-40 lg:h-9',
+    );
+  });
+
+  it('draws a 36px amount with a 22px ₫ and 30px chips in the redesign', () => {
+    const { panel, currency, chip, input } = show(true);
+
+    expect(panel.className.split(' ')).toEqual(
+      expect.arrayContaining(['rounded-notice', 'bg-surface-2', 'p-4']),
+    );
+    expect(input.closest('.items-baseline')!.className).toContain(
+      'text-[36px]',
+    );
+    expect(currency.className).toContain('text-[22px]');
+    expect(chip.className.split(' ')).toEqual(
+      expect.arrayContaining([
+        'h-7.5',
+        'bg-surface',
+        'max-md:after:-inset-y-2',
+      ]),
+    );
+  });
+
+  it('says what it cannot read with the shared message', async () => {
+    show(true);
+    const input = screen.getByRole('textbox', { name: 'Số tiền' });
+
+    await userEvent.clear(input);
+    await userEvent.type(input, 'abc');
+    await userEvent.tab();
+
+    expect(screen.getByRole('alert').textContent).toBe(UNREADABLE);
   });
 });

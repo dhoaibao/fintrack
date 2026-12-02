@@ -34,7 +34,9 @@ export {
   DialogIcon,
   DialogTitle,
   DialogTrigger,
+  type DialogActionsProps,
   type DialogContentProps,
+  type DialogIconProps,
 } from './components/dialog.js';
 export { EmptyState, type EmptyStateProps } from './components/empty-state.js';
 export {
@@ -70,6 +72,11 @@ export {
 } from './components/month-picker.js';
 export { RedesignScope } from './components/redesign-scope.js';
 export {
+  SegmentedControl,
+  type SegmentedControlProps,
+  type SegmentedOption,
+} from './components/segmented-control.js';
+export {
   Select,
   type SelectOption,
   type SelectProps,
@@ -84,6 +91,7 @@ export {
   SheetTrigger,
 } from './components/sheet.js';
 export { Skeleton, type SkeletonProps } from './components/skeleton.js';
+export { Switch, type SwitchProps } from './components/switch.js';
 export {
   Tabs,
   TabsContent,

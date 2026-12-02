@@ -2,6 +2,7 @@
 import type { AiProvider, AiProviderTest } from '@fintrack/shared';
 import {
   Button,
+  cn,
   Dialog,
   DialogActions,
   DialogCancel,
@@ -10,7 +11,7 @@ import {
   DialogIcon,
   DialogTitle,
   Input,
-  cn,
+  Switch,
 } from '@fintrack/ui';
 import {
   Check,
@@ -60,7 +61,6 @@ import {
   type FormValues,
 } from './draft.js';
 import { describeRowError, isGone, refusedFields } from './errors.js';
-import { Switch } from './switch.js';
 import { TestBanner } from './test-banner.js';
 import type { ProviderWrites } from './use-provider-writes.js';
 

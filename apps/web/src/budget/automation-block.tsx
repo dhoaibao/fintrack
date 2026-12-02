@@ -1,10 +1,9 @@
 /** "Quy tắc tự động" at the end of S04 (S-Budget-Desktop; ADR-040). */
 import type { BudgetMethod } from '@fintrack/shared';
-import { Button, Card, cn } from '@fintrack/ui';
+import { Button, Card, cn, Switch } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { Switch } from '../ai-providers/switch.js';
 import { moveBudgetLeftover, updateBudgetAutomation } from '../lib/api.js';
 import { useActiveWorkspace, useWalletsQuery } from '../lib/workspace.js';
 import { NOTIFICATION_SETTINGS_PATH } from '../notifications/path.js';

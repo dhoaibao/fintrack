@@ -195,6 +195,11 @@ describe('themes', () => {
       '0 16px 40px -12px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3)',
     ],
     [
+      '--elevation-segment',
+      '0 1px 2px rgb(0 0 0 / 0.08)',
+      '0 1px 2px rgb(0 0 0 / 0.4)',
+    ],
+    [
       '--halo-field',
       '0 0 0 3px rgb(79 70 229 / 0.25)',
       '0 0 0 3px rgb(129 140 248 / 0.25)',
@@ -219,6 +224,9 @@ describe('themes', () => {
     ['--color-on-danger', '#ffffff'],
     ['--radius-sheet', '24px'],
     ['--radius-band', '28px'],
+    ['--color-knob', '#ffffff'],
+    ['--shadow-knob', '0 1px 2px rgb(0 0 0 / 0.25)'],
+    ['--radius-segment', '7px'],
   ])('holds %s once, for both themes', (name, value) => {
     expect(valueIn('@theme', name)).toBe(value);
   });

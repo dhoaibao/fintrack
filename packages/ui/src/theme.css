@@ -48,6 +48,7 @@
   --elevation-card: 0 1px 2px rgb(17 19 43 / 0.04), 0 4px 16px -8px rgb(17 19 43 / 0.1);
   --elevation-overlay: 0 24px 48px -12px rgb(17 19 43 / 0.28);
   --elevation-popover: 0 16px 40px -12px rgb(0 0 0 / 0.22), 0 2px 6px rgb(0 0 0 / 0.05);  /* list, menu, tooltip */
+  --elevation-segment: 0 1px 2px rgb(0 0 0 / 0.08);   /* chosen segment of a control */
 
   /* Halo of keyboard focus and of an error */
   --halo-field: 0 0 0 3px rgb(79 70 229 / 0.25);
@@ -93,6 +94,7 @@
   --elevation-card: 0 0 #0000;
   --elevation-overlay: 0 24px 48px -12px rgb(0 0 0 / 0.6);
   --elevation-popover: 0 16px 40px -12px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
+  --elevation-segment: 0 1px 2px rgb(0 0 0 / 0.4);
 
   --halo-field: 0 0 0 3px rgb(129 140 248 / 0.25);
   --halo-button: 0 0 0 3px rgb(129 140 248 / 0.35);
@@ -193,6 +195,10 @@
   --color-danger-strong: #dc2626;
   --color-on-danger: #ffffff;
 
+  /* The knob of the switch of the redesign, the same in both themes */
+  --color-knob: #ffffff;
+  --shadow-knob: 0 1px 2px rgb(0 0 0 / 0.25);
+
   /* Status: background / text / border */
   --color-success-bg: #d1fadf;  --color-success-fg: #067647;  --color-success-border: #17b26a;
   --color-warning-bg: #fef0c7;  --color-warning-fg: #93370d;  --color-legacy-warning-border: #fec84b;
@@ -239,6 +245,7 @@
   /* Corner radius of the redesign, by role. Chips and switches are fully round. */
   --radius-kbd: 5px;
   --radius-badge: 6px;
+  --radius-segment: 7px;    /* segment of a segmented control */
   --radius-icon-sm: 8px;    /* small icon box */
   --radius-control: 9px;    /* button, input */
   --radius-icon: 10px;      /* icon box, date cell */

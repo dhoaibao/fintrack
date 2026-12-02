@@ -1,6 +1,7 @@
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { AmountText, type AmountTextProps } from './amount-text.js';
+import { RedesignScope } from './redesign-scope.js';
 
 function draw(props: AmountTextProps) {
   const root = render(<AmountText {...props} />).container.firstElementChild!;
@@ -102,4 +103,49 @@ describe('AmountText', () => {
       vi.restoreAllMocks();
     },
   );
+});
+
+describe('AmountText looks', () => {
+  it('keeps the old classes outside the redesign', () => {
+    const { root, currency } = draw({ amount: 18_500_000n, size: 30 });
+
+    expect(root.className).toBe(
+      'font-bold whitespace-nowrap tabular-nums text-[30px] tracking-[-0.03em]',
+    );
+    expect(currency.className).toBe(
+      'font-semibold tracking-normal ml-1 text-[19px] text-ink-500',
+    );
+  });
+
+  it.each([15, 18, 20, 24, 30, 36, 40, 52, 56] as const)(
+    'draws a muted ₫ at 62%% of %s in the redesign',
+    (size) => {
+      const root = render(
+        <RedesignScope>
+          <AmountText amount={18_500_000n} size={size} currencyTone="income" />
+        </RedesignScope>,
+      ).container.firstElementChild!;
+
+      expect(root.className.split(' ')).toContain('tabular-nums');
+      expect(root.className).not.toContain('legacy');
+      expect(root.querySelector('span')!.className.split(' ')).toEqual(
+        expect.arrayContaining([
+          'text-[length:max(11px,0.62em)]',
+          'text-text-muted',
+        ]),
+      );
+    },
+  );
+
+  it('colors income and a transfer with the redesign tokens', () => {
+    render(
+      <RedesignScope>
+        <AmountText amount={1_000n} kind="income" data-testid="in" />
+        <AmountText amount={1_000n} kind="transfer" data-testid="move" />
+      </RedesignScope>,
+    );
+
+    expect(screen.getByTestId('in').className).toContain('text-success');
+    expect(screen.getByTestId('move').className).toContain('text-text-muted');
+  });
 });

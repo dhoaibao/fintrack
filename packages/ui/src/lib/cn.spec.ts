@@ -41,6 +41,7 @@ describe('cn', () => {
     ['shadow-popover', 'shadow-halo-field'],
     ['shadow-halo-button', 'shadow-halo-error'],
     ['shadow-legacy-knob', 'shadow-card'],
+    ['shadow-knob', 'shadow-segment'],
     ['rounded-sheet', 'rounded-band'],
   ])('lets the later class replace %s with %s', (first, second) => {
     expect(cn(first, second)).toBe(second);

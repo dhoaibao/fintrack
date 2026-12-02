@@ -13,6 +13,7 @@ import {
   type ReactNode,
 } from 'react';
 import { cn } from '../lib/cn.js';
+import { useRedesign } from './redesign-scope.js';
 
 // C-Feedback.dc.html:158-159.
 const LIMIT = 3;
@@ -196,6 +197,72 @@ function ToastStack({
 
 const SWIPE = 'data-[swipe=move]:translate-x-(--radix-toast-swipe-move-x)';
 
+// C-Feedback.dc.html:32-43,152-154. The close button on mobile is for an error
+// only: the others close by themselves.
+const LEGACY_LOOK = {
+  compact:
+    'flex h-10 items-center gap-2 rounded-full bg-ink-900 px-4 text-small font-semibold text-card shadow-legacy-overlay outline-hidden focus-visible:shadow-button-ring',
+  compactIcon: 'size-4 text-success-border',
+  compactStroke: 2.6,
+  card: 'relative flex w-full items-center gap-3 overflow-hidden rounded-lg bg-ink-900 py-3 pr-2.5 pl-3 text-card shadow-legacy-overlay outline-hidden focus-visible:shadow-button-ring',
+  iconBox: 'flex size-9 shrink-0 items-center justify-center rounded-full',
+  tones: {
+    success: 'bg-brand-600 text-card',
+    ai: 'bg-ink-800 text-brand-300',
+    error: 'bg-danger-solid text-card',
+  },
+  icon: 'size-4.5',
+  iconStroke: 2.4,
+  column: 'flex min-w-0 flex-1 flex-col gap-px',
+  title: 'text-body-sm font-semibold',
+  // ink-400, not the canvas ink-500, which is too faint on the dark card
+  // (ADR-007).
+  description: 'text-small text-ink-400',
+  // 44px below lg (mobile nav layout): S-QuickAdd-Mobile.dc.html:90.
+  action:
+    'inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full bg-ink-800 px-3.5 text-small font-bold outline-hidden focus-visible:shadow-button-ring lg:h-9 lg:px-3',
+  close:
+    'shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-500 outline-hidden focus-visible:shadow-button-ring',
+  closeError: 'inline-flex size-11 lg:size-8',
+  closeOther: 'hidden size-8 lg:inline-flex',
+  closeIcon: 'size-4',
+  closeStroke: 2.4,
+  bar: 'absolute bottom-0 left-0 h-[3px] w-full origin-left animate-toast-countdown bg-brand-400',
+};
+
+// Boards M-Toasts and FND-07 (ADR-044). They draw no AI tone, compact pill, or
+// phone toast: those keep their structure and take the same tokens.
+const REDESIGN_LOOK: typeof LEGACY_LOOK = {
+  compact:
+    'flex h-10 items-center gap-2 rounded-full border border-border bg-surface px-4 text-small font-semibold text-text shadow-overlay outline-hidden focus-visible:shadow-halo-button dark:border-border-strong dark:bg-surface-2',
+  compactIcon: 'size-3.75 text-success',
+  compactStroke: 2,
+  card: 'relative flex w-full items-center gap-3 overflow-hidden rounded-notice border border-border bg-surface py-3 pr-3 pl-3.5 text-text shadow-overlay outline-hidden focus-visible:shadow-halo-button dark:border-border-strong dark:bg-surface-2',
+  iconBox: 'flex size-7 shrink-0 items-center justify-center rounded-icon-sm',
+  tones: {
+    success: 'bg-success/14 text-success',
+    ai: 'bg-primary/14 text-primary',
+    error: 'bg-danger/14 text-danger',
+  },
+  icon: 'size-3.75',
+  iconStroke: 2,
+  column: 'flex min-w-0 flex-1 flex-col',
+  title: 'text-small font-semibold',
+  description: 'text-caption font-medium text-text-muted',
+  // Drawn 30px high; below lg its touch area is 44px (ADR-045).
+  action:
+    'inline-flex h-7.5 shrink-0 cursor-pointer items-center rounded-icon-sm bg-surface-2 px-2.5 text-caption font-bold text-text outline-hidden hover:brightness-[0.94] focus-visible:shadow-halo-button max-lg:relative max-lg:after:absolute max-lg:after:inset-x-0 max-lg:after:-inset-y-1.75 dark:bg-surface-3 dark:hover:brightness-[1.08]',
+  close:
+    'shrink-0 cursor-pointer items-center justify-center rounded-icon-sm text-text-muted outline-hidden focus-visible:shadow-halo-button',
+  // The negative margins keep the card at its drawn height and spacing around
+  // a 16px icon, as far as a 44px button below lg allows.
+  closeError: '-mx-2 -my-1.75 inline-flex size-11 lg:-mx-1 lg:my-0 lg:size-6',
+  closeOther: 'hidden lg:-mx-1 lg:inline-flex lg:size-6',
+  closeIcon: 'size-4',
+  closeStroke: 2,
+  bar: 'absolute bottom-0 left-0 h-0.5 w-full origin-left animate-toast-countdown bg-primary',
+};
+
 // When a toast with focus closes, Radix moves focus to the list, and focus
 // there keeps the other toasts paused. A pointer shows no focus, so nobody
 // would know why, and the toast lets go of it first. After a key, which counts
@@ -220,6 +287,8 @@ function ToastItem({
   onPausedChange: (paused: boolean) => void;
   onClose: () => void;
 }) {
+  // A toast renders under its provider, so the scope is the provider's.
+  const look = useRedesign() ? REDESIGN_LOOK : LEGACY_LOOK;
   const duration =
     item.tone === 'error'
       ? Infinity
@@ -278,18 +347,11 @@ function ToastItem({
 
   if (item.tone === 'compact') {
     return (
-      // C-Feedback.dc.html:43.
-      <ToastPrimitive.Root
-        {...shared}
-        className={cn(
-          'flex h-10 items-center gap-2 rounded-full bg-ink-900 px-4 text-small font-semibold text-card shadow-legacy-overlay outline-hidden focus-visible:shadow-button-ring',
-          SWIPE,
-        )}
-      >
+      <ToastPrimitive.Root {...shared} className={cn(look.compact, SWIPE)}>
         <Check
           aria-hidden="true"
-          className="size-4 text-success-border"
-          strokeWidth={2.6}
+          className={look.compactIcon}
+          strokeWidth={look.compactStroke}
         />
         <ToastPrimitive.Title data-toast-title="">
           {item.title}
@@ -307,26 +369,14 @@ function ToastItem({
         : null;
 
   return (
-    // C-Feedback.dc.html:32-40.
-    <ToastPrimitive.Root
-      {...shared}
-      className={cn(
-        'relative flex w-full items-center gap-3 overflow-hidden rounded-lg bg-ink-900 py-3 pr-2.5 pl-3 text-card shadow-legacy-overlay outline-hidden focus-visible:shadow-button-ring',
-        SWIPE,
-      )}
-    >
-      <ToneIcon tone={item.tone ?? 'success'} />
-      <div className="flex min-w-0 flex-1 flex-col gap-px">
-        <ToastPrimitive.Title
-          data-toast-title=""
-          className="text-body-sm font-semibold"
-        >
+    <ToastPrimitive.Root {...shared} className={cn(look.card, SWIPE)}>
+      <ToneIcon tone={item.tone ?? 'success'} look={look} />
+      <div className={look.column}>
+        <ToastPrimitive.Title data-toast-title="" className={look.title}>
           {item.title}
         </ToastPrimitive.Title>
         {item.description ? (
-          // ink-400, not the canvas ink-500, which is too faint on the dark
-          // card (ADR-007).
-          <ToastPrimitive.Description className="text-small text-ink-400">
+          <ToastPrimitive.Description className={look.description}>
             {item.description}
           </ToastPrimitive.Description>
         ) : null}
@@ -344,13 +394,11 @@ function ToastItem({
             action.onClick();
             if (event.defaultPrevented) onClose();
           }}
-          // 44px below lg (mobile nav layout): S-QuickAdd-Mobile.dc.html:90.
-          className="inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full bg-ink-800 px-3.5 text-small font-bold outline-hidden focus-visible:shadow-button-ring lg:h-9 lg:px-3"
+          className={look.action}
         >
           {action.label}
         </ToastPrimitive.Action>
       ) : null}
-      {/* On mobile only an error needs it: the others close by themselves. */}
       <ToastPrimitive.Close
         aria-label="Đóng"
         onClick={(event) => {
@@ -362,19 +410,18 @@ function ToastItem({
           clearSwipe();
           if (event.defaultPrevented) onClose();
         }}
-        className={cn(
-          'shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-500 outline-hidden focus-visible:shadow-button-ring',
-          error
-            ? 'inline-flex size-11 lg:size-8'
-            : 'hidden size-8 lg:inline-flex',
-        )}
+        className={cn(look.close, error ? look.closeError : look.closeOther)}
       >
-        <X aria-hidden="true" className="size-4" strokeWidth={2.4} />
+        <X
+          aria-hidden="true"
+          className={look.closeIcon}
+          strokeWidth={look.closeStroke}
+        />
       </ToastPrimitive.Close>
       {duration === UNDO_DURATION ? (
         <span
           aria-hidden="true"
-          className="absolute bottom-0 left-0 h-[3px] w-full origin-left animate-toast-countdown bg-brand-400"
+          className={look.bar}
           style={{
             animationDuration: `${duration}ms`,
             animationPlayState: paused ? 'paused' : 'running',
@@ -385,26 +432,24 @@ function ToastItem({
   );
 }
 
-// C-Feedback.dc.html:152-154.
-const TONES = {
-  success: { Icon: Check, fill: 'bg-brand-600 text-card' },
-  ai: { Icon: Sparkle, fill: 'bg-ink-800 text-brand-300' },
-  error: { Icon: CircleAlert, fill: 'bg-danger-solid text-card' },
-} as const;
+const TONES = { success: Check, ai: Sparkle, error: CircleAlert } as const;
 
-function ToneIcon({ tone }: { tone: keyof typeof TONES }) {
-  const { Icon, fill } = TONES[tone];
+function ToneIcon({
+  tone,
+  look,
+}: {
+  tone: keyof typeof TONES;
+  look: typeof LEGACY_LOOK;
+}) {
+  const Icon = TONES[tone];
 
   return (
     <span
       aria-hidden="true"
       data-toast-icon=""
-      className={cn(
-        'flex size-9 shrink-0 items-center justify-center rounded-full',
-        fill,
-      )}
+      className={cn(look.iconBox, look.tones[tone])}
     >
-      <Icon className="size-4.5" strokeWidth={2.4} />
+      <Icon className={look.icon} strokeWidth={look.iconStroke} />
     </span>
   );
 }

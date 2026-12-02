@@ -1,11 +1,10 @@
 /** The notification switches of a member. No artboard draws it (ADR-038). */
 import type { NotificationSetting } from '@fintrack/shared';
-import { Button, Card, Skeleton, useToast } from '@fintrack/ui';
+import { Button, Card, Skeleton, Switch, useToast } from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { ChevronLeft, RotateCcw } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { Switch } from '../ai-providers/switch.js';
 import { setNotificationSetting } from '../lib/api.js';
 import { authClient } from '../lib/auth-client.js';
 import { useActiveWorkspace } from '../lib/workspace.js';

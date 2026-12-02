@@ -29,10 +29,10 @@ import {
   DialogTitle,
   Input,
   MoneyInput,
+  Switch,
 } from '@fintrack/ui';
 import { Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Switch } from '../ai-providers/switch.js';
 import { createGoal, deleteGoal, updateGoal } from '../lib/api.js';
 import { getTodayIsoDate } from '../lib/date.js';
 import {

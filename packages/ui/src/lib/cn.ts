@@ -25,6 +25,7 @@ const merge = extendTailwindMerge({
       radius: [
         'kbd',
         'badge',
+        'segment',
         'icon-sm',
         'control',
         'icon',
@@ -37,6 +38,8 @@ const merge = extendTailwindMerge({
         'card',
         'overlay',
         'popover',
+        'segment',
+        'knob',
         'halo-field',
         'halo-button',
         'halo-error',

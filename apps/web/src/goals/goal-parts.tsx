@@ -1,9 +1,8 @@
 /** The blocks of S05: S-Goals-Desktop and S-Goals-Mobile 01. */
 import type { Goal, GoalsView } from '@fintrack/shared';
-import { AmountText, Button, cn } from '@fintrack/ui';
+import { AmountText, Button, cn, Switch } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
-import { Switch } from '../ai-providers/switch.js';
 import { toFormDateTimeParts } from '../lib/date.js';
 import {
   autoLine,
