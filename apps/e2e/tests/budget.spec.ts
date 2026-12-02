@@ -74,6 +74,85 @@ async function spend(
   expect(response.status(), await response.text()).toBe(201);
 }
 
+/** Opens one of the rows of "Thiết lập kỳ" and gives the layer it opens. */
+async function openSetting(
+  page: Page,
+  name: string,
+  viewport: { width: number },
+) {
+  await activate(
+    page
+      .getByRole('region', { name: 'Thiết lập kỳ' })
+      .getByRole('button', { name }),
+    viewport,
+  );
+  const layer = page.getByRole('dialog', { name });
+  await expect(layer).toBeVisible();
+  return layer;
+}
+
+/** Opens a dropdown of a form and picks one of its options. */
+async function choose(
+  page: Page,
+  form: import('@playwright/test').Locator,
+  field: string,
+  option: string | RegExp,
+  viewport: { width: number },
+) {
+  await activate(
+    form.getByRole('button', { name: new RegExp(`^${field} `) }),
+    viewport,
+  );
+  await activate(
+    page.getByRole('option', {
+      name: option,
+      exact: typeof option === 'string',
+    }),
+    viewport,
+  );
+}
+
+/**
+ * Closes the ended period that `date`, a day of the previous month, stands in.
+ * The calendar of a phone holds the day until it is confirmed.
+ */
+async function closePeriod(
+  page: Page,
+  date: string,
+  viewport: { width: number },
+) {
+  const form = await openSetting(page, 'Chốt kỳ đã kết thúc', viewport);
+  await activate(
+    form.getByRole('button', { name: /^Ngày trong kỳ/ }),
+    viewport,
+  );
+  const [year, month, day] = date.split('-') as [string, string, string];
+  await activate(
+    page.getByRole('button', { name: `Tháng ${Number(month)}, ${year}` }),
+    viewport,
+  );
+  await activate(
+    page.getByRole('button', { name: `${day}/${month}/${year}` }),
+    viewport,
+  );
+  if (viewport.width < 768) {
+    await activate(
+      page.getByRole('button', { name: `Chọn ${day}/${month}` }),
+      viewport,
+    );
+  }
+  await activate(
+    form.getByRole('button', { name: 'Chốt kỳ', exact: true }),
+    viewport,
+  );
+  return form;
+}
+
+const overflow = (page: Page) =>
+  page.evaluate<number>(
+    'document.documentElement.scrollWidth - document.documentElement.clientWidth',
+  );
+
 /** Signs a fresh user in, so the workspace has no plan yet. */
 async function freshWorkspace(
   page: Page,
@@ -171,10 +250,11 @@ test('S08 sets the plan up at both widths, with and without a salary', async ({
     await page.getByRole('button', { name: /^6 chiếc lọ/ }).click();
 
     // The split is shown before anything is saved.
-    await expect(
-      page.getByText('17.600.000 ₫', { exact: false }),
-    ).toBeVisible();
-    await expect(page.getByText('1.600.000 ₫', { exact: false })).toBeVisible();
+    const part = (name: string) =>
+      page.getByRole('main').getByRole('listitem').filter({ hasText: name });
+    await expect(part('Thiết yếu')).toContainText('17.600.000');
+    await expect(part('Cho đi')).toContainText('1.600.000');
+    await expect.poll(() => overflow(page)).toBe(0);
 
     const start = page.getByRole('button', { name: 'Bắt đầu với 6 chiếc lọ' });
     await expect(start).toBeVisible();
@@ -233,39 +313,38 @@ test('S04 shows each state in words and covers an envelope the owner set up', as
   await expect(page.getByText('Nhịp là gì?', { exact: false })).toBeVisible();
 
   // The owner adds an envelope and its "Khác" without leaving S04.
-  await page.getByRole('button', { name: 'Thêm hạn mức' }).click();
+  const desktop = { width: 1280 };
   const addLimit = async (name: string, limit: string, other: boolean) => {
-    await page.getByLabel('Tên', { exact: true }).fill(name);
-    await page.getByLabel('Hạn mức', { exact: true }).fill(limit);
-    await page.getByLabel('Thuộc lọ').selectOption({ label: 'Thiết yếu' });
+    const form = await openSetting(page, 'Thêm hạn mức', desktop);
+    await form.getByLabel('Tên', { exact: true }).fill(name);
+    await form.getByLabel('Hạn mức', { exact: true }).fill(limit);
+    await choose(page, form, 'Thuộc lọ', 'Thiết yếu', desktop);
     if (other) {
-      await page
-        .getByLabel(/Đây là “Khác” của lọ này/, { exact: false })
+      await form
+        .getByRole('checkbox', { name: /Đây là “Khác” của lọ này/ })
         .check();
     }
-    await page.getByRole('button', { name: 'Thêm', exact: true }).click();
+    await form.getByRole('button', { name: 'Thêm', exact: true }).click();
+    await expect(form).toHaveCount(0);
     await expect(page.getByText(name, { exact: false }).first()).toBeVisible();
   };
   await addLimit('Ăn uống nhỏ', '1000000', false);
   await addLimit('Khác', '500000', true);
 
   // A category may be mapped to the envelope, not only to the jar itself.
-  const map = async (category: string, bucket: string) => {
-    const row = page
-      .locator('label')
-      .filter({ hasText: new RegExp(`^${category}`) })
-      .locator('select');
-    await row.selectOption({ label: `— ${bucket}` });
+  const mapping = await openSetting(page, 'Ánh xạ danh mục', desktop);
+  const map = async (category: string, option: string) => {
+    await choose(page, mapping, category, option, desktop);
+    await expect(
+      mapping.getByRole('button', { name: `${category} ${option}` }),
+    ).toBeEnabled();
   };
-  await page.getByRole('button', { name: 'Ánh xạ danh mục' }).click();
-  await map('Cà phê', 'Ăn uống nhỏ');
-  await map('Khác', 'Khác');
+  await map('Cà phê', '— Ăn uống nhỏ');
+  await map('Khác', '— Khác');
   // One category stays unclassified, with spending of its own.
-  await page
-    .locator('label')
-    .filter({ hasText: /^Mua sắm/ })
-    .locator('select')
-    .selectOption({ label: 'Chưa phân loại' });
+  await map('Mua sắm', 'Chưa phân loại');
+  await page.keyboard.press('Escape');
+  await expect(mapping).toHaveCount(0);
 
   for (const [category, amount] of [
     ['Cà phê', '1200000'],
@@ -288,11 +367,8 @@ test('S04 shows each state in words and covers an envelope the owner set up', as
   for (const viewport of [{ width: 1440, height: 900 }, MOBILE]) {
     await page.setViewportSize(viewport);
     await page.goto('/budget');
-
-    if (viewport.width < 600) {
-      // A phone lists the jars; opening one shows its envelopes.
-      await page.getByRole('button', { name: /Thiết yếu/ }).click();
-    }
+    await expect(page.getByText('Nhịp là gì?')).toBeVisible();
+    await expect.poll(() => overflow(page)).toBe(0);
 
     // The three states, each also in words rather than a colour alone.
     await expect(
@@ -328,7 +404,7 @@ test('S04 shows each state in words and covers an envelope the owner set up', as
     await switcher.focus();
     await expect(switcher).toBeFocused();
     expect(await switcher.getAttribute('class')).toContain(
-      'focus-visible:shadow-button-ring',
+      'focus-visible:shadow-halo-button',
     );
     await page.keyboard.press('Tab');
     await expect(page.getByRole('button', { name: '50/30/20' })).toBeFocused();
@@ -337,11 +413,10 @@ test('S04 shows each state in words and covers an envelope the owner set up', as
       page.getByText('Nhu cầu', { exact: false }).first(),
     ).toBeVisible();
     await page.getByRole('button', { name: '6 chiếc lọ' }).click();
-    if (viewport.width < 600) {
-      // The phone list remounts collapsed after a method round trip.
-      const row = page.getByRole('button', { name: /Thiết yếu/ });
-      if ((await row.getAttribute('aria-expanded')) !== 'true') await row.tap();
-    }
+
+    await expect(
+      page.getByRole('button', { name: '6 chiếc lọ' }),
+    ).toHaveAttribute('aria-pressed', 'true');
 
     // Every card of a jar carries the pace mark, and only those do.
     const current = (await (
@@ -358,11 +433,9 @@ test('S04 shows each state in words and covers an envelope the owner set up', as
     const withPace = current.buckets.filter(
       (bucket) => bucket.status !== null,
     ).length;
-    if (viewport.width > 600) {
-      expect(
-        await page.getByTestId('pace-tick').filter({ visible: true }).count(),
-      ).toBe(withPace);
-    }
+    await expect(
+      page.getByTestId('pace-tick').filter({ visible: true }),
+    ).toHaveCount(withPace);
 
     // A limit draft opened before the cover, and left open through it.
     await page
@@ -411,13 +484,6 @@ test('S04 shows each state in words and covers an envelope the owner set up', as
       page.getByText('Mong muốn', { exact: false }).first(),
     ).toBeVisible();
     await page.getByRole('button', { name: '6 chiếc lọ' }).click();
-
-    // A method round trip remounts the phone list collapsed; open it again.
-    if (viewport.width < 600) {
-      const row = page.getByRole('button', { name: /Thiết yếu/ });
-      if ((await row.getAttribute('aria-expanded')) !== 'true')
-        await row.click();
-    }
 
     // The editor opens at the limit the envelope holds now, not the one the
     // row first drew, so saving it again changes nothing.
@@ -494,13 +560,14 @@ test('closing a past period leaves the open plan on screen', async ({
     inPast,
   );
 
-  await page.getByRole('button', { name: 'Chốt kỳ đã kết thúc' }).click();
-  await page.getByLabel('Ngày trong kỳ').fill(inPast);
-  await page.getByRole('button', { name: 'Chốt kỳ', exact: true }).click();
+  const desktop = { width: 1280 };
+  const form = await closePeriod(page, inPast, desktop);
 
   // The period before this plan has no plan of its own, so it cannot be closed;
-  // the refusal leaves the open period on screen with its method switcher.
-  await expect(page.getByRole('alert')).toBeVisible();
+  // the refusal stays in its form, and the open period stays on screen.
+  await expect(form.getByRole('alert')).toBeVisible();
+  await form.getByRole('button', { name: 'Huỷ' }).click();
+  await expect(form).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: '6 chiếc lọ' }),
   ).toHaveAttribute('aria-pressed', 'true');
@@ -565,9 +632,8 @@ test('closing an ended period of the plan keeps the open plan on screen', async 
   await page.reload();
   await expect(page.getByText('Nhịp là gì?', { exact: false })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Chốt kỳ đã kết thúc' }).click();
-  await page.getByLabel('Ngày trong kỳ').fill(inPast);
-  await page.getByRole('button', { name: 'Chốt kỳ', exact: true }).click();
+  const form = await closePeriod(page, inPast, { width: 1280 });
+  await expect(form).toHaveCount(0);
 
   await expect(
     page.getByText('Đã chốt kỳ. Kế hoạch đang mở vẫn là kỳ hiện tại.'),
@@ -647,15 +713,7 @@ test('the owner moves the leftover of a closed period at both widths', async ({
     await expect(panel.getByText(/còn dư/)).toHaveCount(0);
 
     // The ended period is closed by hand, as the job would after its day of grace.
-    await activate(
-      page.getByRole('button', { name: 'Chốt kỳ đã kết thúc' }),
-      viewport,
-    );
-    await page.getByLabel('Ngày trong kỳ').fill(`${previousMonth}-10`);
-    await activate(
-      page.getByRole('button', { name: 'Chốt kỳ', exact: true }),
-      viewport,
-    );
+    await closePeriod(page, `${previousMonth}-10`, viewport);
     await expect(
       page.getByText('Đã chốt kỳ. Kế hoạch đang mở vẫn là kỳ hiện tại.'),
     ).toBeVisible();
@@ -683,8 +741,9 @@ test('the owner moves the leftover of a closed period at both widths', async ({
     );
     const sheet = page.getByRole('dialog', { name: 'Chuyển tiền dư' });
     await sheet.getByRole('textbox', { name: 'Số tiền' }).fill('2000000');
-    await sheet.getByLabel('Từ ví').selectOption({ label: first.name });
-    await sheet.getByLabel('Về ví').selectOption({ label: 'Tiết kiệm' });
+    // An option shows the wallet's balance after its name.
+    await choose(page, sheet, 'Từ ví', new RegExp(`^${first.name}`), viewport);
+    await choose(page, sheet, 'Về ví', /^Tiết kiệm/, viewport);
     await page.screenshot({
       path: testInfo.outputPath(`${name}-sheet.png`),
       animations: 'disabled',

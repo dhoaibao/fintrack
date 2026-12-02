@@ -6,8 +6,7 @@ import {
   type BudgetMethod,
   type BudgetView,
 } from '@fintrack/shared';
-import { Button, Card, MoneyInput, cn } from '@fintrack/ui';
-import { Check } from 'lucide-react';
+import { AmountText, Button, Card, Input, MoneyInput, cn } from '@fintrack/ui';
 import { useState } from 'react';
 import { setupBudget } from '../lib/api.js';
 import { useActiveWorkspace } from '../lib/workspace.js';
@@ -18,7 +17,7 @@ import {
   dayLabel,
   shareLabel,
 } from './copy.js';
-import { useBudgetWrite } from './queries.js';
+import type { BudgetWrite } from './queries.js';
 
 /** The day of that instant in the workspace timezone, not in UTC. */
 function localDay(occurredAt: string, timezone: string): string {
@@ -37,69 +36,109 @@ const METHOD_DEFAULTS: Record<
   zero_based: [],
 };
 
+const NOTICE = 'rounded-control px-3.5 py-2.5 text-small font-medium';
+
+/**
+ * What S08 holds while the workspace has no plan: the method, the income, and
+ * the start day. The page keeps it, as its header holds the start button.
+ */
+export function useSetup(view: BudgetView | undefined) {
+  const [method, setMethod] = useState<BudgetMethod>('jars');
+  // Undefined until something is typed, so that the suggestion stands.
+  const [typed, setIncome] = useState<bigint | null | undefined>(undefined);
+  const [startDay, setStartDay] = useState('1');
+  const income =
+    typed === undefined ? (view?.salarySuggestion?.amount ?? null) : typed;
+  const day = Number(startDay);
+  const dayIsValid = Number.isInteger(day) && day >= 1 && day <= 28;
+  return {
+    method,
+    setMethod,
+    income,
+    setIncome,
+    startDay,
+    setStartDay,
+    day,
+    dayIsValid,
+  };
+}
+
+export type Setup = ReturnType<typeof useSetup>;
+
+/** "Bắt đầu với …": in the header from 768px, full width on a phone. */
+export function StartButton({
+  workspaceId,
+  setup,
+  write,
+  phone,
+}: {
+  workspaceId: string;
+  setup: Setup;
+  write: BudgetWrite;
+  phone: boolean;
+}) {
+  const { method, income, day, dayIsValid } = setup;
+  return (
+    <Button
+      size={phone ? 'lg' : 'md'}
+      className={phone ? 'w-full shadow-overlay' : undefined}
+      loading={write.pending}
+      disabled={income === null || income <= 0n || !dayIsValid || write.pending}
+      onClick={() => {
+        if (income === null) return;
+        void write.run(() =>
+          setupBudget(workspaceId, { method, income, startDay: day }),
+        );
+      }}
+    >
+      Bắt đầu với {METHOD_COPY[method].name}
+    </Button>
+  );
+}
+
 /**
  * S08: the workspace has no plan yet, so it picks a method and the income the
  * plan is built on. The income always accepts a typed amount, and the split is
  * shown before anything is saved.
  */
-export function SetupScreen({
-  workspaceId,
+export function SetupBody({
   view,
+  setup,
+  error,
 }: {
-  workspaceId: string;
   view: BudgetView;
+  setup: Setup;
+  error: string | null;
 }) {
   const timezone = useActiveWorkspace().timezone;
   const suggestion = view.salarySuggestion;
-  const [method, setMethod] = useState<BudgetMethod>('jars');
-  const [income, setIncome] = useState<bigint | null>(
-    suggestion?.amount ?? null,
-  );
-  const [startDay, setStartDay] = useState('1');
-  const { run, pending, error } = useBudgetWrite(workspaceId);
-
+  const { method, setMethod, income, setIncome, startDay, setStartDay } = setup;
   const defaults = METHOD_DEFAULTS[method];
   const shares = defaults.map((bucket) => bucket.shareBps);
   const parts =
     income !== null && shares.length > 0 ? allocate(income, shares) : [];
-  const day = Number(startDay);
-  const dayIsValid = Number.isInteger(day) && day >= 1 && day <= 28;
-  const canSave = income !== null && income > 0n && dayIsValid && !pending;
 
   return (
-    <section className="flex flex-col gap-4 lg:gap-5">
-      <div className="flex flex-col gap-1 px-1">
-        <h1 className="text-legacy-h1 font-bold tracking-[-0.03em]">
-          Ngân sách
-        </h1>
-        <p className="text-body-sm text-ink-600">
-          Chọn cách chia thu nhập. Bạn đổi được bất kỳ lúc nào, dữ liệu chi tiêu
-          giữ nguyên.
-        </p>
-      </div>
-
-      <Card className="flex flex-col gap-3 p-5 lg:flex-row lg:items-center lg:gap-6 lg:p-6">
-        <div className="flex flex-1 flex-col gap-0.5">
-          <span className="text-legacy-body font-semibold">
-            Thu nhập mỗi tháng
-          </span>
-          <span className="text-body-sm text-ink-600">
+    <>
+      <Card className="flex flex-col gap-3 max-md:p-4 md:flex-row md:items-center md:gap-6">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <h2 className="text-card-title text-text">Thu nhập mỗi tháng</h2>
+          <p className="text-small text-text-muted">
             {suggestion
               ? `Lấy từ lương ghi nhận ngày ${dayLabel(localDay(suggestion.occurredAt, timezone))}. Sửa nếu thu nhập thay đổi.`
               : 'Chưa có giao dịch lương nào. Nhập thu nhập bạn dùng để lập kế hoạch.'}
-          </span>
+          </p>
         </div>
-        <div className="lg:w-[320px]">
-          <MoneyInput
-            label="Số tiền"
-            kind="income"
-            value={income}
-            onValueChange={(value) => setIncome(value)}
-          />
-        </div>
+        <MoneyInput
+          className="border border-border md:w-85"
+          label="Số tiền"
+          kind="income"
+          value={income}
+          onValueChange={setIncome}
+        />
       </Card>
 
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-4 lg:gap-4">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
         {METHOD_ORDER.map((item) => {
           const copy = METHOD_COPY[item];
           const selected = item === method;
@@ -110,158 +149,131 @@ export function SetupScreen({
               onClick={() => setMethod(item)}
               aria-pressed={selected}
               className={cn(
-                // 28px: the card radius of the canvas (--radius-xl).
-                'flex min-h-28 cursor-pointer flex-col gap-3 rounded-xl p-5 text-left outline-hidden focus-visible:shadow-button-ring',
+                'flex min-w-0 cursor-pointer flex-col gap-3 rounded-card p-4.5 text-left shadow-card outline-hidden focus-visible:shadow-halo-button',
                 selected
-                  ? 'bg-brand-100 shadow-[inset_0_0_0_2px_var(--color-brand-600)]'
-                  : 'bg-card hover:bg-ink-50',
+                  ? 'border-2 border-primary bg-primary-soft'
+                  : 'border border-border bg-surface hover:bg-surface-2',
               )}
             >
-              <div className="flex items-center gap-3">
-                <span className="flex-1 text-legacy-body font-semibold">
-                  {copy.name}
-                </span>
+              {/* The badge drops under the name where four cards leave no room. */}
+              <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
                 <span
+                  aria-hidden="true"
                   className={cn(
-                    'size-5 rounded-full border-2',
+                    'size-4.5 flex-none rounded-full bg-surface',
                     selected
-                      ? 'border-[7px] border-brand-600'
-                      : 'border-ink-300',
+                      ? 'border-[5px] border-primary'
+                      : 'border-[1.5px] border-border-strong',
                   )}
                 />
-              </div>
-              {item === 'jars' ? (
-                <span className="inline-flex h-6 w-fit items-center rounded-full bg-brand-600 px-3 text-caption font-bold text-card">
-                  Khuyên dùng
+                <span className="text-card-title whitespace-nowrap text-text">
+                  {copy.name}
                 </span>
-              ) : null}
-              <p className="text-body-sm text-ink-700">{copy.description}</p>
-              <div className="flex h-2.5 gap-[3px]">
+                {item === 'jars' ? (
+                  <span className="ml-auto inline-flex h-5.5 items-center rounded-badge bg-primary-soft px-2 text-caption font-semibold whitespace-nowrap text-primary">
+                    Khuyên dùng
+                  </span>
+                ) : null}
+              </span>
+              <span className="text-small leading-5 text-text-2">
+                {copy.description}
+              </span>
+              <span aria-hidden="true" className="flex h-2 gap-0.75">
                 {copy.segments.map((segment, index) => (
                   <span
                     key={index}
                     className={cn(
-                      'rounded-[4px]',
+                      'rounded-[3px]',
                       SEGMENT_COLORS[index % SEGMENT_COLORS.length],
                     )}
                     style={{ flex: `${segment} 1 0` }}
                   />
                 ))}
-              </div>
-              <p className="text-small text-ink-600">
-                <span className="font-semibold text-ink-700">Hợp với: </span>
-                {copy.forWhom}
-              </p>
+              </span>
+              <span className="mt-auto text-caption font-medium text-text-muted">
+                Hợp với: {copy.forWhom}
+              </span>
             </button>
           );
         })}
       </div>
 
-      <div className="flex flex-col gap-2 px-1 lg:flex-row lg:items-end lg:justify-between">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-h3 font-semibold tracking-[-0.02em]">
-            {income !== null && parts.length > 0
-              ? `Xem trước · ${METHOD_COPY[method].name} với ${formatVnd(income)} ₫`
-              : `Xem trước · ${METHOD_COPY[method].name}`}
-          </h2>
-          <p className="text-body-sm text-ink-600">
-            Sửa tỉ lệ và hạn mức sau khi bắt đầu.
-          </p>
+      <Card className="flex flex-col gap-4 max-md:p-4">
+        <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <h2 className="text-card-title text-text">
+              {income !== null && parts.length > 0
+                ? `Xem trước · ${METHOD_COPY[method].name} với ${formatVnd(income)} ₫`
+                : `Xem trước · ${METHOD_COPY[method].name}`}
+            </h2>
+            <p className="text-small text-text-muted">
+              Sửa tỉ lệ và hạn mức sau khi bắt đầu.
+            </p>
+          </div>
+          <div className="md:w-50">
+            <Input
+              label={<span className="sr-only">Ngày bắt đầu kỳ</span>}
+              suffix="ngày bắt đầu kỳ"
+              type="number"
+              min={1}
+              max={28}
+              value={startDay}
+              onChange={(event) => setStartDay(event.target.value)}
+              className="pr-32 tabular-nums"
+            />
+          </div>
         </div>
-        <label
-          htmlFor="budget-start-day"
-          className="flex flex-col gap-1 text-body-sm font-semibold text-ink-700"
-        >
-          Ngày bắt đầu kỳ
-          <input
-            id="budget-start-day"
-            type="number"
-            min={1}
-            max={28}
-            value={startDay}
-            onChange={(event) => setStartDay(event.target.value)}
-            className="h-11 w-24 rounded-md border-2 border-input bg-card px-3 text-legacy-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring"
-          />
-        </label>
-      </div>
 
-      {parts.length > 0 ? (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-6 lg:gap-4">
-          {defaults.map((bucket, index) => (
-            <div
-              key={bucket.name}
-              className="flex flex-col gap-2 rounded-2xl bg-card p-4"
-            >
-              <span
-                className={cn(
-                  'h-1.5 w-8 rounded-full',
-                  SEGMENT_COLORS[index % SEGMENT_COLORS.length],
-                )}
-              />
-              <span className="text-body-sm font-semibold">
-                {bucket.name}{' '}
-                <span className="text-brand-700">
-                  {shareLabel(bucket.shareBps)}
+        {parts.length > 0 ? (
+          <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
+            {defaults.map((bucket, index) => (
+              <li
+                key={bucket.name}
+                className="flex min-w-0 flex-col gap-1.5 rounded-icon border border-border p-3"
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'h-1.5 w-8 rounded-full',
+                    SEGMENT_COLORS[index % SEGMENT_COLORS.length],
+                  )}
+                />
+                <span className="truncate text-body font-semibold text-text">
+                  {bucket.name}
                 </span>
-              </span>
-              <span className="text-h3 font-bold tracking-[-0.02em] whitespace-nowrap">
-                {formatVnd(parts[index]!)} ₫
-              </span>
-              <span className="text-caption font-semibold text-ink-600">
-                mỗi tháng
-              </span>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <Card className="flex flex-col gap-2 p-5">
-          <span className="text-legacy-body font-semibold">
-            {method === 'envelopes'
-              ? 'Mỗi phong bì nhận một hạn mức riêng'
-              : 'Chia từng đồng tới khi còn 0 ₫ chưa phân bổ'}
-          </span>
-          <span className="text-body-sm text-ink-600">
-            {income !== null
-              ? `${formatVnd(income)} ₫ chưa được phân bổ. Thêm phong bì và hạn mức ở màn ngân sách sau khi bắt đầu.`
-              : 'Nhập thu nhập để xem số tiền cần phân bổ.'}
-          </span>
-        </Card>
-      )}
+                <AmountText amount={parts[index]!} size={15} />
+                <span className="text-caption font-medium text-text-muted">
+                  {shareLabel(bucket.shareBps)} · mỗi tháng
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="flex flex-col gap-0.5 rounded-icon bg-surface-2 px-4 py-3">
+            <span className="text-body font-semibold text-text">
+              {method === 'envelopes'
+                ? 'Mỗi phong bì nhận một hạn mức riêng'
+                : 'Chia từng đồng tới khi còn 0 ₫ chưa phân bổ'}
+            </span>
+            <span className="text-small text-text-muted">
+              {income !== null
+                ? `${formatVnd(income)} ₫ chưa được phân bổ. Thêm phong bì và hạn mức ở màn ngân sách sau khi bắt đầu.`
+                : 'Nhập thu nhập để xem số tiền cần phân bổ.'}
+            </span>
+          </div>
+        )}
+      </Card>
 
-      {!dayIsValid ? (
-        <p
-          className="px-1 text-small font-semibold text-danger-fg"
-          role="alert"
-        >
+      {!setup.dayIsValid ? (
+        <p role="alert" className={cn(NOTICE, 'bg-danger-soft text-danger')}>
           Ngày bắt đầu kỳ phải từ 1 đến 28 để tháng nào cũng có ngày đó.
         </p>
       ) : null}
       {error ? (
-        <p
-          className="px-1 text-small font-semibold text-danger-fg"
-          role="alert"
-        >
+        <p role="alert" className={cn(NOTICE, 'bg-danger-soft text-danger')}>
           {error}
         </p>
       ) : null}
-
-      <div className="sticky bottom-2 z-10 rounded-full bg-background/95 p-1 backdrop-blur lg:static lg:bg-transparent lg:p-0 lg:flex lg:justify-end">
-        <Button
-          size="lg"
-          className="w-full lg:w-auto"
-          loading={pending}
-          disabled={!canSave}
-          onClick={() => {
-            if (income === null) return;
-            void run(() =>
-              setupBudget(workspaceId, { method, income, startDay: day }),
-            );
-          }}
-        >
-          <Check className="size-4.5" aria-hidden="true" />
-          Bắt đầu với {METHOD_COPY[method].name}
-        </Button>
-      </div>
-    </section>
+    </>
   );
 }

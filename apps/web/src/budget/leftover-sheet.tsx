@@ -1,22 +1,35 @@
 /** "Chuyển tiền dư": the owner's confirmation of the leftover offer (ADR-040). */
-import type { BudgetAutomation, Wallet } from '@fintrack/shared';
+import {
+  formatVnd,
+  type BudgetAutomation,
+  type Wallet,
+} from '@fintrack/shared';
 import {
   Button,
-  Dialog,
-  DialogContent,
+  DialogActions,
   MoneyInput,
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
+  Select,
+  Skeleton,
+  cn,
 } from '@fintrack/ui';
 import { useState, type FormEvent } from 'react';
-import { SelectField } from '../goals/fields.js';
-import { AUTOMATION_COPY, limitText } from './copy.js';
+import {
+  FORM_ACTIONS,
+  FormOverlay,
+  walletOption,
+} from '../transactions/transaction-form-sheet.js';
+import { AUTOMATION_COPY, BUDGET_COPY, limitText } from './copy.js';
+import { SheetNote } from './plan-settings.js';
 
 type Offer = NonNullable<BudgetAutomation['leftover']>;
 type Field = 'amount' | 'walletId' | 'toWalletId';
+
+/** The wallets that money may move between, as their read stands. */
+export interface MovableWallets {
+  data: readonly Wallet[] | undefined;
+  failed: boolean;
+  retry: () => void;
+}
 
 /** What stays of the errors once a field is edited. */
 function without(
@@ -28,6 +41,8 @@ function without(
   return rest;
 }
 
+const NOTICE = 'rounded-control px-3.5 py-2.5 text-small font-medium';
+
 function LeftoverForm({
   offer,
   wallets,
@@ -37,8 +52,7 @@ function LeftoverForm({
   onCancel,
 }: {
   offer: Offer;
-  /** The wallets that money may move between: no credit card. */
-  wallets: readonly Wallet[];
+  wallets: MovableWallets;
   pending: boolean;
   error: string | null;
   onSubmit: (move: {
@@ -49,6 +63,7 @@ function LeftoverForm({
   onCancel: () => void;
 }) {
   const [amount, setAmount] = useState<bigint | null>(offer.amount);
+  const list = wallets.data ?? [];
   const [walletId, setWalletId] = useState('');
   const [toWalletId, setToWalletId] = useState('');
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
@@ -61,10 +76,10 @@ function LeftoverForm({
     } else if (amount > offer.amount) {
       found.amount = limitText(offer.amount);
     }
-    if (!wallets.some((wallet) => wallet.id === walletId)) {
+    if (!list.some((wallet) => wallet.id === walletId)) {
       found.walletId = AUTOMATION_COPY.needWallet;
     }
-    if (!wallets.some((wallet) => wallet.id === toWalletId)) {
+    if (!list.some((wallet) => wallet.id === toWalletId)) {
       found.toWalletId = AUTOMATION_COPY.needWallet;
     } else if (toWalletId === walletId) {
       found.toWalletId = AUTOMATION_COPY.sameWallet;
@@ -74,107 +89,107 @@ function LeftoverForm({
     onSubmit({ amount, walletId, toWalletId });
   }
 
-  const choices = (
-    <>
-      <option value="">{AUTOMATION_COPY.walletEmpty}</option>
-      {wallets.map((wallet) => (
-        <option key={wallet.id} value={wallet.id}>
-          {wallet.name}
-        </option>
-      ))}
-    </>
-  );
+  const options = list.map(walletOption);
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       <fieldset disabled={pending} className="contents">
         <MoneyInput
+          className="border border-border"
           label={AUTOMATION_COPY.amount}
           kind="transfer"
           value={amount}
           autoFocus
           disabled={pending}
           error={errors.amount}
+          hint={`Tối đa ${formatVnd(offer.amount)} ₫`}
           onValueChange={(next) => {
             setAmount(next);
             setErrors((previous) => without(previous, 'amount'));
           }}
         />
-        <SelectField
-          label={AUTOMATION_COPY.from}
-          value={walletId}
-          error={errors.walletId}
-          onChange={(next) => {
-            setWalletId(next);
-            setErrors((previous) => without(previous, 'walletId'));
-          }}
-        >
-          {choices}
-        </SelectField>
-        <SelectField
-          label={AUTOMATION_COPY.to}
-          value={toWalletId}
-          error={errors.toWalletId}
-          onChange={(next) => {
-            setToWalletId(next);
-            setErrors((previous) => without(previous, 'toWalletId'));
-          }}
-        >
-          {choices}
-        </SelectField>
-        {wallets.length < 2 ? (
-          <p className="rounded-md bg-warning-bg px-3.5 py-2.5 text-small font-medium text-warning-fg">
+        {wallets.data ? (
+          <div className="grid grid-cols-2 items-start gap-3">
+            <Select
+              label={AUTOMATION_COPY.from}
+              placeholder={AUTOMATION_COPY.walletEmpty}
+              options={options}
+              value={walletId || null}
+              disabled={pending}
+              error={errors.walletId}
+              onValueChange={(next) => {
+                setWalletId(next);
+                setErrors((previous) => without(previous, 'walletId'));
+              }}
+            />
+            <Select
+              label={AUTOMATION_COPY.to}
+              placeholder={AUTOMATION_COPY.walletEmpty}
+              options={options}
+              value={toWalletId || null}
+              disabled={pending}
+              error={errors.toWalletId}
+              onValueChange={(next) => {
+                setToWalletId(next);
+                setErrors((previous) => without(previous, 'toWalletId'));
+              }}
+            />
+          </div>
+        ) : wallets.failed ? (
+          <div className="flex flex-col items-center gap-3 text-center">
+            <p role="alert" className="text-small text-text-2">
+              {BUDGET_COPY.walletsError}
+            </p>
+            <Button
+              variant="secondary"
+              className="max-md:h-11"
+              onClick={wallets.retry}
+            >
+              {BUDGET_COPY.retry}
+            </Button>
+          </div>
+        ) : (
+          <div role="status" aria-label={BUDGET_COPY.walletsLoading}>
+            <Skeleton className="h-10 w-full rounded-control" />
+          </div>
+        )}
+        {wallets.data && list.length < 2 ? (
+          <p className={cn(NOTICE, 'bg-warning-soft text-warning')}>
             {AUTOMATION_COPY.noWallets}
           </p>
         ) : null}
         {error ? (
-          <p
-            role="alert"
-            className="rounded-md bg-danger-bg px-3.5 py-2.5 text-small font-medium text-danger-fg"
-          >
+          <p role="alert" className={cn(NOTICE, 'bg-danger-soft text-danger')}>
             {error}
           </p>
         ) : null}
       </fieldset>
-      <div className="flex gap-2.5 pt-1">
-        <Button
-          variant="secondary"
-          size="md"
-          disabled={pending}
-          onClick={onCancel}
-          className="flex-1 font-bold"
-        >
+      <DialogActions divided className={FORM_ACTIONS}>
+        <Button variant="secondary" disabled={pending} onClick={onCancel}>
           {AUTOMATION_COPY.cancel}
         </Button>
-        <Button
-          type="submit"
-          variant="primary"
-          size="md"
-          loading={pending}
-          disabled={wallets.length < 2}
-          className="flex-1 font-bold"
-        >
+        <Button type="submit" loading={pending} disabled={list.length < 2}>
           {AUTOMATION_COPY.submit}
         </Button>
-      </div>
+      </DialogActions>
     </form>
   );
 }
 
 export function LeftoverSheet({
+  open,
   offer,
   wallets,
   pending,
   error,
-  phone,
   onSubmit,
   onClose,
 }: {
+  open: boolean;
   offer: Offer;
-  wallets: readonly Wallet[];
+  wallets: MovableWallets;
   pending: boolean;
   error: string | null;
-  phone: boolean;
   onSubmit: (move: {
     amount: bigint;
     walletId: string;
@@ -182,38 +197,29 @@ export function LeftoverSheet({
   }) => void;
   onClose: () => void;
 }) {
-  // A sheet and a dialog are one Radix primitive, so they share these parts.
-  const content = (
-    <>
-      <SheetHeader>
-        <SheetTitle>{AUTOMATION_COPY.offerAction}</SheetTitle>
-      </SheetHeader>
-      <SheetDescription className="text-body-sm text-ink-600">
-        {AUTOMATION_COPY.sheetText}
-      </SheetDescription>
-      <LeftoverForm
-        offer={offer}
-        wallets={wallets}
-        pending={pending}
-        error={error}
-        onSubmit={onSubmit}
-        onCancel={onClose}
-      />
-    </>
-  );
-  const onOpenChange = (open: boolean) => {
-    if (!open && !pending) onClose();
-  };
-
-  return phone ? (
-    <Sheet open onOpenChange={onOpenChange}>
-      <SheetContent className="w-[min(460px,100%)]">{content}</SheetContent>
-    </Sheet>
-  ) : (
-    <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent className="w-[min(460px,calc(100%-2rem))] items-stretch gap-4 px-6 pt-5 pb-6 text-left">
-        {content}
-      </DialogContent>
-    </Dialog>
+  return (
+    <FormOverlay
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && !pending) onClose();
+      }}
+      title={AUTOMATION_COPY.offerAction}
+      hint={AUTOMATION_COPY.sheetText}
+      description={AUTOMATION_COPY.sheetText}
+    >
+      {open ? (
+        <>
+          <SheetNote text={AUTOMATION_COPY.sheetText} />
+          <LeftoverForm
+            offer={offer}
+            wallets={wallets}
+            pending={pending}
+            error={error}
+            onSubmit={onSubmit}
+            onCancel={onClose}
+          />
+        </>
+      ) : null}
+    </FormOverlay>
   );
 }

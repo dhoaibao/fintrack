@@ -79,15 +79,15 @@ test('every route sits in the shell at 1440, 1024, and 390px', async ({
           ).toHaveCount(width < 1280 && path.startsWith('/settings') ? 0 : 1);
         }
 
-        // The transactions and their rules draw headers of their own
-        // (ADR-049, ADR-050): no bell from 768px, and the transactions have
-        // no account on a phone.
-        const transactions = path === '/transactions';
-        const ownHeader = transactions || path === '/transactions/recurring';
+        // The transactions, their rules, and the budget draw headers of their
+        // own (ADR-049 to ADR-051): no bell from 768px, and the transactions
+        // and the budget have no account on a phone.
+        const bare = path === '/transactions' || path === '/budget';
+        const ownHeader = bare || path === '/transactions/recurring';
         if (headed) await useSearchAndBell(page, phone || !ownHeader);
         await expect(
           page.getByRole('button', { name: 'Tài khoản' }),
-        ).toHaveCount(headed && !(phone && transactions) ? 1 : 0);
+        ).toHaveCount(headed && !(phone && bare) ? 1 : 0);
         await expect.poll(() => overflow(page)).toBe(0);
       });
     }
@@ -119,11 +119,14 @@ test('every route sits in the shell at 1440, 1024, and 390px', async ({
       .click();
     await expectForm(page);
 
-    // Between the phone and the old wide screens, the shell has the button.
+    // Between the phone and the old wide screens, the shell's row has the
+    // button, and a screen with its own header keeps it.
     await page.setViewportSize({ width: 900, height: 900 });
-    await page.goto('/budget');
-    await page.getByRole('button', { name: 'Thêm giao dịch' }).click();
-    await expectForm(page);
+    for (const path of ['/goals', '/budget']) {
+      await page.goto(path);
+      await page.getByRole('button', { name: 'Thêm giao dịch' }).click();
+      await expectForm(page);
+    }
 
     await page.setViewportSize({ width: 390, height: 844 });
     await bottomNav(page)

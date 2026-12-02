@@ -27,6 +27,7 @@ const REDESIGNED: readonly string[] = [
   '/',
   '/transactions',
   '/transactions/recurring',
+  '/budget',
 ];
 
 /** Where the phone bar gives way to the sidebar, and old screens to wide ones. */

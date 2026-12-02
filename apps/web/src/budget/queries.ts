@@ -67,3 +67,5 @@ export function useBudgetWrite(workspaceId: string | undefined) {
     clearError: () => setError(null),
   };
 }
+
+export type BudgetWrite = ReturnType<typeof useBudgetWrite>;

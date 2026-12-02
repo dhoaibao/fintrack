@@ -111,13 +111,13 @@ afterEach(() => {
 
 describe('the sidebar from 1280px', () => {
   it('shows the logo, the workspace, both groups, and the user', async () => {
-    renderAt('/budget');
+    renderAt('/goals');
     const nav = await sideNav();
 
     expect(names(nav)).toEqual([...FINANCE, 'Nhà cung cấp AI', 'Thông báo']);
     expect(within(nav).getByRole('group', { name: 'Tài chính' })).toBeTruthy();
     expect(within(nav).getByRole('group', { name: 'Cài đặt' })).toBeTruthy();
-    expect(current(nav)).toEqual(['Ngân sách']);
+    expect(current(nav)).toEqual(['Mục tiêu']);
 
     const side = nav.closest('aside')!;
     expect(side.querySelector('img')!.getAttribute('src')).toBe('/favicon.svg');
@@ -179,11 +179,11 @@ describe('the rail from 768 to 1279px', () => {
   it.each([768, 1024, 1279])(
     'shows six named links and the avatar at %ipx',
     async (width) => {
-      renderAt('/budget', width);
+      renderAt('/goals', width);
       const nav = await sideNav();
 
       expect(names(nav)).toEqual(FINANCE);
-      expect(current(nav)).toEqual(['Ngân sách']);
+      expect(current(nav)).toEqual(['Mục tiêu']);
       for (const link of within(nav).getAllByRole('link')) {
         expect(link.textContent).toBe('');
         expect(link.getAttribute('title')).toBe(
@@ -199,7 +199,7 @@ describe('the rail from 768 to 1279px', () => {
   );
 
   it('keeps an add button below 1024px, where the screens have none', async () => {
-    const { user } = renderAt('/budget', 900);
+    const { user } = renderAt('/goals', 900);
     await sideNav();
     const [inHeader] = screen.getAllByRole('button', {
       name: 'Thêm giao dịch',
@@ -214,7 +214,7 @@ describe('the rail from 768 to 1279px', () => {
   });
 
   it('has no add button of its own from 1024px', async () => {
-    renderAt('/budget', 1024);
+    renderAt('/goals', 1024);
     await sideNav();
 
     const header = screen
@@ -298,7 +298,7 @@ describe('the account menu', () => {
   it.each([1440, 1024])(
     'shows the user, the settings, and the way out at %ipx',
     async (width) => {
-      const { router, user } = renderAt('/budget', width);
+      const { router, user } = renderAt('/goals', width);
       await user.click(await account());
       const menu = await screen.findByRole('menu', { name: 'Tài khoản' });
 
@@ -449,7 +449,7 @@ describe('the page beside the shell', () => {
     ['/', true],
     ['/transactions', true],
     ['/transactions/recurring', true],
-    ['/budget', false],
+    ['/budget', true],
     ['/goals', false],
   ])('leaves search to the screen on %s: %s', async (path, own) => {
     renderAt(path);
@@ -460,7 +460,7 @@ describe('the page beside the shell', () => {
   });
 
   it('keeps 16px of margin on a phone and 32px beside the sidebar', async () => {
-    renderAt('/budget');
+    renderAt('/goals');
     const main = await screen.findByRole('main');
 
     expect(main.className.split(' ')).toEqual(

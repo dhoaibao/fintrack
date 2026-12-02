@@ -147,6 +147,15 @@ export function RedesignControls() {
           <Sample id="new-input-suffix">
             <Input label="Sau mỗi" defaultValue="1" suffix="tháng" />
           </Sample>
+          <Sample id="new-money-hint">
+            <MoneyInput
+              label="Số tiền"
+              kind="transfer"
+              value={1_240_000n}
+              onValueChange={() => {}}
+              hint="Tối đa 1.240.000 ₫"
+            />
+          </Sample>
         </div>
         <Sample id="new-skeleton">
           <div

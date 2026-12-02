@@ -1,18 +1,17 @@
-/** "Quy tắc tự động" at the end of S04 (S-Budget-Desktop; ADR-040). */
+/** "Quy tắc tự động" of S04 (ADR-040), as redesigned (ADR-051). */
 import type { BudgetMethod } from '@fintrack/shared';
-import { Button, Card, cn, Switch } from '@fintrack/ui';
+import { Button, Card, cn, Skeleton, Switch } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { moveBudgetLeftover, updateBudgetAutomation } from '../lib/api.js';
 import { useActiveWorkspace, useWalletsQuery } from '../lib/workspace.js';
 import { NOTIFICATION_SETTINGS_PATH } from '../notifications/path.js';
-import { useIsMobileViewport } from '../transactions/transaction-detail.js';
 import { useAutomationQuery, useAutomationWrite } from './automation.js';
 import { AUTOMATION_COPY, offerText, splitTitle } from './copy.js';
 import { LeftoverSheet } from './leftover-sheet.js';
 
-const ROW = 'flex items-center gap-3.5 border-t-2 border-ink-100 py-3.5';
+const ROW = 'flex min-h-15 items-center gap-3 border-t border-border py-2';
 
 function Row({
   title,
@@ -28,8 +27,8 @@ function Row({
   return (
     <div className={cn(ROW, className)}>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-body-sm font-semibold text-ink-900">{title}</span>
-        <span className="text-small text-ink-500">{text}</span>
+        <span className="text-body font-semibold text-text">{title}</span>
+        <span className="text-caption font-medium text-text-muted">{text}</span>
       </div>
       {children}
     </div>
@@ -48,7 +47,6 @@ export function AutomationBlock({
 }) {
   const workspace = useActiveWorkspace();
   const isOwner = workspace.workspace?.role === 'owner';
-  const phone = useIsMobileViewport();
   const query = useAutomationQuery(workspaceId);
   const walletsQuery = useWalletsQuery(workspaceId);
   const writes = useAutomationWrite(
@@ -70,21 +68,20 @@ export function AutomationBlock({
 
   return (
     <section aria-label={AUTOMATION_COPY.title} className="flex flex-col">
-      <Card className="flex flex-col gap-0 p-6">
-        <h2 className="pb-3 text-h3 font-bold tracking-[-0.02em] text-ink-900">
+      <Card className="flex flex-col max-md:p-4">
+        <h2 className="pb-1 text-card-title text-text">
           {AUTOMATION_COPY.title}
         </h2>
 
         {!automation ? (
           query.isError ? (
-            <div className="flex flex-col items-start gap-2 border-t-2 border-ink-100 pt-3.5">
-              <p role="alert" className="text-body-sm font-semibold">
+            <div className="flex flex-col items-start gap-2 pt-2">
+              <p role="alert" className="text-small text-text-2">
                 {AUTOMATION_COPY.loadError}
               </p>
               <Button
                 variant="secondary"
-                size="md"
-                className="h-11"
+                className="max-md:h-11"
                 onClick={() => void query.refetch()}
                 aria-label={`${AUTOMATION_COPY.retry}: ${AUTOMATION_COPY.loadError}`}
               >
@@ -92,14 +89,13 @@ export function AutomationBlock({
               </Button>
             </div>
           ) : (
-            <div
-              role="status"
-              aria-label={AUTOMATION_COPY.loading}
-              className="h-24 animate-pulse rounded-md bg-ink-100"
-            />
+            <div role="status" aria-label={AUTOMATION_COPY.loading}>
+              <Skeleton className="h-24 w-full rounded-icon" />
+            </div>
           )
         ) : (
-          <>
+          // The rows are parted by lines; the first stands under the title.
+          <div className="flex flex-col [&>*:first-child]:border-t-0">
             {ratio ? (
               <Row
                 title={splitTitle(method)}
@@ -128,21 +124,20 @@ export function AutomationBlock({
               to={NOTIFICATION_SETTINGS_PATH}
               className={cn(
                 ROW,
-                'rounded-md outline-hidden hover:bg-ink-50 focus-visible:shadow-button-ring',
+                'outline-hidden hover:bg-surface-2 focus-visible:shadow-halo-button',
               )}
             >
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="text-body-sm font-semibold text-ink-900">
+                <span className="text-body font-semibold text-text">
                   {AUTOMATION_COPY.alertTitle}
                 </span>
-                <span className="text-small text-ink-500">
+                <span className="text-caption font-medium text-text-muted">
                   {AUTOMATION_COPY.alertText}
                 </span>
               </span>
               <ChevronRight
                 aria-hidden="true"
-                className="size-[18px] text-ink-500"
-                strokeWidth={2.4}
+                className="size-4 flex-none text-text-muted"
               />
             </Link>
 
@@ -165,14 +160,13 @@ export function AutomationBlock({
             </Row>
 
             {isOwner && automation.leftover ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-tint-green-bg px-4 py-3">
-                <span className="text-body-sm font-semibold text-ink-900">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-success/30 bg-success-soft px-3.5 py-3">
+                <span className="text-small leading-[19px] font-semibold text-text">
                   {offerText(automation.leftover, automation.leftover.amount)}
                 </span>
                 <Button
-                  variant="primary"
-                  size="md"
-                  className="h-11 font-bold"
+                  size="sm"
+                  className="max-md:h-11"
                   onClick={() => {
                     writes.clearError();
                     setMoving(true);
@@ -184,27 +178,31 @@ export function AutomationBlock({
             ) : null}
 
             {!isOwner ? (
-              <p className="border-t-2 border-ink-100 pt-3.5 text-small text-ink-600">
+              <p className="border-t border-border pt-3 text-small text-text-muted">
                 {AUTOMATION_COPY.memberNote}
               </p>
             ) : null}
             {writes.error && !sheetOpen ? (
               <p
                 role="alert"
-                className="pt-2 text-small font-semibold text-danger-fg"
+                className="pt-2 text-small font-semibold text-danger"
               >
                 {writes.error}
               </p>
             ) : null}
-          </>
+          </div>
         )}
       </Card>
 
-      {sheetOpen && automation?.leftover ? (
+      {automation?.leftover ? (
         <LeftoverSheet
+          open={sheetOpen}
           offer={automation.leftover}
-          phone={phone}
-          wallets={wallets}
+          wallets={{
+            data: walletsQuery.data ? wallets : undefined,
+            failed: walletsQuery.isError,
+            retry: () => void walletsQuery.refetch(),
+          }}
           pending={writes.pending}
           error={writes.error}
           onClose={() => setMoving(false)}

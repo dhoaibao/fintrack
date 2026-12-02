@@ -379,7 +379,7 @@ describe('opening and parsing (AC-1)', () => {
 
   it('opens when the Add button is held, and the form when it is tapped', async () => {
     const user = userEvent.setup();
-    renderApp('/budget');
+    renderApp('/goals');
     const addButton = await screen.findByTitle('Bấm giữ để nhập nhanh');
 
     await user.click(addButton);
@@ -1286,14 +1286,14 @@ describe('command palette: preview and screens (AC-2, AC-7)', () => {
 
   it('E3: runs nothing for a ↵ that was already held when it opened', async () => {
     const user = userEvent.setup();
-    const router = renderApp('/budget');
+    const router = renderApp('/goals');
     await openPalette(user);
 
     enter({ repeat: true });
     await settle();
 
     expect(palette()).not.toBeNull();
-    expect(router.state.location.pathname).toBe('/budget');
+    expect(router.state.location.pathname).toBe('/goals');
   });
 
   it('E19: reads no more than a parse may hold', async () => {

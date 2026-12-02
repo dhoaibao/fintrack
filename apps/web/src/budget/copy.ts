@@ -19,20 +19,18 @@ export const METHOD_COPY: Record<
     name: '6 chiếc lọ',
     description:
       'Chia thu nhập vào 6 lọ: thiết yếu, tiết kiệm, giáo dục, hưởng thụ, tự do tài chính, cho đi.',
-    forWhom: 'Người muốn cân bằng giữa sống hôm nay và để dành.',
+    forWhom: 'Cân bằng giữa sống hôm nay và để dành.',
     segments: [55, 10, 10, 10, 10, 5],
   },
   fifty_thirty_twenty: {
     name: '50/30/20',
-    description:
-      '50% nhu cầu, 30% mong muốn, 20% tiết kiệm và trả nợ. Đơn giản nhất.',
+    description: '50% nhu cầu, 30% mong muốn, 20% tiết kiệm và trả nợ.',
     forWhom: 'Người mới bắt đầu quản lý tiền.',
     segments: [50, 30, 20],
   },
   envelopes: {
     name: 'Phong bì',
-    description:
-      'Mỗi nhóm danh mục một phong bì tiền. Hết phong bì là dừng chi cho mục đó.',
+    description: 'Mỗi nhóm danh mục một phong bì. Hết phong bì là dừng chi.',
     forWhom: 'Người hay chi lố ở vài danh mục.',
     segments: [30, 20, 15, 15, 20],
   },
@@ -196,4 +194,91 @@ export function offerText(
 
 export function limitText(amount: bigint): string {
   return `Chỉ chuyển được tối đa ${formatVnd(amount)} ₫.`;
+}
+
+// The words of S04 and S08 as redesigned (ADR-051). The helpers above also feed
+// the overview, which keeps its own wording.
+
+export const BUDGET_COPY = {
+  title: 'Ngân sách',
+  setupTitle: 'Thiết lập ngân sách',
+  /** The line of a phone, as its board writes it. */
+  setupShort: 'Chọn cách chia thu nhập',
+  setupLine:
+    'Chọn cách chia thu nhập. Đổi được bất kỳ lúc nào, dữ liệu chi tiêu giữ nguyên.',
+  methods: 'Phương pháp',
+  loading: 'Đang tải ngân sách',
+  loadingText: 'Đang tải…',
+  loadError: 'Không tải được ngân sách. Vui lòng thử lại.',
+  retry: 'Thử lại',
+  search: 'Tìm kiếm',
+  addTransaction: 'Thêm giao dịch',
+  addHint: 'Bấm giữ để nhập nhanh',
+  paceTitle: 'Nhịp là gì?',
+  settingsTitle: 'Thiết lập kỳ',
+  unmappedTitle: 'Chưa phân loại',
+  unmappedText:
+    'Những danh mục này chưa thuộc lọ nào, nên đứng riêng thay vì bị gộp vào Khác. Số đã chi ở trên đã tính cả chúng.',
+  saving: 'Để dành',
+  editLimit: 'Sửa hạn mức',
+  stopEditing: 'Thôi sửa',
+  saveLimit: 'Lưu hạn mức',
+  newLimit: 'Hạn mức mới',
+  envelopeLimit: 'Hạn mức của phong bì',
+  cancel: 'Huỷ',
+  coverFrom: (source: string) => `Bù từ ${source}`,
+  coverTitle: (amount: bigint, bucket: string, source: string) =>
+    `Bù ${formatVnd(amount)} ₫ cho ${bucket} từ ${source}?`,
+  coverText:
+    'Chỉ hai hạn mức đổi, tổng không đổi và không có giao dịch nào được ghi.',
+  coverConfirm: 'Xác nhận bù',
+  closedNotice: 'Đã chốt kỳ. Kế hoạch đang mở vẫn là kỳ hiện tại.',
+  categoriesLoading: 'Đang tải danh mục',
+  categoriesError: 'Không tải được danh mục.',
+  walletsLoading: 'Đang tải ví',
+  walletsError: 'Không tải được ví.',
+} as const;
+
+/** "01/12", as the header of the redesign writes a day. */
+export function paddedDay(date: string): string {
+  const [, month, day] = date.split('-');
+  return `${day}/${month}`;
+}
+
+export function periodLine(
+  period: { start: string; end: string },
+  method: BudgetMethod,
+  closed: boolean,
+): string {
+  const line = `Kỳ ${paddedDay(period.start)} – ${paddedDay(period.end)} · ${METHOD_COPY[method].name}`;
+  return closed ? `${line} · kỳ đã chốt` : line;
+}
+
+type Pace = { elapsedDays: number; totalDays: number };
+
+/** The days of the period that still count, today among them. */
+export function daysLeft(pace: Pace): number {
+  return Math.max(pace.totalDays - pace.elapsedDays + 1, 1);
+}
+
+/** What is left of a limit for each day that still counts. */
+export function perDayText(limit: bigint, spent: bigint, pace: Pace): string {
+  const left = limit > spent ? limit - spent : 0n;
+  return `${formatVnd(left / BigInt(daysLeft(pace)))} ₫/ngày`;
+}
+
+/** The line under the bar of a card; a jar to set aside has no pace. */
+export function cardPaceText(
+  status: BucketStatus | null,
+  spent: bigint,
+  limit: bigint,
+  expected: bigint,
+): string {
+  if (status === null) {
+    return `Lọ để dành · ${limit > 0n && spent >= limit ? 'đã đủ' : 'chưa đủ'}`;
+  }
+  if (status === 'on_pace') {
+    return `Trong nhịp · còn ${shortVnd(limit > spent ? limit - spent : 0n)}`;
+  }
+  return paceText(status, spent, limit, expected);
 }

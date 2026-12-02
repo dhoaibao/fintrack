@@ -56,7 +56,7 @@ describe('the ways into the settings', () => {
     ['the avatar of the phone header', 390, 'button'],
   ])('opens S07 from %s', async (_where, width, role) => {
     const user = userEvent.setup();
-    const router = renderAt('/budget', width);
+    const router = renderAt('/goals', width);
 
     await user.click(await screen.findByRole('button', { name: 'Tài khoản' }));
     await user.click(await screen.findByRole(role, { name: 'Cài đặt' }));
@@ -78,7 +78,7 @@ describe('the ways into the settings', () => {
 
   it('opens S07 from the command palette, which shows no shortcut for it', async () => {
     const user = userEvent.setup();
-    const router = renderAt('/budget');
+    const router = renderAt('/goals');
     await user.click(await screen.findByRole('button', { name: 'Tìm kiếm' }));
     const palette = await screen.findByRole('dialog', { name: 'Tìm nhanh' });
     const row = within(palette).getByRole('option', {

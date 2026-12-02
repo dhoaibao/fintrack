@@ -52,6 +52,8 @@ interface Setup {
     body: Record<string, unknown>;
   }) => Response | undefined;
   failRead?: boolean;
+  /** The wallets fail to read until the test heals them. */
+  failWallets?: boolean;
 }
 
 function open({
@@ -60,7 +62,9 @@ function open({
   automation = OFF,
   reply,
   failRead = false,
+  failWallets = false,
 }: Setup = {}) {
+  let walletsDown = failWallets;
   let state = automation;
   const base = `/api/workspaces/${WS_ID}`;
   const writes: {
@@ -68,7 +72,7 @@ function open({
     url: string;
     body: Record<string, unknown>;
   }[] = [];
-  const reads = { automation: 0, view: 0 };
+  const reads = { automation: 0, view: 0, wallets: 0 };
 
   const fetchMock = vi.fn(
     async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -92,6 +96,10 @@ function open({
         });
       }
       if (url === `${base}/wallets`) {
+        reads.wallets += 1;
+        if (walletsDown) {
+          return json({ code: 'INTERNAL', message: 'x' }, 500);
+        }
         const wallet = (walletId: string, type: string, name: string) => ({
           id: walletId,
           type,
@@ -149,11 +157,35 @@ function open({
     defaultOptions: { queries: { retry: false } },
   });
   render(<App router={router} queryClient={queryClient} />);
-  return { writes, reads };
+  return {
+    writes,
+    reads,
+    healWallets: () => {
+      walletsDown = false;
+    },
+  };
 }
 
 const block = () => screen.findByRole('region', { name: 'Quy tắc tự động' });
 const user = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+/** Opens a wallet field of the leftover form and picks one of its wallets. */
+async function pick(
+  actions: ReturnType<typeof user>,
+  form: HTMLElement,
+  field: string,
+  option: string,
+) {
+  await actions.click(
+    await within(form).findByRole('button', {
+      name: new RegExp(`^${field}`),
+    }),
+  );
+  // An option also shows the wallet's balance after its name.
+  await actions.click(
+    await screen.findByRole('option', { name: new RegExp(`^${option}`) }),
+  );
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -315,22 +347,19 @@ describe('the leftover sheet', () => {
     const { actions, sheet } = await openSheet();
 
     // The credit card is no place to put savings.
-    const from = within(sheet).getByRole('combobox', { name: 'Từ ví' });
-    expect(
-      within(from)
-        .getAllByRole('option')
-        .map((option) => option.textContent),
-    ).toEqual(['Chọn ví', 'Tiền mặt', 'Tiết kiệm']);
+    await actions.click(
+      await within(sheet).findByRole('button', { name: /^Từ ví/ }),
+    );
+    expect(await screen.findAllByRole('option')).toHaveLength(2);
+    expect(screen.queryByRole('option', { name: /^Thẻ VIB/ })).toBeNull();
+    await actions.click(screen.getByRole('option', { name: /^Tiền mặt/ }));
 
     const amount = within(sheet).getByRole('textbox', { name: 'Số tiền' });
     expect((amount as HTMLInputElement).value).toBe('2.500.000');
+    expect(within(sheet).getByText('Tối đa 2.500.000 ₫')).toBeTruthy();
     await actions.clear(amount);
     await actions.type(amount, '2600000');
-    await actions.selectOptions(from, 'Tiền mặt');
-    await actions.selectOptions(
-      within(sheet).getByRole('combobox', { name: 'Về ví' }),
-      'Tiền mặt',
-    );
+    await pick(actions, sheet, 'Về ví', 'Tiền mặt');
     await actions.click(within(sheet).getByRole('button', { name: 'Chuyển' }));
 
     expect(
@@ -347,14 +376,8 @@ describe('the leftover sheet', () => {
     const amount = within(sheet).getByRole('textbox', { name: 'Số tiền' });
     await actions.clear(amount);
     await actions.type(amount, '2000000');
-    await actions.selectOptions(
-      within(sheet).getByRole('combobox', { name: 'Từ ví' }),
-      'Tiền mặt',
-    );
-    await actions.selectOptions(
-      within(sheet).getByRole('combobox', { name: 'Về ví' }),
-      'Tiết kiệm',
-    );
+    await pick(actions, sheet, 'Từ ví', 'Tiền mặt');
+    await pick(actions, sheet, 'Về ví', 'Tiết kiệm');
     await actions.click(within(sheet).getByRole('button', { name: 'Chuyển' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -383,14 +406,8 @@ describe('the leftover sheet', () => {
           : undefined,
     });
     const { actions, sheet } = await openSheet();
-    await actions.selectOptions(
-      within(sheet).getByRole('combobox', { name: 'Từ ví' }),
-      'Tiền mặt',
-    );
-    await actions.selectOptions(
-      within(sheet).getByRole('combobox', { name: 'Về ví' }),
-      'Tiết kiệm',
-    );
+    await pick(actions, sheet, 'Từ ví', 'Tiền mặt');
+    await pick(actions, sheet, 'Về ví', 'Tiết kiệm');
     await actions.click(within(sheet).getByRole('button', { name: 'Chuyển' }));
 
     // The offer is gone, so the sheet closes and the block says why.
@@ -403,12 +420,43 @@ describe('the leftover sheet', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('reads the wallets again from the form when they fail', async () => {
+    const { reads, healWallets } = open({
+      automation: offered,
+      failWallets: true,
+    });
+    const { actions, sheet } = await openSheet();
+    expect((await within(sheet).findByRole('alert')).textContent).toContain(
+      'Không tải được ví.',
+    );
+    const submit = within(sheet).getByRole('button', { name: 'Chuyển' });
+    expect((submit as HTMLButtonElement).disabled).toBe(true);
+
+    healWallets();
+    const before = reads.wallets;
+    await actions.click(within(sheet).getByRole('button', { name: 'Thử lại' }));
+    await within(sheet).findByRole('button', { name: /^Từ ví/ });
+    expect(reads.wallets).toBe(before + 1);
+    expect((submit as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('says what it does once, in a dialog and in a phone sheet (AC-6)', async () => {
+    const text =
+      'Chỉ ghi một giao dịch chuyển ví khi bạn xác nhận. Hạn mức và kỳ đã đóng không đổi.';
+    open({ automation: offered });
+    const { sheet } = await openSheet();
+    expect(within(sheet).getAllByText(text)).toHaveLength(1);
+  });
+
   it('opens as a sheet on a phone (AC-6)', async () => {
     vi.stubGlobal('matchMedia', phoneMedia());
     open({ automation: offered });
     const { sheet } = await openSheet();
     expect(
       within(sheet).getByRole('textbox', { name: 'Số tiền' }),
+    ).toBeTruthy();
+    expect(
+      within(sheet).getByText(/Chỉ ghi một giao dịch chuyển ví/),
     ).toBeTruthy();
   });
 });
