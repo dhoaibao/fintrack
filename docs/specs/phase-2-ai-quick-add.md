@@ -10,7 +10,7 @@ This spec states rules, behavior, and acceptance criteria. How to build them is 
 
 References:
 
-- Design: S02, S07, F03 (AI card), F07 (command palette) in `docs/design-assets/`; rules in [docs/DESIGN.md](../DESIGN.md).
+- Design: S02, S07, F03 (AI card), F07 (command palette) in [docs/DESIGN.md](../DESIGN.md). The artboards named below were removed ([ADR-042](../decisions/ADR-042-design-md-source.md)).
 - Architecture: [architecture.md](architecture.md).
 - Decisions: [ADR-003](../decisions/ADR-003-ai-providers.md), [ADR-005](../decisions/ADR-005-quick-input-and-split-rules.md) (amounts, money on the wire, splits), [ADR-008](../decisions/ADR-008-api-error-contract.md) (errors), [ADR-010](../decisions/ADR-010-transaction-title.md) (title), [ADR-012](../decisions/ADR-012-workspace-routing.md) (workspace routes), [ADR-016](../decisions/ADR-016-ai-master-key-and-internal-providers.md) (master key, internal providers).
 - Start condition: phase 1 is `implemented`. Deployment comes after the features ([ADR-015](../decisions/ADR-015-feature-first-delivery-order.md)).

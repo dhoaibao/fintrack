@@ -1,6 +1,6 @@
 # ADR-041: The repository is the only source of design and decisions
 
-- Status: Accepted
+- Status: Accepted. [ADR-042](ADR-042-design-md-source.md) supersedes the canvas files as a source of design.
 - Date: 2026-12-02
 - Supersedes: [ADR-004](ADR-004-design-source-of-truth.md) (the online canvas as the origin of the repository files, and the syncing from it; the rest of ADR-004 stands)
 

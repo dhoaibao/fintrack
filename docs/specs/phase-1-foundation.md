@@ -8,7 +8,7 @@ Bao can use FinTrack daily on a local machine to record transactions: sign up, g
 
 References:
 
-- Design: [docs/DESIGN.md](../DESIGN.md); canvas artboards for F01–F07, S01, S03, S08 in `docs/design-assets/canvas/`.
+- Design: [docs/DESIGN.md](../DESIGN.md), codes F01–F07, S01, S03, S08. The artboards named below were removed ([ADR-042](../decisions/ADR-042-design-md-source.md)).
 - Architecture: [architecture.md](architecture.md).
 - Decisions: [ADR-001](../decisions/ADR-001-tech-stack.md), [ADR-002](../decisions/ADR-002-money-and-tenancy.md).
 
@@ -25,7 +25,7 @@ References:
 
 ### 2. Design system (`packages/config`, `packages/ui`)
 
-- Bring in `docs/design-assets/tokens/theme.css`; colors come from its tokens, and font sizes and radii come from the tokens or from the canvas ([ADR-004](../decisions/ADR-004-design-source-of-truth.md)).
+- Bring in `packages/ui/src/theme.css`; colors come from its tokens, and font sizes and radii come from the tokens or from [docs/DESIGN.md](../DESIGN.md) ([ADR-042](../decisions/ADR-042-design-md-source.md)).
 - Base components: Button, Input, MoneyInput, Card, Chip, Tabs, Toast (with "Hoàn tác", undo), Dialog, Sheet, EmptyState, Skeleton, AmountText (₫ in a separate span at 60%).
 - Compare against canvas artboards F01, F02, F05, F07.
 

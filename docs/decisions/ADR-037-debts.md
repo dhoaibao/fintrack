@@ -66,7 +66,7 @@ The slice is three changes: 4a the backend and the simulation, 4b the screens th
 
 ### The screens (4b)
 
-S06 follows [S-Debts-Desktop](../design-assets/canvas/S-Debts-Desktop.dc.html) and [S-Debts-Mobile](../design-assets/canvas/S-Debts-Mobile.dc.html).
+S06 follows the `S-Debts-Desktop` artboard and the `S-Debts-Mobile` artboard.
 
 - One debt has its own route, `/debts/{debtId}`, on both layouts: a narrow column under the shell on a wide screen, and on a phone its own header with back, without the shell header and the bottom bar.
 - **The due card** shows the unpaid debt with the nearest due date: "{name} đến hạn dd/mm", then for a card "Trả đủ {owed} để không bị tính lãi {apr}/năm.", and for a loan "Trả tối thiểu {min}.". With none, the extra card fills its place.

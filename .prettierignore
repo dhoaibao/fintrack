@@ -1,7 +1,8 @@
-# Docs and the design snapshot are maintained by hand or synced from the canvas.
+# Docs and the design tokens are laid out by hand.
 docs/
 AGENTS.md
 CLAUDE.md
+packages/ui/src/theme.css
 
 pnpm-lock.yaml
 dist/

@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-30
-- Supersedes: nothing. It adds one control to the transactions page, which [S-Tx](../design-assets/canvas/S-Tx-Desktop.dc.html) does not draw.
+- Supersedes: nothing. It adds one control to the transactions page, which the `S-Tx` artboard does not draw.
 
 ## Context
 

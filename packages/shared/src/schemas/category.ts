@@ -3,7 +3,7 @@ import { idSchema } from './common.js';
 
 export const categoryKindSchema = z.enum(['expense', 'income']);
 
-// The tint pairs defined in docs/design-assets/tokens/theme.css.
+// The tint pairs defined in packages/ui/src/theme.css.
 export const categoryColorTokenSchema = z.enum([
   'amber',
   'blue',

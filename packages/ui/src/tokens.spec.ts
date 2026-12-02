@@ -7,6 +7,8 @@ const sources = import.meta.glob<string>(
     './**/*.{ts,tsx,css}',
     '../../../apps/web/src/**/*.{ts,tsx,css}',
     '!**/*.spec.{ts,tsx}',
+    // The one file that holds the values.
+    '!./theme.css',
   ],
   { query: '?raw', import: 'default', eager: true },
 );

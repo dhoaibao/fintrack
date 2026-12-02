@@ -41,7 +41,7 @@ On 2026-11-30 the user asked for the rest of phase 3 to be built by recommendati
 
 ### The screen
 
-S04 shows the block "Quy tắc tự động" at the end, on both layouts, for the open period only. [S-Budget-Desktop](../design-assets/canvas/S-Budget-Desktop.dc.html) draws three rows and [S-Budget-Mobile](../design-assets/canvas/S-Budget-Mobile.dc.html) none, so the phone takes the same rows.
+S04 shows the block "Quy tắc tự động" at the end, on both layouts, for the open period only. The `S-Budget-Desktop` artboard draws three rows and the `S-Budget-Mobile` artboard none, so the phone takes the same rows.
 
 - The split row has a switch. It is shown only for the 6 jars and 50/30/20, and says "6 lọ" or "3 nhóm".
 - The 85% row is a link to the notification settings, because that switch is personal to each member and not the plan's.

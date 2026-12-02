@@ -39,7 +39,7 @@ Each has a key made of its type, its subject, and its period, month, or due date
 
 ### The screen (5d)
 
-S01 follows [S-Overview-Desktop](../design-assets/canvas/S-Overview-Desktop.dc.html), [S-Overview-Mobile](../design-assets/canvas/S-Overview-Mobile.dc.html), and the chart rules of [C-Charts](../design-assets/canvas/C-Charts.dc.html).
+S01 follows the `S-Overview-Desktop` artboard, the `S-Overview-Mobile` artboard, and the chart rules of the `C-Charts` artboard.
 
 - Each block loads and fails by itself, with "Thử lại".
 - The header, the hero, and the two month cards always show. "Tùy chỉnh" on a wide screen, and "Chọn mục hiện trên Tổng quan" as the last row of a phone, open switches for six blocks: jars, transactions, categories, suggestion, goals, upcoming. The choice is kept in the browser for each user and workspace; a server table is rejected. When one card of a row is hidden, the other takes the row, and two cards of a row share its height.

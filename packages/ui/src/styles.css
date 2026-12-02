@@ -2,7 +2,7 @@
  * Tailwind entry for @fintrack/ui, served from source. Import it after
  * `@import 'tailwindcss';`. theme.css stays the only file that holds values.
  */
-@import '../../../docs/design-assets/tokens/theme.css';
+@import './theme.css';
 
 @source "./";
 @source not "./**/*.spec.tsx";

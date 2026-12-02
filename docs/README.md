@@ -13,7 +13,7 @@ Choose the folder by the doc's purpose. Its README defines the naming, template,
 | As-built structure and diagrams | [`architecture/`](architecture/README.md) |
 | Requirements and approved plans | [`specs/`](specs/README.md) |
 
-The shared UI design standard is the exception: it lives at [`docs/DESIGN.md`](DESIGN.md) and is maintained with `b-design`. The design canvas (source of truth) and tokens are in `docs/design-assets/`.
+The shared UI design standard is the exception: it lives at [`docs/DESIGN.md`](DESIGN.md) and is maintained with `b-design`. The token values are in `packages/ui/src/theme.css`.
 
 ## Language
 

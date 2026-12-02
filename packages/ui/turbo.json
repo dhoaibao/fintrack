@@ -1,18 +1,8 @@
 {
   "extends": ["//"],
   "tasks": {
-    "build": {
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/docs/design-assets/tokens/theme.css"
-      ]
-    },
     "test": {
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/docs/design-assets/tokens/theme.css",
-        "$TURBO_ROOT$/apps/web/src/**"
-      ]
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/src/**"]
     }
   }
 }

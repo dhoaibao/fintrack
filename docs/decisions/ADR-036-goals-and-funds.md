@@ -64,7 +64,7 @@ The slice is three changes: 3a the backend, 3b the screens that read, and 3c the
 
 ### The screens (3b)
 
-S05 follows [S-Goals-Desktop](../design-assets/canvas/S-Goals-Desktop.dc.html) and [S-Goals-Mobile](../design-assets/canvas/S-Goals-Mobile.dc.html).
+S05 follows the `S-Goals-Desktop` artboard and the `S-Goals-Mobile` artboard.
 
 - One goal has its own route, `/goals/{goalId}`, on both layouts. The artboards draw it for a phone only, so a wide screen shows the same two blocks in a narrow column under the shell. On a phone it has its own header with back, and hides the shell header and the bottom bar.
 - A whole card or row opens its goal. The fund opens from its heading, which covers its block.
