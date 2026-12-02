@@ -1,4 +1,4 @@
-/** The form of a recurring rule, as ADR-035 draws it. */
+/** The form of a recurring rule, as M-RuleForm draws it (ADR-050). */
 import {
   createRecurringRuleInputSchema,
   recurrenceFrequencies,
@@ -13,6 +13,7 @@ import {
 import {
   Button,
   cn,
+  DatePicker,
   Dialog,
   DialogActions,
   DialogCancel,
@@ -22,21 +23,11 @@ import {
   DialogTitle,
   Input,
   MoneyInput,
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
+  SegmentedControl,
+  Select,
 } from '@fintrack/ui';
 import { Trash2 } from 'lucide-react';
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ApiRequestError,
   createRecurringRule,
@@ -46,6 +37,12 @@ import {
   updateRecurringRule,
 } from '../lib/api.js';
 import { getTodayIsoDate } from '../lib/date.js';
+import {
+  categoryOption,
+  FORM_ACTIONS,
+  FormOverlay,
+  walletOption,
+} from '../transactions/transaction-form-sheet.js';
 import {
   FIELD_ERRORS,
   FORM_COPY,
@@ -79,10 +76,20 @@ type Field =
   | 'until';
 type FieldErrors = Partial<Record<Field, string>>;
 
-const CONTROL_CLASS =
-  'h-12 w-full rounded-md border-2 border-input bg-card px-4 text-legacy-body font-medium text-ink-900 outline-hidden focus:border-brand-600 focus:shadow-focus-ring';
+const MONTH_DAYS = [
+  ...Array.from({ length: 28 }, (_, index) => {
+    const day = String(index + 1);
+    return { value: day, label: FORM_COPY.monthDayOption(day) };
+  }),
+  { value: '-1', label: FORM_COPY.monthDayLast },
+];
 
-const MONTH_DAYS = Array.from({ length: 28 }, (_, index) => String(index + 1));
+const END_OPTIONS = [
+  { value: 'never', label: FORM_COPY.endNever },
+  { value: 'onDate', label: FORM_COPY.endOnDate },
+];
+
+const NOTICE = 'rounded-control px-3.5 py-2.5 text-small font-medium';
 
 /** The first message for each field of an API validation error. */
 function serverFieldErrors(
@@ -150,67 +157,17 @@ export function RuleFormSheet({
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-[min(460px,100%)]">
-        <SheetHeader>
-          <SheetTitle>
-            {body.rule ? FORM_COPY.editTitle : FORM_COPY.createTitle}
-          </SheetTitle>
-        </SheetHeader>
-        <SheetDescription className="sr-only">
-          {FORM_COPY.description}
-        </SheetDescription>
-        {open ? (
-          <RuleForm
-            key={openingId}
-            {...body}
-            onClose={closeOpening(openingId)}
-          />
-        ) : null}
-      </SheetContent>
-    </Sheet>
-  );
-}
-
-function SelectField({
-  label,
-  value,
-  error,
-  onChange,
-  children,
-}: {
-  label: string;
-  value: string;
-  error?: string;
-  onChange: (value: string) => void;
-  children: ReactNode;
-}) {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-small font-semibold">
-        {label}
-      </label>
-      <select
-        id={id}
-        value={value}
-        aria-invalid={Boolean(error) || undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-        onChange={(event) => onChange(event.target.value)}
-        className={cn(CONTROL_CLASS, error && 'border-danger-solid')}
-      >
-        {children}
-      </select>
-      {error ? (
-        <p
-          id={`${id}-error`}
-          role="alert"
-          className="text-small font-medium text-danger-fg"
-        >
-          {error}
-        </p>
+    <FormOverlay
+      open={open}
+      onOpenChange={onOpenChange}
+      title={body.rule ? FORM_COPY.editTitle : FORM_COPY.createTitle}
+      hint={body.rule ? null : FORM_COPY.description}
+      description={FORM_COPY.description}
+    >
+      {open ? (
+        <RuleForm key={openingId} {...body} onClose={closeOpening(openingId)} />
       ) : null}
-    </div>
+    </FormOverlay>
   );
 }
 
@@ -227,7 +184,7 @@ function RuleForm({
 }: Omit<RuleFormSheetProps, 'open' | 'openingId' | 'onOpenChange'> & {
   onClose: () => void;
 }) {
-  const intervalId = useId();
+  const removeRef = useRef<HTMLButtonElement>(null);
   const writes = useRuleWrite(userId, workspaceId);
   const today = getTodayIsoDate(timezone);
   const [initial] = useState(() => (rule ? scheduleFromRule(rule) : null));
@@ -403,35 +360,26 @@ function RuleForm({
   }
 
   const frequency = schedule.frequency;
+  const monthly = frequency === 'MONTHLY';
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       <fieldset disabled={writes.pending} className="contents">
-        <div
-          role="radiogroup"
-          aria-label={FORM_COPY.kindLabel}
-          className="grid grid-cols-2 gap-1 rounded-full bg-ink-100 p-1"
-        >
-          {(['expense', 'income'] as const).map((option) => (
-            <button
-              key={option}
-              type="button"
-              role="radio"
-              aria-checked={kind === option}
-              onClick={() => chooseKind(option)}
-              className={cn(
-                'h-11 cursor-pointer rounded-full text-body-sm font-semibold transition-colors outline-hidden focus-visible:shadow-button-ring disabled:cursor-not-allowed disabled:opacity-60 lg:h-10',
-                kind === option
-                  ? 'bg-ink-900 text-card'
-                  : 'text-ink-600 hover:text-ink-900',
-              )}
-            >
-              {KIND_LABELS[option]}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          label={FORM_COPY.kindLabel}
+          size="md"
+          stretch
+          value={kind}
+          options={(['expense', 'income'] as const).map((option) => ({
+            value: option,
+            label: KIND_LABELS[option],
+            disabled: writes.pending,
+          }))}
+          onValueChange={(next) => chooseKind(next as RecurringRuleKind)}
+        />
 
         <MoneyInput
+          className="border border-border"
           label={FORM_COPY.amount}
           kind={kind}
           value={amount}
@@ -455,149 +403,118 @@ function RuleForm({
           }}
         />
 
-        <SelectField
-          label={FORM_COPY.category}
-          value={chosenCategory}
-          error={errors.categoryId}
-          onChange={(value) => {
-            setCategoryId(value);
-            clearError('categoryId');
-          }}
-        >
-          <option value="">{FORM_COPY.categoryEmpty}</option>
-          {options.map((category) => (
-            <option key={category.id} value={category.id}>
-              {category.name}
-            </option>
-          ))}
-        </SelectField>
-
-        <SelectField
-          label={FORM_COPY.wallet}
-          value={chosenWallet}
-          error={errors.walletId}
-          onChange={(value) => {
-            setWalletId(value);
-            clearError('walletId');
-          }}
-        >
-          <option value="">{FORM_COPY.walletEmpty}</option>
-          {wallets.map((wallet) => (
-            <option key={wallet.id} value={wallet.id}>
-              {wallet.name}
-            </option>
-          ))}
-        </SelectField>
-
-        <SelectField
-          label={FORM_COPY.frequency}
-          value={frequency}
-          onChange={(value) =>
-            patchSchedule({ frequency: value as RecurrenceFrequency })
-          }
-        >
-          {recurrenceFrequencies.map((option) => (
-            <option key={option} value={option}>
-              {FREQUENCY_LABELS[option]}
-            </option>
-          ))}
-        </SelectField>
-
-        <div className="flex flex-col gap-2">
-          <label htmlFor={intervalId} className="text-small font-semibold">
-            {FORM_COPY.interval}
-          </label>
-          <div className="flex items-center gap-3">
-            <input
-              id={intervalId}
-              inputMode="numeric"
-              maxLength={3}
-              value={schedule.interval}
-              aria-invalid={Boolean(errors.interval) || undefined}
-              aria-describedby={`${intervalId}-unit`}
-              onChange={(event) =>
-                patchSchedule({ interval: event.target.value })
-              }
-              className={cn(
-                CONTROL_CLASS,
-                'w-24 tabular-nums',
-                errors.interval && 'border-danger-solid',
-              )}
-            />
-            <span
-              id={`${intervalId}-unit`}
-              className="text-legacy-body font-medium text-ink-700"
-            >
-              {FREQUENCY_UNITS[frequency]}
-            </span>
-          </div>
-          {errors.interval ? (
-            <p role="alert" className="text-small font-medium text-danger-fg">
-              {errors.interval}
-            </p>
-          ) : null}
-        </div>
-
-        {frequency === 'MONTHLY' ? (
-          <SelectField
-            label={FORM_COPY.monthDay}
-            value={schedule.monthDay}
-            error={errors.monthDay}
-            onChange={(value) => {
-              setMonthDayChosen(true);
-              patchSchedule({ monthDay: value });
+        <div className="grid grid-cols-2 items-start gap-3">
+          <Select
+            key={kind}
+            label={FORM_COPY.category}
+            placeholder={FORM_COPY.categoryEmpty}
+            options={options.map(categoryOption)}
+            value={chosenCategory || null}
+            disabled={writes.pending}
+            error={errors.categoryId}
+            onValueChange={(value) => {
+              setCategoryId(value);
+              clearError('categoryId');
             }}
-          >
-            <option value="">{FORM_COPY.monthDayEmpty}</option>
-            {MONTH_DAYS.map((day) => (
-              <option key={day} value={day}>
-                {day}
-              </option>
-            ))}
-            <option value="-1">{FORM_COPY.monthDayLast}</option>
-          </SelectField>
-        ) : null}
-
-        <Input
-          label={FORM_COPY.startsOn}
-          type="date"
-          value={schedule.startsOn}
-          error={errors.startsOn}
-          onChange={(event) => patchSchedule({ startsOn: event.target.value })}
-        />
+          />
+          <Select
+            label={FORM_COPY.wallet}
+            placeholder={FORM_COPY.walletEmpty}
+            options={wallets.map(walletOption)}
+            value={chosenWallet || null}
+            disabled={writes.pending}
+            error={errors.walletId}
+            onValueChange={(value) => {
+              setWalletId(value);
+              clearError('walletId');
+            }}
+          />
+          <Select
+            label={FORM_COPY.frequency}
+            options={recurrenceFrequencies.map((option) => ({
+              value: option,
+              label: FREQUENCY_LABELS[option],
+            }))}
+            value={frequency}
+            disabled={writes.pending}
+            onValueChange={(value) =>
+              patchSchedule({ frequency: value as RecurrenceFrequency })
+            }
+          />
+          <Input
+            label={FORM_COPY.interval}
+            suffix={FREQUENCY_UNITS[frequency]}
+            inputMode="numeric"
+            maxLength={3}
+            value={schedule.interval}
+            error={errors.interval}
+            onChange={(event) =>
+              patchSchedule({ interval: event.target.value })
+            }
+            className="tabular-nums"
+          />
+          {monthly ? (
+            <Select
+              label={FORM_COPY.monthDay}
+              placeholder={FORM_COPY.monthDayEmpty}
+              options={MONTH_DAYS}
+              value={schedule.monthDay || null}
+              disabled={writes.pending}
+              error={errors.monthDay}
+              onValueChange={(value) => {
+                setMonthDayChosen(true);
+                patchSchedule({ monthDay: value });
+              }}
+            />
+          ) : null}
+          <div className={cn(!monthly && 'col-span-2')}>
+            <DatePicker
+              label={FORM_COPY.startsOn}
+              today={today}
+              value={schedule.startsOn || null}
+              disabled={writes.pending}
+              error={errors.startsOn}
+              onValueChange={(value) => patchSchedule({ startsOn: value })}
+            />
+          </div>
+        </div>
 
         {schedule.startsOn &&
         (frequency === 'WEEKLY' || frequency === 'YEARLY') ? (
-          <p className="-mt-2 text-small text-ink-600">
+          <p className="-mt-2 text-small text-text-muted">
             {frequency === 'WEEKLY'
               ? FORM_COPY.weeklyHint(weekdayName(schedule.startsOn))
               : FORM_COPY.yearlyHint(dayAndMonth(schedule.startsOn))}
           </p>
         ) : null}
 
-        <SelectField
-          label={FORM_COPY.end}
-          value={schedule.endMode}
-          onChange={(value) =>
-            patchSchedule({ endMode: value as ScheduleValues['endMode'] })
-          }
-        >
-          <option value="never">{FORM_COPY.endNever}</option>
-          <option value="onDate">{FORM_COPY.endOnDate}</option>
-        </SelectField>
-
-        {schedule.endMode === 'onDate' ? (
-          <Input
-            label={FORM_COPY.until}
-            type="date"
-            value={schedule.until}
-            error={errors.until}
-            onChange={(event) => patchSchedule({ until: event.target.value })}
-          />
-        ) : null}
+        <div className="grid grid-cols-2 items-start gap-3">
+          <div className={cn(schedule.endMode !== 'onDate' && 'col-span-2')}>
+            <Select
+              label={FORM_COPY.end}
+              options={END_OPTIONS}
+              value={schedule.endMode}
+              disabled={writes.pending}
+              onValueChange={(value) =>
+                patchSchedule({ endMode: value as ScheduleValues['endMode'] })
+              }
+            />
+          </div>
+          {schedule.endMode === 'onDate' ? (
+            <DatePicker
+              label={FORM_COPY.until}
+              today={today}
+              value={schedule.until || null}
+              disabled={writes.pending}
+              error={errors.until}
+              onValueChange={(value) => patchSchedule({ until: value })}
+            />
+          ) : null}
+        </div>
 
         <Input
           label={FORM_COPY.note}
+          placeholder={FORM_COPY.notePlaceholder}
           value={note}
           maxLength={500}
           error={errors.note}
@@ -608,56 +525,31 @@ function RuleForm({
         />
 
         {rule && changedSchedule ? (
-          <p className="rounded-md bg-warning-bg px-3.5 py-2.5 text-small font-medium text-warning-fg">
+          <p className={cn(NOTICE, 'bg-warning-soft text-warning')}>
             {FORM_COPY.scheduleWarning}
           </p>
         ) : null}
 
         {formError ? (
-          <p
-            role="alert"
-            className="rounded-md bg-danger-bg px-3.5 py-2.5 text-small font-medium text-danger-fg"
-          >
+          <p role="alert" className={cn(NOTICE, 'bg-danger-soft text-danger')}>
             {formError}
           </p>
         ) : null}
       </fieldset>
 
-      <div className="flex gap-2.5 pt-1">
-        <Button
-          variant="secondary"
-          size="md"
-          disabled={writes.pending}
-          onClick={onClose}
-          className="flex-1 font-bold"
-        >
-          {FORM_COPY.cancel}
-        </Button>
-        <Button
-          type="submit"
-          variant="primary"
-          size="md"
-          loading={writes.pending}
-          className="flex-1 font-bold"
-        >
-          {rule ? FORM_COPY.editSubmit : FORM_COPY.createSubmit}
-        </Button>
-      </div>
-
       {rule ? (
-        <div className="flex flex-col gap-2.5 border-t border-ink-200 pt-4">
+        <div className="flex flex-col gap-2.5 border-t border-border pt-3 dark:border-border-strong">
           {rule.status === 'paused' ? (
-            <p className="text-small text-ink-600">{FORM_COPY.resumeHint}</p>
+            <p className="text-small text-text-muted">{FORM_COPY.resumeHint}</p>
           ) : null}
           {rule.status !== 'ended' && dirty ? (
             // Pausing or resuming would close the form over unsaved changes.
-            <p className="text-small text-ink-600">{FORM_COPY.saveFirst}</p>
+            <p className="text-small text-text-muted">{FORM_COPY.saveFirst}</p>
           ) : null}
-          <div className="flex gap-2.5">
+          <div className="flex gap-2 *:flex-1 max-md:*:h-11">
             {rule.status === 'active' ? (
               <Button
                 variant="secondary"
-                size="md"
                 disabled={writes.pending || dirty}
                 onClick={() =>
                   void act(
@@ -665,15 +557,13 @@ function RuleForm({
                     NOTICES.paused,
                   )
                 }
-                className="flex-1 font-bold"
               >
                 {FORM_COPY.pause}
               </Button>
             ) : null}
             {rule.status === 'paused' ? (
               <Button
-                variant="soft"
-                size="md"
+                variant="secondary"
                 disabled={writes.pending || dirty}
                 onClick={() =>
                   void act(
@@ -681,23 +571,28 @@ function RuleForm({
                     NOTICES.resumed,
                   )
                 }
-                className="flex-1 font-bold"
               >
                 {FORM_COPY.resume}
               </Button>
             ) : null}
             <Button
+              ref={removeRef}
               variant="danger"
-              size="md"
               disabled={writes.pending}
               onClick={() => setConfirming(true)}
-              className="flex-1 font-bold"
             >
               {FORM_COPY.remove}
             </Button>
           </div>
           <Dialog open={confirming} onOpenChange={setConfirming}>
-            <DialogContent alert>
+            <DialogContent
+              alert
+              onCloseAutoFocus={(event) => {
+                // The dialog has no trigger of its own to give the focus back.
+                event.preventDefault();
+                removeRef.current?.focus();
+              }}
+            >
               <DialogIcon>
                 <Trash2 />
               </DialogIcon>
@@ -705,7 +600,10 @@ function RuleForm({
                 {FORM_COPY.removeTitle(ruleName)}
               </DialogTitle>
               <DialogDescription>{FORM_COPY.removeText}</DialogDescription>
-              <DialogActions>
+              <DialogActions className="max-md:*:h-11">
+                <DialogCancel asChild>
+                  <Button variant="secondary">{FORM_COPY.cancel}</Button>
+                </DialogCancel>
                 <Button
                   variant="danger-solid"
                   onClick={() => {
@@ -718,14 +616,20 @@ function RuleForm({
                 >
                   {FORM_COPY.removeConfirm}
                 </Button>
-                <DialogCancel asChild>
-                  <Button variant="secondary">{FORM_COPY.cancel}</Button>
-                </DialogCancel>
               </DialogActions>
             </DialogContent>
           </Dialog>
         </div>
       ) : null}
+
+      <DialogActions divided={!rule} className={FORM_ACTIONS}>
+        <Button variant="secondary" disabled={writes.pending} onClick={onClose}>
+          {FORM_COPY.cancel}
+        </Button>
+        <Button type="submit" loading={writes.pending}>
+          {rule ? FORM_COPY.editSubmit : FORM_COPY.createSubmit}
+        </Button>
+      </DialogActions>
     </form>
   );
 }

@@ -24,12 +24,24 @@ export const RECURRING_COPY = {
   paused: 'Tạm dừng',
   ended: 'Đã kết thúc',
   nextRun: (date: string) => `Lần tới ${date}`,
+  count: (rules: number) => `${rules} lịch định kỳ`,
+  crumbs: 'Đường dẫn',
+  crumbParent: 'Giao dịch',
+  filters: 'Lọc theo trạng thái',
+  filterAll: 'Tất cả',
+  filterActive: 'Đang chạy',
+  filterPaused: 'Tạm dừng',
+  filterEmpty: 'Không có lịch thuộc nhóm này',
+  filterReset: 'Xem tất cả',
+  loadingText: 'Đang tải…',
   helpTitle: 'Cách hoạt động',
   help: [
-    'Mỗi giao dịch được ghi lúc 00:00 ngày đến hạn và sửa riêng được.',
+    'Giao dịch được ghi lúc 00:00 ngày đến hạn và sửa riêng được.',
     'Tạm dừng thì những ngày trong lúc dừng được bỏ qua.',
     'Xóa lịch không xóa các giao dịch đã ghi.',
   ],
+  helpShort:
+    'Giao dịch được ghi lúc 00:00 ngày đến hạn. Xóa lịch không xóa giao dịch đã ghi.',
 } as const;
 
 export const PAUSE_REASON_TEXT: Record<RecurringPauseReason, string | null> = {
@@ -51,9 +63,10 @@ export const FORM_COPY = {
   wallet: 'Ví',
   walletEmpty: 'Chọn ví',
   frequency: 'Lặp lại',
-  interval: 'Lặp lại sau mỗi',
+  interval: 'Sau mỗi',
   monthDay: 'Ngày trong tháng',
   monthDayEmpty: 'Chọn ngày',
+  monthDayOption: (day: string) => `Ngày ${day}`,
   monthDayLast: 'Ngày cuối tháng',
   startsOn: 'Bắt đầu từ',
   end: 'Kết thúc',
@@ -61,6 +74,7 @@ export const FORM_COPY = {
   endOnDate: 'Vào ngày',
   until: 'Ngày kết thúc',
   note: 'Ghi chú',
+  notePlaceholder: 'Không bắt buộc',
   weeklyHint: (weekday: string) =>
     `Lặp vào ${weekday} hằng tuần, theo ngày bắt đầu.`,
   yearlyHint: (day: string) => `Lặp vào ngày ${day} hằng năm.`,
@@ -78,7 +92,7 @@ export const FORM_COPY = {
   removeTitle: (name: string) => `Xóa lịch “${name}”?`,
   removeText:
     'Lịch sẽ không ghi giao dịch mới. Các giao dịch đã ghi vẫn giữ nguyên.',
-  removeConfirm: 'Xóa',
+  removeConfirm: 'Xóa lịch',
   saveError: 'Không lưu được lịch định kỳ. Vui lòng thử lại.',
 } as const;
 

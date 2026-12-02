@@ -448,7 +448,7 @@ describe('the page beside the shell', () => {
   it.each([
     ['/', true],
     ['/transactions', true],
-    ['/transactions/recurring', false],
+    ['/transactions/recurring', true],
     ['/budget', false],
     ['/goals', false],
   ])('leaves search to the screen on %s: %s', async (path, own) => {

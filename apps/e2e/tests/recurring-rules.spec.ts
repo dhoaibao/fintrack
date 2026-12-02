@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { signUp } from './sign-up.js';
 
 const DESKTOP = { width: 1440, height: 900 };
+const TABLET = { width: 1024, height: 800 };
 const MOBILE = { width: 390, height: 844 };
 
 // A phone offers touch; without it a tap is a mouse click.
@@ -41,7 +42,7 @@ async function activate(locator: Locator, viewport: { width: number }) {
  * rule for its wallet or category, and no one can add a member yet. The rules
  * and the role are answered by the test; everything else is the real API.
  */
-test('the rule screen holds every state at both widths', async ({
+test('the rule screen holds every state at three widths', async ({
   page,
   request,
 }, testInfo) => {
@@ -113,6 +114,7 @@ test('the rule screen holds every state at both widths', async ({
     });
     for (const [name, viewport] of [
       ['desktop', DESKTOP],
+      ['tablet', TABLET],
       ['mobile', MOBILE],
     ] as const) {
       await page.setViewportSize(viewport);
@@ -148,16 +150,17 @@ test('the rule screen holds every state at both widths', async ({
 });
 
 /**
- * The rule screen at both widths, against the real API: from the transactions
+ * The rule screen at three widths, against the real API: from the transactions
  * header to an empty list again. No worker runs here, so no transaction is
  * created.
  */
-test('the owner manages a recurring rule at both widths', async ({
+test('the owner manages a recurring rule at three widths', async ({
   page,
   request,
 }, testInfo) => {
   const layouts = [
     { name: 'desktop', viewport: DESKTOP, entry: 'Định kỳ', ip: '91' },
+    { name: 'tablet', viewport: TABLET, entry: 'Định kỳ', ip: '95' },
     { name: 'mobile', viewport: MOBILE, entry: 'Giao dịch định kỳ', ip: '92' },
   ];
 
@@ -201,8 +204,15 @@ test('the owner manages a recurring rule at both widths', async ({
     const form = page.getByRole('dialog', { name: 'Thêm lịch định kỳ' });
     await form.getByLabel('Số tiền').fill('7000000');
     await form.getByLabel('Tên giao dịch').fill('Tiền nhà');
-    await form.getByLabel('Danh mục').selectOption({ label: 'Ăn uống' });
-    await form.getByLabel('Ngày trong tháng').selectOption('5');
+    const pick = async (field: RegExp, option: string) => {
+      await activate(form.getByRole('button', { name: field }), viewport);
+      await activate(
+        page.getByRole('option', { name: option, exact: true }),
+        viewport,
+      );
+    };
+    await pick(/^Danh mục/, 'Ăn uống');
+    await pick(/^Ngày trong tháng/, 'Ngày 5');
     await shot('form');
     await activate(form.getByRole('button', { name: 'Lưu lịch' }), viewport);
 
@@ -227,6 +237,21 @@ test('the owner manages a recurring rule at both widths', async ({
     await expect(row).toContainText('Tạm dừng');
     expect((await rulesOf(page, workspaceId))[0]!.status).toBe('paused');
     await shot('paused');
+    const chip = (label: RegExp) =>
+      page
+        .getByRole('group', { name: 'Lọc theo trạng thái' })
+        .getByRole('button', { name: label });
+    await activate(chip(/^Đang chạy/), viewport);
+    await expect(page.getByText('Không có lịch thuộc nhóm này')).toBeVisible();
+    await activate(chip(/^Tạm dừng/), viewport);
+    await expect(row).toHaveCount(1);
+    await activate(chip(/^Tất cả/), viewport);
+    expect(
+      await page.evaluate(
+        'document.documentElement.scrollWidth - document.documentElement.clientWidth',
+      ),
+      'horizontal overflow',
+    ).toBe(0);
 
     await activate(row, viewport);
     await activate(sheet.getByRole('button', { name: 'Tiếp tục' }), viewport);
@@ -255,10 +280,21 @@ test('the owner manages a recurring rule at both widths', async ({
     // Nothing is deleted before the confirmation.
     expect(await rulesOf(page, workspaceId)).toHaveLength(1);
     await activate(
-      confirm.getByRole('button', { name: 'Xóa', exact: true }),
+      confirm.getByRole('button', { name: 'Xóa lịch', exact: true }),
       viewport,
     );
     await expect(page.getByText('Chưa có lịch định kỳ')).toBeVisible();
     expect(await rulesOf(page, workspaceId)).toEqual([]);
+
+    // The way back: the breadcrumb, or the arrow of the sub page.
+    await activate(
+      viewport.width < 600
+        ? page.getByRole('button', { name: 'Quay lại giao dịch' })
+        : page
+            .getByRole('navigation', { name: 'Đường dẫn' })
+            .getByRole('link', { name: 'Giao dịch' }),
+      viewport,
+    );
+    await expect(page).toHaveURL(/\/transactions$/);
   }
 });

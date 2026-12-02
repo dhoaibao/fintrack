@@ -97,7 +97,7 @@ function getCurrentTimeHHmm(timeZone: string): string {
   return toFormDateTimeParts(new Date().toISOString(), timeZone).time;
 }
 
-function categoryOption(category: Category): SelectOption {
+export function categoryOption(category: Category): SelectOption {
   const Icon = getCategoryIcon(category.icon);
   const tint = getCategoryTint(category.colorToken);
   return {
@@ -118,7 +118,7 @@ function categoryOption(category: Category): SelectOption {
   };
 }
 
-function walletOption(wallet: Wallet): SelectOption {
+export function walletOption(wallet: Wallet): SelectOption {
   return {
     value: wallet.id,
     label: wallet.name,
@@ -140,24 +140,31 @@ function walletOption(wallet: Wallet): SelectOption {
   };
 }
 
+/** The actions of a form: at the end of a dialog, across a bottom sheet. */
+export const FORM_ACTIONS =
+  'max-md:mt-0 max-md:gap-2.5 max-md:border-t-0 max-md:pt-1 max-md:*:h-11 max-md:*:flex-1 max-md:*:text-body';
+
 const NOTICE = 'rounded-control px-3.5 py-2.5 text-small font-medium';
 
 /**
  * A 520px dialog, or a bottom sheet on a phone. Which of the two is settled as
  * it opens: turning a device must not throw away what was typed.
  */
-function FormOverlay({
+export function FormOverlay({
   open,
   onOpenChange,
   title,
   hint,
+  description,
   children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  /** Under the title of the dialog; a screen reader alone hears the other. */
+  /** Shown under the title of the dialog. */
   hint: string | null;
+  /** Without a hint, what a screen reader alone hears of the dialog. */
+  description: string;
   children: ReactNode;
 }) {
   const narrow = useMediaQuery(PHONE_QUERY);
@@ -184,7 +191,7 @@ function FormOverlay({
                   : 'sr-only'
               }
             >
-              {hint ?? 'Nhập số tiền, loại, ví và thời gian giao dịch'}
+              {hint ?? description}
             </DialogDescription>
           </div>
           <DialogCloseButton />
@@ -250,6 +257,7 @@ export function TransactionFormSheet({
         onOpenChange={onOpenChange}
         title={isEditing ? 'Sửa giao dịch' : 'Thêm giao dịch'}
         hint={isEditing ? null : 'Hoặc dùng Nhập AI để gõ như nhắn tin'}
+        description="Nhập số tiền, loại, ví và thời gian giao dịch"
       >
         {open ? (
           isPreparing ? (
@@ -826,10 +834,7 @@ function TransactionFormBody({
         ) : null}
       </fieldset>
 
-      <DialogActions
-        divided
-        className="max-md:mt-0 max-md:gap-2.5 max-md:border-t-0 max-md:pt-1 max-md:*:h-11 max-md:*:flex-1 max-md:*:text-body"
-      >
+      <DialogActions divided className={FORM_ACTIONS}>
         <Button variant="secondary" onClick={onClose}>
           Hủy
         </Button>

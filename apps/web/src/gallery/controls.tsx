@@ -144,6 +144,9 @@ export function RedesignControls() {
           <Sample id="new-input-disabled">
             <Input label="Ví" defaultValue="Techcombank" disabled />
           </Sample>
+          <Sample id="new-input-suffix">
+            <Input label="Sau mỗi" defaultValue="1" suffix="tháng" />
+          </Sample>
         </div>
         <Sample id="new-skeleton">
           <div

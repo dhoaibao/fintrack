@@ -23,7 +23,11 @@ import { Sidebar } from './sidebar.js';
 import { useLongPress } from './use-long-press.js';
 
 /** The screens that are redesigned: they draw their own header (ADR-048). */
-const REDESIGNED: readonly string[] = ['/', '/transactions'];
+const REDESIGNED: readonly string[] = [
+  '/',
+  '/transactions',
+  '/transactions/recurring',
+];
 
 /** Where the phone bar gives way to the sidebar, and old screens to wide ones. */
 const BELOW_OLD_DESKTOP = '(max-width: 1023px)';

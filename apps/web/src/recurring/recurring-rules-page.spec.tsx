@@ -170,6 +170,20 @@ function onAPhone() {
 
 const list = () => screen.findByRole('list', { name: 'Lịch định kỳ' });
 
+/** Opens a field of the form and picks one of its options. */
+async function pick(
+  user: ReturnType<typeof userEvent.setup>,
+  form: ReturnType<typeof within>,
+  field: string,
+  option: string | RegExp,
+) {
+  await user.click(form.getByRole('button', { name: new RegExp(`^${field}`) }));
+  await user.click(await screen.findByRole('option', { name: option }));
+}
+
+const fieldText = (form: ReturnType<typeof within>, field: string) =>
+  form.getByRole('button', { name: new RegExp(`^${field}`) }).textContent;
+
 async function openRule(
   user: ReturnType<typeof userEvent.setup>,
   name: string,
@@ -247,15 +261,14 @@ describe('the recurring rule screen', () => {
 
     const rows = within(await list()).getAllByRole('listitem');
     expect(rows).toHaveLength(5);
-    expect(rows[0]!.textContent).toContain('Hằng tháng · ngày 5');
-    expect(rows[0]!.textContent).toContain('Tiền nhà · Vietcombank');
+    expect(rows[0]!.textContent).toContain('Hằng tháng · ngày 5 · Vietcombank');
     expect(rows[0]!.textContent).toContain('Lần tới 05/02/2027');
     expect(within(rows[1]!).getByText('Tạm dừng').className).toContain(
-      'bg-ink-100',
+      'bg-surface-2',
     );
     expect(rows[1]!.textContent).not.toContain('Lần tới');
     expect(within(rows[2]!).getByText('Tạm dừng').className).toContain(
-      'bg-warning-bg',
+      'bg-warning-soft',
     );
     expect(rows[2]!.textContent).toContain(
       'Ví không còn dùng được. Đổi ví rồi tiếp tục.',
@@ -308,9 +321,9 @@ describe('the recurring rule screen', () => {
 
     await user.type(form.getByLabelText('Số tiền'), '7000000');
     await user.type(form.getByLabelText('Tên giao dịch'), ' Tiền nhà ');
-    await user.selectOptions(form.getByLabelText('Danh mục'), id(11));
-    await user.selectOptions(form.getByLabelText('Ví'), id(2));
-    await user.selectOptions(form.getByLabelText('Ngày trong tháng'), '5');
+    await pick(user, form, 'Danh mục', 'Tiền nhà');
+    await pick(user, form, 'Ví', /^MoMo/);
+    await pick(user, form, 'Ngày trong tháng', 'Ngày 5');
     await user.click(form.getByRole('button', { name: 'Lưu lịch' }));
 
     expect(await screen.findByText('Đã thêm lịch định kỳ')).toBeTruthy();
@@ -341,17 +354,15 @@ describe('the recurring rule screen', () => {
     );
     const form = within(await screen.findByRole('dialog'));
 
-    await user.clear(form.getByLabelText('Lặp lại sau mỗi'));
-    await user.type(form.getByLabelText('Lặp lại sau mỗi'), '400');
-    await user.selectOptions(form.getByLabelText('Ngày trong tháng'), '');
-    await user.selectOptions(form.getByLabelText('Kết thúc'), 'onDate');
+    await user.clear(form.getByLabelText('Sau mỗi'));
+    await user.type(form.getByLabelText('Sau mỗi'), '400');
+    await pick(user, form, 'Kết thúc', 'Vào ngày');
     await user.click(form.getByRole('button', { name: 'Lưu lịch' }));
 
     for (const message of [
       'Nhập số tiền lớn hơn 0.',
       'Chọn danh mục phù hợp.',
       'Nhập số từ 1 đến 365.',
-      'Chọn ngày trong tháng.',
       'Chọn ngày kết thúc.',
     ]) {
       expect(form.getByText(message)).toBeTruthy();
@@ -375,7 +386,7 @@ describe('the recurring rule screen', () => {
     open(server);
     const form = within(await openRule(user, 'Quy tắc 1'));
 
-    await user.selectOptions(form.getByLabelText('Ví'), id(2));
+    await pick(user, form, 'Ví', /^MoMo/);
     await user.click(form.getByRole('button', { name: 'Lưu thay đổi' }));
 
     expect(await form.findByText('Chọn ví hợp lệ.')).toBeTruthy();
@@ -480,16 +491,14 @@ describe('the recurring rule screen', () => {
     const user = userEvent.setup();
     open(server);
     const form = within(await openRule(user, 'Quy tắc 1'));
-    const start = () => form.getByLabelText<HTMLInputElement>('Bắt đầu từ');
-    expect(start().value).toBe('2026-01-05');
+    const start = () => fieldText(form, 'Bắt đầu từ');
+    expect(start()).toBe('05/01/2026');
 
-    await user.clear(form.getByLabelText('Lặp lại sau mỗi'));
-    await user.type(form.getByLabelText('Lặp lại sau mỗi'), '2');
+    await user.clear(form.getByLabelText('Sau mỗi'));
+    await user.type(form.getByLabelText('Sau mỗi'), '2');
 
-    expect(start().value).toBe(TODAY);
-    expect(
-      form.getByLabelText<HTMLSelectElement>('Ngày trong tháng').value,
-    ).toBe('5');
+    expect(start()).toBe(TODAY.split('-').reverse().join('/'));
+    expect(fieldText(form, 'Ngày trong tháng')).toBe('Ngày 5');
     expect(
       form.getByText(
         'Lịch mới tính từ ngày bắt đầu. Những ngày lịch cũ chưa kịp ghi sẽ bị bỏ qua.',
@@ -576,8 +585,8 @@ describe('the recurring rule screen', () => {
     open(server);
     const form = within(await openRule(user, 'Quy tắc 1'));
 
-    expect(form.getByLabelText<HTMLSelectElement>('Danh mục').value).toBe('');
-    await user.selectOptions(form.getByLabelText('Danh mục'), id(11));
+    expect(fieldText(form, 'Danh mục')).toBe('Chọn danh mục');
+    await pick(user, form, 'Danh mục', 'Tiền nhà');
     await user.click(form.getByRole('button', { name: 'Lưu thay đổi' }));
 
     await screen.findByText('Đã lưu thay đổi');
@@ -613,10 +622,16 @@ describe('the recurring rule screen', () => {
     ).toBeTruthy();
     await user.click(confirm.getByRole('button', { name: 'Hủy' }));
     expect(server.writes()).toEqual([]);
+    // The focus goes back to the button that asked.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        form.getByRole('button', { name: 'Xóa lịch' }),
+      ),
+    );
 
     await user.click(form.getByRole('button', { name: 'Xóa lịch' }));
     confirm = within(await screen.findByRole('alertdialog'));
-    await user.click(confirm.getByRole('button', { name: 'Xóa' }));
+    await user.click(confirm.getByRole('button', { name: 'Xóa lịch' }));
 
     expect(await screen.findByText('Đã xóa lịch định kỳ')).toBeTruthy();
     expect(await screen.findByText('Chưa có lịch định kỳ')).toBeTruthy();
@@ -645,5 +660,105 @@ describe('the recurring rule screen', () => {
     await waitFor(() =>
       expect(router.state.location.pathname).toBe('/transactions'),
     );
+  });
+
+  it('heads the wide screen with the way here, search, and add', async () => {
+    const user = userEvent.setup();
+    open(createServer([rule(1)]));
+    await list();
+
+    const crumbs = screen.getByRole('navigation', { name: 'Đường dẫn' });
+    expect(
+      within(crumbs).getByRole('link', { name: 'Giao dịch' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: '1 lịch định kỳ' }),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByRole('main')).queryByRole('button', {
+        name: /^Thông báo/,
+      }),
+    ).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Tìm kiếm' }));
+    expect(
+      await screen.findByRole('dialog', { name: 'Tìm nhanh' }),
+    ).toBeTruthy();
+  });
+
+  it('narrows the rules by status, and brings them all back', async () => {
+    const user = userEvent.setup();
+    open(
+      createServer([rule(1), rule(2, { status: 'ended', nextRunOn: null })]),
+    );
+    const names = async () =>
+      within(await list())
+        .getAllByRole('listitem')
+        .map((row) => row.textContent!.match(/Quy tắc \d/)![0]);
+    const chip = (name: RegExp) => screen.getByRole('button', { name });
+    await list();
+
+    expect(chip(/^Tạm dừng/).textContent).toBe('Tạm dừng0');
+    await user.click(chip(/^Đang chạy/));
+    expect(await names()).toEqual(['Quy tắc 1']);
+
+    await user.click(chip(/^Tạm dừng/));
+    expect(screen.getByText('Không có lịch thuộc nhóm này')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Xem tất cả' }));
+    expect(await names()).toEqual(['Quy tắc 1', 'Quy tắc 2']);
+  });
+
+  it('holds add and search in place while the rules load', async () => {
+    const server = createServer([rule(1)]);
+    server.answers.set(
+      'GET /recurring-rules',
+      () => new Promise<Response>(() => {}),
+    );
+    open(server);
+
+    await screen.findByRole('status', { name: 'Đang tải lịch định kỳ' });
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Thêm lịch định kỳ',
+      }).disabled,
+    ).toBe(true);
+    expect(screen.getByRole('button', { name: 'Tìm kiếm' })).toBeTruthy();
+    expect(screen.getByText('Cách hoạt động')).toBeTruthy();
+  });
+
+  it('shows a phone the count, the chips, and the short help', async () => {
+    onAPhone();
+    open(createServer([rule(1)]));
+    await list();
+
+    expect(screen.getByText('1 lịch định kỳ')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Đang chạy/ })).toBeTruthy();
+    expect(
+      within(screen.getByRole('region', { name: 'Cách hoạt động' })).getByText(
+        'Giao dịch được ghi lúc 00:00 ngày đến hạn. Xóa lịch không xóa giao dịch đã ghi.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Tìm kiếm' })).toBeNull();
+  });
+
+  it.each([
+    [false, 'w-[min(520px,calc(100%-3rem))]'],
+    [true, 'rounded-t-sheet'],
+  ])('opens the form for its width (phone: %s)', async (phone, mark) => {
+    if (phone) onAPhone();
+    const user = userEvent.setup();
+    open(createServer([rule(1)]));
+
+    const form = await openRule(user, 'Quy tắc 1');
+
+    expect(form.className.split(' ')).toContain(mark);
+    const buttons = within(form)
+      .getAllByRole('button')
+      .map((each) => each.textContent);
+    expect(buttons.slice(-4)).toEqual([
+      'Tạm dừng',
+      'Xóa lịch',
+      'Hủy',
+      'Lưu thay đổi',
+    ]);
   });
 });

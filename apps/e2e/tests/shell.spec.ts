@@ -79,10 +79,12 @@ test('every route sits in the shell at 1440, 1024, and 390px', async ({
           ).toHaveCount(width < 1280 && path.startsWith('/settings') ? 0 : 1);
         }
 
-        // The transactions draw a header of their own (ADR-049): no bell
-        // from 768px, and no account on a phone.
+        // The transactions and their rules draw headers of their own
+        // (ADR-049, ADR-050): no bell from 768px, and the transactions have
+        // no account on a phone.
         const transactions = path === '/transactions';
-        if (headed) await useSearchAndBell(page, phone || !transactions);
+        const ownHeader = transactions || path === '/transactions/recurring';
+        if (headed) await useSearchAndBell(page, phone || !ownHeader);
         await expect(
           page.getByRole('button', { name: 'Tài khoản' }),
         ).toHaveCount(headed && !(phone && transactions) ? 1 : 0);
