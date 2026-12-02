@@ -9,12 +9,20 @@ export {
   type ButtonProps,
 } from './components/button.js';
 export { Card, type CardProps } from './components/card.js';
+export { Checkbox, type CheckboxProps } from './components/checkbox.js';
 export { Chip, type ChipProps } from './components/chip.js';
 export {
   Combobox,
   type ComboboxItem,
   type ComboboxProps,
 } from './components/combobox.js';
+export { DatePicker, type DatePickerProps } from './components/date-picker.js';
+export type { DayMark } from './components/date-picker-calendar.js';
+export {
+  DateRangePicker,
+  type DateRange,
+  type DateRangePickerProps,
+} from './components/date-range-picker.js';
 export {
   Dialog,
   DialogActions,
@@ -30,6 +38,22 @@ export {
 } from './components/dialog.js';
 export { EmptyState, type EmptyStateProps } from './components/empty-state.js';
 export {
+  AppliedFilters,
+  FilterAmountRange,
+  FilterChips,
+  FilterOption,
+  FilterPopover,
+  FilterSection,
+  type AmountRange,
+  type AppliedFilter,
+  type AppliedFiltersProps,
+  type FilterAmountRangeProps,
+  type FilterChipsProps,
+  type FilterOptionProps,
+  type FilterPopoverProps,
+  type FilterSectionProps,
+} from './components/filter-popover.js';
+export {
   FloatingLayer,
   type FloatingLayerProps,
 } from './components/floating-layer.js';
@@ -40,6 +64,10 @@ export {
   type MoneyInputProps,
   type MoneyInputStatus,
 } from './components/money-input.js';
+export {
+  MonthPicker,
+  type MonthPickerProps,
+} from './components/month-picker.js';
 export { RedesignScope } from './components/redesign-scope.js';
 export {
   Select,
@@ -65,6 +93,7 @@ export {
   type TabsListProps,
   type TabsTriggerProps,
 } from './components/tabs.js';
+export { TimePicker, type TimePickerProps } from './components/time-picker.js';
 export {
   ToastProvider,
   useToast,

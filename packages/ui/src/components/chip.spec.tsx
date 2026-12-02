@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { Chip } from './chip.js';
+import { RedesignScope } from './redesign-scope.js';
 
 describe('Chip', () => {
   it.each([
@@ -43,6 +44,48 @@ describe('Chip', () => {
 
     expect(screen.getByRole('button').className.split(' ')).toEqual(
       expect.arrayContaining(['h-11', 'lg:h-10']),
+    );
+  });
+
+  it('keeps its old classes outside the redesign scope', () => {
+    render(<Chip selected>Ăn uống</Chip>);
+
+    expect(screen.getByRole('button').className).toBe(
+      'inline-flex h-11 cursor-pointer items-center gap-2 rounded-full text-body-sm font-semibold whitespace-nowrap outline-hidden focus-visible:shadow-button-ring disabled:cursor-not-allowed disabled:opacity-40 lg:h-10 px-4 bg-ink-900 text-card',
+    );
+  });
+});
+
+describe('Chip in the redesign', () => {
+  const chip = (selected: boolean) => {
+    render(
+      <RedesignScope>
+        <Chip selected={selected}>Ăn uống</Chip>
+      </RedesignScope>,
+    );
+    return screen.getByRole('button', { pressed: selected });
+  };
+
+  it('is 30px with a stroke, and 44px to touch on a phone', () => {
+    expect(chip(false).className.split(' ')).toEqual(
+      expect.arrayContaining([
+        'h-7.5',
+        'border-border',
+        'bg-surface',
+        'text-text-2',
+        // 30px and 7px of reach inside a 1px stroke on each side.
+        'max-md:after:-inset-y-2',
+      ]),
+    );
+  });
+
+  it('takes the primary tint when pressed', () => {
+    expect(chip(true).className.split(' ')).toEqual(
+      expect.arrayContaining([
+        'border-primary',
+        'bg-primary-soft',
+        'text-primary',
+      ]),
     );
   });
 });

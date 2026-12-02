@@ -1,6 +1,7 @@
 import { Button, RedesignScope } from '@fintrack/ui';
 import { useEffect, useState } from 'react';
 import { Controls, RedesignControls } from './controls.js';
+import { Dates } from './dates.js';
 import { Display } from './display.js';
 import { Foundations } from './foundations.js';
 import { Overlays } from './overlays.js';
@@ -45,6 +46,7 @@ export function Gallery() {
           </div>
           <RedesignControls />
           <Pickers />
+          <Dates />
         </RedesignScope>
         {/* The older components and their tokens have a Light theme alone. */}
         {theme === 'light' ? (
