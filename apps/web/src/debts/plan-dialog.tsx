@@ -1,40 +1,80 @@
-/** The amount paid each month on top of the minimums (ADR-037). */
+/** The amount paid each month on top of the minimums (ADR-037, ADR-053). */
 import type { DebtsView } from '@fintrack/shared';
+import { MoneyInput, cn } from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { AmountField, useAmountText } from '../goals/fields.js';
+import { getTodayIsoDate } from '../lib/date.js';
+import { debtFreeText, debtFreeWith } from './copy.js';
 import { FORM_COPY, NOTICES, PLAN_COPY } from './form-copy.js';
 import { FormButtons, FormError, type Save } from './form-parts.js';
 import { planWrite } from './queries.js';
 
+function Month({
+  label,
+  month,
+  good = false,
+}: {
+  label: string;
+  /** Undefined while the typed amount gives none to count with. */
+  month: string | null | undefined;
+  good?: boolean;
+}) {
+  return (
+    <div className="flex min-w-0 flex-1 flex-col rounded-card border border-border bg-surface p-3.5 shadow-card">
+      <dt
+        className={cn(
+          'text-caption leading-[17px] font-medium',
+          good ? 'text-success' : 'text-text-muted',
+        )}
+      >
+        {label}
+      </dt>
+      <dd
+        className={cn(
+          'text-[15px] leading-[21px] font-bold tabular-nums',
+          good ? 'text-success' : 'text-text',
+        )}
+      >
+        {month === undefined ? '—' : PLAN_COPY.debtFree(debtFreeText(month))}
+      </dd>
+    </div>
+  );
+}
+
 export function PlanForm({
   userId,
   workspaceId,
-  plan,
+  timezone,
+  view,
   pending,
   save,
   onClose,
 }: {
   userId: string;
   workspaceId: string;
-  plan: DebtsView['plan'];
+  timezone: string;
+  view: DebtsView;
   pending: boolean;
   save: Save;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
-  const [opened] = useState(plan.extraAmount);
-  const extra = useAmountText(opened === 0n ? null : opened);
+  const [opened] = useState(view.plan.extraAmount);
+  // The amount the typed text stands for; an empty field or "0" is none.
+  const [amount, setAmount] = useState<bigint | null>(
+    opened === 0n ? null : opened,
+  );
+  const [empty, setEmpty] = useState(opened === 0n);
   // Typing the amount again is a choice, even when it equals what was read.
   const [touched, setTouched] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [formError, setFormError] = useState<string | null>(null);
+  const extraAmount = empty ? 0n : amount;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (pending) return;
     setFormError(null);
-    const extraAmount = extra.read({ zero: true });
     if (extraAmount === null) {
       setError(PLAN_COPY.error);
       return;
@@ -58,19 +98,39 @@ export function PlanForm({
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       <fieldset disabled={pending} className="contents">
-        <AmountField
+        <MoneyInput
+          className="border border-border"
           label={PLAN_COPY.amount}
-          text={extra.text}
+          kind="transfer"
+          value={amount}
+          autoFocus
+          disabled={pending}
           error={error}
-          onChange={(text) => {
-            extra.setText(text);
+          hint={PLAN_COPY.hint}
+          onValueChange={(next, { text }) => {
+            setAmount(next);
+            setEmpty(text.trim() === '' || text.trim() === '0');
             setTouched(true);
             setError(undefined);
             setFormError(null);
           }}
         />
-        <p className="-mt-2 text-small text-ink-600">{PLAN_COPY.hint}</p>
-        <FormError>{formError}</FormError>
+        <dl className="flex gap-3">
+          <Month
+            label={PLAN_COPY.now}
+            month={view.strategies[view.plan.strategy].debtFreeMonth}
+          />
+          <Month
+            label={PLAN_COPY.then}
+            month={
+              extraAmount === null
+                ? undefined
+                : debtFreeWith(view, extraAmount, getTodayIsoDate(timezone))
+            }
+            good
+          />
+        </dl>
+        {formError ? <FormError>{formError}</FormError> : null}
       </fieldset>
       <FormButtons
         submit={FORM_COPY.save}

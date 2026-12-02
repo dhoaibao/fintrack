@@ -1,8 +1,8 @@
 /** Every Vietnamese string of S06, and the words built from the figures. */
 import {
+  formatVnd,
   monthlyInterest,
-  monthOf,
-  monthsBetween,
+  simulateDebts,
   type Debt,
   type DebtsView,
   type DebtStrategy,
@@ -14,13 +14,9 @@ export const DEBTS_COPY = {
   loading: 'Đang tải khoản nợ',
   loadError: 'Không tải được khoản nợ. Vui lòng thử lại.',
   retry: 'Thử lại',
-  emptyTitle: 'Chưa có khoản nợ nào',
-  emptyOwner:
-    'Danh sách nợ cho biết nên trả khoản nào trước và khi nào hết nợ.',
   emptyMember: 'Chủ sở hữu chưa thêm khoản nợ nào.',
   minPerMonth: 'Trả tối thiểu / tháng',
   interestLeft: 'Lãi còn phải trả',
-  forecast: 'Dự kiến hết nợ',
   totalOwed: 'Tổng dư nợ',
   debtFreeRow: 'Hết nợ dự kiến',
   notYet: 'Chưa tính được',
@@ -75,8 +71,7 @@ export const STRATEGIES: Record<
   snowball: {
     name: 'Snowball',
     title: 'Snowball · nợ nhỏ trước',
-    description:
-      'Trả hết khoản nhỏ nhất trước để thấy tiến bộ sớm, có động lực.',
+    description: 'Trả hết khoản nhỏ nhất trước để có động lực.',
     topTag: 'Trả trước · nợ nhỏ nhất',
     reason: 'Dư nợ nhỏ nhất.',
     phoneLead: 'Trả khoản nhỏ nhất trước.',
@@ -110,10 +105,6 @@ export function subtitle(strategy: DebtStrategy): string {
   return `Trả theo chiến lược ${STRATEGIES[strategy].name} · cập nhật số dư từ sao kê mỗi tháng`;
 }
 
-export function listTitle(strategy: DebtStrategy): string {
-  return `Các khoản nợ · thứ tự trả theo ${STRATEGIES[strategy].name}`;
-}
-
 export const owingOf = (debts: readonly Debt[]) =>
   debts.filter((debt) => debt.rank !== null);
 
@@ -124,29 +115,6 @@ export function totalHeading(count: number): string {
 /** The badge of what this month's payments took off, if they took anything. */
 export function paidThisMonthText(paid: bigint): string | null {
   return paid > 0n ? `−${money(paid)} tháng này` : null;
-}
-
-/** "09/2027 · còn 10 tháng", or null when the plan never ends. */
-export function forecastBadge(view: DebtsView, today: string): string | null {
-  const { debtFreeMonth } = view.strategies[view.plan.strategy];
-  if (debtFreeMonth === null) return null;
-  const left = monthsBetween(monthOf(today), debtFreeMonth);
-  return left > 0
-    ? `${monthText(debtFreeMonth)} · còn ${left} tháng`
-    : monthText(debtFreeMonth);
-}
-
-/** What the extra amount saves in time, with the chosen strategy. */
-export function extraNote(view: DebtsView): string {
-  const extra = view.plan.extraAmount;
-  if (extra === 0n) return 'Trả thêm mỗi tháng giúp hết nợ sớm hơn.';
-  const { months } = view.strategies[view.plan.strategy];
-  if (months === null) return DEBTS_COPY.neverEnds;
-  const without = view.monthsWithoutExtra;
-  if (without === null) return `Thêm ${money(extra)} → trả hết được nợ`;
-  return without > months
-    ? `Thêm ${money(extra)} → hết nợ sớm ${without - months} tháng`
-    : `Thêm ${money(extra)} chưa rút ngắn được thời gian trả`;
 }
 
 /** Which strategy costs less interest and by how much; null if unknown. */
@@ -169,7 +137,7 @@ export function savingLine(view: DebtsView): string | null {
   if (result === null) return null;
   return result === 'same'
     ? SAME_INTEREST
-    : `${STRATEGIES[result.cheaper].name} tiết kiệm ${money(result.amount)} lãi`;
+    : `${STRATEGIES[result.cheaper].name} tiết kiệm ${money(result.amount)} tiền lãi`;
 }
 
 /** The phone's line: the chosen strategy, set against the other one. */
@@ -197,11 +165,9 @@ export function phoneSaving(view: DebtsView): {
   };
 }
 
-/** A chip of a strategy's order; Avalanche says the rate it sorts by. */
-export function orderChip(debt: Debt, strategy: DebtStrategy): string {
-  return strategy === 'avalanche' && debt.aprBps > 0
-    ? `${debt.name} ${aprText(debt.aprBps)}`
-    : debt.name;
+/** A chip of a strategy's order: its place and its name. */
+export function orderChip(debt: Debt, place: number): string {
+  return `${place}. ${debt.name}`;
 }
 
 export function usedLine(debt: Debt): string {
@@ -218,37 +184,36 @@ export function detailUsedLine(debt: Debt): string {
     : `${usedLine(debt)} của ${money(whole)}`;
 }
 
-/** What names a debt under its title on a wide screen. */
+/** What names a debt under its title: its kind, and its limit or lender. */
 export function sourceLine(debt: Debt): string {
   if (debt.kind === 'credit_card') {
     return debt.creditLimit === null
-      ? ''
-      : `Hạn mức ${shortMoney(debt.creditLimit)}`;
+      ? 'Thẻ tín dụng'
+      : `Thẻ tín dụng · hạn mức ${shortMoney(debt.creditLimit)}`;
   }
-  return debt.lender ?? DEBTS_COPY.personalLoan;
+  const kind =
+    debt.kind === 'installment' ? 'Trả góp' : DEBTS_COPY.personalLoan;
+  return debt.lender === null ? kind : `${kind} · ${debt.lender}`;
 }
 
-/** "640.000 ₫ · 05/12", with a dash and a word for what is not set. */
+/** "640.000 · ngày 5", with a dash and a word for what is not set. */
 export function minAndDue(debt: Debt): string {
-  const minimum = debt.minPayment === null ? '—' : money(debt.minPayment);
+  const minimum = debt.minPayment === null ? '—' : formatVnd(debt.minPayment);
   const due =
-    debt.nextDueOn === null ? DEBTS_COPY.flexible : dayText(debt.nextDueOn);
+    debt.dueDay === null ? DEBTS_COPY.flexible : `ngày ${debt.dueDay}`;
   return `${minimum} · ${due}`;
 }
 
-/** "28%/năm · hạn 05/12", the phone row's line. */
-export function phoneLine(debt: Debt): string {
+/** "28%/năm · ưu tiên #1", the line of a tile and of a row. */
+export function rowLine(debt: Debt): string {
   if (debt.rank === null) return DEBTS_COPY.paidOff;
-  const due =
-    debt.nextDueOn === null ? DEBTS_COPY.flexible : dayText(debt.nextDueOn);
-  return `${aprPerYear(debt.aprBps)} · hạn ${due}`;
-}
-
-export function detailHeading(debt: Debt): string {
-  if (debt.rank === null) return DEBTS_COPY.paidOff;
-  return debt.nextDueOn === null
-    ? DEBTS_COPY.owedHeading
-    : `${DEBTS_COPY.owedHeading} · hạn ${dayText(debt.nextDueOn)}`;
+  const rest =
+    debt.rank === 1
+      ? 'ưu tiên #1'
+      : debt.dueDay === null
+        ? 'linh hoạt'
+        : `hạn ngày ${debt.dueDay}`;
+  return `${aprPerYear(debt.aprBps)} · ${rest}`;
 }
 
 /** Why a debt has its place in the order; null once it is paid off. */
@@ -279,10 +244,6 @@ export function dueDebtOf(debts: readonly Debt[]): Debt | null {
     .filter((debt) => debt.nextDueOn !== null && !debt.paidThisCycle)
     .sort((a, b) => a.nextDueOn!.localeCompare(b.nextDueOn!));
   return first ?? null;
-}
-
-export function dueTitle(debt: Debt): string {
-  return `${debt.name} đến hạn ${dayText(debt.nextDueOn!)}`;
 }
 
 export function dueText(debt: Debt): string {
@@ -316,4 +277,84 @@ export function chartMonths(
         ]
       : [],
   );
+}
+
+// The words of S06 as redesigned (ADR-053).
+
+export const DEBTS_PAGE = {
+  loadingText: 'Đang tải…',
+  search: 'Tìm kiếm',
+  emptyLine: 'Chưa có khoản nợ nào',
+  emptyTitle: 'Không có khoản nợ nào',
+  emptyWide:
+    'Thêm thẻ tín dụng hoặc khoản vay để FinTrack nhắc hạn trả và gợi ý thứ tự trả có lợi nhất.',
+  emptyPhone: 'Thêm thẻ tín dụng hoặc khoản vay để được nhắc hạn trả.',
+  changeExtra: 'Đổi số tiền',
+  edit: 'Sửa',
+  order: 'Thứ tự:',
+  columns: ['#', 'Khoản nợ', 'Lãi suất', 'Tiến độ', 'Kỳ này', 'Dư nợ'],
+  perYear: '/năm',
+} as const;
+
+export function listLine(strategy: DebtStrategy): string {
+  return `Thứ tự trả theo ${STRATEGIES[strategy].name}`;
+}
+
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+}
+
+/** "đến hạn 19/12 · còn 3 ngày"; on the day itself it counts none. */
+export function dueHeading(debt: Debt, today: string): string {
+  const day = `Đến hạn ${dayText(debt.nextDueOn!)}`;
+  const left = daysBetween(today, debt.nextDueOn!);
+  return left > 0 ? `${day} · còn ${left} ngày` : day;
+}
+
+export function namedDueHeading(debt: Debt, today: string): string {
+  return `${debt.name} đ${dueHeading(debt, today).slice(1)}`;
+}
+
+/** What the extra amount saves, in the few words of its card. */
+export function extraShort(view: DebtsView): { text: string; good: boolean } {
+  const plain = (text: string) => ({ text, good: false });
+  if (view.plan.extraAmount === 0n) {
+    return plain('Trả thêm mỗi tháng giúp hết nợ sớm hơn.');
+  }
+  const { months } = view.strategies[view.plan.strategy];
+  if (months === null) return plain(DEBTS_COPY.neverEnds);
+  const without = view.monthsWithoutExtra;
+  if (without === null) return { text: '→ trả hết được nợ', good: true };
+  return without > months
+    ? { text: `→ hết nợ sớm ${without - months} tháng`, good: true }
+    : plain('Chưa rút ngắn được thời gian trả');
+}
+
+export function debtFreeText(month: string | null): string {
+  return month === null ? DEBTS_COPY.notYet : monthText(month);
+}
+
+/**
+ * The month the debts would be gone with another extra amount, by the
+ * simulation that the API itself runs over them.
+ */
+export function debtFreeWith(
+  view: DebtsView,
+  extra: bigint,
+  today: string,
+): string | null {
+  return simulateDebts({
+    // The view holds them in the order of the strategy, ties by creation,
+    // which a stable sort by the same strategy keeps.
+    debts: view.debts.map((debt) => ({
+      id: debt.id,
+      kind: debt.kind,
+      owed: debt.owed,
+      aprBps: debt.aprBps,
+      minimum: debt.minPayment,
+    })),
+    strategy: view.plan.strategy,
+    extra,
+    today,
+  }).debtFreeMonth;
 }

@@ -37,8 +37,19 @@ interface Server {
   writes: string[];
 }
 
+const setWidth = (width: number) =>
+  Object.defineProperty(window, 'innerWidth', {
+    value: width,
+    writable: true,
+    configurable: true,
+  });
+
 function open(
-  options: Partial<Server> & { path?: string; phone?: boolean } = {},
+  options: Partial<Server> & {
+    path?: string;
+    phone?: boolean;
+    width?: number;
+  } = {},
 ) {
   const server: Server = {
     view: sampleView(),
@@ -75,15 +86,7 @@ function open(
       return json({ code: 'NOT_FOUND', message: 'none' }, 404);
     }),
   );
-  if (options.phone) {
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      // The screens ask for 1023px, the shell for 767px (ADR-047).
-      matches: query.startsWith('(max-width:'),
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }));
-  }
+  setWidth(options.width ?? (options.phone ? 390 : 1440));
   const router = createAppRouter(
     createMemoryHistory({ initialEntries: [options.path ?? '/debts'] }),
   );
@@ -103,6 +106,8 @@ const debtList = () => screen.findByRole('list', { name: 'Các khoản nợ' });
 /** The text of an element, with the money signs kept next to their figures. */
 const textOf = (element: Element) => element.textContent ?? '';
 const pageText = () => textOf(document.querySelector('main')!);
+const main = () => within(screen.getByRole('main'));
+const user = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 const namesIn = (list: HTMLElement) =>
   within(list)
     .getAllByRole('link')
@@ -116,55 +121,64 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  setWidth(1024);
 });
 
-describe('S06 on a wide screen (AC-1)', () => {
-  it('shows the total, the forecast, the due and extra cards, and the strategies', async () => {
+describe('S06 from 768px', () => {
+  it('shows the total, the payment, the extra amount, and the strategies', async () => {
     const { server } = open();
     await debtList();
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Nợ' })).toBeTruthy();
+    expect(main().getByRole('heading', { level: 1, name: 'Nợ' })).toBeTruthy();
     for (const part of [
       'Trả theo chiến lược Avalanche · cập nhật số dư từ sao kê mỗi tháng',
       'Tổng dư nợ · 4 khoản',
       '30.220.000₫',
       '−3.290.000 ₫ tháng này',
+      'Hết nợ dự kiến 08/2027',
+      '28%/năm · ưu tiên #1',
+      '12%/năm · hạn ngày 15',
+      '0%/năm · linh hoạt',
       'Trả tối thiểu / tháng3.290.000 ₫',
       'Lãi còn phải trả1.456.251 ₫',
-      '08/2027 · còn 9 tháng',
-      'Thẻ tín dụng VIB đến hạn 05/12',
+      'Thẻ tín dụng VIB đến hạn 05/12 · còn 15 ngày',
       'Trả đủ 6.420.000 ₫ để không bị tính lãi 28%/năm.',
-      'Trả thêm mỗi tháng500.000₫',
-      'Thêm 500.000 ₫ → hết nợ sớm 1 tháng',
-      'Avalanche tiết kiệm 231.024 ₫ lãi',
+      'Trả thêm mỗi tháng500.000₫→ hết nợ sớm 1 tháng',
+      'Avalanche tiết kiệm 231.024 ₫ tiền lãi',
     ]) {
       expect(pageText()).toContain(part);
     }
     expect(
-      screen.getByRole('img', { name: 'Dư nợ giảm về 0 vào 08/2027' }),
+      main().getByRole('img', { name: 'Dư nợ giảm về 0 vào 08/2027' }),
     ).toBeTruthy();
     expect(
-      within(screen.getByRole('list', { name: 'Thứ tự trả theo Avalanche' }))
+      within(main().getByRole('list', { name: 'Thứ tự trả theo Avalanche' }))
         .getAllByRole('listitem')
         .map(textOf),
     ).toEqual([
-      'Thẻ tín dụng VIB 28%',
-      'Vay mua xe máy 12%',
-      'Trả góp laptop',
-      'Vay anh Tuấn',
+      '1. Thẻ tín dụng VIB',
+      '2. Vay mua xe máy',
+      '3. Trả góp laptop',
+      '4. Vay anh Tuấn',
     ]);
-    expect(
-      screen.getByRole('list', { name: 'Thứ tự trả theo Snowball' }),
-    ).toBeTruthy();
     // Reading the screen writes nothing.
     expect(server.writes).toEqual([]);
   });
 
-  it('lists the debts in priority order, with the tag on the first', async () => {
+  it('holds its own header: search, no bell, and no add from 1024px', async () => {
+    open();
+    await debtList();
+
+    expect(main().getByRole('button', { name: /^Tìm kiếm/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Thông báo/ })).toBeNull();
+    expect(main().queryByRole('button', { name: 'Thêm giao dịch' })).toBeNull();
+  });
+
+  it('lists the debts as a table, in priority order', async () => {
     open();
     const list = await debtList();
 
-    expect(pageText()).toContain('Các khoản nợ · thứ tự trả theo Avalanche');
+    expect(pageText()).toContain('Thứ tự trả theo Avalanche');
     expect(namesIn(list)).toEqual([
       'Thẻ tín dụng VIB',
       'Vay mua xe máy',
@@ -172,15 +186,12 @@ describe('S06 on a wide screen (AC-1)', () => {
       'Vay anh Tuấn',
     ]);
     const rows = within(list).getAllByRole('listitem').map(textOf);
-    expect(rows[0]).toContain('Trả trước · lãi cao nhất');
-    expect(rows[0]).toContain('Hạn mức 30 tr');
+    expect(rows[0]).toContain('Thẻ tín dụng · hạn mức 30 tr');
     expect(rows[0]).toContain('28%/năm');
     expect(rows[0]).toContain('Đã dùng 21% hạn mức');
-    expect(rows[0]).toContain('640.000 ₫ · 05/12');
-    expect(rows[1]).not.toContain('Trả trước');
-    expect(rows[1]).toContain('FE Credit');
+    expect(rows[0]).toContain('Tối thiểu · hạn640.000 · ngày 5');
+    expect(rows[1]).toContain('Trả góp · FE Credit');
     expect(rows[1]).toContain('Đã trả 40%');
-    expect(rows[3]).toContain('Vay cá nhân');
     expect(rows[3]).toContain('— · Linh hoạt');
     expect(
       within(list)
@@ -188,60 +199,70 @@ describe('S06 on a wide screen (AC-1)', () => {
         .getAttribute('aria-valuenow'),
     ).toBe('66');
   });
+
+  it('lists rows and adds a transaction below 1024px', async () => {
+    open({ width: 900 });
+    const list = await debtList();
+
+    expect(textOf(list)).toContain('28%/năm · ưu tiên #1');
+    expect(pageText()).not.toContain('Tối thiểu · hạn');
+    await user().click(main().getByRole('button', { name: 'Thêm giao dịch' }));
+    expect(
+      await screen.findByRole('dialog', { name: 'Thêm giao dịch' }),
+    ).toBeTruthy();
+  });
 });
 
-describe('S06 on a phone (AC-2)', () => {
-  it('shows the switch, the total, the strategy, and the rows', async () => {
+describe('S06 on a phone', () => {
+  it('shows the header, the switch, the total, the strategy, and the rows', async () => {
     open({ phone: true });
     const list = await debtList();
 
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Mục tiêu' }),
-    ).toBeTruthy();
-    const sections = screen.getByRole('navigation', {
+    expect(main().getByRole('heading', { level: 1, name: 'Nợ' })).toBeTruthy();
+    for (const name of [/^Tìm kiếm/, /^Thông báo/, /^Thêm khoản nợ$/]) {
+      expect(main().getByRole('button', { name })).toBeTruthy();
+    }
+    expect(screen.queryByRole('button', { name: 'Tài khoản' })).toBeNull();
+    const sections = main().getByRole('navigation', {
       name: 'Mục tiêu hay nợ',
     });
-    expect(
-      within(sections)
-        .getByRole('link', { name: 'Nợ' })
-        .getAttribute('aria-current'),
-    ).toBe('page');
+    const current = within(sections).getByRole('link', { current: 'page' });
+    expect(current.textContent).toBe('Nợ');
+    expect(current.className).toContain('after:-inset-y-1.25');
     for (const part of [
-      'Tổng dư nợ30.220.000₫',
-      'Hết nợ dự kiến08/2027',
+      'Tổng dư nợ · 4 khoản30.220.000₫',
+      'Thẻ tín dụng VIB đến hạn 05/12 · còn 15 ngày',
       'Trả khoản lãi cao nhất trước. So với Snowball, tiết kiệm 231.024 ₫ tiền lãi.',
+      'Trả thêm mỗi tháng · 500.000 ₫',
     ]) {
       expect(pageText()).toContain(part);
     }
-    expect(
-      screen.getByRole('img', { name: 'Dư nợ giảm về 0 vào 08/2027' }),
-    ).toBeTruthy();
 
-    const strategy = screen.getByRole('group', { name: 'Chiến lược' });
-    const buttons = within(strategy).getAllByRole('button');
+    const strategy = main().getByRole('group', { name: 'Chiến lược' });
     expect(
-      buttons.map((button) => [
-        button.textContent,
-        button.getAttribute('aria-pressed'),
-        (button as HTMLButtonElement).disabled,
-      ]),
+      within(strategy)
+        .getAllByRole('button')
+        .map((button) => [
+          button.textContent,
+          button.getAttribute('aria-pressed'),
+          (button as HTMLButtonElement).disabled,
+        ]),
     ).toEqual([
       ['Avalanche', 'true', false],
       ['Snowball', 'false', false],
     ]);
 
     const rows = within(list).getAllByRole('listitem').map(textOf);
-    expect(rows[0]).toContain('Ưu tiên #128%/năm · hạn 05/12');
-    expect(rows[1]).not.toContain('Ưu tiên');
-    expect(rows[3]).toContain('0%/năm · hạn Linh hoạt');
+    expect(rows[0]).toContain('28%/năm · ưu tiên #1');
+    expect(rows[3]).toContain('0%/năm · linh hoạt');
   });
 });
 
-describe('one debt (AC-3)', () => {
-  it('opens a card with its priority and rows', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+describe('one debt', () => {
+  it('opens a card with its header, summary, notes, and rows', async () => {
+    const actions = user();
     const { router } = open();
-    await user.click(
+    await actions.click(
       within(await debtList()).getByRole('link', { name: 'Thẻ tín dụng VIB' }),
     );
 
@@ -255,10 +276,10 @@ describe('one debt (AC-3)', () => {
       }),
     ).toBeTruthy();
     for (const part of [
-      'Dư nợ · hạn 05/12',
-      '28%/năm',
-      '6.420.000₫',
-      'Đã dùng 21% hạn mức 30.000.000 ₫',
+      'Thẻ tín dụng · ưu tiên #1 theo Avalanche',
+      'Dư nợ6.420.000₫',
+      'Đã dùng 21% hạn mức 30.000.000 ₫28%/năm',
+      'Đến hạn 05/12 · còn 15 ngày',
       'Ưu tiên số 1 theo Avalanche',
       'Lãi cao nhất. Trả đủ trước 05/12 để không mất 149.800 ₫ tiền lãi.',
       'Trả tối thiểu640.000 ₫',
@@ -269,15 +290,17 @@ describe('one debt (AC-3)', () => {
       expect(pageText()).toContain(part);
     }
     expect(pageText()).not.toContain('Bên cho vay');
+    expect(main().getByRole('button', { name: 'Sửa khoản nợ' })).toBeTruthy();
+    expect(
+      main().getAllByRole('button', { name: 'Ghi nhận đã trả' }),
+    ).toHaveLength(2);
 
-    await user.click(
-      screen.getByRole('button', { name: 'Quay lại danh sách nợ' }),
-    );
+    await actions.click(main().getByRole('link', { name: 'Nợ' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/debts'));
   });
 
-  it('shows a loan with its lender and paid share', async () => {
-    open({ path: `/debts/${id(602)}`, phone: true });
+  it('is a sub-page on a phone, with a pay button under it', async () => {
+    const { router } = open({ path: `/debts/${id(602)}`, phone: true });
     await screen.findByRole('heading', { level: 1, name: 'Vay mua xe máy' });
 
     await waitFor(() =>
@@ -287,13 +310,22 @@ describe('one debt (AC-3)', () => {
     expect(pageText()).toContain('Bên cho vayFE Credit');
     expect(pageText()).toContain('Trả kỳ trướcChưa có');
     expect(pageText()).not.toContain('Ngày sao kê');
+    // The board of a phone leaves the payment note out.
+    expect(pageText()).not.toContain('Đến hạn 15/12');
+    expect(
+      main().getAllByRole('button', { name: 'Ghi nhận đã trả' }),
+    ).toHaveLength(1);
+
+    await user().click(
+      main().getByRole('button', { name: 'Quay lại danh sách nợ' }),
+    );
+    await waitFor(() => expect(router.state.location.pathname).toBe('/debts'));
   });
 
   it('says that an unknown debt is not there, with a way back', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const { router } = open({ path: `/debts/${id(999)}` });
 
-    await user.click(
+    await user().click(
       await screen.findByRole('button', { name: 'Về danh sách nợ' }),
     );
 
@@ -301,42 +333,82 @@ describe('one debt (AC-3)', () => {
   });
 });
 
-describe('the states of S06 (AC-4)', () => {
-  it('shows a labelled skeleton while the debts load', async () => {
-    open({ debtsAnswer: () => new Promise<Response>(() => {}) });
-
+describe('the states of S06', () => {
+  it('keeps its header from loading to loaded', async () => {
+    let release: (response: Response) => void = () => {};
+    const { server } = open({
+      debtsAnswer: () =>
+        new Promise<Response>((resolve) => {
+          release = resolve;
+        }),
+    });
     expect(
       await screen.findByRole('status', { name: 'Đang tải khoản nợ' }),
     ).toBeTruthy();
+    const title = main().getByRole('heading', { level: 1 });
+    const create = main().getByRole<HTMLButtonElement>('button', {
+      name: 'Thêm khoản nợ',
+    });
+    expect(create.disabled).toBe(true);
+
+    release(json(z.encode(debtsViewSchema, server.view)));
+    await debtList();
+
+    expect(title.isConnected).toBe(true);
+    expect(create.isConnected).toBe(true);
+    expect(create.disabled).toBe(false);
   });
 
   it('shows a failed read with a way to try again', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const { server } = open({
-      debtsAnswer: () => json({ code: 'INTERNAL', message: 'no' }, 500),
+      debtsAnswer: () => json({ code: 'BAD_REQUEST', message: 'no' }, 400),
     });
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Không tải được khoản nợ. Vui lòng thử lại.',
     );
 
     server.debtsAnswer = null;
-    await user.click(screen.getByRole('button', { name: 'Thử lại' }));
+    await user().click(main().getByRole('button', { name: 'Thử lại' }));
 
     expect(await debtList()).toBeTruthy();
   });
 
-  it.each([
-    [
-      'owner',
-      'Danh sách nợ cho biết nên trả khoản nào trước và khi nào hết nợ.',
-    ],
-    ['member', 'Chủ sở hữu chưa thêm khoản nợ nào.'],
-  ])('shows an empty screen to the %s', async (role, words) => {
-    open({ role, view: emptyView() });
+  it('offers the owner a debt, or one of a kind', async () => {
+    open({ view: emptyView() });
 
-    expect(await screen.findByText('Chưa có khoản nợ nào')).toBeTruthy();
-    expect(screen.getByText(words)).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { name: 'Không có khoản nợ nào' }),
+    ).toBeTruthy();
+    expect(pageText()).toContain('Chưa có khoản nợ nào');
+    expect(pageText()).toContain('gợi ý thứ tự trả có lợi nhất.');
     expect(pageText()).not.toContain('Trả theo chiến lược');
+    await user().click(main().getByRole('button', { name: 'Vay cá nhân' }));
+
+    const form = await screen.findByRole('dialog', { name: 'Thêm khoản nợ' });
+    expect(
+      within(form)
+        .getByRole('radio', { name: 'Vay cá nhân' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+  });
+
+  it('offers a debt on an empty phone, without the kinds', async () => {
+    open({ view: emptyView(), phone: true });
+
+    await screen.findByRole('heading', { name: 'Không có khoản nợ nào' });
+    expect(pageText()).toContain('để được nhắc hạn trả.');
+    expect(main().queryByRole('button', { name: 'Vay cá nhân' })).toBeNull();
+  });
+
+  it('tells a member there is nothing yet, with no control', async () => {
+    open({ view: emptyView(), role: 'member' });
+
+    expect(
+      await screen.findByText('Chủ sở hữu chưa thêm khoản nợ nào.'),
+    ).toBeTruthy();
+    for (const name of ['Thêm khoản nợ', 'Vay cá nhân']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
   });
 
   it('lists a paid debt last, without a rank or a priority', async () => {
@@ -356,6 +428,7 @@ describe('the states of S06 (AC-4)', () => {
     expect(rows).toHaveLength(5);
     expect(rows[4]).toContain('Đã trả xong');
     expect(rows[4]!.startsWith('Đã xong rồi')).toBe(true);
+    expect(rows[3]).toContain('Vay anh Tuấn');
     expect(rows[4]).not.toContain('Tối thiểu · hạn');
     expect(pageText()).toContain('Tổng dư nợ · 4 khoản');
   });
@@ -413,9 +486,8 @@ describe('the states of S06 (AC-4)', () => {
       );
       expect(screen.queryByRole('img', { name: /Dư nợ giảm/ })).toBeNull();
       expect(pageText()).not.toContain('tiết kiệm');
-      expect(pageText()).toContain(
-        phone ? 'Hết nợ dự kiếnChưa tính được' : 'Lãi còn phải trả—',
-      );
+      expect(pageText()).toContain('Hết nợ dự kiến Chưa tính được');
+      expect(pageText()).toContain('Lãi còn phải trả—');
     },
   );
 });
@@ -445,14 +517,12 @@ describe('the shell around a debt (AC-5)', () => {
     expect(marked(bar, 'Mục tiêu')).toBe('page');
   });
 
-  it('hides the phone header and bottom bar on a debt only', async () => {
+  it('hides the bottom bar on a debt only', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     open({ path: `/debts/${id(601)}`, phone: true });
-    const header = () => screen.queryByRole('button', { name: 'Tài khoản' });
     const bottom = () =>
       screen.queryByRole('navigation', { name: 'Điều hướng dưới' });
     await screen.findByRole('heading', { level: 1, name: 'Thẻ tín dụng VIB' });
-    expect(header()).toBeNull();
     expect(bottom()).toBeNull();
 
     await user.click(
@@ -460,7 +530,6 @@ describe('the shell around a debt (AC-5)', () => {
     );
 
     await debtList();
-    expect(header()).not.toBeNull();
     expect(bottom()).not.toBeNull();
   });
 });

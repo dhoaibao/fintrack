@@ -21,17 +21,14 @@ import {
   DialogIcon,
   DialogTitle,
   Input,
+  SegmentedControl,
+  Select,
 } from '@fintrack/ui';
 import { Trash2 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import {
-  AmountField,
-  readAmount,
-  SelectField,
-  useAmountText,
-  without,
-} from '../goals/fields.js';
+import { useId, useRef, useState, type FormEvent } from 'react';
+import { readAmount, useAmountText, without } from '../goals/fields.js';
 import { createDebt, deleteDebt, updateDebt } from '../lib/api.js';
+import { walletOption } from '../transactions/transaction-form-sheet.js';
 import { aprText } from './copy.js';
 import { FormError, FormButtons, type Save } from './form-parts.js';
 import {
@@ -46,7 +43,12 @@ import { DEBT_LOOKS } from './visuals.js';
 
 /** The wallet choice that creates one with the card. */
 const NEW_WALLET = 'new';
-const DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
+/** The choice of a loan between people that has no due day. */
+const NO_DAY = 'none';
+const DAYS = Array.from({ length: 31 }, (_, index) => ({
+  value: String(index + 1),
+  label: `Ngày ${index + 1}`,
+}));
 /** The look a new debt of each kind starts with. */
 const KIND_ICONS: Record<DebtKind, DebtIcon> = {
   credit_card: 'card',
@@ -64,6 +66,8 @@ export interface DebtFormProps {
   onRetryWallets: () => void;
   /** The debt that is edited; null for a new one. */
   debt: Debt | null;
+  /** The kind a new debt starts as. */
+  initialKind?: DebtKind;
   pending: boolean;
   save: Save;
   onClose: () => void;
@@ -74,25 +78,63 @@ export interface DebtFormProps {
 function DaySelect({
   label,
   value,
-  empty,
+  flexible,
+  disabled,
   error,
   onChange,
 }: {
   label: string;
   value: string;
-  empty: string;
+  /** Whether no day is a choice. */
+  flexible: boolean;
+  disabled: boolean;
   error?: string;
   onChange: (value: string) => void;
 }) {
   return (
-    <SelectField label={label} value={value} error={error} onChange={onChange}>
-      <option value="">{empty}</option>
-      {DAYS.map((day) => (
-        <option key={day} value={day}>
-          {day}
-        </option>
-      ))}
-    </SelectField>
+    <Select
+      label={label}
+      placeholder={FORM_COPY.dayEmpty}
+      options={
+        flexible
+          ? [{ value: NO_DAY, label: FORM_COPY.flexible }, ...DAYS]
+          : DAYS
+      }
+      value={value || (flexible ? NO_DAY : null)}
+      disabled={disabled}
+      error={error}
+      onValueChange={(next) => onChange(next === NO_DAY ? '' : next)}
+    />
+  );
+}
+
+/** An amount typed as text, with the ₫ at its end. */
+function Amount({
+  label,
+  text,
+  error,
+  describedBy,
+  onChange,
+}: {
+  label: string;
+  text: string;
+  error?: string;
+  describedBy?: string;
+  onChange: (text: string) => void;
+}) {
+  return (
+    <Input
+      label={label}
+      suffix="₫"
+      placeholder={FORM_COPY.amountPlaceholder}
+      inputMode="text"
+      autoComplete="off"
+      aria-describedby={describedBy}
+      value={text}
+      error={error}
+      onChange={(event) => onChange(event.target.value)}
+      className="tabular-nums"
+    />
   );
 }
 
@@ -103,6 +145,7 @@ export function DebtForm({
   walletsFailed,
   onRetryWallets,
   debt,
+  initialKind,
   pending,
   save,
   onClose,
@@ -111,7 +154,9 @@ export function DebtForm({
   // What the form opened with. Only what differs from it is sent, so a read
   // that arrives while the form is open overwrites nothing.
   const [original] = useState(debt);
-  const [kind, setKind] = useState<DebtKind>(original?.kind ?? 'credit_card');
+  const [kind, setKind] = useState<DebtKind>(
+    original?.kind ?? initialKind ?? 'credit_card',
+  );
   const [pickedIcon, setPickedIcon] = useState<DebtIcon | null>(
     original?.icon ?? null,
   );
@@ -135,6 +180,9 @@ export function DebtForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  // What asked for the removal, which gets the focus back if it is called off.
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const hintId = useId();
 
   const taken = new Set(debts.map((each) => each.walletId));
   const free = (wallets ?? []).filter(
@@ -312,25 +360,39 @@ export function DebtForm({
     );
   }
 
+  const lenderField = (
+    <Input
+      label={optional ? FORM_COPY.lenderOptional : FORM_COPY.lender}
+      value={lender}
+      maxLength={100}
+      error={errors.lender}
+      onChange={(event) => {
+        setLender(event.target.value);
+        edited('lender');
+      }}
+    />
+  );
+
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       <fieldset disabled={pending} className="contents">
         {original ? null : (
-          <SelectField
+          <SegmentedControl
             label={FORM_COPY.kind}
+            size="md"
+            stretch
             value={kind}
-            onChange={(value) => {
+            options={debtKindSchema.options.map((option) => ({
+              value: option,
+              label: KIND_LABELS[option],
+              disabled: pending,
+            }))}
+            onValueChange={(value) => {
               setKind(value as DebtKind);
               setErrors({});
               setFormError(null);
             }}
-          >
-            {debtKindSchema.options.map((option) => (
-              <option key={option} value={option}>
-                {KIND_LABELS[option]}
-              </option>
-            ))}
-          </SelectField>
+          />
         )}
         <Input
           label={FORM_COPY.name}
@@ -343,84 +405,67 @@ export function DebtForm({
             edited('name');
           }}
         />
-        <div
-          role="radiogroup"
-          aria-label={FORM_COPY.icon}
-          className="flex flex-wrap gap-2"
-        >
-          {debtIconSchema.options.map((option) => {
-            const look = DEBT_LOOKS[option];
-            const selected = option === icon;
-            return (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                aria-label={ICON_LABELS[option]}
-                onClick={() => setPickedIcon(option)}
-                className={cn(
-                  'flex size-11 cursor-pointer items-center justify-center rounded-full border-2 outline-hidden focus-visible:shadow-button-ring',
-                  look.bg,
-                  look.fg,
-                  selected ? 'border-ink-900' : 'border-transparent',
-                )}
-              >
-                <look.Icon
-                  aria-hidden="true"
-                  className="size-5"
-                  strokeWidth={2}
-                />
-              </button>
-            );
-          })}
+        <div className="flex flex-col gap-1.5">
+          <span
+            aria-hidden="true"
+            className="text-small leading-[19px] font-semibold text-text-2"
+          >
+            {FORM_COPY.icon}
+          </span>
+          <div
+            role="radiogroup"
+            aria-label={FORM_COPY.icon}
+            className="flex flex-wrap gap-2.5"
+          >
+            {debtIconSchema.options.map((option) => {
+              const look = DEBT_LOOKS[option];
+              const selected = option === icon;
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  aria-label={ICON_LABELS[option]}
+                  onClick={() => setPickedIcon(option)}
+                  className={cn(
+                    'flex size-11 cursor-pointer items-center justify-center rounded-[12px] outline-hidden focus-visible:shadow-halo-button',
+                    look.bg,
+                    look.fg,
+                    selected &&
+                      'ring-2 ring-primary ring-offset-2 ring-offset-surface dark:ring-offset-surface-2',
+                  )}
+                >
+                  <look.Icon
+                    aria-hidden="true"
+                    className="size-5"
+                    strokeWidth={2}
+                  />
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {isCard && !original ? (
           <>
-            <SelectField
-              label={FORM_COPY.cardWallet}
-              value={wallet}
-              error={errors.walletId}
-              onChange={(value) => {
-                setWalletChoice(value);
-                edited('walletId');
-              }}
-            >
-              <option value={NEW_WALLET}>{FORM_COPY.newWallet}</option>
-              {free.map((each) => (
-                <option key={each.id} value={each.id}>
-                  {each.name}
-                </option>
-              ))}
-            </SelectField>
-            {walletsFailed && !wallets ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-warning-bg px-3.5 py-2.5">
-                <p className="text-small font-medium text-warning-fg">
-                  {FORM_COPY.walletsError}
-                </p>
-                <Button
-                  variant="secondary"
-                  onClick={onRetryWallets}
-                  className="h-11 bg-card"
-                >
-                  {FORM_COPY.retry}
-                </Button>
-              </div>
-            ) : null}
-            {wallet === NEW_WALLET ? (
-              <>
-                <Input
-                  label={FORM_COPY.walletName}
-                  value={walletName}
-                  maxLength={100}
-                  error={errors['newWallet.name']}
-                  onChange={(event) => {
-                    setWalletName(event.target.value);
-                    edited('newWallet.name');
-                  }}
-                />
-                <AmountField
+            <div className="grid grid-cols-2 items-start gap-3">
+              <Select
+                label={FORM_COPY.cardWallet}
+                options={[
+                  { value: NEW_WALLET, label: FORM_COPY.newWallet },
+                  ...free.map(walletOption),
+                ]}
+                value={wallet}
+                disabled={pending}
+                error={errors.walletId}
+                onValueChange={(value) => {
+                  setWalletChoice(value);
+                  edited('walletId');
+                }}
+              />
+              {wallet === NEW_WALLET ? (
+                <Amount
                   label={FORM_COPY.creditLimit}
                   text={creditLimit.text}
                   error={errors['newWallet.creditLimit']}
@@ -429,24 +474,42 @@ export function DebtForm({
                     edited('newWallet.creditLimit');
                   }}
                 />
-              </>
+              ) : null}
+            </div>
+            {walletsFailed && !wallets ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p role="alert" className="text-small text-text-2">
+                  {FORM_COPY.walletsError}
+                </p>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={onRetryWallets}
+                  className="max-md:h-11"
+                >
+                  {FORM_COPY.retry}
+                </Button>
+              </div>
+            ) : null}
+            {wallet === NEW_WALLET ? (
+              <Input
+                label={FORM_COPY.walletName}
+                value={walletName}
+                maxLength={100}
+                error={errors['newWallet.name']}
+                onChange={(event) => {
+                  setWalletName(event.target.value);
+                  edited('newWallet.name');
+                }}
+              />
             ) : null}
           </>
         ) : null}
 
         {isCard ? null : (
-          <>
-            <Input
-              label={optional ? FORM_COPY.lenderOptional : FORM_COPY.lender}
-              value={lender}
-              maxLength={100}
-              error={errors.lender}
-              onChange={(event) => {
-                setLender(event.target.value);
-                edited('lender');
-              }}
-            />
-            <AmountField
+          <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 md:gap-3">
+            {lenderField}
+            <Amount
               label={FORM_COPY.principal}
               text={principal.text}
               error={errors.principal}
@@ -455,46 +518,60 @@ export function DebtForm({
                 edited('principal');
               }}
             />
-          </>
+          </div>
         )}
 
-        <AmountField
-          label={FORM_COPY.owed}
-          text={owed.text}
-          error={errors.owed}
-          onChange={(text) => {
-            owed.setText(text);
-            edited('owed');
-          }}
-        />
-        <p className="-mt-2 text-small text-ink-600">{FORM_COPY.owedHint}</p>
-        <Input
-          label={FORM_COPY.apr}
-          placeholder={FORM_COPY.aprPlaceholder}
-          inputMode="decimal"
-          autoComplete="off"
-          value={apr}
-          error={errors.aprBps}
-          onChange={(event) => {
-            setApr(event.target.value);
-            edited('aprBps');
-          }}
-        />
-        <AmountField
-          label={optional ? FORM_COPY.minPaymentOptional : FORM_COPY.minPayment}
-          text={minPayment.text}
-          error={errors.minPayment}
-          onChange={(text) => {
-            minPayment.setText(text);
-            edited('minPayment');
-          }}
-        />
-        <div className={cn('grid gap-3', isCard && 'grid-cols-2')}>
+        <div className="flex flex-col gap-1.5">
+          <Amount
+            label={FORM_COPY.owed}
+            describedBy={`${hintId}-owed`}
+            text={owed.text}
+            error={errors.owed}
+            onChange={(text) => {
+              owed.setText(text);
+              edited('owed');
+            }}
+          />
+          <p
+            id={`${hintId}-owed`}
+            className="text-caption leading-[17px] font-medium text-text-muted"
+          >
+            {FORM_COPY.owedHint}
+          </p>
+        </div>
+        <div className="grid grid-cols-2 items-start gap-3">
+          <Input
+            label={FORM_COPY.apr}
+            placeholder={FORM_COPY.aprPlaceholder}
+            inputMode="decimal"
+            autoComplete="off"
+            value={apr}
+            error={errors.aprBps}
+            onChange={(event) => {
+              setApr(event.target.value);
+              edited('aprBps');
+            }}
+            className="tabular-nums"
+          />
+          <Amount
+            label={
+              optional ? FORM_COPY.minPaymentOptional : FORM_COPY.minPayment
+            }
+            text={minPayment.text}
+            error={errors.minPayment}
+            onChange={(text) => {
+              minPayment.setText(text);
+              edited('minPayment');
+            }}
+          />
+        </div>
+        <div className="grid grid-cols-2 items-start gap-3">
           {isCard ? (
             <DaySelect
               label={FORM_COPY.statementDay}
               value={statementDay}
-              empty={FORM_COPY.dayEmpty}
+              flexible={false}
+              disabled={pending}
               error={errors.statementDay}
               onChange={(value) => {
                 setStatementDay(value);
@@ -505,7 +582,8 @@ export function DebtForm({
           <DaySelect
             label={FORM_COPY.dueDay}
             value={dueDay}
-            empty={optional ? FORM_COPY.flexible : FORM_COPY.dayEmpty}
+            flexible={optional}
+            disabled={pending}
             error={errors.dueDay}
             onChange={(value) => {
               setDueDay(value);
@@ -513,8 +591,22 @@ export function DebtForm({
             }}
           />
         </div>
-        <FormError>{formError}</FormError>
+        {formError ? <FormError>{formError}</FormError> : null}
       </fieldset>
+
+      {original ? (
+        <div className="flex justify-end">
+          <Button
+            ref={removeButton}
+            variant="danger"
+            disabled={pending}
+            onClick={() => setConfirming(true)}
+            className="max-md:h-11 max-md:w-full"
+          >
+            {FORM_COPY.remove}
+          </Button>
+        </div>
+      ) : null}
 
       <FormButtons
         submit={FORM_COPY.save}
@@ -523,36 +615,33 @@ export function DebtForm({
       />
 
       {original ? (
-        <div className="flex flex-col border-t border-ink-200 pt-4">
-          <Button
-            variant="danger"
-            size="md"
-            disabled={pending}
-            onClick={() => setConfirming(true)}
-            className="font-bold"
+        <Dialog open={confirming} onOpenChange={setConfirming}>
+          <DialogContent
+            alert
+            onCloseAutoFocus={(event) => {
+              const target = removeButton.current;
+              if (!target?.isConnected || target.disabled) return;
+              event.preventDefault();
+              target.focus();
+            }}
           >
-            {FORM_COPY.remove}
-          </Button>
-          <Dialog open={confirming} onOpenChange={setConfirming}>
-            <DialogContent alert>
-              <DialogIcon>
-                <Trash2 />
-              </DialogIcon>
-              <DialogTitle className="break-words">
-                {FORM_COPY.removeTitle(original.name)}
-              </DialogTitle>
-              <DialogDescription>{FORM_COPY.removeText}</DialogDescription>
-              <DialogActions>
-                <Button variant="danger-solid" onClick={() => void remove()}>
-                  {FORM_COPY.removeConfirm}
-                </Button>
-                <DialogCancel asChild>
-                  <Button variant="secondary">{FORM_COPY.cancel}</Button>
-                </DialogCancel>
-              </DialogActions>
-            </DialogContent>
-          </Dialog>
-        </div>
+            <DialogIcon>
+              <Trash2 />
+            </DialogIcon>
+            <DialogTitle className="break-words">
+              {FORM_COPY.removeTitle(original.name)}
+            </DialogTitle>
+            <DialogDescription>{FORM_COPY.removeText}</DialogDescription>
+            <DialogActions className="max-md:*:h-11">
+              <DialogCancel asChild>
+                <Button variant="secondary">{FORM_COPY.cancel}</Button>
+              </DialogCancel>
+              <Button variant="danger-solid" onClick={() => void remove()}>
+                {FORM_COPY.removeConfirm}
+              </Button>
+            </DialogActions>
+          </DialogContent>
+        </Dialog>
       ) : null}
     </form>
   );

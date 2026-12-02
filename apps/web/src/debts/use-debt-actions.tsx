@@ -2,7 +2,7 @@
  * What the owner can do on S06, for both of its screens: the forms, and the
  * one-click change of the strategy.
  */
-import type { Debt, DebtStrategy, DebtsView } from '@fintrack/shared';
+import type { Debt, DebtKind, DebtStrategy, DebtsView } from '@fintrack/shared';
 import { Button, Skeleton, useToast } from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -10,10 +10,9 @@ import { useRef, useState } from 'react';
 import { serverErrors } from '../goals/fields.js';
 import { ApiRequestError } from '../lib/api.js';
 import { useCategoriesQuery, useWalletsQuery } from '../lib/workspace.js';
-import { useIsMobileViewport } from '../transactions/transaction-detail.js';
+import { FormOverlay } from '../transactions/transaction-form-sheet.js';
 import { DEBTS_COPY } from './copy.js';
 import { DebtForm } from './debt-form.js';
-import { DebtOverlay } from './debt-overlay.js';
 import {
   FIELD_ERRORS,
   FORM_COPY,
@@ -28,12 +27,13 @@ import { PlanForm } from './plan-dialog.js';
 import { debtsQueryKey, planWrite, useDebtWrite } from './queries.js';
 
 type Opening =
-  | { type: 'form'; debtId: string | null }
+  | { type: 'form'; debtId: string | null; kind?: DebtKind }
   | { type: 'payment'; debtId: string }
   | { type: 'plan' };
 
 export interface DebtActions {
-  create: () => void;
+  /** A new debt, of the kind that was pressed when one was. */
+  create: (kind?: DebtKind) => void;
   edit: (debt: Debt) => void;
   pay: (debt: Debt) => void;
   editExtra: () => void;
@@ -63,15 +63,16 @@ export function useDebtActions({
   userId,
   workspaceId,
   view,
+  timezone,
 }: {
   userId: string | null;
   workspaceId: string | null;
   view: DebtsView | undefined;
+  timezone: string;
 }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const phone = useIsMobileViewport();
   const wallets = useWalletsQuery(workspaceId);
   const categories = useCategoriesQuery(workspaceId);
   const writes = useDebtWrite(userId ?? '', workspaceId ?? '');
@@ -196,7 +197,7 @@ export function useDebtActions({
   }
 
   const actions: DebtActions = {
-    create: () => show({ type: 'form', debtId: null }),
+    create: (kind) => show({ type: 'form', debtId: null, kind }),
     edit: (debt) => show({ type: 'form', debtId: debt.id }),
     pay: (debt) => show({ type: 'payment', debtId: debt.id }),
     editExtra: () => show({ type: 'plan' }),
@@ -249,7 +250,8 @@ export function useDebtActions({
           key={opening.id}
           {...shared}
           userId={userId!}
-          plan={view.plan}
+          timezone={timezone}
+          view={view}
         />
       );
     }
@@ -263,19 +265,20 @@ export function useDebtActions({
           walletsFailed={wallets.isError}
           onRetryWallets={() => void wallets.refetch()}
           debt={debt}
+          initialKind={what.kind}
           onRemoved={leaveRemoved}
         />
       );
     }
     if (!wallets.data || !categories.data) {
       return wallets.isError || categories.isError ? (
-        <div className="flex flex-col items-start gap-3">
-          <p role="alert" className="text-body-sm font-semibold">
+        <div className="flex flex-col items-center gap-3 py-4 text-center">
+          <p role="alert" className="text-small text-text-2">
             {FORM_COPY.choicesError}
           </p>
           <Button
             variant="secondary"
-            className="h-11"
+            className="max-md:h-11"
             onClick={() => {
               void wallets.refetch();
               void categories.refetch();
@@ -285,8 +288,13 @@ export function useDebtActions({
           </Button>
         </div>
       ) : (
-        <div role="status" aria-label={FORM_COPY.loadingChoices}>
-          <Skeleton className="h-52 w-full rounded-md" />
+        <div
+          role="status"
+          aria-label={FORM_COPY.loadingChoices}
+          className="flex flex-col gap-3"
+        >
+          <Skeleton className="h-32 w-full rounded-notice" />
+          <Skeleton className="h-10 w-full rounded-control" />
         </div>
       );
     }
@@ -301,16 +309,27 @@ export function useDebtActions({
     );
   }
 
+  // Under the title of a dialog; a sheet has no such line.
+  const line = !ready
+    ? null
+    : what.type === 'plan'
+      ? PLAN_COPY.line
+      : what.type === 'form' && !debt
+        ? FORM_COPY.line
+        : null;
+
   const overlay = (
-    <DebtOverlay
+    <FormOverlay
       open={open && ready}
-      phone={phone}
+      onOpenChange={(next) => {
+        if (!next) dismiss();
+      }}
       title={title}
+      hint={line}
       description={description}
-      onClose={dismiss}
     >
       {body()}
-    </DebtOverlay>
+    </FormOverlay>
   );
 
   return { actions, overlay };

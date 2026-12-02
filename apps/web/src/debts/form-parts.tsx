@@ -1,6 +1,7 @@
 /** What the three debt forms share. */
 import type { DebtsView } from '@fintrack/shared';
-import { Button } from '@fintrack/ui';
+import { Button, DialogActions, cn } from '@fintrack/ui';
+import { FORM_ACTIONS } from '../transactions/transaction-form-sheet.js';
 import { FORM_COPY } from './form-copy.js';
 
 /** What a form still has to show after a write that did not go through. */
@@ -15,12 +16,11 @@ export type Save = (
   notice: string,
 ) => Promise<Refusal | null>;
 
+export const NOTICE = 'rounded-control px-3.5 py-2.5 text-small font-medium';
+
 export function FormError({ children }: { children: string | null }) {
   return children ? (
-    <p
-      role="alert"
-      className="rounded-md bg-danger-bg px-3.5 py-2.5 text-small font-medium text-danger-fg"
-    >
+    <p role="alert" className={cn(NOTICE, 'bg-danger-soft text-danger')}>
       {children}
     </p>
   ) : null;
@@ -38,26 +38,13 @@ export function FormButtons({
   onCancel: () => void;
 }) {
   return (
-    <div className="flex gap-2.5 pt-1">
-      <Button
-        variant="secondary"
-        size="md"
-        disabled={pending}
-        onClick={onCancel}
-        className="flex-1 font-bold"
-      >
+    <DialogActions divided className={FORM_ACTIONS}>
+      <Button variant="secondary" disabled={pending} onClick={onCancel}>
         {FORM_COPY.cancel}
       </Button>
-      <Button
-        type="submit"
-        variant="primary"
-        size="md"
-        loading={pending}
-        disabled={disabled}
-        className="flex-1 font-bold"
-      >
+      <Button type="submit" loading={pending} disabled={disabled}>
         {submit}
       </Button>
-    </div>
+    </DialogActions>
   );
 }

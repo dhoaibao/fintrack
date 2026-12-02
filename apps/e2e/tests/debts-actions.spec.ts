@@ -23,6 +23,24 @@ async function expectNoSidewaysScroll(page: Page) {
   ).toBe(0);
 }
 
+/** Opens a dropdown of a form and picks one of its options. */
+async function choose(
+  page: Page,
+  form: Locator,
+  field: string,
+  option: string,
+  viewport: { width: number },
+) {
+  await activate(
+    form.getByRole('button', { name: new RegExp(`^${field} `) }),
+    viewport,
+  );
+  await activate(
+    page.getByRole('option', { name: option, exact: true }),
+    viewport,
+  );
+}
+
 /** The owner's actions of S06 against the real API at both widths. */
 test('the owner runs a debt from start to end at both widths', async ({
   page,
@@ -56,7 +74,9 @@ test('the owner runs a debt from start to end at both widths', async ({
       form.getByLabel(label).fill(text);
 
     await page.goto('/debts');
-    await expect(page.getByText('Chưa có khoản nợ nào')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Không có khoản nợ nào' }),
+    ).toBeVisible();
 
     // A card on a new wallet.
     await press('Thêm khoản nợ');
@@ -66,8 +86,8 @@ test('the owner runs a debt from start to end at both widths', async ({
     await fill('Dư nợ hiện tại', '6.420.000');
     await fill('Lãi suất (%/năm)', '28');
     await fill(/^Trả tối thiểu/, '640k');
-    await form.getByLabel('Ngày sao kê').selectOption('20');
-    await form.getByLabel('Ngày đến hạn').selectOption('5');
+    await choose(page, form, 'Ngày sao kê', 'Ngày 20', viewport);
+    await choose(page, form, 'Ngày đến hạn', 'Ngày 5', viewport);
     await shot('add-form');
     await expectNoSidewaysScroll(page);
     await press('Lưu', form);
@@ -75,7 +95,7 @@ test('the owner runs a debt from start to end at both widths', async ({
 
     // A smaller loan, which Snowball pays first.
     await press('Thêm khoản nợ');
-    await form.getByLabel('Loại nợ').selectOption('personal');
+    await activate(form.getByRole('radio', { name: 'Vay cá nhân' }), viewport);
     await fill('Tên khoản nợ', 'Vay anh Tuấn');
     await fill('Số tiền vay ban đầu', '2tr');
     await fill('Dư nợ hiện tại', '2tr');
@@ -101,19 +121,28 @@ test('the owner runs a debt from start to end at both widths', async ({
     ]);
 
     // The extra amount.
-    await press(
-      phone ? 'Trả thêm mỗi tháng · 0 ₫' : 'Đổi số tiền trả thêm mỗi tháng',
-    );
+    const extra = (saved: string) =>
+      phone
+        ? `Trả thêm mỗi tháng · ${saved} ₫`
+        : 'Đổi số tiền trả thêm mỗi tháng';
+    await press(extra('0'));
     await fill('Số tiền trả thêm mỗi tháng', '500k');
     await press('Lưu', form);
     await expect(form).toHaveCount(0);
-    if (phone) {
+    if (!phone) {
       await expect(
-        page.getByRole('button', { name: 'Trả thêm mỗi tháng · 500.000 ₫' }),
+        page.getByText('500.000₫', { exact: true }).first(),
       ).toBeVisible();
-    } else {
-      await expect(page.getByText(/^Thêm 500\.000 ₫/)).toBeVisible();
     }
+    // For the saved amount, the form's own month is the month of the view.
+    await press(extra('500.000'));
+    const months = form.locator('dd');
+    await expect(months).toHaveCount(2);
+    await expect(months.nth(1)).toHaveText(await months.nth(0).innerText());
+    await shot('plan-form');
+    await expectNoSidewaysScroll(page);
+    await press('Hủy', form);
+    await expect(form).toHaveCount(0);
     await expectNoSidewaysScroll(page);
     await shot('list');
 
@@ -152,7 +181,7 @@ test('the owner runs a debt from start to end at both widths', async ({
     await press('Xóa khoản nợ', form);
     const confirm = page.getByRole('alertdialog');
     await shot('delete');
-    await press('Xóa', confirm);
+    await press('Xóa khoản nợ', confirm);
     await expect(page).toHaveURL(/\/debts$/);
     await expect(list.getByRole('link')).toHaveText(['Vay anh Tuấn']);
   }

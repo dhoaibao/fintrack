@@ -1,99 +1,194 @@
-/** One debt, as S-Debts-Mobile 02 draws it, on both layouts (ADR-037). */
+/** One debt, as S06-DebtDetail draws it (ADR-037, ADR-053). */
 import type { Debt, DebtStrategy } from '@fintrack/shared';
-import { AmountText, Button, Card, cn } from '@fintrack/ui';
-import { useNavigate, useParams } from '@tanstack/react-router';
-import { Check, ChevronLeft, Pencil, TrendingUp } from 'lucide-react';
+import { AmountText, Button, Card, RedesignScope } from '@fintrack/ui';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { Check, ChevronLeft, ChevronRight, Pencil } from 'lucide-react';
 import { money } from '../goals/copy.js';
+import { getTodayIsoDate } from '../lib/date.js';
+import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
+import { SearchField } from '../shell/search-field.js';
 import {
-  aprPerYear,
   dayText,
   DEBTS_COPY,
-  detailHeading,
+  DEBTS_PAGE,
   detailUsedLine,
+  dueHeading,
   priorityOf,
 } from './copy.js';
-import { ACTION_COPY } from './form-copy.js';
+import { Callout, DebtTile, DueNote, Rate } from './debt-parts.js';
+import { ACTION_COPY, kindLine } from './form-copy.js';
 import { DEBTS_PATH } from './path.js';
-import { LoadError, Loading } from './states.js';
-import { useDebtActions } from './use-debt-actions.js';
+import { DetailLoading, LoadError } from './states.js';
+import { useDebtActions, type DebtActions } from './use-debt-actions.js';
 import { useDebtsScreen } from './use-debts-screen.js';
-import { DEBT_LOOKS, DebtBar } from './visuals.js';
+import { DebtBar } from './visuals.js';
 
 export function DebtDetailPage() {
   const screen = useDebtsScreen();
   const navigate = useNavigate();
+  const phone = useMediaQuery(PHONE_QUERY);
   const { debtId } = useParams({ strict: false }) as { debtId?: string };
   const { view } = screen;
   const debt = view?.debts.find((each) => each.id === debtId);
   const toList = () => void navigate({ to: DEBTS_PATH });
   const { actions, overlay } = useDebtActions(screen);
   const owner = screen.isOwner && debt ? actions : undefined;
+  // Off until the debt is read; gone for a member and for no debt.
+  const writing =
+    (screen.role !== undefined && !screen.isOwner) || (view && !debt)
+      ? null
+      : { debt, actions: owner };
 
   return (
-    <section className="mx-auto flex w-full max-w-[560px] flex-col gap-3.5">
-      <header className="flex items-center gap-2.5 pt-2 pb-1">
+    <RedesignScope>
+      <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-4 md:gap-6">
+        <Header
+          phone={phone}
+          debt={debt}
+          strategy={view?.plan.strategy}
+          writing={writing}
+          onBack={toList}
+        />
+        {!view ? (
+          screen.failed ? (
+            <LoadError onRetry={screen.retry} />
+          ) : (
+            <DetailLoading />
+          )
+        ) : debt ? (
+          <Detail
+            debt={debt}
+            strategy={view.plan.strategy}
+            today={getTodayIsoDate(screen.timezone)}
+            phone={phone}
+            actions={owner}
+          />
+        ) : (
+          <Card
+            padding="none"
+            className="flex flex-col items-center gap-3 px-4 py-10 text-center"
+          >
+            <p className="text-body font-semibold text-text">
+              {DEBTS_COPY.notFound}
+            </p>
+            <Button
+              variant="secondary"
+              onClick={toList}
+              className="max-md:h-11"
+            >
+              {DEBTS_COPY.backToList}
+            </Button>
+          </Card>
+        )}
+        {overlay}
+      </section>
+    </RedesignScope>
+  );
+}
+
+function Header({
+  phone,
+  debt,
+  strategy,
+  writing,
+  onBack,
+}: {
+  phone: boolean;
+  debt: Debt | undefined;
+  strategy: DebtStrategy | undefined;
+  writing: { debt?: Debt; actions?: DebtActions } | null;
+  onBack: () => void;
+}) {
+  const title = debt?.name ?? DEBTS_COPY.title;
+  const ready = Boolean(writing?.actions && writing.debt);
+  const act = (run: (actions: DebtActions, debt: Debt) => void) => () => {
+    if (writing?.actions && writing.debt) run(writing.actions, writing.debt);
+  };
+
+  if (phone) {
+    return (
+      <header className="flex items-center gap-3">
         <Button
           variant="secondary"
-          size="icon-sm"
+          size="icon-lg"
           aria-label={DEBTS_COPY.back}
-          onClick={toList}
-          className="size-11 bg-card"
+          onClick={onBack}
+          className="[&_svg]:size-[17px]"
         >
-          <ChevronLeft aria-hidden="true" strokeWidth={2.4} />
+          <ChevronLeft aria-hidden="true" strokeWidth={2.2} />
         </Button>
-        <h1 className="min-w-0 flex-1 truncate text-[17px] font-bold lg:text-legacy-h2">
-          {debt?.name ?? DEBTS_COPY.title}
+        <h1 className="min-w-0 flex-1 text-center text-[17px] leading-6 font-bold break-words text-text">
+          {title}
         </h1>
-        {owner ? (
-          // The artboard draws a pencil here (S-Debts-Mobile 02).
+        {writing ? (
           <Button
             variant="secondary"
-            size="icon-sm"
+            size="icon-lg"
             aria-label={ACTION_COPY.edit}
-            onClick={() => owner.edit(debt!)}
-            className="size-11 bg-card"
+            disabled={!ready}
+            onClick={act((actions, each) => actions.edit(each))}
+            className="[&_svg]:size-[17px]"
           >
             <Pencil aria-hidden="true" strokeWidth={2} />
           </Button>
-        ) : null}
-      </header>
-      {!view ? (
-        screen.failed ? (
-          <LoadError onRetry={screen.retry} />
         ) : (
-          <Loading />
-        )
-      ) : debt ? (
-        <>
-          <Detail debt={debt} strategy={view.plan.strategy} />
-          {owner && debt.owed > 0n ? (
+          // Keeps the title in the middle.
+          <span className="size-11 flex-none" />
+        )}
+      </header>
+    );
+  }
+
+  // A paid debt has nothing left to pay.
+  const owing = debt === undefined || debt.owed > 0n;
+  return (
+    <header className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex min-w-0 items-center gap-1.5 text-small leading-[19px] text-text-muted">
+          <Link
+            to={DEBTS_PATH}
+            className="flex-none rounded-badge outline-hidden hover:text-text focus-visible:shadow-halo-button"
+          >
+            {DEBTS_COPY.title}
+          </Link>
+          <ChevronRight aria-hidden="true" className="size-3.5 flex-none" />
+          <span className="truncate font-semibold text-text-2">{title}</span>
+        </div>
+        <h1 className="text-h1 break-words text-text">{title}</h1>
+        <p className="min-h-5 text-body text-text-muted">
+          {debt && strategy ? kindLine(debt, strategy) : ''}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchField />
+        {writing ? (
+          <>
             <Button
-              size="lg"
-              disabled={owner.busy}
-              onClick={() => owner.pay(debt)}
-              className="h-14 w-full font-bold"
+              variant="secondary"
+              aria-label={ACTION_COPY.edit}
+              disabled={!ready}
+              onClick={act((actions, each) => actions.edit(each))}
             >
-              <Check
-                aria-hidden="true"
-                className="size-4.5"
-                strokeWidth={2.6}
-              />
-              {ACTION_COPY.pay}
+              <Pencil aria-hidden="true" className="size-4" strokeWidth={2.2} />
+              {DEBTS_PAGE.edit}
             </Button>
-          ) : null}
-        </>
-      ) : (
-        <Card className="flex flex-col items-center gap-3 p-6 text-center">
-          <p className="text-legacy-body font-semibold">
-            {DEBTS_COPY.notFound}
-          </p>
-          <Button variant="secondary" onClick={toList} className="h-11">
-            {DEBTS_COPY.backToList}
-          </Button>
-        </Card>
-      )}
-      {overlay}
-    </section>
+            {owing ? (
+              <Button
+                disabled={!ready || writing.actions?.busy}
+                onClick={act((actions, each) => actions.pay(each))}
+              >
+                <Check
+                  aria-hidden="true"
+                  className="size-4"
+                  strokeWidth={2.4}
+                />
+                {ACTION_COPY.pay}
+              </Button>
+            ) : null}
+          </>
+        ) : null}
+      </div>
+    </header>
   );
 }
 
@@ -125,50 +220,112 @@ function rowsOf(debt: Debt): [string, string][] {
   return rows;
 }
 
-function Detail({ debt, strategy }: { debt: Debt; strategy: DebtStrategy }) {
-  const look = DEBT_LOOKS[debt.icon];
+function Detail({
+  debt,
+  strategy,
+  today,
+  phone,
+  actions,
+}: {
+  debt: Debt;
+  strategy: DebtStrategy;
+  today: string;
+  phone: boolean;
+  actions?: DebtActions;
+}) {
   const priority = priorityOf(debt, strategy);
+  // The boards of a phone leave the payment note out; its button stays.
+  const due =
+    !phone &&
+    debt.rank !== null &&
+    debt.nextDueOn !== null &&
+    !debt.paidThisCycle;
+  const beside = due || priority !== null;
+
   return (
     <>
-      <section
-        className={cn('flex flex-col gap-2.5 rounded-xl p-5', look.bg, look.fg)}
+      <div
+        className={
+          beside
+            ? 'grid grid-cols-1 items-start gap-3 md:gap-4 lg:grid-cols-[380px_minmax(0,1fr)]'
+            : 'grid grid-cols-1 gap-3 md:gap-4'
+        }
       >
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-body-sm font-semibold">{detailHeading(debt)}</h2>
-          <span className="inline-flex h-[26px] shrink-0 items-center rounded-full bg-card px-3 text-caption font-bold whitespace-nowrap text-danger-fg">
-            {aprPerYear(debt.aprBps)}
-          </span>
+        <div className="flex min-w-0 flex-col gap-3 md:gap-4">
+          <Card padding="none" className="flex flex-col p-5.5">
+            <div className="flex items-center gap-3.5">
+              <DebtTile debt={debt} size="summary" />
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <h2 className="text-small leading-[19px] text-text-muted">
+                  {debt.rank === null
+                    ? DEBTS_COPY.paidOff
+                    : DEBTS_COPY.owedHeading}
+                </h2>
+                <AmountText
+                  amount={debt.owed}
+                  size={30}
+                  className="text-[28px] leading-10 break-all"
+                />
+              </div>
+            </div>
+            <DebtBar debt={debt} className="mt-4 h-2" />
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3">
+              <span className="text-caption leading-[17px] font-medium text-text-muted">
+                {detailUsedLine(debt)}
+              </span>
+              <Rate debt={debt} />
+            </div>
+          </Card>
+          <Card padding="none" className="px-5 py-1">
+            <dl>
+              {rowsOf(debt).map(([label, value]) => (
+                <div
+                  key={label}
+                  className="flex min-h-12 items-center justify-between gap-3 border-t border-border first:border-t-0"
+                >
+                  <dt className="text-small leading-[19px] text-text-muted">
+                    {label}
+                  </dt>
+                  <dd className="min-w-0 text-right text-body font-semibold break-words text-text">
+                    {value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </Card>
         </div>
-        <span className="truncate text-ink-900">
-          <AmountText amount={debt.owed} size={36} />
-        </span>
-        <DebtBar debt={debt} className="h-2.5" trackClassName="bg-card" />
-        <p className="text-small font-semibold">{detailUsedLine(debt)}</p>
-      </section>
-      {priority ? (
-        <section className="flex items-start gap-3 rounded-lg bg-tint-blue-bg p-4">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-card text-brand-600">
-            <TrendingUp aria-hidden="true" className="size-4" strokeWidth={2} />
-          </span>
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <h2 className="text-body-sm font-semibold">{priority.title}</h2>
-            {priority.text ? (
-              <p className="text-small text-ink-700">{priority.text}</p>
+        {beside ? (
+          <div className="flex min-w-0 flex-col gap-3 md:gap-4">
+            {due ? (
+              <DueNote
+                debt={debt}
+                title={dueHeading(debt, today)}
+                actions={actions}
+              />
+            ) : null}
+            {priority ? (
+              <Callout tone="primary" title={priority.title}>
+                {priority.text ? (
+                  <p className="text-small leading-[19px] text-text-2">
+                    {priority.text}
+                  </p>
+                ) : null}
+              </Callout>
             ) : null}
           </div>
-        </section>
+        ) : null}
+      </div>
+      {phone && actions && debt.owed > 0n ? (
+        <Button
+          size="lg"
+          disabled={actions.busy}
+          onClick={() => actions.pay(debt)}
+          className="w-full"
+        >
+          <Check aria-hidden="true" className="size-4" strokeWidth={2.4} />
+          {ACTION_COPY.pay}
+        </Button>
       ) : null}
-      <dl className="rounded-xl bg-card px-4">
-        {rowsOf(debt).map(([label, value]) => (
-          <div
-            key={label}
-            className="flex min-h-[52px] items-center justify-between gap-3 border-b-2 border-ink-100 text-body-sm last:border-b-0"
-          >
-            <dt className="text-ink-500">{label}</dt>
-            <dd className="min-w-0 truncate font-semibold">{value}</dd>
-          </div>
-        ))}
-      </dl>
     </>
   );
 }

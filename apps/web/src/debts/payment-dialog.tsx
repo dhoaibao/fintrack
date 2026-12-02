@@ -5,12 +5,17 @@ import {
   type Debt,
   type Wallet,
 } from '@fintrack/shared';
-import { MoneyInput } from '@fintrack/ui';
+import { MoneyInput, Select, cn } from '@fintrack/ui';
+import { Info } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { SelectField, without } from '../goals/fields.js';
+import { without } from '../goals/fields.js';
 import { payDebt } from '../lib/api.js';
+import {
+  categoryOption,
+  walletOption,
+} from '../transactions/transaction-form-sheet.js';
 import { NOTICES, PAYMENT_COPY } from './form-copy.js';
-import { FormButtons, FormError, type Save } from './form-parts.js';
+import { FormButtons, FormError, NOTICE, type Save } from './form-parts.js';
 
 export interface PaymentFormProps {
   workspaceId: string;
@@ -120,60 +125,62 @@ export function PaymentForm({
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       <fieldset disabled={pending} className="contents">
         <MoneyInput
+          className="border border-border"
           label={PAYMENT_COPY.amount}
           kind="transfer"
           value={amount}
           autoFocus
           disabled={pending || paidOff}
           error={amountError}
+          hint={paidOff ? undefined : PAYMENT_COPY.most(debt.owed)}
           onValueChange={(next) => {
             setAmount(next);
             edited('amount');
           }}
         />
-        <SelectField
+        <Select
           label={PAYMENT_COPY.wallet}
-          value={walletId}
+          placeholder={PAYMENT_COPY.walletEmpty}
+          options={choices.map(walletOption)}
+          value={walletId || null}
+          disabled={pending}
           error={wrong.walletId}
-          onChange={(value) => {
+          onValueChange={(value) => {
             setWalletId(value);
             edited('walletId');
           }}
-        >
-          <option value="">{PAYMENT_COPY.walletEmpty}</option>
-          {choices.map((wallet) => (
-            <option key={wallet.id} value={wallet.id}>
-              {wallet.name}
-            </option>
-          ))}
-        </SelectField>
+        />
         {isCard ? null : (
-          <SelectField
+          <Select
             label={PAYMENT_COPY.category}
-            value={categoryId}
+            placeholder={PAYMENT_COPY.categoryEmpty}
+            options={expenses.map(categoryOption)}
+            value={categoryId || null}
+            disabled={pending}
             error={wrong.categoryId}
-            onChange={(value) => {
+            onValueChange={(value) => {
               setCategoryId(value);
               edited('categoryId');
             }}
-          >
-            <option value="">{PAYMENT_COPY.categoryEmpty}</option>
-            {expenses.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </SelectField>
+          />
         )}
-        <p className="text-small text-ink-600">
-          {isCard ? PAYMENT_COPY.cardHint : PAYMENT_COPY.loanHint}
-        </p>
+        <div className="flex items-start gap-3 rounded-notice border border-primary/30 bg-primary-soft px-4 py-3.5">
+          <span
+            aria-hidden="true"
+            className="flex size-7.5 flex-none items-center justify-center rounded-icon-sm bg-surface text-primary"
+          >
+            <Info className="size-4" strokeWidth={2} />
+          </span>
+          <p className="min-w-0 text-small leading-[19px] text-text-2">
+            {isCard ? PAYMENT_COPY.cardHint : PAYMENT_COPY.loanHint}
+          </p>
+        </div>
         {paidOff || choices.length === 0 ? (
-          <p className="rounded-md bg-warning-bg px-3.5 py-2.5 text-small font-medium text-warning-fg">
+          <p className={cn(NOTICE, 'bg-warning-soft text-warning')}>
             {paidOff ? PAYMENT_COPY.nothingOwed : PAYMENT_COPY.noWallet}
           </p>
         ) : null}
-        <FormError>{formError}</FormError>
+        {formError ? <FormError>{formError}</FormError> : null}
       </fieldset>
       <FormButtons
         submit={PAYMENT_COPY.submit}

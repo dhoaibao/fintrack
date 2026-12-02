@@ -181,8 +181,11 @@ function open(
       removeEventListener: () => {},
     }));
   }
+  // A screen with the shell's bell from 768px is a settings page; on a phone
+  // the debts draw a bell of their own.
+  const stand = options.phone ? '/debts' : '/settings/ai-providers';
   const router = createAppRouter(
-    createMemoryHistory({ initialEntries: [options.path ?? '/debts'] }),
+    createMemoryHistory({ initialEntries: [options.path ?? stand] }),
   );
   render(
     <App
@@ -485,7 +488,7 @@ describe('the notification settings (AC-4)', () => {
 
 describe('"Nhắc tôi" on S06 (AC-5)', () => {
   it('opens the notification settings', async () => {
-    const { router, user } = open();
+    const { router, user } = open({ path: '/debts' });
 
     await user.click(await screen.findByRole('link', { name: 'Nhắc tôi' }));
 

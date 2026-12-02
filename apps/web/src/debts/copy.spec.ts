@@ -4,11 +4,14 @@ import {
   chartMonths,
   dueDebtOf,
   dueText,
-  extraNote,
-  forecastBadge,
+  debtFreeWith,
+  dueHeading,
+  extraShort,
   minAndDue,
+  namedDueHeading,
   paidThisMonthText,
   phoneSaving,
+  rowLine,
   priorityOf,
   savingLine,
   sourceLine,
@@ -32,29 +35,48 @@ describe('the words of S06', () => {
     expect(paidThisMonthText(0n)).toBeNull();
   });
 
-  it('counts the months left to the debt-free month', () => {
-    expect(forecastBadge(sampleView(), '2026-11-20')).toBe(
-      '08/2027 · còn 9 tháng',
+  it('counts the days to a payment, and none on its day', () => {
+    expect(dueHeading(card(), '2026-11-20')).toBe(
+      'Đến hạn 05/12 · còn 15 ngày',
+    );
+    expect(namedDueHeading(card(), '2026-12-05')).toBe(
+      'Thẻ tín dụng VIB đến hạn 05/12',
     );
   });
 
   it('says what the extra amount saves', () => {
     const view = sampleView();
-    expect(extraNote(view)).toBe('Thêm 500.000 ₫ → hết nợ sớm 1 tháng');
-    expect(extraNote({ ...view, monthsWithoutExtra: 9 })).toBe(
-      'Thêm 500.000 ₫ chưa rút ngắn được thời gian trả',
-    );
-    expect(extraNote({ ...view, monthsWithoutExtra: null })).toBe(
-      'Thêm 500.000 ₫ → trả hết được nợ',
+    expect(extraShort(view)).toEqual({
+      text: '→ hết nợ sớm 1 tháng',
+      good: true,
+    });
+    expect(extraShort({ ...view, monthsWithoutExtra: 9 })).toEqual({
+      text: 'Chưa rút ngắn được thời gian trả',
+      good: false,
+    });
+    expect(extraShort({ ...view, monthsWithoutExtra: null }).text).toBe(
+      '→ trả hết được nợ',
     );
     expect(
-      extraNote({ ...view, plan: { ...view.plan, extraAmount: 0n } }),
+      extraShort({ ...view, plan: { ...view.plan, extraAmount: 0n } }).text,
     ).toBe('Trả thêm mỗi tháng giúp hết nợ sớm hơn.');
+  });
+
+  it('simulates the month the debts would be gone with another amount', () => {
+    const view = sampleView({
+      debts: [friend({ owed: 3_000_000n, minPayment: 1_000_000n })],
+    });
+    expect(debtFreeWith(view, 0n, '2026-11-20')).toBe('2027-02');
+    expect(debtFreeWith(view, 500_000n, '2026-11-20')).toBe('2027-01');
+    // Nothing paid never ends.
+    expect(
+      debtFreeWith(sampleView({ debts: [friend()] }), 0n, '2026-11-20'),
+    ).toBeNull();
   });
 
   it('compares the interest of the two strategies', () => {
     const view = sampleView();
-    expect(savingLine(view)).toBe('Avalanche tiết kiệm 231.024 ₫ lãi');
+    expect(savingLine(view)).toBe('Avalanche tiết kiệm 231.024 ₫ tiền lãi');
     expect(phoneSaving(view).compare).toEqual({
       before: 'So với Snowball, tiết kiệm',
       amount: '231.024 ₫',
@@ -90,11 +112,16 @@ describe('the words of S06', () => {
   });
 
   it('names a debt and what it asks each month', () => {
-    expect(sourceLine(card())).toBe('Hạn mức 30 tr');
-    expect(sourceLine(debt(2))).toBe('FE Credit');
+    expect(sourceLine(card())).toBe('Thẻ tín dụng · hạn mức 30 tr');
+    expect(sourceLine(debt(2))).toBe('Trả góp · FE Credit');
     expect(sourceLine(friend())).toBe('Vay cá nhân');
-    expect(minAndDue(card())).toBe('640.000 ₫ · 05/12');
+    expect(minAndDue(card())).toBe('640.000 · ngày 5');
     expect(minAndDue(friend())).toBe('— · Linh hoạt');
+    expect([card(), debt(2), friend()].map(rowLine)).toEqual([
+      '28%/năm · ưu tiên #1',
+      '12%/năm · hạn ngày 15',
+      '0%/năm · linh hoạt',
+    ]);
   });
 
   it('picks the nearest due date that is not paid yet', () => {

@@ -1,25 +1,27 @@
-/** The blocks of the S06 list: S-Debts-Desktop and S-Debts-Mobile 01. */
+/** The blocks of S06, as its boards draw them (ADR-053). */
 import type { Debt, DebtsView, DebtStrategy } from '@fintrack/shared';
-import { AmountText, Button, cn } from '@fintrack/ui';
+import { AmountText, Button, Card, cn } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
-import { ChevronRight } from 'lucide-react';
-import { Fragment } from 'react';
-import { money, monthText } from '../goals/copy.js';
+import { ChevronRight, CircleAlert, TrendingUp } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { money } from '../goals/copy.js';
+import { NOTIFICATION_SETTINGS_PATH } from '../notifications/path.js';
 import {
   aprPerYear,
   aprText,
+  debtFreeText,
   DEBTS_COPY,
+  DEBTS_PAGE,
   dueText,
-  dueTitle,
-  extraNote,
-  forecastBadge,
-  listTitle,
+  extraShort,
+  listLine,
   minAndDue,
+  namedDueHeading,
   orderChip,
   owingOf,
   paidThisMonthText,
-  phoneLine,
   phoneSaving,
+  rowLine,
   savingLine,
   sourceLine,
   STRATEGIES,
@@ -27,7 +29,6 @@ import {
   totalHeading,
   usedLine,
 } from './copy.js';
-import { NOTIFICATION_SETTINGS_PATH } from '../notifications/path.js';
 import { ACTION_COPY } from './form-copy.js';
 import { DEBT_DETAIL_PATH } from './path.js';
 import type { DebtActions } from './use-debt-actions.js';
@@ -41,158 +42,238 @@ function forecastText(view: DebtsView): string | null {
   return chosenOf(view).debtFreeMonth === null ? DEBTS_COPY.neverEnds : null;
 }
 
-export function TotalHero({ view, today }: { view: DebtsView; today: string }) {
-  const badge = paidThisMonthText(view.totals.paidThisMonth);
-  const interest = chosenOf(view).totalInterest;
-  const text = forecastText(view);
-  const forecast = forecastBadge(view, today);
-  return (
-    <section className="col-span-8 flex gap-8 rounded-xl bg-card p-7">
-      <div className="flex w-[300px] shrink-0 flex-col gap-1.5">
-        <h2 className="text-body-sm font-semibold text-ink-500">
-          {totalHeading(owingOf(view.debts).length)}
-        </h2>
-        <span className="truncate">
-          <AmountText amount={view.totals.owed} size={40} />
-        </span>
-        {badge ? (
-          <span className="inline-flex min-h-7 items-center self-start rounded-full bg-success-bg px-3 text-small font-bold text-success-fg">
-            {badge}
-          </span>
-        ) : null}
-        <dl className="mt-auto flex flex-col gap-2 pt-4 text-body-sm">
-          <div className="flex justify-between gap-3">
-            <dt className="text-ink-500">{DEBTS_COPY.minPerMonth}</dt>
-            <dd className="truncate font-semibold">
-              {money(view.totals.minPayment)}
-            </dd>
-          </div>
-          <div className="flex justify-between gap-3">
-            <dt className="text-ink-500">{DEBTS_COPY.interestLeft}</dt>
-            <dd className="truncate font-semibold text-danger-fg">
-              {interest === null ? '—' : money(interest)}
-            </dd>
-          </div>
-        </dl>
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-body-sm font-semibold">{DEBTS_COPY.forecast}</h2>
-          {forecast && !text ? (
-            <span className="inline-flex h-7 items-center rounded-full bg-tint-blue-bg px-3 text-small font-bold whitespace-nowrap text-tint-blue-fg">
-              {forecast}
-            </span>
-          ) : null}
-        </div>
-        {text ? (
-          <p className="my-auto text-body-sm text-ink-600">{text}</p>
-        ) : (
-          <ProjectionChart projection={view.projection} size="desktop" />
-        )}
-      </div>
-    </section>
-  );
-}
-
-export function PhoneTotal({ view }: { view: DebtsView }) {
-  const text = forecastText(view);
-  const { debtFreeMonth } = chosenOf(view);
-  return (
-    <section className="flex flex-col gap-2.5 rounded-xl bg-card p-5">
-      <h2 className="text-body-sm font-semibold text-ink-500">
-        {DEBTS_COPY.totalOwed}
-      </h2>
-      <span className="truncate">
-        <AmountText amount={view.totals.owed} size={36} />
-      </span>
-      {text ? (
-        <p className="text-small text-ink-600">{text}</p>
-      ) : (
-        <ProjectionChart projection={view.projection} size="phone" />
-      )}
-      <p className="flex justify-between gap-3 text-small">
-        <span className="text-ink-500">{DEBTS_COPY.debtFreeRow}</span>
-        <span className="font-semibold">
-          {debtFreeMonth === null
-            ? DEBTS_COPY.notYet
-            : monthText(debtFreeMonth)}
-        </span>
-      </p>
-    </section>
-  );
-}
-
-/** The debt whose due date comes next. */
-export function DueCard({
-  debt,
-  actions,
-}: {
-  debt: Debt;
-  /** The owner's; a member has none. */
-  actions?: DebtActions;
-}) {
-  const { Icon } = DEBT_LOOKS[debt.icon];
-  return (
-    <section className="flex flex-1 items-start gap-3.5 rounded-xl bg-warning-bg p-5">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card text-warning-fg">
-        <Icon aria-hidden="true" className="size-4.5" strokeWidth={2} />
-      </span>
-      <div className="flex min-w-0 flex-col gap-1">
-        <h2 className="text-legacy-body font-semibold">{dueTitle(debt)}</h2>
-        <p className="text-body-sm text-ink-700">{dueText(debt)}</p>
-        <div className="flex flex-wrap gap-2 pt-2">
-          {actions ? (
-            <Button
-              disabled={actions.busy}
-              onClick={() => actions.pay(debt)}
-              className="h-9 bg-warning-fg px-3.5 text-small font-bold text-card not-disabled:hover:bg-warning-fg"
-            >
-              {ACTION_COPY.pay}
-            </Button>
-          ) : null}
-          {/* Reminders are each member's own, so a member has it too. */}
-          <Link
-            to={NOTIFICATION_SETTINGS_PATH}
-            className="inline-flex h-9 items-center rounded-full bg-card px-3.5 text-small font-bold text-ink-900 outline-hidden hover:bg-ink-100 focus-visible:shadow-button-ring"
-          >
-            {DEBTS_COPY.remindMe}
-          </Link>
-        </div>
-      </div>
-    </section>
-  );
-}
+const FOCUS = 'outline-hidden focus-visible:shadow-halo-button';
 
 /**
- * A button whose target covers the whole card around it, which is `relative`,
- * and that takes the card's corners, which a pseudo-element does not inherit.
+ * The debt's name, as a link whose target covers the row or tile around it,
+ * which is `relative`.
  */
-function CardButton({
-  label,
-  className,
-  disabled,
-  onClick,
-  children,
-}: {
-  label: string;
-  className: string;
-  disabled: boolean;
-  onClick: () => void;
-  children: string;
-}) {
+function DebtLink({ debt, className }: { debt: Debt; className: string }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
+    <Link
+      to={DEBT_DETAIL_PATH}
+      params={{ debtId: debt.id }}
       className={cn(
-        'cursor-pointer text-left outline-hidden after:absolute after:inset-0 focus-visible:after:shadow-button-ring disabled:cursor-default',
+        'outline-hidden after:absolute after:inset-0 focus-visible:after:shadow-halo-button',
         className,
       )}
     >
-      {children}
-    </button>
+      {debt.name}
+    </Link>
+  );
+}
+
+export function DebtTile({
+  debt,
+  size = 'row',
+}: {
+  debt: Debt;
+  size?: 'row' | 'summary';
+}) {
+  const look = DEBT_LOOKS[debt.icon];
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'flex flex-none items-center justify-center',
+        size === 'row' ? 'size-9 rounded-icon' : 'size-12 rounded-notice',
+        look.bg,
+        look.fg,
+      )}
+    >
+      <look.Icon
+        className={size === 'row' ? 'size-[17px]' : 'size-5.5'}
+        strokeWidth={2}
+      />
+    </span>
+  );
+}
+
+export function TotalCard({
+  view,
+  phone,
+}: {
+  view: DebtsView;
+  phone: boolean;
+}) {
+  const owing = owingOf(view.debts);
+  const paid = paidThisMonthText(view.totals.paidThisMonth);
+  const { debtFreeMonth, totalInterest } = chosenOf(view);
+  const text = forecastText(view);
+  return (
+    <Card className="flex min-w-0 flex-col max-md:p-4">
+      <h2 className="text-small leading-[19px] text-text-muted">
+        {totalHeading(owing.length)}
+      </h2>
+      <AmountText
+        amount={view.totals.owed}
+        size={30}
+        className="mt-1.5 leading-11 break-all max-md:text-h1"
+      />
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {paid ? (
+          <span className="inline-flex h-5.5 items-center rounded-badge bg-success-soft px-2 text-caption font-semibold whitespace-nowrap text-success">
+            {paid}
+          </span>
+        ) : null}
+        <span className="text-caption leading-[17px] text-text-2">
+          {DEBTS_COPY.debtFreeRow} {debtFreeText(debtFreeMonth)}
+        </span>
+      </div>
+      {!phone && owing.length > 0 ? (
+        <ul className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-3">
+          {owing.map((debt) => (
+            <li
+              key={debt.id}
+              className="relative flex min-w-0 flex-col gap-1 rounded-[12px] bg-surface-2 px-3.5 py-3"
+            >
+              <h3 className="flex items-start gap-1.5 text-caption font-semibold text-text-2">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'mt-1 size-2 flex-none rounded-[2px]',
+                    DEBT_LOOKS[debt.icon].bar,
+                  )}
+                />
+                <DebtLink
+                  debt={debt}
+                  className="min-w-0 break-words after:rounded-[12px]"
+                />
+              </h3>
+              <AmountText
+                amount={debt.owed}
+                size={15}
+                className="leading-[21px] break-all"
+              />
+              <p className="text-[11px] leading-[14px] font-medium text-text-muted">
+                {rowLine(debt)}
+              </p>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="mt-auto pt-3.5">
+        {text ? (
+          <p className="text-small text-text-2">{text}</p>
+        ) : (
+          <ProjectionChart
+            projection={view.projection}
+            size={phone ? 'phone' : 'desktop'}
+          />
+        )}
+      </div>
+      <dl className="mt-3 flex flex-wrap justify-between gap-x-4 gap-y-1 text-caption font-medium text-text-muted">
+        <div className="flex gap-1">
+          <dt>{DEBTS_COPY.minPerMonth}</dt>
+          <dd className="font-semibold text-text tabular-nums">
+            {money(view.totals.minPayment)}
+          </dd>
+        </div>
+        <div className="flex gap-1">
+          <dt>{DEBTS_COPY.interestLeft}</dt>
+          <dd className="font-semibold text-text tabular-nums">
+            {totalInterest === null ? '—' : money(totalInterest)}
+          </dd>
+        </div>
+      </dl>
+    </Card>
+  );
+}
+
+/** A note on its own ground, with a small icon before it. */
+export function Callout({
+  tone,
+  title,
+  children,
+}: {
+  tone: 'warning' | 'primary';
+  title: string;
+  children?: ReactNode;
+}) {
+  const Icon = tone === 'warning' ? CircleAlert : TrendingUp;
+  return (
+    <div
+      className={cn(
+        'flex items-start gap-3 rounded-notice border px-4 py-3.5',
+        tone === 'warning'
+          ? 'border-warning/30 bg-warning-soft'
+          : 'border-primary/30 bg-primary-soft',
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          'flex size-7.5 flex-none items-center justify-center rounded-icon-sm bg-surface',
+          tone === 'warning' ? 'text-warning' : 'text-primary',
+        )}
+      >
+        <Icon className="size-4" strokeWidth={2} />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <h2 className="text-body font-semibold break-words text-text">
+          {title}
+        </h2>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** The payment that comes next, with the ways to act on it. */
+export function DueNote({
+  debt,
+  title,
+  actions,
+}: {
+  debt: Debt;
+  title: string;
+  /** The owner's; a member has none. */
+  actions?: DebtActions;
+}) {
+  return (
+    <Callout tone="warning" title={title}>
+      <p className="text-small leading-[19px] text-text-2">{dueText(debt)}</p>
+      <div className="mt-2.5 flex flex-wrap gap-2 max-md:*:h-11">
+        {actions ? (
+          <Button
+            size="sm"
+            disabled={actions.busy}
+            onClick={() => actions.pay(debt)}
+          >
+            {ACTION_COPY.pay}
+          </Button>
+        ) : null}
+        {/* Reminders are each member's own, so a member has it too. */}
+        <Link
+          to={NOTIFICATION_SETTINGS_PATH}
+          // The look of a secondary button; it leads to a screen.
+          className={cn(
+            'inline-flex h-8.5 items-center justify-center rounded-control border border-border bg-surface px-3.5 text-small font-semibold whitespace-nowrap text-text hover:bg-surface-2',
+            FOCUS,
+          )}
+        >
+          {DEBTS_COPY.remindMe}
+        </Link>
+      </div>
+    </Callout>
+  );
+}
+
+export function DueBlock({
+  debt,
+  today,
+  actions,
+}: {
+  debt: Debt;
+  today: string;
+  actions?: DebtActions;
+}) {
+  return (
+    <DueNote
+      debt={debt}
+      title={namedDueHeading(debt, today)}
+      actions={actions}
+    />
   );
 }
 
@@ -203,27 +284,39 @@ export function ExtraCard({
   view: DebtsView;
   actions?: DebtActions;
 }) {
+  const note = extraShort(view);
   return (
-    <section className="relative flex flex-1 flex-col justify-center gap-1 rounded-lg bg-card px-[22px] py-5">
-      <h2 className="text-body-sm font-semibold text-ink-500">
-        {actions ? (
-          <CardButton
-            label={ACTION_COPY.extra}
+    <Card padding="none" className="flex min-w-0 flex-col p-4.5">
+      <h2 className="text-small leading-[19px] text-text-muted">
+        {DEBTS_COPY.extraTitle}
+      </h2>
+      <AmountText
+        amount={view.plan.extraAmount}
+        size={24}
+        className="mt-1.5 text-amount break-all"
+      />
+      <p
+        className={cn(
+          'text-caption leading-[17px]',
+          note.good ? 'text-success' : 'text-text-muted',
+        )}
+      >
+        {note.text}
+      </p>
+      {actions ? (
+        <div className="mt-3">
+          <Button
+            size="sm"
+            variant="secondary"
+            aria-label={ACTION_COPY.extra}
             disabled={actions.busy}
             onClick={actions.editExtra}
-            className="after:rounded-lg"
           >
-            {DEBTS_COPY.extraTitle}
-          </CardButton>
-        ) : (
-          DEBTS_COPY.extraTitle
-        )}
-      </h2>
-      <span className="truncate">
-        <AmountText amount={view.plan.extraAmount} size={30} />
-      </span>
-      <p className="text-small font-semibold text-ink-500">{extraNote(view)}</p>
-    </section>
+            {DEBTS_PAGE.changeExtra}
+          </Button>
+        </div>
+      ) : null}
+    </Card>
   );
 }
 
@@ -245,78 +338,85 @@ function StrategyCard({
     <li
       aria-current={chosen ? 'true' : undefined}
       className={cn(
-        'relative flex min-w-0 flex-1 flex-col gap-3 rounded-lg p-5',
-        chosen ? 'bg-brand-50 inset-ring-2 inset-ring-brand-600' : 'bg-ink-50',
+        'relative flex min-w-0 flex-1 flex-col gap-3 rounded-notice p-4',
+        chosen
+          ? 'border-2 border-primary bg-primary-soft'
+          : 'border border-border bg-surface',
       )}
     >
-      <div className="flex items-center gap-2.5">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
         <span
           aria-hidden="true"
           className={cn(
-            'size-[22px] shrink-0 rounded-full',
+            'size-4.5 flex-none rounded-full bg-surface',
             chosen
-              ? 'border-[7px] border-brand-600'
-              : 'border-2 border-ink-300',
+              ? 'border-[5px] border-primary'
+              : 'border-[1.5px] border-border-strong',
           )}
         />
-        <h3 className="min-w-0 flex-1 text-[16px] font-semibold">
+        <h3 className="min-w-0 flex-1 text-card-title text-text">
           {actions && !chosen ? (
-            <CardButton
-              label={ACTION_COPY.choose(strategy)}
+            <button
+              type="button"
+              aria-label={ACTION_COPY.choose(strategy)}
               disabled={actions.busy}
               onClick={() => actions.choose(strategy)}
-              className="after:rounded-lg"
+              // Its target covers the whole card.
+              className="cursor-pointer text-left outline-hidden after:absolute after:inset-0 after:rounded-notice focus-visible:after:shadow-halo-button disabled:cursor-default"
             >
               {words.title}
-            </CardButton>
+            </button>
           ) : (
             words.title
           )}
         </h3>
         {chosen ? (
-          <span className="inline-flex h-6 shrink-0 items-center rounded-full bg-brand-600 px-3 text-caption font-bold text-card">
+          <span className="inline-flex h-5.5 flex-none items-center rounded-badge bg-primary-soft px-2 text-caption font-semibold text-primary">
             {DEBTS_COPY.inUse}
           </span>
         ) : null}
       </div>
-      <p className="text-small text-ink-600">{words.description}</p>
-      <dl className="flex gap-6">
+      <p className="text-small leading-[19px] text-text-muted">
+        {words.description}
+      </p>
+      <dl className="flex flex-wrap gap-6">
         <div className="flex flex-col">
-          <dt className="text-caption font-medium text-ink-500">
+          <dt className="text-caption leading-[17px] font-medium text-text-muted">
             {DEBTS_COPY.debtFree}
           </dt>
-          <dd className="text-[18px] font-semibold">
+          <dd className="text-[16px] leading-[23px] font-bold text-text tabular-nums">
             {result.debtFreeMonth === null
               ? '—'
-              : monthText(result.debtFreeMonth)}
+              : debtFreeText(result.debtFreeMonth)}
           </dd>
         </div>
         <div className="flex min-w-0 flex-col">
-          <dt className="text-caption font-medium text-ink-500">
+          <dt className="text-caption leading-[17px] font-medium text-text-muted">
             {DEBTS_COPY.totalInterest}
           </dt>
-          <dd className="truncate text-[18px] font-semibold">
+          <dd className="text-[16px] leading-[23px] font-bold break-all text-text tabular-nums">
             {result.totalInterest === null ? '—' : money(result.totalInterest)}
           </dd>
         </div>
       </dl>
-      <ol
-        aria-label={`${DEBTS_COPY.orderLabel} theo ${words.name}`}
-        className="flex flex-wrap items-center gap-1.5 text-caption"
-      >
-        {order.map((debt, index) => (
-          <Fragment key={debt.id}>
-            {index > 0 ? (
-              <li aria-hidden="true" className="text-ink-500">
-                →
-              </li>
-            ) : null}
-            <li className="inline-flex min-h-[26px] items-center rounded-full bg-card px-2.5">
-              {orderChip(debt, strategy)}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-caption leading-[17px] font-medium text-text-muted">
+          {DEBTS_PAGE.order}
+        </span>
+        <ol
+          aria-label={`${DEBTS_COPY.orderLabel} theo ${words.name}`}
+          className="flex flex-wrap gap-1.5"
+        >
+          {order.map((debt, index) => (
+            <li
+              key={debt.id}
+              className="inline-flex min-h-5.5 items-center rounded-badge bg-surface-2 px-2 text-caption font-semibold text-text-2"
+            >
+              {orderChip(debt, index + 1)}
             </li>
-          </Fragment>
-        ))}
-      </ol>
+          ))}
+        </ol>
+      </div>
     </li>
   );
 }
@@ -330,13 +430,15 @@ export function StrategyCompare({
 }) {
   const line = savingLine(view);
   return (
-    <section className="col-span-12 flex flex-col gap-[18px] rounded-xl bg-card p-7">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-h3 font-bold tracking-[-0.02em]">
+    <Card className="flex flex-col gap-3.5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <h2 className="text-card-title text-text">
           {DEBTS_COPY.strategyTitle}
         </h2>
         {line ? (
-          <p className="text-body-sm font-semibold text-success-fg">{line}</p>
+          <p className="text-small leading-[19px] font-semibold text-success">
+            {line}
+          </p>
         ) : null}
       </div>
       <ul className="flex gap-4">
@@ -349,7 +451,7 @@ export function StrategyCompare({
           />
         ))}
       </ul>
-    </section>
+    </Card>
   );
 }
 
@@ -363,13 +465,16 @@ export function PhoneStrategy({
 }) {
   const { lead, compare } = phoneSaving(view);
   return (
-    <section className="flex flex-col gap-2 rounded-lg bg-card px-4 py-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-body-sm font-semibold">{DEBTS_COPY.strategy}</h2>
+    <Card padding="none" className="flex flex-col p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-body font-semibold text-text">
+          {DEBTS_COPY.strategy}
+        </h2>
+        {/* Buttons and not radios: a press writes the plan. */}
         <div
           role="group"
           aria-label={DEBTS_COPY.strategy}
-          className="inline-flex gap-1 rounded-full bg-ink-100 p-1"
+          className="inline-flex gap-0.5 rounded-control bg-surface-2 p-0.75"
         >
           {STRATEGY_KEYS.map((strategy) => (
             <button
@@ -380,10 +485,11 @@ export function PhoneStrategy({
               onClick={() => actions?.choose(strategy)}
               aria-pressed={view.plan.strategy === strategy}
               className={cn(
-                'h-11 cursor-pointer rounded-full px-4 text-body-sm font-semibold whitespace-nowrap outline-hidden focus-visible:shadow-button-ring disabled:cursor-default',
+                'relative inline-flex h-7 cursor-pointer items-center rounded-segment px-2.5 text-caption font-semibold whitespace-nowrap after:absolute after:inset-x-0 after:-inset-y-2 disabled:cursor-default',
+                FOCUS,
                 view.plan.strategy === strategy
-                  ? 'bg-ink-900 text-card'
-                  : 'text-ink-600',
+                  ? 'bg-surface text-text shadow-segment'
+                  : 'text-text-muted',
               )}
             >
               {STRATEGIES[strategy].name}
@@ -391,12 +497,12 @@ export function PhoneStrategy({
           ))}
         </div>
       </div>
-      <p className="text-small text-ink-700">
+      <p className="mt-2 text-caption leading-[17px] font-medium text-text-muted">
         {lead}
         {compare ? (
           <>
             {` ${compare.before} `}
-            <strong className="font-semibold text-success-fg">
+            <strong className="font-semibold text-success">
               {compare.amount}
             </strong>
             {` ${compare.after}`}
@@ -404,199 +510,196 @@ export function PhoneStrategy({
         ) : null}
       </p>
       {actions ? (
-        <button
-          type="button"
-          disabled={actions.busy}
-          onClick={actions.editExtra}
-          className="flex min-h-11 cursor-pointer items-center justify-between gap-2 border-t-2 border-ink-100 pt-2 text-left text-body-sm font-semibold outline-hidden focus-visible:shadow-button-ring disabled:cursor-default"
-        >
-          {ACTION_COPY.extraRow(view.plan.extraAmount)}
-          <ChevronRight
-            aria-hidden="true"
-            className="size-4 shrink-0 text-ink-500"
-            strokeWidth={2.4}
-          />
-        </button>
+        // The line sits on its own box: the button's corners would curve it.
+        <div className="mt-2 border-t border-border pt-1">
+          <button
+            type="button"
+            disabled={actions.busy}
+            onClick={actions.editExtra}
+            className={cn(
+              'flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-icon-sm text-left text-body font-semibold text-text disabled:cursor-default',
+              FOCUS,
+            )}
+          >
+            {ACTION_COPY.extraRow(view.plan.extraAmount)}
+            <ChevronRight
+              aria-hidden="true"
+              className="size-4 flex-none text-text-muted"
+            />
+          </button>
+        </div>
       ) : null}
-    </section>
+    </Card>
   );
 }
 
-/**
- * The debt's name, as a link whose target covers the whole row, so a tap
- * anywhere opens the debt.
- */
-function DebtLink({ debt }: { debt: Debt }) {
-  return (
-    <Link
-      to={DEBT_DETAIL_PATH}
-      params={{ debtId: debt.id }}
-      className="outline-hidden after:absolute after:inset-0 after:rounded-md focus-visible:after:shadow-button-ring"
-    >
-      {debt.name}
-    </Link>
-  );
-}
+const COLUMNS =
+  'grid grid-cols-[24px_minmax(0,1fr)_90px_150px_150px_130px] items-center gap-4';
 
-function DebtIconCircle({ debt, small }: { debt: Debt; small?: boolean }) {
-  const look = DEBT_LOOKS[debt.icon];
-  return (
-    <span
-      className={cn(
-        'flex shrink-0 items-center justify-center rounded-full',
-        small ? 'size-10' : 'size-11',
-        look.bg,
-        look.fg,
-      )}
-    >
-      <look.Icon
-        aria-hidden="true"
-        className={small ? 'size-4.5' : 'size-5'}
-        strokeWidth={2}
-      />
-    </span>
-  );
-}
-
-function Tag({ children }: { children: string }) {
-  return (
-    <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-tint-blue-bg px-[7px] text-[11px] font-semibold whitespace-nowrap text-tint-blue-fg">
-      {children}
-    </span>
-  );
-}
-
-function DebtTableRow({
-  debt,
-  strategy,
-  costliest,
-}: {
-  debt: Debt;
-  strategy: DebtStrategy;
-  /** The highest rate among the debts that owe something. */
-  costliest: number;
-}) {
+function TableRow({ debt, costliest }: { debt: Debt; costliest: number }) {
   const paid = debt.rank === null;
   const stressed = !paid && debt.aprBps > 0 && debt.aprBps === costliest;
   return (
-    <li className="relative grid grid-cols-[32px_minmax(0,1fr)_110px_180px_140px_minmax(120px,auto)] items-center gap-4 border-b-2 border-ink-100 py-4 last:border-b-0">
+    <li
+      className={cn(
+        COLUMNS,
+        'relative min-h-17 border-t border-border py-2 first:border-t-0',
+      )}
+    >
       {paid ? (
         <span />
       ) : (
         <span
           className={cn(
-            'flex size-7 items-center justify-center rounded-full text-small font-semibold',
+            'flex size-6 items-center justify-center rounded-segment text-caption font-bold',
             debt.rank === 1
-              ? 'bg-brand-600 text-card'
-              : 'bg-ink-100 text-ink-600',
+              ? 'bg-primary text-on-primary'
+              : 'bg-surface-2 text-text-2',
           )}
         >
           {debt.rank}
         </span>
       )}
       <div className="flex min-w-0 items-center gap-3">
-        <DebtIconCircle debt={debt} />
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <h3 className="truncate text-legacy-body font-semibold">
-            <DebtLink debt={debt} />
+        <DebtTile debt={debt} />
+        <div className="flex min-w-0 flex-col gap-px">
+          <h3 className="text-body font-semibold break-words text-text">
+            <DebtLink debt={debt} className="after:rounded-icon-sm" />
           </h3>
-          <p className="flex items-center gap-1.5 text-small text-ink-500">
-            {debt.rank === 1 ? <Tag>{STRATEGIES[strategy].topTag}</Tag> : null}
-            <span className="truncate">{sourceLine(debt)}</span>
+          <p className="text-caption leading-[17px] font-medium break-words text-text-muted">
+            {sourceLine(debt)}
           </p>
         </div>
       </div>
-      <span
-        className={cn(
-          'inline-flex h-6 items-center justify-self-start rounded-full px-3 text-caption font-bold whitespace-nowrap',
-          stressed ? 'bg-danger-bg text-danger-fg' : 'bg-ink-100 text-ink-600',
-        )}
-      >
-        {debt.aprBps > 0 ? aprPerYear(debt.aprBps) : aprText(0)}
-      </span>
-      <div className="flex flex-col gap-1.5">
-        <span className="text-caption font-medium text-ink-500">
+      <p className="flex flex-col">
+        <span
+          className={cn(
+            'text-body font-semibold tabular-nums',
+            stressed ? 'text-danger' : 'text-text',
+          )}
+        >
+          {aprText(debt.aprBps)}
+        </span>
+        <span className="text-caption leading-[17px] font-medium text-text-muted">
+          {DEBTS_PAGE.perYear}
+        </span>
+      </p>
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <span className="text-caption leading-[17px] font-medium text-text-muted">
           {usedLine(debt)}
         </span>
         <DebtBar debt={debt} />
       </div>
       <div className="flex min-w-0 flex-col">
         {paid ? (
-          <span className="text-body-sm font-semibold text-success-fg">
+          <span className="text-small font-semibold text-success">
             {DEBTS_COPY.paidOff}
           </span>
         ) : (
           <>
-            <span className="text-caption font-medium text-ink-500">
+            <span className="text-caption leading-[17px] font-medium text-text-muted">
               {DEBTS_COPY.minAndDue}
             </span>
-            <span className="truncate text-body-sm font-semibold">
+            <span className="text-small leading-[19px] font-semibold text-text tabular-nums">
               {minAndDue(debt)}
             </span>
           </>
         )}
       </div>
       <span className="text-right">
-        <AmountText amount={debt.owed} size={18} />
+        <AmountText
+          amount={debt.owed}
+          size={15}
+          className="leading-[21px] break-all"
+        />
       </span>
     </li>
   );
 }
 
+function costliestOf(debts: readonly Debt[]): number {
+  return Math.max(0, ...owingOf(debts).map((debt) => debt.aprBps));
+}
+
 export function DebtTable({ view }: { view: DebtsView }) {
-  const { strategy } = view.plan;
-  const costliest = Math.max(
-    0,
-    ...owingOf(view.debts).map((debt) => debt.aprBps),
-  );
+  const costliest = costliestOf(view.debts);
   return (
-    <section className="col-span-12 flex flex-col gap-1 rounded-xl bg-card p-7">
-      <h2 className="text-h3 font-bold tracking-[-0.02em]">
-        {listTitle(strategy)}
-      </h2>
+    <Card className="flex flex-col">
+      <h2 className="text-card-title text-text">{DEBTS_COPY.listLabel}</h2>
+      <p className="text-small leading-[19px] text-text-muted">
+        {listLine(view.plan.strategy)}
+      </p>
+      <div
+        aria-hidden="true"
+        className={cn(
+          COLUMNS,
+          'pt-3 pb-1 text-[11px] leading-[14px] font-semibold tracking-[0.04em] text-text-muted uppercase',
+        )}
+      >
+        {DEBTS_PAGE.columns.map((column, index) => (
+          <span
+            key={column}
+            className={
+              index === DEBTS_PAGE.columns.length - 1 ? 'text-right' : undefined
+            }
+          >
+            {column}
+          </span>
+        ))}
+      </div>
       <ul aria-label={DEBTS_COPY.listLabel}>
         {view.debts.map((debt) => (
-          <DebtTableRow
-            key={debt.id}
-            debt={debt}
-            strategy={strategy}
-            costliest={costliest}
-          />
+          <TableRow key={debt.id} debt={debt} costliest={costliest} />
         ))}
       </ul>
-    </section>
+    </Card>
   );
 }
 
-/** The phone's rows, in the order of the chosen strategy. */
-export function PhoneDebts({ view }: { view: DebtsView }) {
+/** The rows of a screen too narrow for the table, in the strategy's order. */
+export function DebtRows({ view }: { view: DebtsView }) {
   return (
-    <ul
-      aria-label={DEBTS_COPY.listLabel}
-      className="rounded-xl bg-card px-4 py-0.5"
-    >
-      {view.debts.map((debt) => (
-        <li
-          key={debt.id}
-          className="relative flex flex-col gap-2 border-b-2 border-ink-100 py-3.5 last:border-b-0"
-        >
-          <div className="flex items-center gap-3">
-            <DebtIconCircle debt={debt} small />
-            <div className="flex min-w-0 flex-1 flex-col">
-              <h3 className="truncate text-legacy-body font-semibold">
-                <DebtLink debt={debt} />
-              </h3>
-              {/* Beside the tag, the due date takes a second line. */}
-              <p className="flex flex-wrap items-center gap-x-1.5 text-caption font-medium text-ink-500">
-                {debt.rank === 1 ? <Tag>Ưu tiên #1</Tag> : null}
-                <span>{phoneLine(debt)}</span>
-              </p>
+    <Card padding="none" className="px-4 py-0.5">
+      <ul aria-label={DEBTS_COPY.listLabel}>
+        {view.debts.map((debt) => (
+          <li
+            key={debt.id}
+            className="relative flex flex-col gap-2.5 border-t border-border py-3.5 first:border-t-0"
+          >
+            <div className="flex items-center gap-3">
+              <DebtTile debt={debt} />
+              <div className="flex min-w-0 flex-1 flex-col gap-px">
+                <h3 className="text-body font-semibold break-words text-text">
+                  <DebtLink debt={debt} className="after:rounded-icon-sm" />
+                </h3>
+                <p className="text-caption leading-[17px] font-medium text-text-muted">
+                  {rowLine(debt)}
+                </p>
+              </div>
+              <AmountText
+                amount={debt.owed}
+                size={15}
+                className="text-body leading-5"
+              />
             </div>
-            <AmountText amount={debt.owed} size={15} />
-          </div>
-          <DebtBar debt={debt} />
-        </li>
-      ))}
-    </ul>
+            <DebtBar debt={debt} />
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+/** "28%/năm", in the color of what costs money. */
+export function Rate({ debt }: { debt: Debt }) {
+  return (
+    <span
+      className={cn(
+        'text-caption leading-[17px] font-bold whitespace-nowrap tabular-nums',
+        debt.aprBps > 0 ? 'text-danger' : 'text-text-muted',
+      )}
+    >
+      {aprPerYear(debt.aprBps)}
+    </span>
   );
 }

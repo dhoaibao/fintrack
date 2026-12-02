@@ -1,129 +1,165 @@
-/** Screen S06, the list: S-Debts-Desktop and S-Debts-Mobile 01 (ADR-037). */
-import type { DebtsView } from '@fintrack/shared';
-import { Button, EmptyState } from '@fintrack/ui';
+/** Screen S06, the list, as its boards draw it (ADR-053). */
+import { debtKindSchema, type DebtsView } from '@fintrack/shared';
+import { Button, Card, RedesignScope } from '@fintrack/ui';
 import { CreditCard, Plus } from 'lucide-react';
-import { GOALS_COPY } from '../goals/copy.js';
 import { GoalsSectionSwitch } from '../goals/section-switch.js';
 import { getTodayIsoDate } from '../lib/date.js';
+import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { useIsMobileViewport } from '../transactions/transaction-detail.js';
-import { DEBTS_COPY, dueDebtOf, subtitle } from './copy.js';
+import { DEBTS_COPY, DEBTS_PAGE, dueDebtOf, subtitle } from './copy.js';
 import {
+  DebtRows,
   DebtTable,
-  DueCard,
+  DueBlock,
   ExtraCard,
-  PhoneDebts,
   PhoneStrategy,
-  PhoneTotal,
   StrategyCompare,
-  TotalHero,
+  TotalCard,
 } from './debt-parts.js';
-import { ACTION_COPY } from './form-copy.js';
-import { LoadError, Loading } from './states.js';
+import { DebtsHeader } from './debts-header.js';
+import { ACTION_COPY, KIND_LABELS } from './form-copy.js';
+import { ListLoading, LoadError } from './states.js';
 import { useDebtActions, type DebtActions } from './use-debt-actions.js';
 import { useDebtsScreen } from './use-debts-screen.js';
 
 export function DebtsPage() {
   const screen = useDebtsScreen();
-  const phone = useIsMobileViewport();
+  const phone = useMediaQuery(PHONE_QUERY);
   const { view } = screen;
   const { actions, overlay } = useDebtActions(screen);
   // A member reads only; the API refuses a member's write too.
   const owner = screen.isOwner && view ? actions : undefined;
+  const member = screen.role !== undefined && !screen.isOwner;
   const empty = view?.debts.length === 0;
 
-  const body = !view ? (
-    screen.failed ? (
-      <LoadError onRetry={screen.retry} />
-    ) : (
-      <Loading />
-    )
-  ) : empty ? (
-    <EmptyState
-      icon={CreditCard}
-      title={DEBTS_COPY.emptyTitle}
-      description={
-        screen.isOwner ? DEBTS_COPY.emptyOwner : DEBTS_COPY.emptyMember
-      }
-      action={
-        owner ? { label: ACTION_COPY.create, onClick: owner.create } : undefined
-      }
-    />
-  ) : phone ? (
-    <>
-      <PhoneTotal view={view} />
-      <PhoneStrategy view={view} actions={owner} />
-      <PhoneDebts view={view} />
-    </>
-  ) : (
-    <DesktopGrid
-      view={view}
-      actions={owner}
-      today={getTodayIsoDate(screen.timezone)}
-    />
-  );
-
   return (
-    <section className="flex flex-col gap-3.5 lg:gap-5">
-      <header className="flex items-center justify-between gap-6 px-1 lg:items-end">
-        <div className="flex min-w-0 flex-col gap-1">
-          {/* On a phone, debts share the tab and the title of the goals. */}
-          <h1 className="text-[28px] leading-9 font-bold tracking-[-0.03em] lg:text-legacy-h1">
-            {phone ? GOALS_COPY.phoneTitle : DEBTS_COPY.title}
-          </h1>
-          {!phone && view && !empty ? (
-            <p className="text-legacy-body text-ink-600">
-              {subtitle(view.plan.strategy)}
-            </p>
-          ) : null}
-        </div>
-        {owner ? (
-          phone ? (
-            <Button
-              variant="secondary"
-              size="icon-sm"
-              aria-label={ACTION_COPY.create}
-              onClick={owner.create}
-              className="size-11 bg-card"
-            >
-              <Plus aria-hidden="true" strokeWidth={2} />
-            </Button>
+    <RedesignScope>
+      <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-5 md:gap-6">
+        <DebtsHeader
+          phone={phone}
+          line={
+            !view
+              ? ''
+              : empty
+                ? DEBTS_PAGE.emptyLine
+                : subtitle(view.plan.strategy)
+          }
+          create={member ? null : { onCreate: owner && (() => owner.create()) }}
+        />
+        <GoalsSectionSwitch current="debts" redesigned />
+        {!view ? (
+          screen.failed ? (
+            <LoadError onRetry={screen.retry} />
           ) : (
-            <Button
-              onClick={owner.create}
-              className="h-11 shrink-0 px-[18px] font-bold"
-            >
-              <Plus aria-hidden="true" className="size-4.5" strokeWidth={2.6} />
-              {ACTION_COPY.create}
-            </Button>
+            <ListLoading />
           )
-        ) : null}
-      </header>
-      <GoalsSectionSwitch current="debts" />
-      {body}
-      {overlay}
-    </section>
+        ) : empty ? (
+          <Empty phone={phone} actions={owner} />
+        ) : (
+          <List
+            view={view}
+            phone={phone}
+            actions={owner}
+            today={getTodayIsoDate(screen.timezone)}
+          />
+        )}
+        {overlay}
+      </section>
+    </RedesignScope>
   );
 }
 
-function DesktopGrid({
+function Empty({
+  phone,
+  actions,
+}: {
+  phone: boolean;
+  /** The owner's; a member reads words only. */
+  actions?: DebtActions;
+}) {
+  return (
+    <Card padding="none" className="px-5 py-2">
+      <div className="flex flex-col items-center gap-2.5 px-4 py-8 text-center">
+        <span
+          aria-hidden="true"
+          className="flex size-13 items-center justify-center rounded-card bg-primary-soft text-primary"
+        >
+          <CreditCard className="size-6" strokeWidth={2} />
+        </span>
+        <h2 className="text-[16px] leading-[23px] font-semibold text-text">
+          {DEBTS_PAGE.emptyTitle}
+        </h2>
+        <p className="max-w-90 text-small leading-5 text-text-muted">
+          {!actions
+            ? DEBTS_COPY.emptyMember
+            : phone
+              ? DEBTS_PAGE.emptyPhone
+              : DEBTS_PAGE.emptyWide}
+        </p>
+        {actions ? (
+          <Button onClick={() => actions.create()} className="max-md:h-11">
+            <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
+            {ACTION_COPY.create}
+          </Button>
+        ) : null}
+      </div>
+      {actions && !phone ? (
+        <div className="flex flex-wrap justify-center gap-2 pb-6">
+          {debtKindSchema.options.map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              onClick={() => actions.create(kind)}
+              className="inline-flex h-7.5 cursor-pointer items-center rounded-full border border-border bg-surface px-3 text-caption font-semibold text-text-2 outline-hidden hover:bg-surface-2 focus-visible:shadow-halo-button"
+            >
+              {KIND_LABELS[kind]}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </Card>
+  );
+}
+
+function List({
   view,
+  phone,
   actions,
   today,
 }: {
   view: DebtsView;
+  phone: boolean;
   actions?: DebtActions;
   today: string;
 }) {
+  // The table needs the width of the old desktop; below it, the debts are rows.
+  const narrow = useIsMobileViewport();
   const due = dueDebtOf(view.debts);
+  const dueBlock = due ? (
+    <DueBlock debt={due} today={today} actions={actions} />
+  ) : null;
+
+  if (phone) {
+    return (
+      <>
+        <TotalCard view={view} phone />
+        {dueBlock}
+        <PhoneStrategy view={view} actions={actions} />
+        <DebtRows view={view} />
+      </>
+    );
+  }
   return (
-    <div className="grid grid-cols-12 gap-5">
-      <TotalHero view={view} today={today} />
-      <div className="col-span-4 flex min-w-0 flex-col gap-5">
-        {due ? <DueCard debt={due} actions={actions} /> : null}
-        <ExtraCard view={view} actions={actions} />
+    <>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <TotalCard view={view} phone={false} />
+        <div className="grid min-w-0 grid-cols-1 content-start gap-4 md:grid-cols-2 lg:grid-cols-1">
+          {dueBlock}
+          <ExtraCard view={view} actions={actions} />
+        </div>
       </div>
       <StrategyCompare view={view} actions={actions} />
-      <DebtTable view={view} />
-    </div>
+      {narrow ? <DebtRows view={view} /> : <DebtTable view={view} />}
+    </>
   );
 }

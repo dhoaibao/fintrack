@@ -121,7 +121,9 @@ test('debts show in order and open at both widths', async ({
     const walletId = await walletOf(page, workspaceId);
 
     await page.goto('/debts');
-    await expect(page.getByText('Chưa có khoản nợ nào')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Không có khoản nợ nào' }),
+    ).toBeVisible();
 
     await seedDebts(page, workspaceId, walletId);
     await page.reload();
@@ -136,9 +138,12 @@ test('debts show in order and open at both widths', async ({
     await expect(
       page.getByRole('img', { name: /Dư nợ giảm về 0 vào/ }),
     ).toBeVisible();
+    // A phone lists rows; a wide screen draws a table.
     await expect(
-      page.getByText(
-        viewport.width < 600 ? 'Ưu tiên #1' : 'Trả trước · lãi cao nhất',
+      list.getByText(
+        viewport.width < 600
+          ? '28%/năm · ưu tiên #1'
+          : 'Thẻ tín dụng · hạn mức 30 tr',
       ),
     ).toBeVisible();
     await expectNoSidewaysScroll(page);
@@ -165,8 +170,11 @@ test('debts show in order and open at both widths', async ({
       fullPage: true,
     });
 
+    // A phone has a back button; a wide screen has the way above its title.
     await activate(
-      page.getByRole('button', { name: 'Quay lại danh sách nợ' }),
+      viewport.width < 600
+        ? page.getByRole('button', { name: 'Quay lại danh sách nợ' })
+        : page.getByRole('main').getByRole('link', { name: 'Nợ', exact: true }),
       viewport,
     );
     await expect(list).toBeVisible();

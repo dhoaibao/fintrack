@@ -198,7 +198,7 @@ describe('the rail from 768 to 1279px', () => {
     },
   );
 
-  it('keeps an add button below 1024px, where the screens have none', async () => {
+  it('keeps an add button below 1024px on a screen with its own header', async () => {
     const { user } = renderAt('/debts', 900);
     await sideNav();
     const [inHeader] = screen.getAllByRole('button', {
@@ -453,8 +453,11 @@ describe('the page beside the shell', () => {
     ['/goals', true],
     ['/goals/', true],
     [GOAL, true],
-    ['/debts', false],
-    [DEBT, false],
+    ['/debts', true],
+    ['/debts/', true],
+    [DEBT, true],
+    ['/settings/ai-providers', false],
+    ['/settings/notifications', false],
   ])('leaves search to the screen on %s: %s', async (path, own) => {
     renderAt(path);
 
@@ -464,7 +467,7 @@ describe('the page beside the shell', () => {
   });
 
   it('keeps 16px of margin on a phone and 32px beside the sidebar', async () => {
-    renderAt('/debts');
+    renderAt('/settings/notifications');
     const main = await screen.findByRole('main');
 
     expect(main.className.split(' ')).toEqual(

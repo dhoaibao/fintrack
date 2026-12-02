@@ -1,30 +1,65 @@
-/** What the debt screens show while they have nothing to draw. */
+/** What the debt screens show while they have nothing to draw (ADR-053). */
 import { Button, Card, Skeleton } from '@fintrack/ui';
-import { RotateCcw } from 'lucide-react';
-import { DEBTS_COPY } from './copy.js';
+import type { ReactNode } from 'react';
+import { DEBTS_COPY, DEBTS_PAGE } from './copy.js';
 
-export function Loading() {
+function Placeholders({ children }: { children: ReactNode }) {
   return (
     <div
       role="status"
       aria-label={DEBTS_COPY.loading}
-      className="flex flex-col gap-3.5 lg:gap-5"
+      className="flex flex-col gap-3 md:gap-4"
     >
-      <Skeleton className="h-52 w-full rounded-xl" />
-      <Skeleton className="h-40 w-full rounded-xl" />
-      <Skeleton className="h-40 w-full rounded-xl" />
+      {children}
+      <span className="text-caption font-medium text-text-muted">
+        {DEBTS_PAGE.loadingText}
+      </span>
     </div>
+  );
+}
+
+/** The total, the payment and the extra amount, the strategies, and the debts. */
+export function ListLoading() {
+  return (
+    <Placeholders>
+      <div className="grid grid-cols-1 gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <Skeleton className="h-72 rounded-card" />
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-1">
+          <Skeleton className="h-32 rounded-notice" />
+          <Skeleton className="h-32 rounded-card max-md:hidden" />
+        </div>
+      </div>
+      <Skeleton className="h-32 rounded-card md:h-52" />
+      <Skeleton className="h-64 rounded-card" />
+    </Placeholders>
+  );
+}
+
+/** One debt: its summary and rows, and beside them what to know about it. */
+export function DetailLoading() {
+  return (
+    <Placeholders>
+      <div className="grid grid-cols-1 gap-3 md:gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
+        <div className="flex flex-col gap-3 md:gap-4">
+          <Skeleton className="h-36 rounded-card" />
+          <Skeleton className="h-50 rounded-card" />
+        </div>
+        <Skeleton className="h-32 rounded-notice max-md:hidden" />
+      </div>
+    </Placeholders>
   );
 }
 
 export function LoadError({ onRetry }: { onRetry: () => void }) {
   return (
-    <Card className="flex flex-col items-center gap-3 p-6 text-center">
-      <p role="alert" className="text-legacy-body font-semibold text-ink-900">
+    <Card
+      padding="none"
+      className="flex flex-col items-center gap-3 px-4 py-10 text-center"
+    >
+      <p role="alert" className="text-body font-semibold text-text">
         {DEBTS_COPY.loadError}
       </p>
-      <Button variant="secondary" size="md" onClick={onRetry} className="h-11">
-        <RotateCcw aria-hidden="true" className="size-4" strokeWidth={2.2} />
+      <Button variant="secondary" onClick={onRetry} className="max-md:h-11">
         {DEBTS_COPY.retry}
       </Button>
     </Card>

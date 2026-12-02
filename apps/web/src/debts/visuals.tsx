@@ -41,14 +41,16 @@ export const DEBT_LOOKS: Record<DebtIcon, DebtLook> = {
   },
 };
 
+/**
+ * A loan's paid part is `success`. A card's used part keeps the ink of its
+ * look: credit that is used up is no good state.
+ */
 export function DebtBar({
   debt,
   className,
-  trackClassName = 'bg-ink-100',
 }: {
   debt: Debt;
   className?: string;
-  trackClassName?: string;
 }) {
   return (
     <div
@@ -62,23 +64,27 @@ export function DebtBar({
       aria-valuemax={100}
       aria-valuenow={debt.percent}
       className={cn(
-        'h-2 overflow-hidden rounded-full',
-        trackClassName,
+        'h-1.5 overflow-hidden rounded-full bg-surface-3',
         className,
       )}
     >
       <div
-        className={cn('h-full rounded-full', DEBT_LOOKS[debt.icon].bar)}
+        className={cn(
+          'h-full rounded-full',
+          debt.kind === 'credit_card'
+            ? DEBT_LOOKS[debt.icon].bar
+            : 'bg-success',
+        )}
         style={{ width: `${debt.percent}%` }}
       />
     </div>
   );
 }
 
-/** The drawing boxes of the two artboards. */
+/** The drawing boxes from 768px and of a phone. */
 const CHARTS = {
-  desktop: { width: 520, height: 150, top: 10, bottom: 144 },
-  phone: { width: 340, height: 80, top: 10, bottom: 74 },
+  desktop: { width: 520, height: 96, top: 8, bottom: 90 },
+  phone: { width: 340, height: 64, top: 8, bottom: 58 },
 } as const;
 
 /** `part` of `whole` as a number from 0 to 1, for drawing only. */
@@ -127,7 +133,7 @@ export function ProjectionChart({
         >
           <path
             d={`${line} L${box.width},${box.height} L0,${box.height} Z`}
-            className="fill-brand-600"
+            className="fill-primary"
             fillOpacity={0.12}
           />
           <path
@@ -137,20 +143,20 @@ export function ProjectionChart({
             strokeLinecap="round"
             strokeLinejoin="round"
             vectorEffect="non-scaling-stroke"
-            className="stroke-brand-600"
+            className="stroke-primary"
           />
         </svg>
         {size === 'desktop' ? (
           <span
             aria-hidden="true"
-            className="absolute right-0 bottom-0 size-3 rounded-full bg-brand-600 shadow-[0_0_0_3px_var(--card)]"
+            className="absolute right-0 bottom-0 size-2.5 rounded-full bg-primary ring-3 ring-surface dark:ring-surface"
           />
         ) : null}
       </div>
       {size === 'desktop' ? (
         <div
           aria-hidden="true"
-          className="relative h-4 text-caption font-semibold text-ink-500"
+          className="relative h-4 text-caption font-medium text-text-muted"
         >
           {chartMonths(projection).map((month) => (
             // Under its point: the shift keeps both ends inside the chart.

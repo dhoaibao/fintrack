@@ -1,7 +1,7 @@
 /** The words of the debt forms and of the owner's actions (ADR-037). */
-import type { DebtIcon, DebtKind, DebtStrategy } from '@fintrack/shared';
+import type { Debt, DebtIcon, DebtKind, DebtStrategy } from '@fintrack/shared';
 import { money } from '../goals/copy.js';
-import { STRATEGIES } from './copy.js';
+import { DEBTS_COPY, STRATEGIES } from './copy.js';
 
 export const ACTION_COPY = {
   create: 'Thêm khoản nợ',
@@ -32,8 +32,9 @@ export const FORM_COPY = {
   owedHint: 'Chép từ sao kê mới nhất để số dư khớp.',
   apr: 'Lãi suất (%/năm)',
   aprPlaceholder: 'Ví dụ: 28 hoặc 12,5',
-  minPayment: 'Trả tối thiểu mỗi tháng',
-  minPaymentOptional: 'Trả tối thiểu mỗi tháng (không bắt buộc)',
+  line: 'Lãi suất, mức trả tối thiểu và ngày đến hạn',
+  minPayment: 'Trả tối thiểu',
+  minPaymentOptional: 'Trả tối thiểu (không bắt buộc)',
   statementDay: 'Ngày sao kê',
   dueDay: 'Ngày đến hạn',
   dayEmpty: 'Chọn ngày',
@@ -46,7 +47,7 @@ export const FORM_COPY = {
   remove: 'Xóa khoản nợ',
   removeTitle: (name: string) => `Xóa khoản nợ “${name}”?`,
   removeText: 'Ví và các giao dịch đã ghi vẫn giữ nguyên. Không hoàn tác được.',
-  removeConfirm: 'Xóa',
+  removeConfirm: 'Xóa khoản nợ',
   saveError: 'Không lưu được. Vui lòng thử lại.',
   walletTaken: 'Ví này đã dùng cho một khoản nợ khác.',
   walletsError: 'Không tải được danh sách ví.',
@@ -59,6 +60,15 @@ export const KIND_LABELS: Record<DebtKind, string> = {
   installment: 'Vay trả góp',
   personal: 'Vay cá nhân',
 };
+
+/** "Thẻ tín dụng · ưu tiên #1 theo Avalanche", under the name of one debt. */
+export function kindLine(debt: Debt, strategy: DebtStrategy): string {
+  const place =
+    debt.rank === null
+      ? DEBTS_COPY.paidOff
+      : `ưu tiên #${debt.rank} theo ${STRATEGIES[strategy].name}`;
+  return `${KIND_LABELS[debt.kind]} · ${place}`;
+}
 
 export const ICON_LABELS: Record<DebtIcon, string> = {
   card: 'Thẻ',
@@ -97,6 +107,7 @@ export const PAYMENT_COPY = {
   submit: 'Ghi nhận',
   amountError: 'Nhập số tiền lớn hơn 0.',
   tooMuch: (owed: bigint) => `Chỉ trả được tối đa ${money(owed)}.`,
+  most: (owed: bigint) => `Tối đa ${money(owed)}`,
   walletError: 'Chọn ví không phải thẻ tín dụng.',
   categoryError: 'Chọn danh mục chi.',
   nothingOwed: 'Khoản nợ này đã trả xong.',
@@ -108,6 +119,10 @@ export const PLAN_COPY = {
   amount: 'Số tiền trả thêm mỗi tháng',
   hint: 'Để trống nếu chỉ trả mức tối thiểu.',
   error: 'Nhập số tiền từ 0 trở lên.',
+  line: 'Ngoài mức tối thiểu của các khoản nợ',
+  now: 'Hiện tại',
+  then: 'Nếu trả thêm',
+  debtFree: (month: string) => `Hết nợ ${month}`,
 } as const;
 
 export const NOTICES = {

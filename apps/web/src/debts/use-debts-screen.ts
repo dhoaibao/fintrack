@@ -16,6 +16,8 @@ export function useDebtsScreen() {
       void workspace.refetch();
       if (workspaceId) void debts.refetch();
     },
+    /** Undefined until the workspace is read. */
+    role: workspace.workspace?.role,
     isOwner: workspace.workspace?.role === 'owner',
     timezone: workspace.timezone,
   };

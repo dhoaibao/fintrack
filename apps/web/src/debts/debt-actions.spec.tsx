@@ -97,6 +97,13 @@ interface Server {
   writes: Write[];
 }
 
+const setWidth = (width: number) =>
+  Object.defineProperty(window, 'innerWidth', {
+    value: width,
+    writable: true,
+    configurable: true,
+  });
+
 function open(
   options: Partial<Server> & { path?: string; phone?: boolean } = {},
 ) {
@@ -154,14 +161,7 @@ function open(
       return json({ code: 'NOT_FOUND', message: 'none' }, 404);
     }),
   );
-  if (options.phone) {
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === '(max-width: 1023px)',
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }));
-  }
+  setWidth(options.phone ? 390 : 1440);
   const router = createAppRouter(
     createMemoryHistory({ initialEntries: [options.path ?? '/debts'] }),
   );
@@ -181,7 +181,17 @@ type User = ReturnType<typeof userEvent.setup>;
 
 const debtList = () => screen.findByRole('list', { name: 'Các khoản nợ' });
 const pageText = () => document.querySelector('main')!.textContent ?? '';
-const button = (name: string | RegExp) => screen.findByRole('button', { name });
+/**
+ * The first button of a name that can be pressed: a header holds its own off
+ * until the read, and one debt can offer its payment twice.
+ */
+async function button(name: string | RegExp) {
+  const [found] = await screen.findAllByRole<HTMLButtonElement>('button', {
+    name,
+  });
+  await waitFor(() => expect(found!.disabled).toBe(false));
+  return found!;
+}
 const form = () => screen.findByRole('dialog');
 const inForm = async () => within(await form());
 
@@ -191,18 +201,42 @@ async function type(user: User, label: string | RegExp, text: string) {
   if (text) await user.type(field, text);
 }
 
-async function choose(user: User, label: string | RegExp, value: string) {
-  await user.selectOptions((await inForm()).getByLabelText(label), value);
+/** The button that stands for a dropdown, named by its field and its choice. */
+const dropdown = async (label: string) =>
+  (await inForm()).getByRole<HTMLButtonElement>('button', {
+    name: new RegExp(`^${label} `),
+  });
+
+/** The name of an option; a wallet's balance follows its name. */
+const nameOf = (option: HTMLElement) =>
+  option.textContent!.replace(/[−-]?[\d.]+\s?₫$/, '').trim();
+
+/** Opens a dropdown and picks the option of that name. */
+async function choose(user: User, label: string, option: string) {
+  await user.click(await dropdown(label));
+  const found = (await screen.findAllByRole('option')).find(
+    (each) => nameOf(each) === option,
+  );
+  expect(found, option).toBeTruthy();
+  await user.click(found!);
+}
+
+/** The kind of a new debt, in its segmented control. */
+async function pickKind(user: User, name: string) {
+  await user.click((await inForm()).getByRole('radio', { name }));
 }
 
 async function press(user: User, name: string) {
   await user.click((await inForm()).getByRole('button', { name }));
 }
 
-const optionsOf = async (label: string) =>
-  [
-    ...((await inForm()).getByLabelText(label) as HTMLSelectElement).options,
-  ].map((option) => option.textContent);
+/** The names a dropdown offers. */
+async function optionsOf(user: User, label: string) {
+  await user.click(await dropdown(label));
+  const names = (await screen.findAllByRole('option')).map(nameOf);
+  await user.keyboard('{Escape}');
+  return names;
+}
 
 const noForm = () =>
   waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -215,6 +249,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  setWidth(1024);
 });
 
 describe('a typed rate', () => {
@@ -242,8 +277,8 @@ describe('adding a debt (AC-1)', () => {
     await type(user, 'Tên ví thẻ', 'VIB Platinum');
     await type(user, 'Hạn mức thẻ', '30tr');
     await type(user, /^Trả tối thiểu/, '640k');
-    await choose(user, 'Ngày sao kê', '20');
-    await choose(user, 'Ngày đến hạn', '5');
+    await choose(user, 'Ngày sao kê', 'Ngày 20');
+    await choose(user, 'Ngày đến hạn', 'Ngày 5');
     await press(user, 'Lưu');
 
     await noForm();
@@ -270,18 +305,17 @@ describe('adding a debt (AC-1)', () => {
   it('offers only credit wallets that no debt uses, for a card', async () => {
     const { server, user } = open();
     await user.click(await button('Thêm khoản nợ'));
-    await waitFor(async () =>
-      expect(await optionsOf('Ví của thẻ')).toEqual([
-        'Ví thẻ mới',
-        'Thẻ chưa dùng',
-      ]),
-    );
+    await screen.findByRole('dialog');
+    expect(await optionsOf(user, 'Ví của thẻ')).toEqual([
+      'Ví thẻ mới',
+      'Thẻ chưa dùng',
+    ]);
     await fillCommon(user, 'Thẻ cũ');
-    await choose(user, 'Ví của thẻ', SPARE_CARD);
+    await choose(user, 'Ví của thẻ', 'Thẻ chưa dùng');
     expect((await inForm()).queryByLabelText('Hạn mức thẻ')).toBeNull();
     await type(user, /^Trả tối thiểu/, '640k');
-    await choose(user, 'Ngày sao kê', '20');
-    await choose(user, 'Ngày đến hạn', '5');
+    await choose(user, 'Ngày sao kê', 'Ngày 20');
+    await choose(user, 'Ngày đến hạn', 'Ngày 5');
     await press(user, 'Lưu');
 
     await noForm();
@@ -292,7 +326,7 @@ describe('adding a debt (AC-1)', () => {
   it('adds an installment loan, and says which fields are missing', async () => {
     const { server, user } = open();
     await user.click(await button('Thêm khoản nợ'));
-    await choose(user, 'Loại nợ', 'installment');
+    await pickKind(user, 'Vay trả góp');
     await press(user, 'Lưu');
 
     for (const message of [
@@ -312,7 +346,7 @@ describe('adding a debt (AC-1)', () => {
     await type(user, 'Bên cho vay', 'FE Credit');
     await type(user, 'Số tiền vay ban đầu', '30tr');
     await type(user, /^Trả tối thiểu/, '1tr65');
-    await choose(user, 'Ngày đến hạn', '15');
+    await choose(user, 'Ngày đến hạn', 'Ngày 15');
     await press(user, 'Lưu');
 
     await noForm();
@@ -332,7 +366,7 @@ describe('adding a debt (AC-1)', () => {
   it('adds a personal loan with nothing optional, from the phone', async () => {
     const { server, user } = open({ phone: true });
     await user.click(await button('Thêm khoản nợ'));
-    await choose(user, 'Loại nợ', 'personal');
+    await pickKind(user, 'Vay cá nhân');
     await fillCommon(user, 'Vay chị Lan');
     await type(user, 'Dư nợ hiện tại', '0');
     await type(user, 'Số tiền vay ban đầu', '2tr');
@@ -356,17 +390,18 @@ describe('adding a debt (AC-1)', () => {
     expect(
       await (await inForm()).findByText('Không tải được danh sách ví.'),
     ).toBeTruthy();
-    expect(await optionsOf('Ví của thẻ')).toEqual(['Ví thẻ mới']);
+    expect(await optionsOf(user, 'Ví của thẻ')).toEqual(['Ví thẻ mới']);
     server.walletsFail = false;
     await press(user, 'Thử lại');
-    await waitFor(async () =>
-      expect(await optionsOf('Ví của thẻ')).toHaveLength(2),
+    await waitFor(() =>
+      expect(screen.queryByText('Không tải được danh sách ví.')).toBeNull(),
     );
+    expect(await optionsOf(user, 'Ví của thẻ')).toHaveLength(2);
   });
 
   it('starts from the empty screen', async () => {
     const { user } = open({ view: emptyView() });
-    await screen.findByText('Chưa có khoản nợ nào');
+    await screen.findByRole('heading', { name: 'Không có khoản nợ nào' });
 
     const [, fromEmpty] = screen.getAllByRole('button', {
       name: 'Thêm khoản nợ',
@@ -442,7 +477,7 @@ describe('editing and deleting a debt (AC-2)', () => {
     await user.click(await button('Sửa khoản nợ'));
     await type(user, /^Trả tối thiểu/, '');
     await type(user, /^Người cho vay/, '');
-    await choose(user, 'Ngày đến hạn', '');
+    await choose(user, 'Ngày đến hạn', 'Linh hoạt');
     await press(user, 'Lưu');
 
     await noForm();
@@ -466,7 +501,9 @@ describe('editing and deleting a debt (AC-2)', () => {
       'Ví và các giao dịch đã ghi vẫn giữ nguyên. Không hoàn tác được.',
     );
     expect(server.writes).toEqual([]);
-    await user.click(within(confirm).getByRole('button', { name: 'Xóa' }));
+    await user.click(
+      within(confirm).getByRole('button', { name: 'Xóa khoản nợ' }),
+    );
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/debts'));
     expect(server.writes.map((write) => write.method)).toEqual(['DELETE']);
@@ -492,11 +529,11 @@ describe('recording a payment (AC-3)', () => {
     expect(amount.value).toBe('6.420.000');
     expect(dialog.queryByLabelText('Danh mục chi')).toBeNull();
     // No credit card pays a debt.
-    expect(await optionsOf('Trả từ ví')).toEqual([
-      'Chọn ví',
+    expect(await optionsOf(user, 'Trả từ ví')).toEqual([
       'Tiền mặt',
       'Vietcombank',
     ]);
+    expect(dialog.getByText('Tối đa 6.420.000 ₫')).toBeTruthy();
 
     await type(user, 'Số tiền đã trả', '6420001');
     await press(user, 'Ghi nhận');
@@ -527,16 +564,13 @@ describe('recording a payment (AC-3)', () => {
       'Số tiền đã trả',
     )) as HTMLInputElement;
     expect(amount.value).toBe('1.650.000');
-    expect(await optionsOf('Danh mục chi')).toEqual([
-      'Chọn danh mục',
-      'Trả nợ',
-    ]);
+    expect(await optionsOf(user, 'Danh mục chi')).toEqual(['Trả nợ']);
     await press(user, 'Ghi nhận');
     expect(dialog.getByText('Chọn danh mục chi.')).toBeTruthy();
     expect(server.writes).toEqual([]);
 
-    await choose(user, 'Danh mục chi', FOOD);
-    await choose(user, 'Trả từ ví', BANK);
+    await choose(user, 'Danh mục chi', 'Trả nợ');
+    await choose(user, 'Trả từ ví', 'Vietcombank');
     await press(user, 'Ghi nhận');
 
     await noForm();
@@ -560,10 +594,8 @@ describe('recording a payment (AC-3)', () => {
     const { user } = open({ view, path: `/debts/${id(602)}` });
     await user.click(await button('Ghi nhận đã trả'));
 
-    const category = (await (
-      await inForm()
-    ).findByLabelText('Danh mục chi')) as HTMLSelectElement;
-    expect(category.value).toBe(FOOD);
+    await (await inForm()).findByLabelText('Số tiền đã trả');
+    expect((await dropdown('Danh mục chi')).textContent).toContain('Trả nợ');
   });
 
   it('sends one payment, and stays open while it is on its way', async () => {
@@ -626,7 +658,7 @@ describe('the strategy and the extra amount (AC-4)', () => {
     await user.click(await button('Dùng chiến lược Snowball'));
 
     await waitFor(async () => expect(await firstRow()).toContain('Vay anh'));
-    expect(await firstRow()).toContain('Trả trước · nợ nhỏ nhất');
+    expect(await firstRow()).toContain('Vay anh Tuấn');
     expect(server.writes).toEqual([
       {
         method: 'PUT',
@@ -634,7 +666,7 @@ describe('the strategy and the extra amount (AC-4)', () => {
         body: { strategy: 'snowball', extraAmount: '500000' },
       },
     ]);
-    expect(pageText()).toContain('thứ tự trả theo Snowball');
+    expect(pageText()).toContain('Thứ tự trả theo Snowball');
     expect(
       screen.queryByRole('button', { name: 'Dùng chiến lược Snowball' }),
     ).toBeNull();
@@ -650,7 +682,7 @@ describe('the strategy and the extra amount (AC-4)', () => {
 
     await user.click(segment().getByRole('button', { name: 'Snowball' }));
 
-    await waitFor(async () => expect(await firstRow()).toContain('Ưu tiên #1'));
+    await waitFor(async () => expect(await firstRow()).toContain('ưu tiên #1'));
     expect(await firstRow()).toContain('Vay anh Tuấn');
     expect(server.writes).toHaveLength(1);
   });
@@ -680,8 +712,9 @@ describe('the strategy and the extra amount (AC-4)', () => {
     await user.click(await button('Đổi số tiền trả thêm mỗi tháng'));
     await type(user, 'Số tiền trả thêm mỗi tháng', 'nhiều');
     await press(user, 'Lưu');
+    // The money field says what it cannot read.
     expect(
-      (await inForm()).getByText('Nhập số tiền từ 0 trở lên.'),
+      (await inForm()).getByText('Không đọc được số tiền. Thử “35k”.'),
     ).toBeTruthy();
     expect(server.writes).toEqual([]);
 
@@ -771,7 +804,7 @@ describe('a write the API refuses (AC-6)', () => {
   it('says on a 409 that the wallet is already used', async () => {
     const { user } = open({ writeAnswer: refused(409, 'CONFLICT') });
     await user.click(await button('Thêm khoản nợ'));
-    await choose(user, 'Loại nợ', 'personal');
+    await pickKind(user, 'Vay cá nhân');
     await type(user, 'Tên khoản nợ', 'Vay');
     await type(user, 'Dư nợ hiện tại', '1tr');
     await type(user, 'Lãi suất (%/năm)', '0');
@@ -870,6 +903,26 @@ describe('a write the API refuses (AC-6)', () => {
     expect(server.writes).toEqual([]);
   });
 
+  it('says when the debts would be gone with the typed amount', async () => {
+    const view = sampleView({
+      debts: [friend({ rank: 1, owed: 3_000_000n, minPayment: 1_000_000n })],
+    });
+    const { user } = open({ view });
+    await user.click(await button('Đổi số tiền trả thêm mỗi tháng'));
+    const dialog = await inForm();
+    // The saved month is the view's; the other is simulated for the field.
+    expect(dialog.getByText('Hiện tại').parentElement!.textContent).toBe(
+      'Hiện tạiHết nợ 08/2027',
+    );
+    expect(dialog.getByText('Nếu trả thêm').parentElement!.textContent).toBe(
+      'Nếu trả thêmHết nợ 01/2027',
+    );
+    await type(user, 'Số tiền trả thêm mỗi tháng', '');
+    expect(dialog.getByText('Nếu trả thêm').parentElement!.textContent).toBe(
+      'Nếu trả thêmHết nợ 02/2027',
+    );
+  });
+
   it('writes nothing when the extra amount is saved unchanged (R1-1)', async () => {
     const { server, user } = open();
     await user.click(await button('Đổi số tiền trả thêm mỗi tháng'));
@@ -920,7 +973,7 @@ describe('a deleted debt on the list', () => {
 
     await user.click(
       within(await screen.findByRole('alertdialog')).getByRole('button', {
-        name: 'Xóa',
+        name: 'Xóa khoản nợ',
       }),
     );
     await waitFor(() => expect(router.state.location.pathname).toBe('/debts'));
@@ -953,7 +1006,9 @@ describe('a write that is still on its way', () => {
     await router.navigate({ to: '/debts' });
     await debtList();
 
-    const again = (await button('Ghi nhận đã trả')) as HTMLButtonElement;
+    const again = await screen.findByRole<HTMLButtonElement>('button', {
+      name: 'Ghi nhận đã trả',
+    });
     expect(again.disabled).toBe(true);
 
     write.release(json(wire(sampleView()), 201));
@@ -982,7 +1037,7 @@ describe('a write that is still on its way', () => {
 
     await user.click(
       within(await screen.findByRole('alertdialog')).getByRole('button', {
-        name: 'Xóa',
+        name: 'Xóa khoản nợ',
       }),
     );
     await waitFor(() => expect(router.state.location.pathname).toBe('/debts'));
