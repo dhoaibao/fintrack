@@ -315,7 +315,24 @@ export class NotificationCenterService {
         .for('update', { skipLocked: true });
       if (!row) return null;
 
-      const emails = await this.users.verifiedEmailsOf([row.userId]);
+      // The member may have switched email off since the row was made. The
+      // switch is read again here, under the row's lock, and off means no send.
+      const [setting] = await tx
+        .select({ email: notificationSettings.email })
+        .from(notificationSettings)
+        .where(
+          and(
+            eq(notificationSettings.workspaceId, workspaceId),
+            eq(notificationSettings.userId, row.userId),
+            eq(notificationSettings.type, row.type),
+          ),
+        )
+        .limit(1);
+      const wanted = setting?.email ?? true;
+
+      const emails = wanted
+        ? await this.users.verifiedEmailsOf([row.userId])
+        : new Map<string, string>();
       const to = emails.get(row.userId);
       let attempts = row.emailAttempts;
       let state: 'none' | 'pending' | 'sent' | 'failed' = 'none';

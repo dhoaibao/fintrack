@@ -95,6 +95,41 @@ describe('a category that is up', () => {
     spending('2026-08-01', [['coffee', 700n]]),
   ];
 
+  it('gives equal excesses to the smaller id, in either order', () => {
+    const history = [
+      spending('2026-10-01', [
+        ['a', 1_000n],
+        ['b', 1_000n],
+      ]),
+    ];
+    const first = categoryUp(
+      new Map([
+        ['b', 2_000n],
+        ['a', 2_000n],
+      ]),
+      history,
+    );
+    const second = categoryUp(
+      new Map([
+        ['a', 2_000n],
+        ['b', 2_000n],
+      ]),
+      history,
+    );
+    expect(first?.categoryId).toBe('a');
+    expect(second?.categoryId).toBe('a');
+    // A larger excess still wins over a smaller id.
+    expect(
+      categoryUp(
+        new Map([
+          ['a', 2_000n],
+          ['b', 2_500n],
+        ]),
+        history,
+      )?.categoryId,
+    ).toBe('b');
+  });
+
   it('counts from exactly 30 percent above the average, without rounding it', () => {
     // The average is 900, and 130% of it is 1170.
     const at = (spent: bigint) =>

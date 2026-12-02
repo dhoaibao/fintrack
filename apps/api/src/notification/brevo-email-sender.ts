@@ -1,6 +1,12 @@
 import { BrevoClient } from '@getbrevo/brevo';
 import type { EmailMessage, EmailSender } from './email-sender.js';
 
+/**
+ * A send waits this long at most. One may be made while a row is locked, and the
+ * library's own 60 seconds would hold it that long.
+ */
+const SEND_TIMEOUT_SECONDS = 15;
+
 export interface BrevoEmailSenderOptions {
   apiKey: string;
   fromEmail: string;
@@ -18,6 +24,10 @@ export class BrevoEmailSender implements EmailSender {
     this.fromName = options.fromName ?? 'FinTrack';
     this.client = new BrevoClient({
       apiKey: options.apiKey,
+      timeoutInSeconds: SEND_TIMEOUT_SECONDS,
+      // A send is retried by its caller, which counts its attempts. The library
+      // retrying too could send one email several times.
+      maxRetries: 0,
       ...(options.fetch ? { fetch: options.fetch } : {}),
     });
   }

@@ -53,4 +53,30 @@ describe('BrevoEmailSender', () => {
       ),
     });
   });
+
+  it('makes one request when Brevo answers with an error', async () => {
+    const fakeFetch = vi.fn<typeof fetch>(
+      async () =>
+        new Response(JSON.stringify({ message: 'down' }), {
+          status: 500,
+          headers: { 'content-type': 'application/json' },
+        }),
+    );
+    const sender = new BrevoEmailSender({
+      apiKey: 'test-brevo-key',
+      fromEmail: 'noreply@fintrack.test',
+      fetch: fakeFetch,
+    });
+
+    await expect(
+      sender.send({
+        to: 'bao@example.com',
+        subject: 'Chủ đề',
+        text: 'Nội dung',
+        html: '<p>Nội dung</p>',
+      }),
+    ).rejects.toThrow();
+
+    expect(fakeFetch).toHaveBeenCalledOnce();
+  });
 });

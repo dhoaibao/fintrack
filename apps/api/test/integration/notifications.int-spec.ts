@@ -422,6 +422,43 @@ describe('notifications', () => {
     );
   });
 
+  it('sends nothing to a member who switched email off after the row was made (AC-5)', async () => {
+    const owner = await member('Tuấn');
+    const guest = await member('Uyên');
+    await join(owner, guest);
+    await owner.debt('Xe', 1);
+    const { send, sent } = fakeSender();
+    await center.checkWorkspace(owner.workspaceId);
+    expect(
+      (await stored(owner.workspaceId)).map((row) => row.emailState),
+    ).toEqual(['pending', 'pending']);
+
+    await guest.agent
+      .put(`${owner.base}/notification-settings/debt_due`)
+      .send({ inApp: true, email: false })
+      .expect(200);
+
+    expect(await center.sendPendingEmails(owner.workspaceId)).toEqual({
+      sent: 1,
+      failed: 0,
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(sent).toHaveLength(1);
+    const rows = await stored(owner.workspaceId);
+    expect(
+      rows.map((row) => [row.userId, row.emailState, row.emailAttempts]).sort(),
+    ).toEqual(
+      [
+        [owner.userId, 'sent', 1],
+        // Nothing was tried for a member who does not want it.
+        [guest.userId, 'none', 0],
+      ].sort(),
+    );
+    expect(await center.workspacesWithPendingEmail()).not.toContain(
+      owner.workspaceId,
+    );
+  });
+
   it('gives an email up after its third failure (AC-5)', async () => {
     const m = await member('Phúc');
     await m.debt('Xe', 1);

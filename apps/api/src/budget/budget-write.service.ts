@@ -1459,8 +1459,9 @@ export class BudgetWriteService {
   }
 
   /**
-   * The workspaces that have a budget plan, for the close job. This is the one
-   * query across workspaces (ADR-033): it selects ids and nothing else.
+   * The workspaces that have a budget plan, for the close job. This is the
+   * budget's one query across workspaces (ADR-034): it selects ids and nothing
+   * else. The other modules with background work have one of their own.
    */
   async workspacesWithPlan(): Promise<string[]> {
     const rows = await this.db

@@ -107,7 +107,15 @@ export function categoryUp(
     if (sum === 0n) continue;
     if (spent * count * 100n < sum * (100n + CATEGORY_UP_PERCENT)) continue;
     // Every excess is scaled by the same count, so they compare as they are.
-    if (!found || spent * count - sum > found.spent * count - found.sum) {
+    // Equal excesses go to the smaller id, so the answer does not follow the
+    // order that the database gave the categories in.
+    const excess = spent * count - sum;
+    const best = found ? found.spent * count - found.sum : 0n;
+    if (
+      !found ||
+      excess > best ||
+      (excess === best && categoryId < found.categoryId)
+    ) {
       found = { categoryId, spent, sum };
     }
   }
