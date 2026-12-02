@@ -132,6 +132,8 @@ Acceptance criteria of the slice:
 
 Every slice is built. The Status line above stays `draft` until AC-6 is met.
 
+The owner will test the whole phase by hand once every planned feature is built, not slice by slice. AC-6 is closed by that test, so no agent run marks it met or sets the Status to `implemented`.
+
 | Criterion | State | Evidence |
 | --- | --- | --- |
 | **AC-1:** pace formula | Met | `packages/shared/src/budget.spec.ts`: periods from the 25th, at the start, middle, and end, and a leap February |
