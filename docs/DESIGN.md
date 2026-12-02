@@ -38,7 +38,8 @@ The product UI is in Vietnamese. Quoted Vietnamese strings in these docs are lit
 - **Color has one job each:** `primary` (indigo) is the only accent, for the main action, links, the selected item, and the main series of a chart. `success` is only for money in and good states. `warning` (orange) is only for warnings, due items, and spending ahead of pace. `danger` is only for deleting and errors.
 - **Fixed colors:** a wallet and a category keep their colors; filtering does not change them.
 - **Two themes:** every redesigned screen works in Light and Dark. Use token names only, so that a theme changes values and nothing else.
-- **Elevation:** a card is `surface` with a 1px `border` and `shadow-card`; in Dark the shadow is gone and the stroke stays. An overlay layer (dialog, sheet, toast, menu) takes `shadow-overlay`; in Dark it sits on `surface-2` with a `border-strong` stroke.
+- **Elevation:** a card is `surface` with a 1px `border` and `shadow-card`; in Dark the shadow is gone and the stroke stays. A dialog, sheet, or toast takes `shadow-overlay`. A list, menu, or chart tooltip that floats beside its trigger takes `shadow-popover` ([ADR-044](decisions/ADR-044-redesign-shared-components.md)). In Dark each of these sits on `surface-2` with a `border-strong` stroke.
+- **Scope:** a redesigned screen stands inside `RedesignScope` (`packages/ui`), which gives the components that old screens share their new look.
 
 ## Rules for screens not yet redesigned
 
@@ -82,6 +83,9 @@ Dark values apply under `[data-theme='dark']`, on any element, and the `dark:` v
 | `success`, `success-soft` | Money in, done, on pace |
 | `warning`, `warning-soft`, `warning-border` | Warning, due, over pace |
 | `danger` | Delete, error |
+| `danger-soft` | Ground of a soft delete button |
+| `danger-strong`, `on-danger` | Button that confirms a delete, the same in both themes |
+| `backdrop` | Page behind a bottom sheet |
 | `wallet-indigo`, `wallet-magenta`, `wallet-teal`, `wallet-slate` | Solid fill of a wallet card, the same in both themes |
 
 The utilities carry the token name: `bg-surface`, `text-text-muted`, `border-border-strong`.
@@ -121,6 +125,7 @@ Light only. They go away once no source uses them.
 | `radius` | shadcn base radius (card) |
 | `hero`, `hero-foreground`, `hero-label`, `hero-currency` | Total assets hero: fill, amount, labels, ₫ |
 | `shadow-legacy-overlay`, `focus-ring`, `scrim` | Overlay shadow, field halo, page behind an overlay |
+| `shadow-legacy-knob` | Knob of the switch |
 | `brand-50` | Selected row, newly saved row, selected option card |
 | `brand-100`, `brand-200`, `brand-300` | Soft fills and their hover and pressed states; `brand-200` labels on the hero |
 | `brand-400`, `brand-500` | Toast countdown bar; decoration on blue |
@@ -164,6 +169,16 @@ Sizes are the same in both themes.
 | `text-overline` | 11 / 14 | 600 | 0.06em, uppercase | Sidebar group, column header |
 
 `text-small` and `text-caption` serve both sets and carry no weight of their own.
+
+Sizes outside the token scale:
+
+| Size / line (px) | Where |
+| --- | --- |
+| 13 / 19 | Amount at the end of a floating list row |
+| 14 / 19 | Row of a floating list or menu |
+| 12 / 17 | Chart tooltip |
+| 15 / 21 | Row of a bottom sheet |
+| 17 / 24, 700 | Title of a bottom sheet |
 
 ### Screens not yet redesigned
 
@@ -210,12 +225,14 @@ Money amounts use `AmountText` (`packages/ui`) at one of these number and ₫ pa
 | `radius-icon` | 10px | Icon box, date cell |
 | `radius-notice` | 14px | Warning card; floating layer of a picker |
 | `radius-card` | 16px | Card, wallet card |
-| `radius-sheet` | 28px | Bottom sheet, header band on a phone |
+| `radius-sheet` | 24px | Top corners of a bottom sheet |
+| `radius-band` | 28px | Header band on a phone |
 
-Chips and switches are fully round.
+Chips and switches are fully round. Outside the scale: 2px on the color square of a chart tooltip.
 
 - Spacing steps: 4 (icon and text), 6 (badge), 8 (group of buttons), 12 (inside a row), 16 (between cards), 20 (card padding), 24 (between regions), 32 (page margin), 48 (page end).
-- Elevation: `shadow-card` and `shadow-overlay`, as the rules above say.
+- Elevation: `shadow-card`, `shadow-overlay`, and `shadow-popover`, as the rules above say.
+- Halos of 3px: `shadow-halo-field` on a focused or open field, `shadow-halo-button` on a button with keyboard focus, `shadow-halo-error` on a field in error.
 
 ### Screens not yet redesigned
 
@@ -244,6 +261,42 @@ The shell part builds this; until then the shell of F07 stands, with the desktop
 | From 1280px | Sidebar of 248px, page margin 32px, content up to 1136px on a 12-column grid with 16px gaps. A side column is 352px |
 | 768 to 1279px | The sidebar collapses to icons, 72px |
 | Below 768px | Margin 16px, a header band and a bottom navigation bar, touch targets of at least 44px |
+
+## Components of the redesign
+
+Built in `packages/ui` over Radix behavior ([ADR-044](decisions/ADR-044-redesign-shared-components.md)). The gallery (`pnpm --filter @fintrack/web gallery`) shows each in both themes. The pickers of dates and times, the filter popover, and the new look of the other components are not built yet.
+
+### Buttons
+
+| Variant | Fill and text |
+| --- | --- |
+| primary (also `dark`) | `primary`, `on-primary` |
+| secondary (also `soft`) | `surface` with a `border` stroke, `text` |
+| ghost | none, `text-2`; `surface-2` on hover |
+| danger | `danger-soft`, `danger` |
+| danger-solid | `danger-strong`, `on-danger` |
+
+- Sizes: 34px (side padding 14, `text-small`), 38px default (the same), 44px for the main action on a phone (18, `text-body`). Icon buttons: 32, 38, and 44px, with a 17px icon, or 20px at 44px. All 600, `radius-control`, gap 8.
+- Hover: 94% brightness, 108% in Dark. Keyboard focus: `shadow-halo-button`. Disabled is 40% opacity.
+
+### Fields
+
+- 40px, `radius-control`, `surface` with a 1px `border`, side padding 12, `text-body`. The label stands 6px above in `text-small` 600 `text-2`.
+- Focus: `primary` stroke with `shadow-halo-field`. Error: `danger` stroke with `shadow-halo-error`, kept on focus, and a `text-caption` `danger` line with a 13px icon that says how to fix it.
+- Disabled: `surface-2`, `text-muted`, 60% opacity.
+
+### Floating layers and bottom sheets
+
+- From 768px, what a field opens floats 8px under it: `surface` with a `border` stroke (Dark: `surface-2`, `border-strong`), `radius-notice`, `shadow-popover`, padding 6.
+- Below 768px it is a bottom sheet on `backdrop`: `radius-sheet` top corners, padding 10 above, 16 at the sides, and 24 below, gap 12, a 36 by 4px handle, the title with a 36px close button, and the main action at the bottom. Its top stays at least 64px down.
+- **Select:** rows 40px (48px with a second line, 56px in a sheet), `radius-control`; the pointed row is `surface-2` (Dark: `surface-3`); the chosen one has a `primary` check, or in a sheet a filled radio circle. Groups have a `text-overline` heading. A disabled row is at 55% opacity. A searchable list has a search field that stays at its top; on a phone the list, not that field, takes the focus.
+- **Combobox:** a field that takes any text, with suggestions under it on every width (52px rows, the typed part bold) and a last row `Dùng “…”` with "Tên mới".
+- **Menu:** at least 230px, rows 36px with a 16px icon and, at the end, a key hint 22px high; a destructive action is `danger`, apart under a line. In a sheet: 52px rows with 18px icons and no key hints.
+- **Tooltip:** a line about a control is `text` ground with `bg` text, `text-caption` 600, `radius-icon-sm`, with an arrow. The values of a chart point stand on the floating surface, at least 190px: a title, a row for each series with its 8px color square, and an optional note under a line. A touch opens neither form.
+
+### Loading
+
+Skeleton shapes on `surface-3` in the form of the content: lines with `radius-badge`, blocks with `radius-icon`, circles.
 
 ## Icons and the app icon
 
@@ -501,7 +554,7 @@ Each empty screen has one main next step and a short plain explanation. Neutral 
 
 - The screen matches its section here, and the component patterns it uses, at 1440px and 390px; a redesigned screen does so in Light and Dark. Deviations are recorded in an ADR.
 - Colors come from tokens in `packages/ui/src/theme.css`; font sizes and radii come from the tokens or the lists above. A redesigned screen uses no token of screens not yet redesigned.
-- Every non-negotiable rule that applies is met, apart from the exceptions that the rule names or that an ADR records.
+- Every rule for every screen, and every rule of the screen's set, is met, apart from the exceptions that the rule names or that an ADR records.
 - UI copy is in Vietnamese and contains no emoji.
 - Self-audit:
   - Type: weights and sizes follow the tables; no weight above 700.

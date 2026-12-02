@@ -2,11 +2,11 @@
 
 Status: approved
 
-Approved by the user on 2026-12-02.
+Approved by the user on 2026-12-02. The user added part 14 on the same day.
 
 ## Goal
 
-Rebuild the look of the web app after a new design, in a Light and a Dark theme, without changing what the product does or its API.
+Rebuild the look of the web app after a new design, in a Light and a Dark theme. Parts 1 to 13 change neither what the product does nor its API. Part 14 then builds the backend of the parts that part 13 keeps hidden.
 
 References:
 
@@ -23,13 +23,13 @@ References:
 - Colors, sizes, and radii come from tokens or the lists in `docs/DESIGN.md`. A value that no board and no token holds is not invented.
 - Money uses `tabular-nums`; the ₫ sign is 62% of the number's size, in the muted color.
 - Figures, names, and dates drawn on the boards are sample data and are never hard-coded.
-- The API, the shared schemas, and the database do not change.
+- In parts 1 to 13, the API, the shared schemas, and the database do not change.
 - `format:check`, `lint`, `typecheck`, `test`, `build`, and the browser e2e suite pass at the end of each part.
 
 ### Parts, in order
 
 1. **Foundations:** tokens in both themes, Inter, the app icon.
-2. **Shared components** in `packages/ui`: Select, Combobox, DatePicker, MonthPicker, TimePicker, Menu, Tooltip, FilterPopover, BottomSheet, Skeleton, and the existing components in the new style. On a phone, selects, calendars, and menus open as bottom sheets.
+2. **Shared components** in `packages/ui`: Select, Combobox, DatePicker, MonthPicker, TimePicker, Menu, Tooltip, FilterPopover, BottomSheet, Skeleton, and the existing components in the new style. On a phone, selects, calendars, and menus open as bottom sheets. It is built in two runs ([ADR-044](../decisions/ADR-044-redesign-shared-components.md)).
 3. **App shell:** sidebar (full and collapsed), workspace switcher, user menu with the theme control, mobile bottom navigation, command palette. The new breakpoints are 768px and 1280px.
 4. **Overview.**
 5. **Transactions.**
@@ -41,6 +41,7 @@ References:
 11. **Notifications.**
 12. **Auth.**
 13. **Parts without a backend,** hidden behind a flag: the cash-flow chart; the monthly change of the total assets and of each wallet; the trend lines of the figure cards; the comparison of spending by category with the month before; wallet management with balance adjustment; forgot password and new password; custom categories; duplicating a transaction and making a recurring rule from one; creating and switching workspaces; the getting-started card of a new account; the email lock of an unverified address.
+14. **The backend of part 13:** the API, shared schemas, and database that those parts need; each is turned on once it shows real data. It gets its own detailed spec and approval before any code.
 
 A part that draws one of the items of part 13 on its own screen leaves it hidden; the product keeps showing any real data it has in that place.
 
@@ -50,12 +51,11 @@ A part that draws one of the items of part 13 on its own screen leaves it hidden
 - **AC-2:** After part 2, every component of the list exists in `packages/ui`, works by keyboard, and is shown in the component gallery in both themes.
 - **AC-3:** After part 3, every route sits in the new shell at the three widths, and every control of the shell does something, is visibly off, or is hidden.
 - **AC-4:** After each of parts 4 to 12, the screens of that part and their modals match the design in both themes at 1440px and 390px, and what they could do before, they still do.
-- **AC-5:** No part shows an invented figure, and a part without a backend cannot be reached in the product.
+- **AC-5:** No part shows an invented figure, and a part without a backend cannot be reached in the product until part 14 gives it one.
 - **AC-6:** Users can choose the Dark theme only once every screen has landed and no legacy token remains.
 
 ## Out of scope
 
-- API, shared schema, and database changes.
-- The backend of the parts in part 13.
+- API, shared schema, and database changes in parts 1 to 13.
 - `og-image.png`, which comes with deployment.
 - The canvas page of earlier proposals.
