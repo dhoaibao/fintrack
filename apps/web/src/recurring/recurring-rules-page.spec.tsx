@@ -381,6 +381,78 @@ describe('the recurring rule screen', () => {
     expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
+  it('keeps cancel off while a write is on its way (R2-2)', async () => {
+    const server = createServer([rule(1)]);
+    let release: (response: Response) => void = () => {};
+    server.answers.set(
+      `PATCH /recurring-rules/${id(701)}`,
+      () => new Promise<Response>((resolve) => (release = resolve)),
+    );
+    const user = userEvent.setup();
+    open(server);
+    const form = within(await openRule(user, 'Quy tắc 1'));
+    await user.clear(form.getByLabelText('Số tiền'));
+    await user.type(form.getByLabelText('Số tiền'), '7500000');
+
+    await user.click(form.getByRole('button', { name: 'Lưu thay đổi' }));
+
+    await waitFor(() =>
+      expect(
+        form.getByRole<HTMLButtonElement>('button', { name: 'Hủy' }).disabled,
+      ).toBe(true),
+    );
+    release(json(rule(1, { amount: '7500000' })));
+    expect(await screen.findByText('Đã lưu thay đổi')).toBeTruthy();
+  });
+
+  it('says an amount past the cap on its field when editing (R2-2)', async () => {
+    const server = createServer([rule(1)]);
+    const user = userEvent.setup();
+    open(server);
+    const form = within(await openRule(user, 'Quy tắc 1'));
+
+    await user.clear(form.getByLabelText('Số tiền'));
+    await user.type(form.getByLabelText('Số tiền'), '1000000000000000');
+    await user.click(form.getByRole('button', { name: 'Lưu thay đổi' }));
+
+    expect(
+      await form.findByText('Không đọc được số tiền. Thử “35k”.'),
+    ).toBeTruthy();
+    expect(form.queryByText('Không lưu được. Vui lòng thử lại.')).toBeNull();
+    expect(server.writes()).toEqual([]);
+  });
+
+  it('does not close the next opening when an earlier write ends (R2-1)', async () => {
+    const server = createServer([rule(1), rule(2)]);
+    let release: (response: Response) => void = () => {};
+    server.answers.set(
+      `PATCH /recurring-rules/${id(701)}`,
+      () => new Promise<Response>((resolve) => (release = resolve)),
+    );
+    const user = userEvent.setup();
+    open(server);
+    const first = within(await openRule(user, 'Quy tắc 1'));
+    await user.clear(first.getByLabelText('Số tiền'));
+    await user.type(first.getByLabelText('Số tiền'), '7500000');
+    await user.click(first.getByRole('button', { name: 'Lưu thay đổi' }));
+    await waitFor(() => expect(server.writes()).toHaveLength(1));
+    // The cross and Escape close the sheet while the write is on its way.
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const second = within(await openRule(user, 'Quy tắc 2'));
+    await user.type(second.getByLabelText('Tên giao dịch'), ' mới');
+
+    release(json(rule(1, { amount: '7500000' })));
+
+    expect(await screen.findByText('Đã lưu thay đổi')).toBeTruthy();
+    expect(
+      screen.getByRole('dialog', { name: 'Sửa lịch định kỳ' }),
+    ).toBeTruthy();
+    expect(
+      second.getByLabelText<HTMLInputElement>('Tên giao dịch').value,
+    ).toContain('mới');
+  });
+
   it('sends only what changed, without the schedule', async () => {
     const server = createServer([rule(1)]);
     const user = userEvent.setup();

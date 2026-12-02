@@ -29,7 +29,14 @@ import {
   SheetTitle,
 } from '@fintrack/ui';
 import { Trash2 } from 'lucide-react';
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import {
   ApiRequestError,
   createRecurringRule,
@@ -133,6 +140,15 @@ export function RuleFormSheet({
   onOpenChange,
   ...body
 }: RuleFormSheetProps) {
+  // A write that ends late closes its own opening, never a later one.
+  const latest = useRef(openingId);
+  useEffect(() => {
+    latest.current = openingId;
+  }, [openingId]);
+  const closeOpening = (id: number) => () => {
+    if (latest.current === id) onOpenChange(false);
+  };
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-[min(460px,100%)]">
@@ -148,7 +164,7 @@ export function RuleFormSheet({
           <RuleForm
             key={openingId}
             {...body}
-            onClose={() => onOpenChange(false)}
+            onClose={closeOpening(openingId)}
           />
         ) : null}
       </SheetContent>
