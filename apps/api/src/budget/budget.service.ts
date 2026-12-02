@@ -178,33 +178,12 @@ export class BudgetService {
     workspaceId: string,
     options: { today: string; since: string; count: number },
   ): Promise<{ start: string; end: string; spent: bigint }[]> {
-    const validWorkspaceId = idSchema.parse(workspaceId);
-    const calendar = await this.workspaceAccess.getCalendar(validWorkspaceId);
-    const changes = await this.changesIn(this.db, validWorkspaceId);
-    let { period } = resolveBudgetPeriod(
-      options.today,
-      changes,
-      calendar.monthStartDay,
-    );
-
-    const recent: { start: string; end: string; spent: bigint }[] = [];
-    while (recent.length < options.count) {
-      ({ period } = resolveBudgetPeriod(
-        previousDay(period.start),
-        changes,
-        calendar.monthStartDay,
-      ));
-      if (period.start < options.since) break;
-      const byCategory = await this.transactionService.sumExpensesByCategory(
-        validWorkspaceId,
-        period,
-        calendar.timezone,
-      );
+    const { past } = await this.walkRecentPeriods(workspaceId, options, false);
+    return past.map(({ start, end, byCategory }) => {
       let spent = 0n;
       for (const amount of byCategory.values()) spent += amount;
-      recent.push({ start: period.start, end: period.end, spent });
-    }
-    return recent;
+      return { start, end, spent };
+    });
   }
 
   /**
@@ -218,30 +197,64 @@ export class BudgetService {
     current: { start: string; byCategory: Map<string, bigint> };
     past: { start: string; byCategory: Map<string, bigint> }[];
   }> {
+    const { current, past } = await this.walkRecentPeriods(
+      workspaceId,
+      options,
+      true,
+    );
+    return {
+      current: current!,
+      past: past.map(({ start, byCategory }) => ({ start, byCategory })),
+    };
+  }
+
+  /**
+   * The one walk over the periods before the open one, newest first, that both
+   * reads above share. The open period is read only when `withCurrent` is set.
+   */
+  private async walkRecentPeriods(
+    workspaceId: string,
+    options: { today: string; since: string; count: number },
+    withCurrent: boolean,
+  ): Promise<{
+    current: { start: string; byCategory: Map<string, bigint> } | null;
+    past: { start: string; end: string; byCategory: Map<string, bigint> }[];
+  }> {
     const validWorkspaceId = idSchema.parse(workspaceId);
     const calendar = await this.workspaceAccess.getCalendar(validWorkspaceId);
     const changes = await this.changesIn(this.db, validWorkspaceId);
     const periodOf = (day: string) =>
       resolveBudgetPeriod(day, changes, calendar.monthStartDay).period;
-    const spendingIn = async (period: { start: string; end: string }) => ({
-      start: period.start,
-      byCategory: await this.transactionService.sumExpensesByCategory(
+    const spendingIn = (period: { start: string; end: string }) =>
+      this.transactionService.sumExpensesByCategory(
         validWorkspaceId,
         period,
         calendar.timezone,
-      ),
-    });
+      );
 
     let period = periodOf(options.today);
-    const current = await spendingIn({
-      start: period.start,
-      end: options.today,
-    });
-    const past: (typeof current)[] = [];
+    const current = withCurrent
+      ? {
+          start: period.start,
+          byCategory: await spendingIn({
+            start: period.start,
+            end: options.today,
+          }),
+        }
+      : null;
+    const past: {
+      start: string;
+      end: string;
+      byCategory: Map<string, bigint>;
+    }[] = [];
     while (past.length < options.count) {
       period = periodOf(previousDay(period.start));
       if (period.start < options.since) break;
-      past.push(await spendingIn(period));
+      past.push({
+        start: period.start,
+        end: period.end,
+        byCategory: await spendingIn(period),
+      });
     }
     return { current, past };
   }
