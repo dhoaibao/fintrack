@@ -151,3 +151,49 @@ export function pacePercent(pace: {
   if (pace.totalDays <= 0) return 0;
   return Math.round((pace.elapsedDays * 100) / pace.totalDays);
 }
+
+/** The words of the automation block of S04 (ADR-040). */
+export const AUTOMATION_COPY = {
+  title: 'Quy tắc tự động',
+  loading: 'Đang tải quy tắc tự động',
+  loadError: 'Không tải được quy tắc tự động.',
+  retry: 'Thử lại',
+  memberNote: 'Chỉ chủ sở hữu đổi được các quy tắc này.',
+  splitText: 'Lấy thu nhập của kỳ từ khoản Lương, một lần mỗi kỳ',
+  splitDone: 'Kỳ này đã chia theo lương',
+  alertTitle: 'Báo khi lọ dùng quá 85%',
+  alertText: 'Bật hoặc tắt trong cài đặt thông báo của bạn',
+  leftoverTitle: 'Tiền thừa cuối kỳ sang Tiết kiệm',
+  leftoverText: 'Gợi ý khi kỳ đóng, chỉ chuyển khi bạn xác nhận',
+  offerAction: 'Chuyển tiền dư',
+  sheetText:
+    'Chỉ ghi một giao dịch chuyển ví khi bạn xác nhận. Hạn mức và kỳ đã đóng không đổi.',
+  amount: 'Số tiền',
+  from: 'Từ ví',
+  to: 'Về ví',
+  walletEmpty: 'Chọn ví',
+  submit: 'Chuyển',
+  cancel: 'Huỷ',
+  sameWallet: 'Chọn hai ví khác nhau.',
+  needWallet: 'Chọn ví.',
+  needAmount: 'Nhập số tiền.',
+  conflict: 'Gợi ý này đã cũ hoặc đã được chuyển.',
+  failed: 'Không lưu được. Vui lòng thử lại.',
+  noWallets: 'Cần ít nhất hai ví, không tính thẻ tín dụng.',
+} as const;
+
+/** "Gồm 6 lọ" and "3 nhóm": what the split divides the income into. */
+export function splitTitle(method: BudgetMethod): string {
+  return `Ngày lương tự chia vào ${method === 'jars' ? '6 lọ' : '3 nhóm'}`;
+}
+
+export function offerText(
+  period: { periodStart: string; periodEnd: string },
+  amount: bigint,
+): string {
+  return `Kỳ ${dayLabel(period.periodStart)}–${dayLabel(period.periodEnd)} còn dư ${shortVnd(amount)}`;
+}
+
+export function limitText(amount: bigint): string {
+  return `Chỉ chuyển được tối đa ${formatVnd(amount)} ₫.`;
+}

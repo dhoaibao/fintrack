@@ -3,6 +3,7 @@ import {
   aiProvidersSchema,
   aiProviderTestSchema,
   apiErrorSchema,
+  budgetAutomationSchema,
   budgetViewSchema,
   categorySchema,
   confirmPendingItemInputSchema,
@@ -39,9 +40,12 @@ import {
   type AiProviderTest,
   type ApiErrorCode,
   type ApiErrorDetail,
+  type BudgetAutomation,
+  type BudgetAutomationUpdate,
   type BudgetBucketCreate,
   type BudgetBucketUpdate,
   type BudgetCover,
+  type BudgetLeftoverMove,
   type BudgetMethod,
   type BudgetPlanUpdate,
   type BudgetSetup,
@@ -707,6 +711,51 @@ export async function coverBudgetBucket(
       expectedSourceLimit: input.expectedSourceLimit.toString(),
     },
     schema: budgetViewSchema,
+  });
+}
+
+export async function fetchBudgetAutomation(
+  workspaceId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<BudgetAutomation> {
+  return requestJson(budgetPath(workspaceId, '/automation'), {
+    schema: budgetAutomationSchema,
+    signal: options.signal,
+  });
+}
+
+/** Sends only the switches that are given, so no other one is put back. */
+export async function updateBudgetAutomation(
+  workspaceId: string,
+  input: BudgetAutomationUpdate,
+): Promise<BudgetAutomation> {
+  return requestJson(budgetPath(workspaceId, '/automation'), {
+    method: 'PATCH',
+    body: {
+      ...(input.splitOnPayday !== undefined && {
+        splitOnPayday: input.splitOnPayday,
+      }),
+      ...(input.suggestLeftover !== undefined && {
+        suggestLeftover: input.suggestLeftover,
+      }),
+    },
+    schema: budgetAutomationSchema,
+  });
+}
+
+export async function moveBudgetLeftover(
+  workspaceId: string,
+  input: BudgetLeftoverMove,
+): Promise<BudgetAutomation> {
+  return requestJson(budgetPath(workspaceId, '/leftover'), {
+    method: 'POST',
+    body: {
+      periodStart: input.periodStart,
+      amount: input.amount.toString(),
+      walletId: input.walletId,
+      toWalletId: input.toWalletId,
+    },
+    schema: budgetAutomationSchema,
   });
 }
 

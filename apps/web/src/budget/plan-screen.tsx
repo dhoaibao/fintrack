@@ -33,6 +33,7 @@ import {
   shareLabel,
   shortVnd,
 } from './copy.js';
+import { AutomationBlock } from './automation-block.js';
 import { useBudgetWrite } from './queries.js';
 
 const TONE = {
@@ -1084,6 +1085,15 @@ export function PlanScreen({
           </div>
         </Card>
       ) : null}
+
+      {/* The rules run for the open period; a closed one is only read. */}
+      {closed ? null : (
+        <AutomationBlock
+          workspaceId={workspaceId}
+          method={plan.method}
+          periodStart={view.period.start}
+        />
+      )}
     </section>
   );
 }
