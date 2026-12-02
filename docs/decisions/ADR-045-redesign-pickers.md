@@ -1,6 +1,6 @@
 # ADR-045: Redesign pickers, filter, and a third run of part 2
 
-- Status: Accepted
+- Status: Accepted; [ADR-046](ADR-046-redesign-remaining-components.md) records the third run of part 2.
 - Date: 2026-12-02
 - Supersedes: the split of part 2 into two runs of [ADR-044](ADR-044-redesign-shared-components.md#part-2-is-built-in-two-runs).
 

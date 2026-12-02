@@ -70,7 +70,7 @@ Dark values apply under `[data-theme='dark']`, on any element, and the `dark:` v
 | `bg` | App background |
 | `surface` | Card, sidebar, input |
 | `surface-2` | Secondary ground, group row, segmented control; overlay in Dark |
-| `surface-3` | Progress track |
+| `surface-3` | Progress track; a ground on `surface-2` in Dark |
 | `border` | Card stroke, rule |
 | `border-strong` | Stressed stroke, switch off |
 | `text` | Titles, amounts |
@@ -85,7 +85,8 @@ Dark values apply under `[data-theme='dark']`, on any element, and the `dark:` v
 | `danger` | Delete, error |
 | `danger-soft` | Ground of a soft delete button |
 | `danger-strong`, `on-danger` | Button that confirms a delete, the same in both themes |
-| `backdrop` | Page behind a bottom sheet |
+| `backdrop` | Page behind a bottom sheet or a dialog |
+| `knob` | Knob of the switch, white in both themes |
 | `wallet-indigo`, `wallet-magenta`, `wallet-teal`, `wallet-slate` | Solid fill of a wallet card, the same in both themes |
 
 The utilities carry the token name: `bg-surface`, `text-text-muted`, `border-border-strong`.
@@ -175,7 +176,7 @@ Sizes outside the token scale:
 | Size / line (px) | Where |
 | --- | --- |
 | 13 / 16 | Day and month in a picker |
-| 13 / 19 | Amount at the end of a floating list row, month in the stepper, link under a filter section, ₫ of a filter amount |
+| 13 / 19 | Amount at the end of a floating list row, month in the stepper, link under a filter section, ₫ of a filter amount, label of a switch or a tab, text of an empty region |
 | 14 / 18 | Hour and minute in a time column |
 | 14 / 19 | Row of a floating list, menu, or filter |
 | 16 / 23, 700 | Colon between the time columns |
@@ -183,6 +184,12 @@ Sizes outside the token scale:
 | 12 / 28 | "Xóa tất cả" beside the applied filters |
 | 15 / 21 | Row of a bottom sheet |
 | 17 / 24, 700 | Title of a bottom sheet |
+| 14 / 21 | Text of a dialog |
+| 18 / 26, 700 | Title of a dialog |
+| 15 / 21, 600 | Title of an empty region |
+| 16 / 23, 600 | Title of an empty screen |
+| 13 / 20 | Text of an empty screen |
+| 22 and 36 / 44 | ₫ and amount of the money field |
 
 ### Screens not yet redesigned
 
@@ -214,7 +221,7 @@ Sizes outside the token scale:
 | 36 (line 44) | Phone hero and lead amounts |
 | 40 | Detail and total amounts |
 
-Money amounts use `AmountText` (`packages/ui`) at one of these number and ₫ pairs: 15/13, 18/13, 20/14, 24/17, 30/19, 36/22, 40/24, 52/31, 56/34. Amount tracking is -0.02em at 18 to 24, -0.03em at 30, and -0.04em from 36. Short amounts in dense places read "5,2 tr" or "640k".
+Money amounts use `AmountText` (`packages/ui`). On screens not yet redesigned it takes one of these number and ₫ pairs: 15/13, 18/13, 20/14, 24/17, 30/19, 36/22, 40/24, 52/31, 56/34; on redesigned screens the same numbers have a muted ₫ at 62%, never under 11px. Amount tracking is -0.02em at 18 to 24, -0.03em at 30, and -0.04em from 36. Short amounts in dense places read "5,2 tr" or "640k".
 
 ## Radius, spacing, and elevation
 
@@ -224,6 +231,7 @@ Money amounts use `AmountText` (`packages/ui`) at one of these number and ₫ pa
 | --- | --- | --- |
 | `radius-kbd` | 5px | Keyboard key |
 | `radius-badge` | 6px | Badge |
+| `radius-segment` | 7px | Segment of a segmented control |
 | `radius-icon-sm` | 8px | Small icon box |
 | `radius-control` | 9px | Button, input |
 | `radius-icon` | 10px | Icon box, date cell |
@@ -232,10 +240,10 @@ Money amounts use `AmountText` (`packages/ui`) at one of these number and ₫ pa
 | `radius-sheet` | 24px | Top corners of a bottom sheet |
 | `radius-band` | 28px | Header band on a phone |
 
-Chips and switches are fully round. Outside the scale: 2px on the color square of a chart tooltip.
+Chips and switches are fully round. Outside the scale: 2px on the color square of a chart tooltip, 12px on the icon box of a dialog.
 
 - Spacing steps: 4 (icon and text), 6 (badge), 8 (group of buttons), 12 (inside a row), 16 (between cards), 20 (card padding), 24 (between regions), 32 (page margin), 48 (page end).
-- Elevation: `shadow-card`, `shadow-overlay`, and `shadow-popover`, as the rules above say.
+- Elevation: `shadow-card`, `shadow-overlay`, and `shadow-popover`, as the rules above say; `shadow-segment` raises a chosen segment and `shadow-knob` a switch knob.
 - Halos of 3px: `shadow-halo-field` on a focused or open field, `shadow-halo-button` on a button with keyboard focus, `shadow-halo-error` on a field in error.
 
 ### Screens not yet redesigned
@@ -268,7 +276,7 @@ The shell part builds this; until then the shell of F07 stands, with the desktop
 
 ## Components of the redesign
 
-Built in `packages/ui` over Radix behavior ([ADR-044](decisions/ADR-044-redesign-shared-components.md), [ADR-045](decisions/ADR-045-redesign-pickers.md)). The gallery (`pnpm build && pnpm --filter @fintrack/web gallery`) shows each in both themes. The new look of tabs, cards, dialogs, toasts, empty states, the money field, amounts, and the switch is not built yet.
+Built in `packages/ui` over Radix behavior ([ADR-044](decisions/ADR-044-redesign-shared-components.md), [ADR-045](decisions/ADR-045-redesign-pickers.md), [ADR-046](decisions/ADR-046-redesign-remaining-components.md)). The gallery (`pnpm build && pnpm --filter @fintrack/web gallery`) shows each in both themes. A component that old screens use draws these only inside `RedesignScope`.
 
 ### Buttons
 
@@ -302,6 +310,29 @@ Built in `packages/ui` over Radix behavior ([ADR-044](decisions/ADR-044-redesign
 
 - **Checkbox:** 18px, `radius-kbd`; off, a 1.5px `border-strong` stroke; on, `primary` with a 12px `on-primary` check. Focus: `shadow-halo-button`.
 - **Chip:** 30px, round, side padding 12, `text-caption` 600, `surface` with a `border` stroke and `text-2`; pressed, `primary-soft` with a `primary` stroke and text.
+
+- A chip may end with a count: an 18px round badge, 11px 700, `primary` with `on-primary` when pressed, else `surface-2` with `text-muted`. In Dark a pressed chip writes in `primary-hover`.
+
+### Tabs and segmented control
+
+- **Tabs:** a round track on `surface` with a `border` stroke, padding and gap 4; tabs 36px (34px on a phone), side padding 14, `text-small` 600 `text-muted`; the open one `primary-soft` with `primary` (Dark: `primary-hover`).
+- **Segmented control:** a `surface-2` track with `radius-control`, padding 3, gap 2; segments 28 or 32px with `radius-segment`, `text-caption` 600 `text-muted`; the chosen one `surface`, `text`, `shadow-segment`. In a form the segments share the width.
+- **Switch:** a 36 by 20px track, `primary` on and `border-strong` off, with a 16px `knob` and `shadow-knob`; a label in 13px 500 `text-2`, 8px away.
+
+### Cards, dialogs, and empty states
+
+- **Card:** `surface`, a 1px `border`, `radius-card`, `shadow-card`, padding 20.
+- **Dialog:** 420px, 24px from the sides of a phone, on `backdrop`; `surface` (Dark: `surface-2`, `border-strong`), `radius-card`, `shadow-overlay`, padding 24, gap 16. A 44px icon box on `danger-soft`, or `surface-2` (Dark: `surface-3`); title 18px 700; text 14px `text-2`, 6px under it; 38px buttons at the right, the way out first. A form has a 32px close button and a line over its actions.
+- **Empty state:** a card, centered, gap 10. Of a region: a 48px icon box with `radius-notice`, title 15px, text up to 260px in `text-muted`, a 34px button. Of a screen: 52px with `radius-card`, title 16px, text up to 360px, a 38px button.
+
+### Toasts
+
+420px, `surface` (Dark: `surface-2`, `border-strong`), a 1px `border`, `radius-notice`, `shadow-overlay`: a 28px icon box tinted 14% with `success`, `danger`, or `primary`; title `text-small` 600; a `text-caption` `text-muted` line; a 30px action on `surface-2` (Dark: `surface-3`); a 2px `primary` countdown. Place and timing are those of ADR-027.
+
+### Money
+
+- **Money field:** a `surface-2` panel with `radius-notice`, padding 16, gap 8; the amount 36px 700 and a 22px ₫ in `text-muted`; 30px quick chips on `surface` with a `border` stroke.
+- **Amounts:** `tabular-nums`, the ₫ at 62% of the number and never under 11px, in `text-muted`.
 
 ### Pickers
 
