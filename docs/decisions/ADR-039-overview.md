@@ -1,6 +1,6 @@
 # ADR-039: The full overview
 
-- Status: Accepted
+- Status: Accepted; [ADR-048](ADR-048-redesign-overview.md) redesigns the screen.
 - Date: 2026-11-30
 - Supersedes: parts of [ADR-017](ADR-017-quick-add-screen-deviations.md) only where it left S01 for a later phase; none of its decisions changes.
 

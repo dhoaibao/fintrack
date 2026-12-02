@@ -89,6 +89,8 @@ Dark values apply under `[data-theme='dark']`, on any element, and the `dark:` v
 | `backdrop` | Page behind a bottom sheet or a dialog |
 | `knob` | Knob of the switch, white in both themes |
 | `wallet-indigo`, `wallet-magenta`, `wallet-teal`, `wallet-slate` | Solid fill of a wallet card, the same in both themes |
+| `on-wallet`, `wallet-text`, `wallet-shade`, `wallet-glow`, `wallet-glow-soft` | Text, ₫, boxes, and circles on a wallet card |
+| `on-band`, `band-label`, `band-muted`, `band-action`, `band-fill`, `band-good`, `band-good-soft`, `band-avatar`, `on-band-avatar` | Text, buttons, badge, and avatar on the header band |
 
 The utilities carry the token name: `bg-surface`, `text-text-muted`, `border-border-strong`.
 
@@ -193,6 +195,13 @@ Sizes outside the token scale:
 | 11 / 14, 500, no tracking | "Không gian" over the name of the workspace |
 | 11 / 14, 600, no tracking | Key cap of the shell, name of a tab of the phone bar |
 | 12 / 14, 700 | Initial in the tile of the workspace |
+| 12 / 16, 700 | Initial on a wallet card |
+| 13 / 19, 700 | Amount of a goal and of the budget panel on the overview |
+| 20 / 26, 700, tracking -0.02em | Balance on a wallet card |
+| 18 / 26, 700 | Figure of a month card on a phone |
+| 15 / 18, 700 and 11 / 13, 600 | Day and month in the date tile of a payment |
+| 11 / 14, 600, tracking 0.04em, uppercase | Column heads of the latest rows |
+| 11 / 14, 600, no tracking | Type badge of a wallet card, month under the asset chart |
 | 14 / 20, 700 | Initials in a 36px avatar |
 | 16 / 23, 500 | Field of the command palette |
 | 12 / 17 and 13 / 19, 700 | Initials in a 32px and a 40px avatar |
@@ -250,10 +259,10 @@ Money amounts use `AmountText` (`packages/ui`). On screens not yet redesigned it
 | `radius-sheet` | 24px | Top corners of a bottom sheet |
 | `radius-band` | 28px | Header band on a phone |
 
-Chips and switches are fully round. Outside the scale: 2px on the color square of a chart tooltip; 12px on the icon box of a dialog, the user block of the sidebar, and the preview of the command palette; 3px on the bar of the current sidebar entry.
+Chips and switches are fully round. Outside the scale: 2px on the color square of a chart tooltip; 12px on the icon box of a dialog, the user block of the sidebar, the preview of the command palette, the buttons of the phone band, and the panel of the budget card; 3px on the bar of the current sidebar entry and the color square of a wallet; 1px on the mark of an even pace.
 
 - Spacing steps: 4 (icon and text), 6 (badge), 8 (group of buttons), 12 (inside a row), 16 (between cards), 20 (card padding), 24 (between regions), 32 (page margin), 48 (page end).
-- Elevation: `shadow-card`, `shadow-overlay`, and `shadow-popover`, as the rules above say; `shadow-segment` raises a chosen segment, `shadow-knob` a switch knob, and `shadow-add` the add button of the phone bar.
+- Elevation: `shadow-card`, `shadow-overlay`, and `shadow-popover`, as the rules above say; `shadow-segment` raises a chosen segment, `shadow-knob` a switch knob, and `shadow-add` the add button of the phone bar. A wallet card casts `0 12px 24px -16px` of its own fill, and in Dark takes a 1px inner stroke of `wallet-glow` instead.
 - Halos of 3px: `shadow-halo-field` on a focused or open field, `shadow-halo-button` on a button with keyboard focus, `shadow-halo-error` on a field in error.
 
 ### Screens not yet redesigned
@@ -487,22 +496,21 @@ S01 to S08 describe the screens as they are before the redesign.
 
 ### S01 Overview
 
-Each block loads and fails by itself ([ADR-039](decisions/ADR-039-overview.md)).
+Redesigned ([ADR-048](decisions/ADR-048-redesign-overview.md)). Each block loads and fails by itself ([ADR-039](decisions/ADR-039-overview.md)), saying "Đang tải…", or "Không tải được khối này" with "Thử lại", under its title. Blocks are cards with a 15px title and a line under it.
 
-**1440px**
-- Header: full date, greeting by time of day with the name; "Tùy chỉnh", the month, primary "Thêm giao dịch".
-- Hero (8 columns): total, month change, actions "Thêm", "Chuyển", "Nhập AI"; 12-month chart beside them, "6T" or "1N", labels every 3 months and "Nay". Income and expense cards stacked (4).
-- Jars: title naming the method, "Xem ngân sách", then jar tiles in a row of six. Without a plan, an offer to set one up.
-- Recent transactions (7): "Xem tất cả", up to six rows of the current month grouped by day. Beside it (5): spending by category (F06, change chip) and one suggestion with "Để sau".
-- Goals (7): rows with a 56px ring, "Tất cả mục tiêu". "Sắp đến hạn" (5): 14 days of debts and recurring expenses with a count and total pill.
+**From 768px**
+- Header: the date over the greeting (`text-h1`); the current month, "Tùy chỉnh", the search field, the bell, "Nhập AI", primary "Thêm giao dịch".
+- "Tổng tài sản · N ví", the total (`text-display`), and the month's net in a badge. A card for each wallet, 148px, two to a row or four from 1280px, with placeholders of the same size while they load: a solid fill by type, two faint circles, the initial in a 26px box, name, type badge, balance.
+- Four figure cards, two to a row or four from 1280px: label and a 28px icon box, the figure (`text-amount`), a badge or a note. "Thu", "Chi", "Ngân sách còn lại", "Nợ còn lại".
+- Main column: the chart of total assets with "6T" or "1N" and a floating label on a month; "Giao dịch gần đây" with "Xem tất cả", the chips "Tất cả", "Chi", "Thu", "Chuyển ví", column heads, and up to six rows under a gray bar for each day; "Mục tiêu & quỹ", up to three rows with a 30px icon box, a status badge, amounts, and a 6px bar.
+- Side column, 352px from 1280px and under the main one below: one suggestion on `warning-soft`; "Sắp đến hạn" with a date tile for each payment and their total; the budget card (what is spent on a gray panel, a row for each jar with a bar, the even-pace mark, and the pace in words, and the legend of the mark), or the offer of a plan; "Chi theo danh mục" with a 10px bar of parts and a row for each in its category's tint.
 
-**390px**
-- The page title is for screen readers; the greeting comes with the header band of this screen's part.
-- Compact hero without chart, actions at the left; two small cards "Thu T11" and "Chi T11".
-- Jars: horizontally swiped tiles 158px wide with page dots, "Cả 6 lọ".
-- The suggestion, then today's transactions.
-- "Xem thêm" rows for categories (with a compact bar), goals, and upcoming that open in place; last row "Chọn mục hiện trên Tổng quan".
-- "Tùy chỉnh" switches six blocks: jars, transactions, categories, suggestion, goals, upcoming. When one card of a row is hidden, the other takes the row.
+**Below 768px**
+- The band on `band` with 28px lower corners: the avatar (account menu), greeting over name, 44px search and bell; the total and the month's net; "Nhập AI", "Chuyển ví", "Định kỳ" on 52px tiles.
+- Wallet cards of 248 by 136px, swiped, with dots, overlapping the band by 44px.
+- "Tháng này" with the month, the two month cards; the suggestion; the budget card ("Cả 6 lọ"); today's rows; "Xem thêm" rows for categories (with the bar), goals, and upcoming that open in place; "Chọn mục hiện trên Tổng quan".
+
+"Tùy chỉnh" is a 460px dialog from 768px, with "Khôi phục mặc định" and "Xong", and a bottom sheet below. It switches six blocks: budget, transactions, suggestion, categories, goals, upcoming. With nothing in the side column, the main one takes the width.
 
 ### S02 AI quick add
 

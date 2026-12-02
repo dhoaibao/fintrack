@@ -1,6 +1,6 @@
 # ADR-047: Redesign of the app shell
 
-- Status: Accepted
+- Status: Accepted; [ADR-048](ADR-048-redesign-overview.md) takes the row from `/`.
 - Date: 2026-12-02
 - Supersedes: the width from which the command palette and its shortcuts exist, and the top bar, in [ADR-018](ADR-018-command-palette.md#screens-and-shortcuts); the places of the bell in [ADR-038](ADR-038-notifications.md).
 
