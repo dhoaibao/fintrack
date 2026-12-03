@@ -9,7 +9,7 @@ In a parse, the result of a provider replaces the rule engine's result for each 
 
 ## Decision
 
-- An item of a provider whose `walletId` is null gets the `walletId` that the rule engine gave the same item ([section 3](../specs/phase-2-ai-quick-add.md#3-parsing-quick-add-input)): the one wallet that the item names; with none, the wallet of the matched merchant rule, or else the oldest wallet. It stays null when the item names more than one wallet.
+- An item of a provider whose `walletId` is null gets the `walletId` that the rule engine gave the same item ([section 3](../specs/phase-2-ai-quick-add.md#3-parsing-quick-add-input)): the one wallet that the item names; with none, the wallet of the matched merchant rule, or else the oldest wallet (the first wallet of the workspace's order since [ADR-065](ADR-065-redesign-wallets.md), which supersedes "oldest"). It stays null when the item names more than one wallet.
 - A wallet that the provider chose is kept, also when the rule engine had another.
 - Only the wallet of the item changes. An option of a question that sets no wallet takes it, as it took the item's before. The confidence stays the provider's.
 - Nothing more is sent to a provider, and the instructions to it are as they were.

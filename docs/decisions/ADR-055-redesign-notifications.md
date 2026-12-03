@@ -20,7 +20,7 @@ Part 11 of the [redesign](../specs/ui-redesign.md) rebuilds the list behind the 
 ### The settings
 
 - The screen draws its own header without a bell, and "Thêm giao dịch" below 1024px. The settings card beside it is gone, as the sidebar holds both entries from 768px.
-- The note on an unverified address names it. Left out: "Gửi lại email xác thực", which stays on the sign-in screens, and the sentence and the lock that turn the email switch off until verification, which are part 13.
+- The note on an unverified address names it. Left out: "Gửi lại email xác thực", which stays on the sign-in screens, and the sentence and the lock that turn the email switch off until verification, which are part 13 (the resend, the sentence, and the lock are superseded by [ADR-063](ADR-063-redesign-password-reset.md)).
 - The description of the jar alert keeps "có nhịp chi", which says which jars are told.
 
 ### Words that change

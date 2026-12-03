@@ -70,7 +70,7 @@ Dark values apply under `[data-theme='dark']`, on any element, and the `dark:` v
 | `danger-strong`, `on-danger` | Button that confirms a delete, the same in both themes |
 | `backdrop` | Page behind a bottom sheet or a dialog |
 | `knob` | Knob of the switch, white in both themes |
-| `wallet-indigo`, `wallet-magenta`, `wallet-teal`, `wallet-slate` | Solid fill of a wallet card, the same in both themes |
+| `wallet-indigo`, `wallet-magenta`, `wallet-teal`, `wallet-slate`, `wallet-orange`, `wallet-sky`, `wallet-pink` | Solid fill of a wallet card, tile, dot, and swatch, the same in both themes |
 | `on-wallet`, `wallet-text`, `wallet-shade`, `wallet-glow`, `wallet-glow-soft` | Text, ₫, boxes, and circles on a wallet card |
 | `on-band`, `band-label`, `band-muted`, `band-action`, `band-fill`, `band-good`, `band-good-soft`, `band-avatar`, `on-band-avatar` | Text, buttons, badge, and avatar on the header band; the first three also on the panel of the auth screens |
 | `band-glow`, `band-glow-soft` | The two circles of the panel of the auth screens, the same in both themes |
@@ -226,6 +226,7 @@ The app icon is two stacked wallet cards with a rising balance line that ends in
 | S07 | Settings · AI providers | `S-AI-*` | 2 |
 | S08 | First run | `S-Empty-*` | 1 |
 | S09 | Sign-in, sign-up, and email verification | none | 1 |
+| S10 | Wallets | `S08-Wallets-*`, `M-WalletForm-*` | redesign |
 
 ## Component patterns
 
@@ -281,7 +282,7 @@ The values are in `theme.css`; their roles, type, radius, and elevation are in t
 
 - **Card:** `surface`, a 1px `border`, `radius-card`, `shadow-card`, padding 20. A screen below may give another padding.
 - **Figure card:** a label, the figure, and a badge or a note under it (S01, S03).
-- **Wallet card:** a solid `wallet-*` fill by type with two faint circles, the initial in a 26px box, the name, a type badge, and the balance (S01).
+- **Wallet card:** a solid fill of the wallet's color with two faint circles, the initial in a 26px box, the name, a type badge, the balance, and under it "•••• {last4}" in 11px at 0.14em for a wallet with digits (S01, [ADR-065](decisions/ADR-065-redesign-wallets.md)). A wallet with no color of its own takes that of its type: bank `wallet-indigo`, e-wallet `wallet-magenta`, cash `wallet-teal`, credit `wallet-slate`, savings `wallet-sky`.
 - **Goal card and debt tile:** S05 and S06.
 - **AI item card:** S02. Its confidence badge reads "Chắc chắn N%" (`success-soft`), "Khá chắc N%" (`warning-soft`), or "Cần bạn xác nhận" (`danger-soft`).
 - **Suggestion:** a card on `warning-soft` with its words and an action (S01, S05).
@@ -354,19 +355,19 @@ Values are `YYYY-MM-DD`, `YYYY-MM`, and `HH:mm`; the caller gives today and now 
 
 **Rail (768 to 1279px, or folded).** 72px: the icon, a button that opens the sidebar where there is room, the six "Tài chính" entries as 44 by 40px icons of 19px with their names as titles, and the avatar at the foot.
 
-**Account menu.** A header with a 36px avatar, name, and email; "Cài đặt"; the setting "Giao diện" with "Sáng", "Tối", and "Hệ thống"; "Đăng xuất" under a line. "Quản lý ví" is closed. From 768px it is a dialog of buttons ([ADR-059](decisions/ADR-059-redesign-theme-choice.md)).
+**Account menu.** A header with a 36px avatar, name, and email; "Cài đặt"; the setting "Giao diện" with "Sáng", "Tối", and "Hệ thống"; "Đăng xuất" under a line. "Quản lý ví" leads to S10 ([ADR-065](decisions/ADR-065-redesign-wallets.md)). From 768px it is a dialog of buttons ([ADR-059](decisions/ADR-059-redesign-theme-choice.md)).
 
 **Bell.** Each screen has a header of its own ([ADR-048](decisions/ADR-048-redesign-overview.md) to [ADR-055](decisions/ADR-055-redesign-notifications.md)), and only the overview has the bell from 768px. It is a stroked square with a 7px `warning` dot while anything is unread.
 
 **The list behind the bell** ([ADR-055](decisions/ADR-055-redesign-notifications.md); rules in [ADR-038](decisions/ADR-038-notifications.md)). From 768px a 520px dialog with "Cảnh báo ngân sách và nhắc hạn trả nợ" under "Thông báo"; below, a bottom sheet. Chips "Tất cả" and "Chưa đọc" with counts ("Chưa đọc" off at 0). Rows over lines: a 36px tile (a card for a debt, a pie for a jar), `warning-soft` while unread and `surface-2` once read; title 14px, 700 unread and 600 read; text 13px; time 12px, "Hôm nay · HH:mm" today; an 8px `primary` dot while unread. At the end "Cài đặt thông báo": a ghost button over a line from 768px, a full-width button below. Empty: a 52px `primary-soft` bell tile, "Không có thông báo", and its line; loading: row placeholders; a failed read says so with "Thử lại". An open list keeps the look of the overlay it opened in when the window crosses 768px.
 
-**Phone bar (below 768px).** `surface` with a line above, padding 8 and 28 below: "Tổng quan", "Giao dịch", a 56px `primary` add button in a 4px ring of the ground with `radius-fab` and `shadow-add`, raised 30px, "Ngân sách", "Mục tiêu" (also for "Nợ"). Tabs have a 22px icon over an 11px name; the current one `primary`, the others `text-muted`. A tap on add opens the transaction form, a hold quick add. Sub-pages (S07, notification settings, recurring rules, one goal, one debt) have neither the bar nor the row, but their own header.
+**Phone bar (below 768px).** `surface` with a line above, padding 8 and 28 below: "Tổng quan", "Giao dịch", a 56px `primary` add button in a 4px ring of the ground with `radius-fab` and `shadow-add`, raised 30px, "Ngân sách", "Mục tiêu" (also for "Nợ"). Tabs have a 22px icon over an 11px name; the current one `primary`, the others `text-muted`. A tap on add opens the transaction form, a hold quick add. Sub-pages (S07, notification settings, recurring rules, one goal, one debt, S10) have neither the bar nor the row, but their own header.
 
 **Command palette.** Opens with ⌘K, Ctrl+K (from 768px), or a search button. A 600px panel near the top, `radius-card`. A 52px head with a `primary` search icon, the field "Tìm màn hình hoặc gõ khoản chi", and an "Esc" key, on a phone a close button. Text with an amount shows a `primary-soft` preview with a faint `primary` stroke: a 32px `primary` icon box, "Thêm giao dịch", who read the text ("Bộ quy tắc đã hiểu câu bạn gõ"), a key "↵ Lưu" or "↵ Kiểm tra", and the values (amount, category, wallet, date); chosen, it has a halo. "Màn hình" and "Thao tác" rows are 44px with a 28px icon box and a 15px icon; the chosen one is `primary-soft` with a chevron. From 768px a line of keys closes it. "G" then "T" opens transactions.
 
 ## Screens
 
-S01 to S09 describe the screens.
+S01 to S10 describe the screens.
 
 ### S01 Overview
 
@@ -374,7 +375,7 @@ Rules: [ADR-048](decisions/ADR-048-redesign-overview.md). Each block loads and f
 
 **From 768px**
 - Header: the date over the greeting (`text-h1`); the current month, "Tùy chỉnh", the search field, the bell, "Nhập AI", primary "Thêm giao dịch".
-- "Tổng tài sản · N ví", the total (`text-display`), and the month's net in a badge. A card for each wallet, 148px, two to a row or four from 1280px, with placeholders of the same size while they load: a solid fill by type, two faint circles, the initial in a 26px box, name, type badge, balance.
+- "Tổng tài sản · N ví" (the counted wallets), the total (`text-display`), and the month's net in a badge; at the end of that row "Quản lý ví", a `primary` link with a chevron, a line, and a 34px secondary "Thêm ví" ([ADR-065](decisions/ADR-065-redesign-wallets.md)). A card for each wallet, 148px, two to a row or four from 1280px, with placeholders of the same size while they load: the wallet card of F03.
 - Four figure cards, two to a row or four from 1280px: label and a 28px icon box, the figure (`text-amount`), a badge or a note. "Thu", "Chi", "Ngân sách còn lại", "Nợ còn lại". When the overview cannot be read, "Thu" and "Chi" keep their labels and show its error with "Thử lại", and the other two keep showing from their own reads.
 - Loading placeholders stand in the loaded order at both widths, also while the workspace is read.
 - Main column: the chart of total assets with "6T" or "1N" and a floating label on a month; "Giao dịch gần đây" with "Xem tất cả", the chips "Tất cả", "Chi", "Thu", "Chuyển ví", column heads, and up to six rows under a gray bar for each day; "Mục tiêu & quỹ", up to three rows with a 30px icon box, a status badge, amounts, and a 6px bar.
@@ -554,7 +555,7 @@ Each empty screen has one main next step and a short plain explanation. Neutral 
 
 ### S09 Sign-in, sign-up, and email verification
 
-Rules: [ADR-056](decisions/ADR-056-redesign-auth.md). `/sign-in`, `/sign-up`, and `/verify-email` stand outside the shell, on `bg`; a session leads to the overview.
+Rules: [ADR-056](decisions/ADR-056-redesign-auth.md) and [ADR-063](decisions/ADR-063-redesign-password-reset.md). `/sign-in`, `/sign-up`, `/verify-email`, `/forgot-password`, and `/reset-password` stand outside the shell, on `bg`. A session leads to the overview, except on `/reset-password`, which a signed-in user keeps.
 
 **From 1024px.** Two columns at least the height of the window. The panel, on `band` with `radius-sheet`, 16px from the edges, padding 48: the app icon at 40px beside "FinTrack"; "Gõ như nhắn tin, sổ chi tiêu tự cập nhật." over a line, up to 440px wide; "© {year} FinTrack" at the foot; two circles of 420 and 360px in `band-glow` and `band-glow-soft`. Beside it, a 560px column with the screen in the middle, up to 400px wide.
 
@@ -575,6 +576,24 @@ Rules: [ADR-056](decisions/ADR-056-redesign-auth.md). `/sign-in`, `/sign-up`, an
 - `/reset-password`: "Đặt mật khẩu mới" over "Sau khi đổi, mọi phiên đăng nhập sẽ kết thúc.", "Mật khẩu mới" with the caption "Ít nhất 8 ký tự.", "Nhập lại mật khẩu", "Đặt lại mật khẩu". Done: a success callout "Đã đặt mật khẩu mới", then "Đăng nhập" in the look of the primary button. An unusable link: "Không đặt lại được mật khẩu", a danger callout, "Gửi liên kết mới" in the primary look, and "Quay lại đăng nhập".
 
 Remember me and the eye in a password field are drawn and not built.
+
+### S10 Wallets
+
+`/wallets`, from "Quản lý ví" of the overview and the account menu. Rules: [ADR-065](decisions/ADR-065-redesign-wallets.md).
+
+**From 768px**
+- Header: the way "Tổng quan" › "Quản lý ví", the title, "{n} ví đang dùng"; secondary "Chuyển ví" and primary "Thêm ví".
+- Three figure cards in a row: "Tổng tài sản · N ví", "Tiền dùng hằng ngày" over the names of the types it sums, "Tiết kiệm"; figures in `text-amount`.
+- The card "Đang dùng" with "Kéo để đổi thứ tự hiển thị": rows of at least 68px over lines, each a grip, a 40px tile of the wallet's color with its initial ("₫" for cash) in `radius-icon`, the name, the type badge, "•••• {last4}" or "—", the balance, and a 32px "Sửa" button. From 1024px these stand in columns under `text-overline` heads; below, the type and the digits stand under the name. An uncounted wallet says "Không tính vào tổng tài sản" under its name.
+
+**Below 768px**
+- Sub-page header with back, title (17px), and a 44px add; the figure card of the total; one card of rows: a 44px grip, the tile, the name over "{type} · •••• {last4}" ("Tiền mặt · Không có số thẻ" for cash), and the balance. A press on a row edits. No bottom bar.
+
+**The order** changes by the grip: a drag, a hold on a touch screen, or Space, the arrows, and Space. The row in motion takes `shadow-overlay`. A refused order goes back, with an error toast and "Thử lại".
+
+**The form** is a 520px dialog or a bottom sheet: "Thêm ví" over its line, or "Sửa ví". "Loại ví" segments "Ngân hàng", "Ví điện tử", "Tiền mặt", "Tiết kiệm" (a credit wallet shows "Thẻ tín dụng" in a disabled field); "Tên ví" beside "4 số cuối", which cash lacks; in a new one "Số dư ban đầu", the money field; "Màu thẻ", seven 32px swatches in `radius-icon`, the shown one ringed in `primary`; the switch "Tính vào tổng tài sản" with "Tắt cho ví giữ hộ hoặc ví chung."; a `surface-2` preview (12px) with a 36px tile, the name, the type and digits, and the balance; "Hủy" before "Thêm ví" or "Lưu". The wallet fields of the transaction and rule forms end in the action row "Thêm ví".
+
+**States.** The header stands while loading, with its actions off, over placeholders of the figures and the rows. A failed read says "Không thể tải danh sách ví." with "Thử lại".
 
 ## Verification checklist
 

@@ -14,12 +14,13 @@ Run 3 of the [backend parts of the redesign](../specs/ui-redesign-backend.md) bu
 
 - Better Auth 1.7.28 does it: `/request-password-reset`, the mailed `/reset-password/:token`, and `POST /reset-password`. No migration.
 - The link lives 30 minutes and works once. A reset ends every session of the account and leaves `email_verified` as it was, so an unverified account still cannot sign in.
-- The send is not awaited, so a known address answers as fast as an unknown one. A failed send is logged without its message, which could quote the link; the person who asked is not told.
+- The send is not awaited, so the answer does not wait for the mail, which would tell a known address from an unknown one; the library still writes one row more for a known one. A failed send is logged without its message, which could quote the link; the person who asked is not told.
 - 3 requests a minute from one client address, set in the code although it equals the library's default.
 - The adapter runs no transaction. The token is claimed atomically, then the sessions end and the password is written; a failure between them spends the link and changes no password that was not asked for.
 
 ### The screens
 
+- `/forgot-password` and `/reset-password` are public routes outside the shell, a departure from the rule of the spec that a new route sits behind the workspace guard: who forgot the password has no session. Their API calls are Better Auth's own and read no workspace.
 - "Quên mật khẩu?" stands on its own line under the password field of sign-in.
 - `/forgot-password` shows its sent state in place. A signed-in user is sent to the overview.
 - The sent state says "Nếu {email} có tài khoản FinTrack", where the board says "Đã gửi tới {email}": the answer names no account. "Gửi lại sau {n} giây" counts 45 seconds down, then "Gửi lại liên kết".

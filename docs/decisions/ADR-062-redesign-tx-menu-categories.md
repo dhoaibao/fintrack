@@ -28,7 +28,7 @@ Run 2 of the [backend parts of the redesign](../specs/ui-redesign-backend.md) bu
 ### The filled forms
 
 - "Nhân bản" opens the add form with the kind, amount (the user's own part of a split), title, category, wallets, and note; the date and time are now and no split is copied.
-- "Tạo lịch định kỳ" opens the rule form over `/transactions`: monthly, every month, from today, on the day of the transaction in the workspace's time zone. For a day after the 28th the day is left empty and asked for.
+- "Tạo lịch định kỳ" opens the rule form over `/transactions`: monthly, every month, from today (superseded by [ADR-064](ADR-064-rule-from-transaction-starts-tomorrow.md): from tomorrow), on the day of the transaction in the workspace's time zone. For a day after the 28th the day is left empty and asked for.
 - Neither saves anything by itself; both go through the existing calls.
 
 ## Consequences

@@ -26,7 +26,7 @@ Part 3 of the [redesign](../specs/ui-redesign.md) builds the shell: a sidebar, a
 
 ### What is built and closed
 
-Two constants of the build, both off: `themeChoice` and `walletManagement`. While the first is off, nothing sets `data-theme`. Once on, the account menu offers "Sáng", "Tối", and "Hệ thống", the sidebar "Sáng" and "Tối" with the theme in effect pressed; the device keeps the choice, and a device that has chosen none is Light. While the second is on, "Quản lý ví" shows as off until its screen exists.
+Two constants of the build, both off: `themeChoice` and `walletManagement`. While the first is off, nothing sets `data-theme`. Once on, the account menu offers "Sáng", "Tối", and "Hệ thống", the sidebar "Sáng" and "Tối" with the theme in effect pressed; the device keeps the choice, and a device that has chosen none is Light. While the second is on, "Quản lý ví" shows as off until its screen exists (superseded by [ADR-065](ADR-065-redesign-wallets.md), which builds the screen and turns the second on).
 
 ### Search and the bell until a screen draws them
 

@@ -117,3 +117,28 @@ Values that no question settled. The user approved them as part of the [spec](ui
 | 3 | clarify | How is the later start built | In the web only: the form opened from a transaction starts the day after the workspace's today; the monthly day stays the transaction's; the recurring page and the API are unchanged | An API rule refusing today | Recommended by b-planner |
 | 3 | clarify | How are the decisions recorded | ADR-063 for the reset and the lock; ADR-064 for the later start | One ADR for both | Recommended by b-planner |
 | 3 | clarify | Which plan steps go to a `b-worker` | None, as the steps share auth copy, helpers, and the e2e server | The API step as a worker step | Recommended by b-planner |
+| 3 | review | Follow-up R1-1: ADR-063 does not name its two public routes | Fixed in run 4's documents step | Leave it | Main session: wording only |
+| 3 | review | Follow-up R1-2: `docs/DESIGN.md` S09 names three routes outside the shell | Fixed in run 4's documents step | Leave it | Main session: wording only |
+| 3 | review | Follow-up R1-3: the superseded lines of ADR-055, ADR-056, and ADR-062 are not marked | Marked in run 4's documents step | Leave them | Main session: the files were outside run 3 |
+| 3 | review | Follow-up R1-4: the test of a rule on today uses day 28 after the 28th | Deferred until its test is next touched | Change it now | Main session: the case holds on other days |
+| 3 | review | Follow-up R1-5: ADR-063 says that a known address answers as fast as an unknown one | Softened in run 4's documents step | Leave it | Main session: the library writes one row more |
+| 4 | clarify | Which wallet is the default where a form or quick add takes the first one | The first of the workspace's order, the oldest until a reorder | The oldest stays the default | User |
+| 4 | clarify | Who may create, edit, and order wallets | Any member, as wallet create and the AI provider order are today | The owner only | Recommended by b-planner |
+| 4 | clarify | How is the order stored, also for existing wallets | `sort_order`, default 0; lists sort by it, then age; a new wallet goes last; a reorder writes 1 to n; no backfill | A backfill; a nullable column | Recommended by b-planner |
+| 4 | clarify | How are order writes kept consistent | One advisory lock per workspace for create and reorder; the new order names every wallet once, or nothing changes | No lock | Recommended by b-planner |
+| 4 | clarify | How is the color stored | A nullable name of seven colors; none takes the type's color | The type's color stored at creation | Recommended by b-planner |
+| 4 | clarify | Does `POST wallets` still take a credit wallet | Yes; the form never offers credit, and an edit cannot change to or from it | Refused on create | Recommended by b-planner |
+| 4 | clarify | What does an edit take | A partial body of name, type, color, last four digits, counted; the opening balance and credit limit are refused | A full replace | Recommended by b-planner |
+| 4 | clarify | Which figures leave out an uncounted wallet | The total and the whole asset series, with a transfer across the line counted; Thu, Chi, and the budget unchanged | The current total only | Recommended by b-planner |
+| 4 | clarify | What does the summary of `/wallets` show | Total, daily money of counted wallets but savings with a caption of their types, and savings; a phone shows the total | A fixed caption | Recommended by b-planner |
+| 4 | clarify | What does `/wallets` leave out for later runs | The change column and badge, the ⋯ menu, the archived section, and balance editing | Drawn without effect | Recommended by b-planner |
+| 4 | clarify | How does reordering work | By a grip alone: mouse after 8px, touch after a hold, or keyboard; a failure says so and restores | The whole row as the handle | Recommended by b-planner |
+| 4 | clarify | How is a wallet edited | "Sửa" from 768px, the row on a phone; no amount block; a credit wallet's type is locked | A read-only amount block | Recommended by b-planner |
+| 4 | clarify | How does an uncounted wallet show | Its row says "Không tính vào tổng tài sản" | No sign; a badge on the overview card | Recommended by b-planner |
+| 4 | clarify | Where does "Thêm ví" sit | The last row of the wallet lists of the transaction and rule forms, and the overview's wallet row from 768px | The goal and debt pickers too | Recommended by b-planner |
+| 4 | clarify | How is the screen turned on | `FEATURES.walletManagement` is true and "Quản lý ví" leads to `/wallets` | The flag removed | Recommended by b-planner |
+| 4 | clarify | What does the overview wallet card show | The wallet's color and last four digits; "N ví" counts the counted wallets | Every wallet counted | Recommended by b-planner |
+| 4 | clarify | What are the three new wallet colors | `wallet-orange`, `wallet-sky`, `wallet-pink` with the board's values in both themes | Separate Dark values | Recommended by b-planner |
+| 4 | clarify | Does the goal form's new wallet offer savings | No; the type can be changed on `/wallets` | Savings in the goal form | Recommended by b-planner |
+| 4 | clarify | How are the decisions recorded | ADR-065, with the screen as S10 in `docs/DESIGN.md` | One ADR per subject | Recommended by b-planner |
+| 4 | clarify | Which client addresses and worker steps | 198.51.100.211 and 212; no worker steps | A reused address; a worker for the API | Recommended by b-planner |

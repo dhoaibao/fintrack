@@ -21,7 +21,7 @@ Part 12 of the [redesign](../specs/ui-redesign.md) rebuilds `/sign-in`, `/sign-u
 
 - The panel's card "Nhập nhanh": its sentence and amounts are sample data.
 - "Ghi nhớ đăng nhập", by the user's answer in the first run.
-- "Quên mật khẩu?" and the boards of the forgot and new password screens: part 13, which builds those screens. No route is added.
+- "Quên mật khẩu?" and the boards of the forgot and new password screens: part 13, which builds those screens. No route is added. (Superseded by [ADR-063](ADR-063-redesign-password-reset.md).)
 - The eye in a password field: only controls that filter or show loaded data are built. Its name would also match the label "Mật khẩu" that the browser tests fill.
 - "Nên có chữ hoa và số." under a password: the product asks only for 8 characters, which the placeholder says.
 
