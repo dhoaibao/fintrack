@@ -81,6 +81,24 @@ export function NoticeText({ children }: { children: ReactNode }) {
 const LINK =
   'inline-flex min-h-11 items-center rounded-badge px-1.5 font-semibold text-primary outline-hidden hover:underline focus-visible:shadow-halo-button';
 
+/** The look of the primary button; it leads to a screen. */
+export function AuthPrimaryLink({
+  to,
+  children,
+}: {
+  to: '/sign-in' | '/forgot-password';
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      to={to}
+      className="inline-flex h-11 w-full items-center justify-center rounded-control border border-primary bg-primary px-4.5 text-body font-semibold text-on-primary outline-hidden hover:brightness-[0.94] focus-visible:shadow-halo-button dark:hover:brightness-[1.08]"
+    >
+      {children}
+    </Link>
+  );
+}
+
 /** The way to the other screen, under a form. */
 export function AuthSwitch({
   question,

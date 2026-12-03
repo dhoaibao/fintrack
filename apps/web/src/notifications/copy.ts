@@ -29,7 +29,12 @@ export const SETTINGS_COPY = {
   loadError: 'Không tải được cài đặt thông báo.',
   retry: 'Thử lại',
   unverifiedTitle: 'Email chưa được xác thực',
-  unverified: (email: string) => `FinTrack chưa gửi email được tới ${email}.`,
+  unverified: (email: string) =>
+    `FinTrack chưa gửi email được tới ${email}. Xác thực để bật thông báo qua email.`,
+  needsVerified: 'Cần xác thực email',
+  resend: 'Gửi lại email xác thực',
+  resent: 'Đã gửi lại email xác thực',
+  resentLine: 'Vui lòng kiểm tra hộp thư đến và thư rác.',
   saveError: 'Không lưu được cài đặt. Vui lòng thử lại.',
   close: 'Đã hiểu',
   back: 'Quay lại',

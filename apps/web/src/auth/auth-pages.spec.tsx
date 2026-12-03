@@ -229,7 +229,8 @@ describe('Auth pages', () => {
     renderAt('/sign-in');
     await screen.findByRole('heading', { name: 'Đăng nhập' });
     expect(screen.queryByText('Ghi nhớ đăng nhập')).toBeNull();
-    expect(screen.queryByText('Quên mật khẩu?')).toBeNull();
+    // "Quên mật khẩu?" is built since ADR-063; it is a link.
+    expect(screen.getByRole('link', { name: 'Quên mật khẩu?' })).toBeTruthy();
     // The only button of the form sends it; no eye in the password field.
     expect(screen.getAllByRole('button')).toHaveLength(1);
   });

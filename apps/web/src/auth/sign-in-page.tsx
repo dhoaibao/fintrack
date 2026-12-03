@@ -1,5 +1,5 @@
 import { Button, Input, useToast } from '@fintrack/ui';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { LoaderCircle } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { authClient } from '../lib/auth-client.js';
@@ -129,6 +129,14 @@ export function SignInPage() {
           error={fieldErrors.password}
           className="max-md:h-11"
         />
+        <div className="-mt-3 flex justify-end">
+          <Link
+            to="/forgot-password"
+            className="inline-flex min-h-11 items-center rounded-badge px-1.5 text-small leading-[19px] font-semibold text-primary outline-hidden hover:underline focus-visible:shadow-halo-button"
+          >
+            Quên mật khẩu?
+          </Link>
+        </div>
 
         {formError ? (
           <AuthNotice

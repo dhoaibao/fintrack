@@ -233,6 +233,27 @@ async function start() {
     );
   });
 
+  // Takes the mark of a verified address back, so a browser test can see what an
+  // unverified one sees while signed in: no route of the product leads there.
+  server.get('/__e2e/email-unverified', (request, response) => {
+    const { email } = request.query;
+    if (typeof email !== 'string') {
+      response.status(400).json({ error: 'email' });
+      return;
+    }
+    runOn(
+      databaseUrl.href,
+      'update users set email_verified = false where email = $1',
+      [email],
+    ).then(
+      () => response.json({ ok: true }),
+      (error: unknown) => {
+        console.error(error);
+        response.status(500).json({ ok: false });
+      },
+    );
+  });
+
   // What the worker's hourly run does for one workspace: no worker runs here,
   // and no test can wait an hour. Its emails land in the capture above.
   const center = app.get(NotificationCenterService);

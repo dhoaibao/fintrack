@@ -12,6 +12,10 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
+import {
+  getVerifyEmailCallbackUrl,
+  mapAuthErrorMessage,
+} from '../auth/auth-errors.js';
 import { setNotificationSetting } from '../lib/api.js';
 import { authClient } from '../lib/auth-client.js';
 import {
@@ -35,6 +39,10 @@ export function NotificationSettingsPage() {
   const narrow = useMediaQuery(NARROW_QUERY);
   const router = useRouter();
   const navigate = useNavigate();
+  const { data: session } = authClient.useSession();
+  const user = session?.user;
+  // No email leaves for an address that is not verified.
+  const unverified = user && !user.emailVerified ? user.email : null;
 
   return (
     <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-4 max-md:pb-8 md:gap-6">
@@ -81,18 +89,47 @@ export function NotificationSettingsPage() {
         </p>
       ) : null}
       <div className="flex flex-col gap-3 md:max-w-180 md:gap-4">
-        <Unverified />
-        <Switches />
+        {unverified ? <Unverified email={unverified} /> : null}
+        <Switches emailLocked={unverified !== null} />
       </div>
     </section>
   );
 }
 
-/** No email leaves for an address that is not verified. */
-function Unverified() {
-  const { data: session } = authClient.useSession();
-  const user = session?.user;
-  if (!user || user.emailVerified) return null;
+/** Why the email switches are locked, and the way to unlock them. */
+function Unverified({ email }: { email: string }) {
+  const { toast } = useToast();
+  const [sending, setSending] = useState(false);
+
+  async function resend() {
+    setSending(true);
+    const failed = (description: string) =>
+      toast({
+        tone: 'error',
+        title: description,
+        action: { label: SETTINGS_COPY.close, onClick: () => {} },
+      });
+    try {
+      const result = await authClient.sendVerificationEmail({
+        email,
+        callbackURL: getVerifyEmailCallbackUrl(),
+      });
+      if (result.error) {
+        failed(mapAuthErrorMessage(result.error));
+      } else {
+        toast({
+          tone: 'success',
+          title: SETTINGS_COPY.resent,
+          description: SETTINGS_COPY.resentLine,
+        });
+      }
+    } catch {
+      failed(mapAuthErrorMessage(null));
+    } finally {
+      setSending(false);
+    }
+  }
+
   return (
     <div className="flex items-start gap-3 rounded-notice border border-warning/30 bg-warning-soft px-4 py-3.5">
       <span
@@ -106,8 +143,16 @@ function Unverified() {
           {SETTINGS_COPY.unverifiedTitle}
         </h2>
         <p className="text-small leading-[19px] [overflow-wrap:anywhere] text-text-2">
-          {SETTINGS_COPY.unverified(user.email)}
+          {SETTINGS_COPY.unverified(email)}
         </p>
+        <Button
+          loading={sending}
+          onClick={() => void resend()}
+          className="mt-2 self-start max-md:h-11"
+        >
+          <MailCheck aria-hidden="true" className="size-4" strokeWidth={2.2} />
+          {SETTINGS_COPY.resend}
+        </Button>
       </div>
     </div>
   );
@@ -118,7 +163,11 @@ const CHANNELS = [
   ['email', SETTINGS_COPY.email, MailCheck],
 ] as const;
 
-function Switches() {
+/**
+ * A locked email switch shows off and cannot be turned. The lock writes nothing:
+ * the stored choice stands, and a change of another switch sends it unchanged.
+ */
+function Switches({ emailLocked }: { emailLocked: boolean }) {
   const { userId, workspaceId } = useActiveWorkspace();
   const query = useNotificationSettingsQuery(userId, workspaceId);
   const queryClient = useQueryClient();
@@ -200,29 +249,41 @@ function Switches() {
               {words.description}
             </p>
             <div className="mt-2">
-              {CHANNELS.map(([channel, label, Icon]) => (
-                <div
-                  key={channel}
-                  className="flex min-h-13 items-center justify-between gap-3 border-t border-border"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="flex items-center gap-2.5 text-body text-text"
+              {CHANNELS.map(([channel, label, Icon]) => {
+                const locked = emailLocked && channel === 'email';
+                return (
+                  <div
+                    key={channel}
+                    className="flex min-h-13 items-center justify-between gap-3 border-t border-border"
                   >
-                    <Icon className="size-4" strokeWidth={2} />
-                    {label}
-                  </span>
-                  <Switch
-                    checked={setting[channel]}
-                    disabled={busy}
-                    label={SETTINGS_COPY.switchLabel(words.title, label)}
-                    onChange={(checked) =>
-                      void change({ ...stored, [channel]: checked })
-                    }
-                    className="min-h-11 min-w-11 justify-end"
-                  />
-                </div>
-              ))}
+                    <span className="flex min-w-0 items-center gap-2.5 text-body text-text">
+                      <Icon
+                        aria-hidden="true"
+                        className="size-4 flex-none"
+                        strokeWidth={2}
+                      />
+                      <span className="flex min-w-0 flex-col">
+                        {/* The switch says the channel in its own name. */}
+                        <span aria-hidden="true">{label}</span>
+                        {locked ? (
+                          <span className="text-caption font-medium text-text-muted">
+                            {SETTINGS_COPY.needsVerified}
+                          </span>
+                        ) : null}
+                      </span>
+                    </span>
+                    <Switch
+                      checked={locked ? false : setting[channel]}
+                      disabled={busy || locked}
+                      label={SETTINGS_COPY.switchLabel(words.title, label)}
+                      onChange={(checked) =>
+                        void change({ ...stored, [channel]: checked })
+                      }
+                      className="min-h-11 min-w-11 justify-end"
+                    />
+                  </div>
+                );
+              })}
             </div>
           </Card>
         );

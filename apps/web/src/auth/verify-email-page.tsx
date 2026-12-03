@@ -1,5 +1,5 @@
 import { Button, Input, Skeleton, useToast } from '@fintrack/ui';
-import { Link, useLocation } from '@tanstack/react-router';
+import { useLocation } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
 import { authClient } from '../lib/auth-client.js';
 import { Redirect } from '../lib/redirect.js';
@@ -8,7 +8,12 @@ import {
   mapAuthErrorMessage,
 } from './auth-errors.js';
 import { AuthLayout } from './auth-layout.js';
-import { AuthNotice, AuthSwitch, NoticeText } from './auth-notice.js';
+import {
+  AuthNotice,
+  AuthPrimaryLink,
+  AuthSwitch,
+  NoticeText,
+} from './auth-notice.js';
 
 export function VerifyEmailPage() {
   const location = useLocation();
@@ -141,13 +146,7 @@ export function VerifyEmailPage() {
         <AuthNotice tone="success" title="Xác thực thành công">
           <NoticeText>Đăng nhập để mở không gian làm việc của bạn.</NoticeText>
         </AuthNotice>
-        <Link
-          to="/sign-in"
-          // The look of the primary button; it leads to a screen.
-          className="inline-flex h-11 w-full items-center justify-center rounded-control border border-primary bg-primary px-4.5 text-body font-semibold text-on-primary outline-hidden hover:brightness-[0.94] focus-visible:shadow-halo-button dark:hover:brightness-[1.08]"
-        >
-          Đăng nhập
-        </Link>
+        <AuthPrimaryLink to="/sign-in">Đăng nhập</AuthPrimaryLink>
       </div>
     </AuthLayout>
   );

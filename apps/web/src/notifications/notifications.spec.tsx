@@ -15,6 +15,7 @@ import { id, sampleView } from '../debts/test-data.js';
 import { createAppRouter } from '../routes.js';
 
 const session = { emailVerified: true };
+const resend = vi.hoisted(() => vi.fn());
 
 vi.mock('../lib/auth-client.js', () => ({
   authClient: {
@@ -34,7 +35,7 @@ vi.mock('../lib/auth-client.js', () => ({
     signUp: { email: vi.fn() },
     signIn: { email: vi.fn() },
     signOut: vi.fn(),
-    sendVerificationEmail: vi.fn(),
+    sendVerificationEmail: resend,
   },
 }));
 
@@ -477,18 +478,61 @@ describe('the notification settings (AC-4)', () => {
     });
   });
 
-  it('says when the address is not verified', async () => {
+  it('locks the email switches of an unverified address, and writes nothing for it', async () => {
     session.emailVerified = false;
-    open({ path });
+    const { server, user } = open({ path });
 
     expect(await screen.findByText(/chưa được xác thực/)).toBeTruthy();
     expect(
-      screen.getByText('FinTrack chưa gửi email được tới a@example.com.'),
+      screen.getByText(
+        'FinTrack chưa gửi email được tới a@example.com. Xác thực để bật thông báo qua email.',
+      ),
     ).toBeTruthy();
-    // The email switch stays usable until part 13 gives the lock.
+    for (const name of ['Lọ dùng quá 85%: Email', 'Nhắc hạn trả nợ: Email']) {
+      const email = (await toggle(name)) as HTMLButtonElement;
+      expect([checked(email), email.disabled]).toEqual(['false', true]);
+    }
+    expect(screen.getAllByText('Cần xác thực email')).toHaveLength(2);
+    expect(server.writes).toEqual([]);
+
+    // The in-app switch still saves, and sends the stored email choice as it is.
+    await user.click(await toggle('Lọ dùng quá 85%: Trong ứng dụng'));
+
+    await waitFor(() => expect(server.writes).toHaveLength(1));
+    expect(server.writes[0]!.body).toEqual({ inApp: false, email: true });
+  });
+
+  it.each([
+    [{ data: { status: true }, error: null }, 'Đã gửi lại email xác thực'],
+    [
+      { data: null, error: { status: 429 } },
+      'Bạn thao tác quá nhanh. Vui lòng đợi một lát rồi thử lại.',
+    ],
+  ])('sends the verification mail again, and says %j', async (answer, told) => {
+    session.emailVerified = false;
+    resend.mockResolvedValue(answer);
+    const { user } = open({ path });
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Gửi lại email xác thực' }),
+    );
+
+    expect(await screen.findByText(told)).toBeTruthy();
+    expect(resend).toHaveBeenCalledWith({
+      email: 'a@example.com',
+      callbackURL: `${window.location.origin}/verify-email`,
+    });
+  });
+
+  it('offers no lock and no resend to a verified address', async () => {
+    open({ path });
+
+    const email = (await toggle('Lọ dùng quá 85%: Email')) as HTMLButtonElement;
+    expect(email.disabled).toBe(false);
+    expect(screen.queryByText('Cần xác thực email')).toBeNull();
     expect(
-      ((await toggle('Lọ dùng quá 85%: Email')) as HTMLButtonElement).disabled,
-    ).toBe(false);
+      screen.queryByRole('button', { name: 'Gửi lại email xác thực' }),
+    ).toBeNull();
   });
 
   it('reads the switches again on focus, before a change (R1-1)', async () => {

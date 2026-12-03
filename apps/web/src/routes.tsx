@@ -22,6 +22,8 @@ import { GoalsPage } from './goals/goals-page.js';
 import { GOAL_DETAIL_PATH, GOALS_PATH } from './goals/path.js';
 import { SignUpPage } from './auth/sign-up-page.js';
 import { VerifyEmailPage } from './auth/verify-email-page.js';
+import { ForgotPasswordPage } from './auth/forgot-password-page.js';
+import { ResetPasswordPage } from './auth/reset-password-page.js';
 import { Redirect } from './lib/redirect.js';
 import { NOTIFICATION_SETTINGS_PATH } from './notifications/path.js';
 import { NotificationSettingsPage } from './notifications/settings-page.js';
@@ -52,6 +54,18 @@ const verifyEmailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/verify-email',
   component: VerifyEmailPage,
+});
+
+const forgotPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/forgot-password',
+  component: ForgotPasswordPage,
+});
+
+const resetPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/reset-password',
+  component: ResetPasswordPage,
 });
 
 const authGuardRoute = createRoute({
@@ -146,6 +160,8 @@ const routeTree = rootRoute.addChildren([
   signInRoute,
   signUpRoute,
   verifyEmailRoute,
+  forgotPasswordRoute,
+  resetPasswordRoute,
   authGuardRoute.addChildren([
     appShellRoute.addChildren([
       overviewRoute,

@@ -5,6 +5,7 @@ import { describeForLog } from '../common/errors/describe-for-log.js';
 import type { AuthEnv } from '../config/env.js';
 import type { Db } from '../database/types.js';
 import type { EmailSender } from '../notification/email-sender.js';
+import { buildPasswordResetEmail } from '../notification/password-reset-email.js';
 import { buildVerificationEmail } from '../notification/verification-email.js';
 import type { WorkspaceService } from '../workspace/workspace.service.js';
 import {
@@ -14,6 +15,9 @@ import {
   users,
   verifications,
 } from './auth.schema.js';
+
+/** How long the link of a password reset lives. */
+const RESET_LINK_SECONDS = 30 * 60;
 
 export interface CreateAuthDependencies {
   db: Db;
@@ -54,6 +58,21 @@ export function createAuth({
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
+      resetPasswordTokenExpiresIn: RESET_LINK_SECONDS,
+      revokeSessionsOnPasswordReset: true,
+      // Not awaited: an unknown address sends nothing, so waiting for the send
+      // would tell by the time of the answer which addresses have an account.
+      sendResetPassword: ({ user, url }) => {
+        void (async () => {
+          try {
+            await emailSender.send(buildPasswordResetEmail(user.email, url));
+          } catch (error) {
+            // Described without its message, which could quote the link.
+            logger.error(describeForLog(error));
+          }
+        })();
+        return Promise.resolve();
+      },
     },
     emailVerification: {
       sendOnSignUp: true,
@@ -71,6 +90,8 @@ export function createAuth({
       storage: 'database',
       customRules: {
         '/ok': false,
+        // Set here, so that the limit does not hang on a default of the library.
+        '/request-password-reset': { window: 60, max: 3 },
       },
     },
     advanced: {
