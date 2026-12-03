@@ -19,7 +19,7 @@ The draft [deployment spec](../specs/phase-2-first-deployment.md) had grown larg
 7. **No row-level security before this deployment.** The work of ADR-013 stays open.
 8. **Kept from ADR-014:** the request path (point 1), the host nginx outside Compose with a template in the repository (point 2), the client address from `CF-Connecting-IP` with `X-Forwarded-For` overwritten once and passed on unchanged (point 3), TLS ending at Cloudflare (point 8), and public sign-up (point 9). Secrets stay in the `production` environment on GitHub (point 7).
 9. **Headers:** `web` sends `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy`, and `X-Frame-Options`. It sends no Content-Security-Policy, which ADR-014 point 4 covers with "the security headers" and the spec writes out; adding it needs a browser check of every screen.
-10. **Beyond the guide:** the worker writes a file when pg-boss has started, so that its healthcheck can hold back a deploy; container logs rotate; only `main` may run the `deploy` job; and [`infra/smoke-test.sh`](../../infra/smoke-test.sh) runs the images and the production Compose file on a development machine.
+10. **Beyond the guide:** the worker writes a file when pg-boss has started, so that its healthcheck can hold back a deploy; container logs rotate; only `main` may run the `deploy` job; each job asks for its own token permissions, so that the token sent to the server can pull images but not push them; and [`infra/smoke-test.sh`](../../infra/smoke-test.sh) runs the images and the production Compose file on a development machine.
 
 ### Rejected
 
