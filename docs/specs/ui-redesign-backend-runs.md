@@ -1,0 +1,75 @@
+# UI redesign: automatic runs of the backend parts
+
+Status: draft
+
+The record of the program `ui-redesign-backend-runs`. It grants no approval of its own.
+
+## Goal
+
+Build the eleven items of parts 13 and 14 of the [UI redesign](ui-redesign.md), as the approved [spec](ui-redesign-backend.md) describes them, one vertical slice per run ([ADR-061](../decisions/ADR-061-redesign-vertical-slices.md)).
+
+## Runs
+
+| Order | Run | What | Items | Independent review |
+| --- | --- | --- | --- | --- |
+| 1 | `redesign-backend-spec` | The spec, ADR-061, and this record; no product code | - | Not expected: documents only |
+| 2 | `redesign-tx-menu-categories` | The transaction row menu with duplicate and a rule from a transaction; custom categories | 7, 8 | Yes: a new write route |
+| 3 | `redesign-password-reset` | Forgot password, the reset mail, a new password; the email lock | 6, 11 | Yes: authentication |
+| 4 | `redesign-wallets` | The wallet screen: create, edit, order; colored wallet cards | 5 | Yes: migration, data integrity |
+| 5 | `redesign-wallet-archive` | Archive and restore a wallet | 5 | Yes: data integrity |
+| 6 | `redesign-balance-adjustment` | Balance adjustment | 5 | Yes: migration, data integrity |
+| 7 | `redesign-overview-cash-flow` | The cash-flow chart; spending by category against last month | 1, 4 | By risk |
+| 8 | `redesign-overview-changes` | Monthly changes; trend lines and chips | 2, 3 | By risk |
+| 9 | `redesign-workspaces` | Create and switch workspaces | 9 | Yes: permissions, isolation |
+| 10 | `redesign-getting-started` | The getting-started card; the specs marked implemented | 10 | By risk |
+
+## Standing approval
+
+Given by the user on 2026-12-03, in the approval round of run 1.
+
+- **Commits:** on the current branch, `main`, after the checks, the review, and the acceptance of each run. Nothing is pushed.
+- **Paths a later run may change:** `apps/api/src/**`, `apps/api/test/**`, `apps/api/drizzle/**`, `apps/web/src/**`, `packages/shared/src/**`, `packages/ui/src/**`, `apps/e2e/tests/**`, `apps/e2e/src/**`, `docs/DESIGN.md`, `docs/decisions/**`, `docs/specs/architecture.md`, `docs/specs/ui-redesign.md`, `docs/specs/ui-redesign-remaining-runs.md`, `docs/specs/ui-redesign-backend.md`, `docs/specs/ui-redesign-backend-runs.md`, `AGENTS.md`.
+- **A run stops and asks before:** a push or pull request; deleting a file; a new dependency, a lockfile change, or another version of Better Auth; a path outside the list, a protected path, or a likely-secret file; a migration that drops or rewrites existing rows; a change under `.github/` or `infra/`; a run outside the table, or one that has to be split; a change to an approved acceptance criterion, or to behavior of an earlier run or ADR that the answers do not cover; a refusal to chain a run to the one before; a question without one recommended answer, or one that is the user's; a tree with changes, or `main` behind or diverged from `origin`; three failed checks, three reviews that need fixes, three failed acceptances, or a blocked acceptance.
+- **Time:** each run passes its first 45-minute stop and asks at the second.
+- **Criteria:** the acceptance criteria of later runs are approved without being read first.
+
+## Settled without asking
+
+Values that no question settled. The user approved them as part of the [spec](ui-redesign-backend.md), whose sections hold them in full.
+
+- **Categories:** top level; the name has 1 to 100 characters and differs, ignoring case, from the others of its kind; income or expense follows the picker; the icon is one of the existing ones and the color one of the eight tints.
+- **Row menu:** "Đổi danh mục" stays out; "Tạo lịch định kỳ" fills a monthly rule on the transaction's day and is not offered for a transfer.
+- **Password reset:** a link of 30 minutes that works once; 45 seconds before sending again; 3 requests a minute for one address of the client; the same answer for an unknown address; an invalid link takes the verification error look.
+- **Email lock:** the web app only.
+- **Wallets:** the type changes among the four that are not credit; seven colors, with a default by type and sky for savings; four digits at most, none for cash; sub-labels and the line "Không tính vào ngân sách chi tiêu" stay out; daily money is every counted wallet but savings; the opening balance cannot be edited.
+- **Archive:** it also turns off the automatic contribution of a goal that takes from the wallet; learned rules of quick add stop filling it; restoring turns nothing back on.
+- **Adjustment:** none for a credit wallet; it can be deleted with undo and not edited, duplicated, or made into a rule.
+- **Cash flow:** the months of the asset series, without transfers and adjustments.
+- **Changes and trends:** the total compares with the same day last month and hides its percent when that total is zero or less; chips of Thu and Chi compare with the same days of last month, and debt with the end of last month; a line needs two points.
+- **Category comparison:** the remark names the category whose spending rose the most.
+- **Workspaces:** a name of 1 to 100 characters; the default wallet and categories; the creator is the owner; no rename or delete; a switch resets what belongs to the former workspace.
+- **Getting started:** the default wallet counts as the first step.
+
+## Decisions
+
+| Run | Phase | Question | Chosen (recommended) | Alternatives | Basis |
+| --- | --- | --- | --- | --- | --- |
+| 1 | clarify | The unfinished run of the cleanup | Abandoned; a new run | Resume it | User; its work is committed |
+| 1 | clarify | Delivery order of parts 13 and 14 | Vertical slices, each turned on in its run | All screens hidden first, then the backend | User ([ADR-061](../decisions/ADR-061-redesign-vertical-slices.md)) |
+| 1 | clarify | How the part 14 spec is approved | Once, before the automatic runs | Before each run with a backend; unread | User |
+| 1 | clarify | How far creating and switching workspaces goes | Create and switch only | With invitations; left for later | User |
+| 1 | clarify | How a balance adjustment is stored | Two kinds, `adjustment_in` and `adjustment_out` | Rewrite the opening balance; income or expense in a reserved category | User |
+| 1 | clarify | The "Tiết kiệm" wallet type | A new type `savings` | Left out of the form; a savings flag | User |
+| 1 | clarify | When a wallet can be archived | Only at balance zero, with no goal in it and no unpaid debt on it | Any balance, left out of the total; any balance, still counted | User |
+| 1 | clarify | The recurring rules of an archived wallet | Paused in the archive write | Paused at their next date; archiving refused | User |
+| 1 | clarify | Where the chosen workspace is kept | On the device, per user | In the URL; on the server | User |
+| 1 | clarify | How many workspaces a user owns | At most 5 | 10; no limit | User |
+| 1 | clarify | The total-asset chart | Replaced by the cash-flow chart | Both with a switch; no cash flow | User |
+| 1 | clarify | The past points of the trend lines | Computed back from transactions, snapshots, and payments | A month-end snapshot table; no debt line | User |
+| 1 | clarify | What `category_up` compares with | The average of three periods, as before | Last month | User |
+| 1 | clarify | How far custom categories go | Create only, from the picker | Create and edit; full management | User |
+| 1 | clarify | What "Nhân bản" does | Opens the add form filled in, dated now | Copies at once with undo; copies with the old date | User |
+| 1 | clarify | Sessions after a password reset | All end; the address is not marked verified | All end and it is marked verified; sessions kept | User |
+| 1 | clarify | When the getting-started card shows | Until the three required steps are done | With a stored dismiss; new accounts only | User |
+| 1 | clarify | Smaller values of the spec, and the program | Approved as drafted; commits on `main` | Changes to the draft; a new branch | User |
+| 1 | implement | The criterion that asks the spec for a list of settled values, which the approved draft does not hold | The list stands in this record and that part of the criterion is waived | A new section in the spec | User |

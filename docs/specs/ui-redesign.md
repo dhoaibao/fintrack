@@ -43,6 +43,8 @@ References:
 13. **Parts without a backend,** hidden behind a flag: the cash-flow chart; the monthly change of the total assets and of each wallet; the trend lines of the figure cards; the comparison of spending by category with the month before; wallet management with balance adjustment; forgot password and new password; custom categories; duplicating a transaction and making a recurring rule from one; creating and switching workspaces; the getting-started card of a new account; the email lock of an unverified address.
 14. **The backend of part 13:** the API, shared schemas, and database that those parts need; each is turned on once it shows real data. It gets its own detailed spec and approval before any code.
 
+Since 2026-12-03, parts 13 and 14 are built together, one vertical slice for each group of items, without a stage of hidden screens ([ADR-061](../decisions/ADR-061-redesign-vertical-slices.md)). Their detailed spec is [ui-redesign-backend.md](ui-redesign-backend.md).
+
 A part that draws one of the items of part 13 on its own screen leaves it hidden; the product keeps showing any real data it has in that place.
 
 ## Acceptance criteria

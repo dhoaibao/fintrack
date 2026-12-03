@@ -19,8 +19,8 @@ First finish the redesign program: one set of looks and tokens, the deferred iss
 | 11 | `redesign-dark-cleanup` | Remove the old looks and legacy tokens | Done ([ADR-057](../decisions/ADR-057-one-look.md)) |
 | 12 | `redesign-followups` | Fix the deferred issues | Done ([ADR-058](../decisions/ADR-058-redesign-followups.md)) |
 | 13 | `redesign-theme-choice` | Open the theme choice | Done ([ADR-059](../decisions/ADR-059-redesign-theme-choice.md)) |
-| Part 13 | - | Screens without a backend, hidden behind flags | Not planned; more than one run |
-| Part 14 | - | The backend of part 13 | Needs its own spec first |
+| Part 13 | - | Screens without a backend, hidden behind flags | Built with part 14, in vertical slices ([ADR-061](../decisions/ADR-061-redesign-vertical-slices.md)); [runs](ui-redesign-backend-runs.md) |
+| Part 14 | - | The backend of part 13 | [Spec](ui-redesign-backend.md) approved on 2026-12-03 |
 
 ## The user's decisions of 2026-12-03
 
@@ -82,6 +82,8 @@ Done. [ADR-059](../decisions/ADR-059-redesign-theme-choice.md) records the choic
 The standing approval, paths, stops, and checks are in [ui-redesign-runs.md](ui-redesign-runs.md#standing-approval). Nothing is pushed without the user's word.
 
 ## Part 13: screens without a backend
+
+Since 2026-12-03 parts 13 and 14 follow the [spec](ui-redesign-backend.md), the [program record](ui-redesign-backend-runs.md), and [ADR-061](../decisions/ADR-061-redesign-vertical-slices.md); the two sections below are the note from before them.
 
 [ui-redesign.md](ui-redesign.md#parts-in-order) sets the rules: the UI is built and hidden behind a flag, no figure is invented, the API, shared schemas, and database do not change, and nothing of the part can be reached in the product until part 14 gives it a backend (AC-5 there). Eleven items need more than one run ([ADR-047](../decisions/ADR-047-redesign-app-shell.md)), and planning needs the user. The only flag of this kind so far is `FEATURES.walletManagement` in `apps/web/src/lib/features.ts`.
 
