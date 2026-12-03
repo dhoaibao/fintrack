@@ -1,6 +1,4 @@
 import { Button, Input, useToast } from '@fintrack/ui';
-import { Link } from '@tanstack/react-router';
-import { MailCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { authClient } from '../lib/auth-client.js';
 import { Redirect } from '../lib/redirect.js';
@@ -9,6 +7,7 @@ import {
   mapAuthErrorMessage,
 } from './auth-errors.js';
 import { AuthLayout } from './auth-layout.js';
+import { AuthNotice, AuthSwitch, NoticeText } from './auth-notice.js';
 
 export function SignUpPage() {
   const { data: session } = authClient.useSession();
@@ -111,35 +110,19 @@ export function SignUpPage() {
         description="Chúng tôi đã gửi liên kết xác thực để kích hoạt tài khoản FinTrack."
       >
         <div className="flex flex-col gap-4">
-          <div className="flex items-start gap-3 rounded-lg bg-brand-50 p-4 text-brand-900">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card text-brand-700">
-              <MailCheck
-                aria-hidden="true"
-                className="size-5"
-                strokeWidth={2}
-              />
-            </span>
-            <div className="flex flex-col gap-1 text-body-sm">
-              <span className="font-semibold">
-                Email đã được gửi tới {submittedEmail}
-              </span>
-              <span className="text-ink-600">
-                Mở liên kết trong email để xác thực rồi đăng nhập.
-              </span>
-            </div>
-          </div>
+          <AuthNotice tone="primary" title={`Đã gửi tới ${submittedEmail}`}>
+            <NoticeText>
+              Mở liên kết trong email để xác thực rồi đăng nhập.
+            </NoticeText>
+          </AuthNotice>
 
           {formError ? (
-            <p
-              role="alert"
-              className="rounded-md bg-danger-bg px-4 py-3 text-small font-semibold text-danger-fg"
-            >
-              {formError}
-            </p>
+            <AuthNotice tone="danger" title={formError} alert />
           ) : null}
 
           <Button
             variant="secondary"
+            size="lg"
             loading={resending}
             onClick={handleResend}
             className="w-full"
@@ -147,14 +130,7 @@ export function SignUpPage() {
             Gửi lại email xác thực
           </Button>
 
-          <div className="flex justify-center">
-            <Link
-              to="/sign-in"
-              className="inline-flex min-h-11 items-center px-3 text-body-sm font-semibold text-brand-700 hover:underline"
-            >
-              Quay lại đăng nhập
-            </Link>
-          </div>
+          <AuthSwitch to="/sign-in">Quay lại đăng nhập</AuthSwitch>
         </div>
       </AuthLayout>
     );
@@ -174,6 +150,7 @@ export function SignUpPage() {
           value={name}
           onChange={(event) => setName(event.target.value)}
           error={fieldErrors.name}
+          className="max-md:h-11"
         />
         <Input
           label="Email"
@@ -184,6 +161,7 @@ export function SignUpPage() {
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           error={fieldErrors.email}
+          className="max-md:h-11"
         />
         <Input
           label="Mật khẩu"
@@ -194,30 +172,20 @@ export function SignUpPage() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           error={fieldErrors.password}
+          className="max-md:h-11"
         />
 
         {formError ? (
-          <p
-            role="alert"
-            className="rounded-md bg-danger-bg px-4 py-3 text-small font-semibold text-danger-fg"
-          >
-            {formError}
-          </p>
+          <AuthNotice tone="danger" title={formError} alert />
         ) : null}
 
-        <Button type="submit" loading={submitting} className="mt-1 w-full">
+        <Button type="submit" size="lg" loading={submitting} className="w-full">
           Đăng ký
         </Button>
 
-        <p className="flex flex-wrap items-center justify-center gap-1 pt-1 text-body-sm text-ink-500">
-          <span>Đã có tài khoản?</span>
-          <Link
-            to="/sign-in"
-            className="inline-flex min-h-11 items-center px-1.5 font-semibold text-brand-700 hover:underline"
-          >
-            Đăng nhập
-          </Link>
-        </p>
+        <AuthSwitch question="Đã có tài khoản?" to="/sign-in">
+          Đăng nhập
+        </AuthSwitch>
       </form>
     </AuthLayout>
   );

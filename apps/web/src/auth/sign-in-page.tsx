@@ -1,5 +1,6 @@
 import { Button, Input, useToast } from '@fintrack/ui';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
+import { LoaderCircle } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { authClient } from '../lib/auth-client.js';
 import { Redirect } from '../lib/redirect.js';
@@ -8,6 +9,7 @@ import {
   mapAuthErrorMessage,
 } from './auth-errors.js';
 import { AuthLayout } from './auth-layout.js';
+import { AuthNotice, AuthSwitch } from './auth-notice.js';
 
 export function SignInPage() {
   const { data: session } = authClient.useSession();
@@ -114,6 +116,7 @@ export function SignInPage() {
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           error={fieldErrors.email}
+          className="max-md:h-11"
         />
         <Input
           label="Mật khẩu"
@@ -124,41 +127,39 @@ export function SignInPage() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           error={fieldErrors.password}
+          className="max-md:h-11"
         />
 
         {formError ? (
-          <div
-            role="alert"
-            className="flex flex-col gap-2.5 rounded-md bg-danger-bg px-4 py-3 text-small font-semibold text-danger-fg"
-          >
-            <p>{formError}</p>
+          <AuthNotice tone="danger" title={formError} alert>
             {unverifiedEmail ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={resending}
+              <button
+                type="button"
+                disabled={resending}
+                aria-busy={resending || undefined}
                 onClick={handleResend}
-                className="h-11 self-start sm:h-9"
+                className="relative mt-1.5 inline-flex cursor-pointer items-center gap-1.5 self-start rounded-badge text-small leading-[19px] font-semibold text-danger underline outline-hidden focus-visible:shadow-halo-button disabled:cursor-default disabled:opacity-40 max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-3.5"
               >
+                {resending ? (
+                  <LoaderCircle
+                    aria-hidden="true"
+                    className="size-4 animate-button-spin"
+                    strokeWidth={2.4}
+                  />
+                ) : null}
                 Gửi lại email xác thực
-              </Button>
+              </button>
             ) : null}
-          </div>
+          </AuthNotice>
         ) : null}
 
-        <Button type="submit" loading={submitting} className="mt-1 w-full">
+        <Button type="submit" size="lg" loading={submitting} className="w-full">
           Đăng nhập
         </Button>
 
-        <p className="flex flex-wrap items-center justify-center gap-1 pt-1 text-body-sm text-ink-500">
-          <span>Chưa có tài khoản?</span>
-          <Link
-            to="/sign-up"
-            className="inline-flex min-h-11 items-center px-1.5 font-semibold text-brand-700 hover:underline"
-          >
-            Đăng ký
-          </Link>
-        </p>
+        <AuthSwitch question="Chưa có tài khoản?" to="/sign-up">
+          Đăng ký
+        </AuthSwitch>
       </form>
     </AuthLayout>
   );

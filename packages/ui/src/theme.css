@@ -206,6 +206,8 @@
   --color-on-band: #ffffff;
   --color-band-label: #c7c9f5;
   --color-band-muted: #a5a8d6;
+  --color-band-glow: rgb(255 255 255 / 0.05); /* circles of the auth panel */
+  --color-band-glow-soft: rgb(255 255 255 / 0.04);
   --color-band-action: #e0e1fb;
   --color-band-fill: rgb(255 255 255 / 0.1);
   --color-band-good: #86efac;

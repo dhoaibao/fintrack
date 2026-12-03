@@ -1,14 +1,28 @@
 import { createMemoryHistory } from '@tanstack/react-router';
-import { render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../app.js';
+import { THEME_KEY } from '../lib/theme.js';
 import { createAppRouter } from '../routes.js';
+import { mapAuthErrorMessage } from './auth-errors.js';
 
 const useSessionMock = vi.fn();
 const signUpEmailMock = vi.fn();
 const signInEmailMock = vi.fn();
 const sendVerificationEmailMock = vi.fn();
+const flags = vi.hoisted(() => ({
+  themeChoice: false,
+  walletManagement: false,
+}));
+
+vi.mock('../lib/features.js', () => ({ FEATURES: flags }));
 
 vi.mock('../lib/auth-client.js', () => ({
   authClient: {
@@ -21,7 +35,25 @@ vi.mock('../lib/auth-client.js', () => ({
   },
 }));
 
-function renderAt(path: string) {
+const PANEL_TITLE = 'Gõ như nhắn tin, sổ chi tiêu tự cập nhật.';
+const CALLBACK = () => `${window.location.origin}/verify-email`;
+const SESSION = {
+  data: { user: { id: 'u1', name: 'Bảo', email: 'bao@example.com' } },
+  isPending: false,
+  isRefetching: false,
+  error: null,
+};
+
+function setWidth(width: number) {
+  Object.defineProperty(window, 'innerWidth', {
+    value: width,
+    writable: true,
+    configurable: true,
+  });
+}
+
+function renderAt(path: string, width = 1440) {
+  setWidth(width);
   const router = createAppRouter(
     createMemoryHistory({ initialEntries: [path] }),
   );
@@ -31,7 +63,10 @@ function renderAt(path: string) {
 
 describe('Auth pages', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+    flags.themeChoice = false;
+    window.localStorage.clear();
+    delete document.documentElement.dataset.theme;
     useSessionMock.mockReturnValue({
       data: null,
       isPending: false,
@@ -156,10 +191,225 @@ describe('Auth pages', () => {
   it('shows verified confirmation with sign-in link when /verify-email loads without session', async () => {
     const router = renderAt('/verify-email');
     expect(await screen.findByText('Email đã được xác thực')).toBeTruthy();
+    expect(screen.getByText('Xác thực thành công')).toBeTruthy();
+    expect(
+      screen.getByText('Đăng nhập để mở không gian làm việc của bạn.'),
+    ).toBeTruthy();
     expect(
       screen.getByRole('link', { name: 'Đăng nhập' }).getAttribute('href'),
     ).toBe('/sign-in');
     expect(router.state.location.pathname).toBe('/verify-email');
+  });
+
+  it.each([1440, 1024])(
+    'draws the band panel beside the form at %ipx, without the sample card',
+    async (width) => {
+      renderAt('/sign-in', width);
+      expect(await screen.findByText(PANEL_TITLE)).toBeTruthy();
+      expect(
+        screen.getByText(`© ${new Date().getFullYear()} FinTrack`),
+      ).toBeTruthy();
+      expect(screen.queryByText('Nhập nhanh')).toBeNull();
+    },
+  );
+
+  it.each([900, 390])(
+    'draws the logo row and no panel at %ipx',
+    async (width) => {
+      renderAt('/sign-up', width);
+      expect(
+        await screen.findByRole('heading', { name: 'Tạo tài khoản' }),
+      ).toBeTruthy();
+      expect(screen.getByText('FinTrack')).toBeTruthy();
+      expect(screen.queryByText(PANEL_TITLE)).toBeNull();
+    },
+  );
+
+  it('keeps the drawn controls with no behavior hidden', async () => {
+    renderAt('/sign-in');
+    await screen.findByRole('heading', { name: 'Đăng nhập' });
+    expect(screen.queryByText('Ghi nhớ đăng nhập')).toBeNull();
+    expect(screen.queryByText('Quên mật khẩu?')).toBeNull();
+    // The only button of the form sends it; no eye in the password field.
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('checks the sign-in fields before sending anything', async () => {
+    const user = userEvent.setup();
+    renderAt('/sign-in');
+    await user.click(await screen.findByRole('button', { name: 'Đăng nhập' }));
+    expect(screen.getByText('Vui lòng nhập email.')).toBeTruthy();
+    expect(screen.getByText('Vui lòng nhập mật khẩu.')).toBeTruthy();
+    expect(signInEmailMock).not.toHaveBeenCalled();
+  });
+
+  it('resends from the unverified callout, keeping what was typed', async () => {
+    signInEmailMock.mockResolvedValue({
+      data: null,
+      error: { code: 'EMAIL_NOT_VERIFIED', status: 403 },
+    });
+    sendVerificationEmailMock.mockResolvedValueOnce({
+      data: { status: true },
+      error: null,
+    });
+    const user = userEvent.setup();
+    renderAt('/sign-in', 390);
+
+    const email = await screen.findByLabelText('Email');
+    await user.type(email, '  anh@example.com ');
+    await user.type(screen.getByLabelText('Mật khẩu'), 'matkhau123');
+    await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+
+    const callout = await screen.findByRole('alert');
+    expect(signInEmailMock).toHaveBeenCalledWith({
+      email: 'anh@example.com',
+      password: 'matkhau123',
+    });
+    // The callout and the field around it are the ones that were there.
+    expect(screen.getByLabelText('Email')).toBe(email);
+
+    await user.click(
+      within(callout).getByRole('button', { name: 'Gửi lại email xác thực' }),
+    );
+    expect(await screen.findByText('Đã gửi lại email xác thực')).toBeTruthy();
+    expect(sendVerificationEmailMock).toHaveBeenCalledWith({
+      email: 'anh@example.com',
+      callbackURL: CALLBACK(),
+    });
+
+    sendVerificationEmailMock.mockRejectedValueOnce(new Error('offline'));
+    await user.click(
+      screen.getByRole('button', { name: 'Gửi lại email xác thực' }),
+    );
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain(
+        mapAuthErrorMessage(null),
+      );
+    });
+  });
+
+  it('replaces the route with / after a sign-in, and redirects a session', async () => {
+    signInEmailMock.mockImplementation(async () => {
+      useSessionMock.mockReturnValue(SESSION);
+      return { data: { user: SESSION.data.user }, error: null };
+    });
+    const user = userEvent.setup();
+    const router = renderAt('/sign-in');
+    await user.type(await screen.findByLabelText('Email'), 'bao@example.com');
+    await user.type(screen.getByLabelText('Mật khẩu'), 'matkhau123');
+    await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/');
+    });
+    expect(router.history.length).toBe(1);
+  });
+
+  it('keeps the sign-up checks and shows a failed sign-up in the callout', async () => {
+    signUpEmailMock.mockResolvedValue({
+      data: null,
+      error: { code: 'USER_ALREADY_EXISTS', status: 422 },
+    });
+    const user = userEvent.setup();
+    renderAt('/sign-up');
+    await user.click(await screen.findByRole('button', { name: 'Đăng ký' }));
+    expect(screen.getByText('Vui lòng nhập họ và tên.')).toBeTruthy();
+    expect(screen.getByText('Vui lòng nhập email.')).toBeTruthy();
+    expect(signUpEmailMock).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText('Họ và tên'), 'Bảo');
+    await user.type(screen.getByLabelText('Email'), 'bao@example.com');
+    await user.type(screen.getByLabelText('Mật khẩu'), 'matkhau123');
+    await user.click(screen.getByRole('button', { name: 'Đăng ký' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      mapAuthErrorMessage({ code: 'USER_ALREADY_EXISTS', status: 422 }),
+    );
+    expect(screen.getByLabelText<HTMLInputElement>('Họ và tên').value).toBe(
+      'Bảo',
+    );
+  });
+
+  it('reads the check-your-inbox state, with a failed resend above the button', async () => {
+    signUpEmailMock.mockResolvedValue({
+      data: { user: { id: 'u1' } },
+      error: null,
+    });
+    sendVerificationEmailMock.mockResolvedValue({
+      data: null,
+      error: { status: 429 },
+    });
+    const user = userEvent.setup();
+    renderAt('/sign-up', 390);
+    await user.type(await screen.findByLabelText('Họ và tên'), 'Bảo');
+    await user.type(screen.getByLabelText('Email'), 'bao@example.com');
+    await user.type(screen.getByLabelText('Mật khẩu'), 'matkhau123');
+    await user.click(screen.getByRole('button', { name: 'Đăng ký' }));
+
+    expect(await screen.findByText('Đã gửi tới bao@example.com')).toBeTruthy();
+    expect(
+      screen.getByText('Mở liên kết trong email để xác thực rồi đăng nhập.'),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole('link', { name: 'Quay lại đăng nhập' })
+        .getAttribute('href'),
+    ).toBe('/sign-in');
+
+    const resend = screen.getByRole('button', {
+      name: 'Gửi lại email xác thực',
+    });
+    await user.click(resend);
+    const failure = await screen.findByRole('alert');
+    expect(failure.textContent).toContain('Bạn thao tác quá nhanh');
+    expect(
+      failure.compareDocumentPosition(resend) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('puts the error code of a link in the callout, over the resend form', async () => {
+    const user = userEvent.setup();
+    renderAt('/verify-email?error=token_expired', 390);
+    const callout = await screen.findByRole('alert');
+    expect(callout.textContent).toBe(
+      `${mapAuthErrorMessage({ code: 'TOKEN_EXPIRED' })}Nhập email để nhận liên kết mới.`,
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Gửi lại email xác thực' }),
+    );
+    expect(
+      screen.getByText('Vui lòng nhập email để nhận liên kết mới.'),
+    ).toBeTruthy();
+    expect(sendVerificationEmailMock).not.toHaveBeenCalled();
+  });
+
+  it('holds the verification screen while the session is read', async () => {
+    useSessionMock.mockReturnValue({
+      data: null,
+      isPending: true,
+      isRefetching: false,
+      error: null,
+    });
+    renderAt('/verify-email');
+    expect(
+      await screen.findByRole('status', { name: 'Đang kiểm tra xác thực' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Đang kiểm tra xác thực' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Đăng nhập' })).toBeNull();
+  });
+
+  it('leaves the theme alone while the choice is closed, and applies it once open', async () => {
+    window.localStorage.setItem(THEME_KEY, 'dark');
+    renderAt('/sign-in');
+    await screen.findByRole('heading', { name: 'Đăng nhập' });
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+
+    cleanup();
+    flags.themeChoice = true;
+    renderAt('/sign-in');
+    await screen.findByRole('heading', { name: 'Đăng nhập' });
+    expect(document.documentElement.dataset.theme).toBe('dark');
   });
 
   it('redirects to Tổng quan when /verify-email loads with an active session', async () => {

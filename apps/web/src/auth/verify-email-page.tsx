@@ -1,6 +1,5 @@
 import { Button, Input, Skeleton, useToast } from '@fintrack/ui';
 import { Link, useLocation } from '@tanstack/react-router';
-import { CheckCircle2, CircleAlert } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { authClient } from '../lib/auth-client.js';
 import { Redirect } from '../lib/redirect.js';
@@ -9,6 +8,7 @@ import {
   mapAuthErrorMessage,
 } from './auth-errors.js';
 import { AuthLayout } from './auth-layout.js';
+import { AuthNotice, AuthSwitch, NoticeText } from './auth-notice.js';
 
 export function VerifyEmailPage() {
   const location = useLocation();
@@ -67,24 +67,18 @@ export function VerifyEmailPage() {
         description="Liên kết xác thực không hợp lệ hoặc đã hết hạn."
       >
         <div className="flex flex-col gap-4">
-          <div
-            role="alert"
-            className="flex items-start gap-3 rounded-lg bg-danger-bg p-4 text-danger-fg"
+          <AuthNotice
+            tone="danger"
+            title={mapAuthErrorMessage({ code: errorParam.toUpperCase() })}
+            alert
           >
-            <CircleAlert
-              aria-hidden="true"
-              className="mt-0.5 size-5 shrink-0"
-              strokeWidth={2}
-            />
-            <span className="text-body-sm font-semibold">
-              {mapAuthErrorMessage({ code: errorParam.toUpperCase() })}
-            </span>
-          </div>
+            <NoticeText>Nhập email để nhận liên kết mới.</NoticeText>
+          </AuthNotice>
 
           <form
             onSubmit={handleResend}
             noValidate
-            className="flex flex-col gap-3"
+            className="flex flex-col gap-4"
           >
             <Input
               label="Email nhận liên kết mới"
@@ -95,28 +89,22 @@ export function VerifyEmailPage() {
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               error={emailError ?? undefined}
+              className="max-md:h-11"
             />
             {resendError ? (
-              <p
-                role="alert"
-                className="rounded-md bg-danger-bg px-4 py-3 text-small font-semibold text-danger-fg"
-              >
-                {resendError}
-              </p>
+              <AuthNotice tone="danger" title={resendError} alert />
             ) : null}
-            <Button type="submit" loading={resending} className="w-full">
+            <Button
+              type="submit"
+              size="lg"
+              loading={resending}
+              className="w-full"
+            >
               Gửi lại email xác thực
             </Button>
           </form>
 
-          <div className="flex justify-center">
-            <Link
-              to="/sign-in"
-              className="inline-flex min-h-11 items-center px-3 text-body-sm font-semibold text-brand-700 hover:underline"
-            >
-              Quay lại đăng nhập
-            </Link>
-          </div>
+          <AuthSwitch to="/sign-in">Quay lại đăng nhập</AuthSwitch>
         </div>
       </AuthLayout>
     );
@@ -129,11 +117,12 @@ export function VerifyEmailPage() {
         description="Vui lòng đợi trong giây lát."
       >
         <div
+          role="status"
           aria-label="Đang kiểm tra xác thực"
-          className="flex flex-col gap-3"
+          className="flex flex-col gap-4"
         >
-          <Skeleton className="h-12 w-full rounded-md" />
-          <Skeleton className="h-12 w-full rounded-full" />
+          <Skeleton className="h-17 w-full rounded-notice" />
+          <Skeleton className="h-11 w-full rounded-control" />
         </div>
       </AuthLayout>
     );
@@ -148,20 +137,14 @@ export function VerifyEmailPage() {
       title="Email đã được xác thực"
       description="Tài khoản FinTrack của bạn đã sẵn sàng sử dụng."
     >
-      <div className="flex flex-col gap-5">
-        <div className="flex items-start gap-3 rounded-lg bg-success-bg p-4 text-success-fg">
-          <CheckCircle2
-            aria-hidden="true"
-            className="mt-0.5 size-5 shrink-0"
-            strokeWidth={2}
-          />
-          <span className="text-body-sm font-semibold">
-            Đăng nhập bằng email vừa xác thực để mở không gian làm việc của bạn.
-          </span>
-        </div>
+      <div className="flex flex-col gap-4">
+        <AuthNotice tone="success" title="Xác thực thành công">
+          <NoticeText>Đăng nhập để mở không gian làm việc của bạn.</NoticeText>
+        </AuthNotice>
         <Link
           to="/sign-in"
-          className="inline-flex h-12 w-full items-center justify-center rounded-full bg-brand-600 px-6 text-body-sm font-semibold text-primary-foreground hover:bg-brand-700"
+          // The look of the primary button; it leads to a screen.
+          className="inline-flex h-11 w-full items-center justify-center rounded-control border border-primary bg-primary px-4.5 text-body font-semibold text-on-primary outline-hidden hover:brightness-[0.94] focus-visible:shadow-halo-button dark:hover:brightness-[1.08]"
         >
           Đăng nhập
         </Link>

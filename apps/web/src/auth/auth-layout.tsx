@@ -1,6 +1,63 @@
-import { Card } from '@fintrack/ui';
-import { TrendingUp } from 'lucide-react';
+/** The frame of the sign-in, sign-up, and verification screens (ADR-056). */
+import { RedesignScope } from '@fintrack/ui';
 import type { ReactNode } from 'react';
+import { useAppliedTheme } from '../lib/theme.js';
+import { useIsMobileViewport } from '../transactions/transaction-detail.js';
+
+const PANEL_TITLE = 'Gõ như nhắn tin, sổ chi tiêu tự cập nhật.';
+const PANEL_LINE =
+  'AI tách số tiền, danh mục và ví. Ngân sách 6 chiếc lọ, mục tiêu và nợ trong một nơi.';
+
+function Brand({ large }: { large: boolean }) {
+  return (
+    <div className="relative flex items-center gap-2.5">
+      <img
+        src="/favicon.svg"
+        alt=""
+        width={large ? 40 : 36}
+        height={large ? 40 : 36}
+        className="flex-none"
+      />
+      <span
+        className={
+          large
+            ? 'text-[20px] leading-[29px] font-bold tracking-[-0.02em]'
+            : 'text-[18px] leading-[26px] font-bold tracking-[-0.02em]'
+        }
+      >
+        FinTrack
+      </span>
+    </div>
+  );
+}
+
+/** What the product does, beside the form from 1024px. */
+function Panel() {
+  return (
+    <div className="relative m-4 flex min-w-0 flex-1 flex-col justify-between gap-8 overflow-hidden rounded-sheet bg-band p-12 text-on-band">
+      <span
+        aria-hidden="true"
+        className="absolute -top-30 -right-30 size-105 rounded-full bg-band-glow"
+      />
+      <span
+        aria-hidden="true"
+        className="absolute right-15 -bottom-40 size-90 rounded-full bg-band-glow-soft"
+      />
+      <Brand large />
+      <div className="relative flex max-w-110 flex-col gap-5">
+        <p className="text-[36px] leading-11 font-bold tracking-[-0.03em]">
+          {PANEL_TITLE}
+        </p>
+        <p className="text-[16px] leading-[26px] font-medium text-band-label">
+          {PANEL_LINE}
+        </p>
+      </div>
+      <p className="relative text-caption leading-[17px] font-medium text-band-muted">
+        © {new Date().getFullYear()} FinTrack
+      </p>
+    </div>
+  );
+}
 
 export function AuthLayout({
   title,
@@ -11,29 +68,41 @@ export function AuthLayout({
   description: string;
   children: ReactNode;
 }) {
+  // The panel needs the width of the old desktop.
+  const narrow = useIsMobileViewport();
+  useAppliedTheme();
+
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-10 text-foreground">
-      <div className="mb-6 flex items-center gap-2.5">
-        <span className="flex size-9 items-center justify-center rounded-sm bg-ink-900 text-card">
-          <TrendingUp
-            aria-hidden="true"
-            className="size-4.5"
-            strokeWidth={2.6}
-          />
-        </span>
-        <span className="text-[19px] font-bold tracking-[-0.03em]">
-          FinTrack
-        </span>
-      </div>
-      <Card padding="lg" className="w-full max-w-[440px]">
-        <div className="mb-6 flex flex-col gap-1.5">
-          <h1 className="text-legacy-h2 font-bold tracking-[-0.02em]">
-            {title}
-          </h1>
-          <p className="text-body-sm text-ink-500">{description}</p>
+    <RedesignScope>
+      <main className="flex min-h-screen bg-bg text-text">
+        {narrow ? null : <Panel />}
+        <div
+          className={
+            narrow
+              ? 'flex w-full justify-center px-5 py-8'
+              : 'flex w-140 flex-none items-center justify-center p-12'
+          }
+        >
+          <div className="flex w-full max-w-100 min-w-0 flex-col gap-7">
+            {narrow ? <Brand large={false} /> : null}
+            <div className="flex flex-col gap-1.5">
+              <h1
+                className={
+                  narrow
+                    ? 'text-h1 text-text'
+                    : 'text-[28px] leading-9 font-bold tracking-[-0.025em] text-text'
+                }
+              >
+                {title}
+              </h1>
+              <p className="text-body leading-[21px] text-text-muted">
+                {description}
+              </p>
+            </div>
+            {children}
+          </div>
         </div>
-        {children}
-      </Card>
-    </main>
+      </main>
+    </RedesignScope>
   );
 }
