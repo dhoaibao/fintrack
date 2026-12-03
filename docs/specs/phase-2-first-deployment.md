@@ -2,6 +2,8 @@
 
 Status: draft
 
+The first deployment does not follow this spec: [ADR-060](../decisions/ADR-060-deploy-with-ghcr.md) records what is built instead, and the [runbook](../runbooks/deploy-production.md) how to use it.
+
 ## Goal
 
 Deploy FinTrack to a VPS that other services share, with encrypted backups every 6 hours, stored off the VPS, so Bao can use it for real on a phone. Sign-up is open to anyone from the first deployment ([ADR-014](../decisions/ADR-014-production-deployment.md)). It is built last, after the features ([ADR-015](../decisions/ADR-015-feature-first-delivery-order.md)); the title and file name keep "Phase 2" from the earlier order.

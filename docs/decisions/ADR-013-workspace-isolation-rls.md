@@ -12,6 +12,8 @@
 
 ### RLS is deferred, with a deadline
 
+[ADR-060](ADR-060-deploy-with-ghcr.md) sets this deadline aside for the first deployment. The work is still open.
+
 On 2026-11-28, RLS was deferred. **It must be implemented, with its isolation test passing, before the first VPS deployment** ([Phase 2: First deployment](../specs/phase-2-first-deployment.md)).
 
 RLS here means all of:

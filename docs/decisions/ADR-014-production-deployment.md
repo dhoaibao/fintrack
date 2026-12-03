@@ -4,6 +4,8 @@
 - Date: 2026-11-28
 - Supersedes: ADR-001 (its reverse proxy and TLS choice only; the rest of ADR-001 stands)
 
+[ADR-060](ADR-060-deploy-with-ghcr.md) supersedes points 5 and 6, and the one env file per service of point 7.
+
 ## Context
 
 [ADR-001](ADR-001-tech-stack.md) chose Caddy for TLS, the static web files, and forwarding `/api`. The VPS is shared: other services run behind an nginx installed on the host, which serves ports 80 and 443. The user deploys by their own guide, "Deploy with GitHub Container Registry (GHCR)", which uses that nginx behind a Cloudflare proxy. [ADR-009](ADR-009-transactional-email-brevo.md) requires the production proxies to replace `X-Forwarded-For` with the real client address, and [ADR-013](ADR-013-workspace-isolation-rls.md) holds the first deployment until row-level security is in place. [architecture.md](../specs/architecture.md) listed a privacy policy and terms as needed before opening public sign-up.

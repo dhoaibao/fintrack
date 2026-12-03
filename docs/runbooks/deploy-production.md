@@ -1,0 +1,181 @@
+# Deploy production
+
+## Purpose
+
+Run FinTrack on a VPS that other services share, with images from the GitHub Container Registry (GHCR) and PostgreSQL in Docker ([ADR-060](../decisions/ADR-060-deploy-with-ghcr.md)).
+
+Request path: browser → Cloudflare proxy → host nginx → `web` on `127.0.0.1:WEB_PORT` → `api` → `postgres`.
+
+[`.github/workflows/docker-publish.yml`](../../.github/workflows/docker-publish.yml) builds `ghcr.io/<owner>/<repo>-api` and `-web` on every push to `main`, then deploys them over SSH. It runs no tests first.
+
+**There is no database backup.** The data lives only in the Docker volume `fintrack_postgres-data`. Never run `docker compose down -v` or `docker volume prune` on the server.
+
+## Prerequisites
+
+- A domain or subdomain on a Cloudflare zone.
+- A VPS with nginx on the host, Docker Engine 25 or later with the Compose plugin, and a free loopback port (8080 by default; check with `sudo ss -ltn`).
+- A Brevo API key and a sender on a domain that Brevo has verified.
+- A GitHub plan that allows the `production` environment and its secrets for this repository. For a private repository this needs GitHub Pro or higher ([ADR-014](../decisions/ADR-014-production-deployment.md), point 7).
+- The images are checked locally first: `bash infra/smoke-test.sh` builds them and runs the production Compose file with throwaway values.
+
+## Steps
+
+Replace `<DOMAIN>`, `<HOST>`, and `<PORT>` (the SSH port) with your own values. Do every step before the first push to `main` that holds the workflow; otherwise its `deploy` job fails.
+
+1. **Deploy user**, on the server with sudo. Membership of the `docker` group gives root access to the whole host.
+
+   ```sh
+   sudo adduser --disabled-password --gecos '' deploy
+   sudo usermod -aG docker deploy
+   sudo install -d -o deploy -g deploy -m 750 /opt/fintrack
+   ```
+
+2. **SSH key**, used only for deploys. Create it on your machine and add the public half on the server:
+
+   ```sh
+   ssh-keygen -t ed25519 -N '' -C fintrack-deploy -f ./fintrack-deploy
+   ```
+
+   ```sh
+   sudo install -d -o deploy -g deploy -m 700 /home/deploy/.ssh
+   sudo tee -a /home/deploy/.ssh/authorized_keys   # paste fintrack-deploy.pub, then Ctrl+D
+   sudo chown deploy:deploy /home/deploy/.ssh/authorized_keys
+   sudo chmod 600 /home/deploy/.ssh/authorized_keys
+   ```
+
+3. **Known hosts.** Record the server's key and compare its fingerprint with the one shown on the server itself:
+
+   ```sh
+   ssh-keyscan -p <PORT> <HOST> > known_hosts
+   ssh-keygen -lf known_hosts
+   ```
+
+   ```sh
+   ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub   # on the server
+   ```
+
+4. **Cloudflare.** Add a proxied `A` record for `<DOMAIN>` to the server's public IPv4. Under SSL/TLS > Origin Server, create an origin certificate for `<DOMAIN>`, and set the SSL/TLS mode to **Full (strict)**. Save the certificate and key on the server:
+
+   ```sh
+   sudo mkdir -p /etc/ssl/cloudflare
+   sudo nano /etc/ssl/cloudflare/origin.pem
+   sudo nano /etc/ssl/cloudflare/origin.key
+   sudo chown root:root /etc/ssl/cloudflare/origin.pem /etc/ssl/cloudflare/origin.key
+   sudo chmod 644 /etc/ssl/cloudflare/origin.pem
+   sudo chmod 600 /etc/ssl/cloudflare/origin.key
+   ```
+
+   Nothing renews this certificate. Note its expiry date.
+
+5. **Cloudflare address ranges**, on the server. nginx trusts `CF-Connecting-IP` only from them:
+
+   ```sh
+   sudo mkdir -p /etc/nginx/snippets
+   { curl -fsS https://www.cloudflare.com/ips-v4; echo; curl -fsS https://www.cloudflare.com/ips-v6; echo; } \
+     | sed -n 's/^..*/set_real_ip_from &;/p' \
+     | sudo tee /etc/nginx/snippets/cloudflare-real-ip.conf
+   ```
+
+   Run it again when Cloudflare changes its ranges, then reload nginx.
+
+6. **nginx site.** Copy [`infra/nginx/fintrack.conf.example`](../../infra/nginx/fintrack.conf.example) to the server as `/etc/nginx/sites-available/fintrack`, replace `fintrack.example.com` with `<DOMAIN>` in an editor, and change `8080` if `WEB_PORT` differs. Then:
+
+   ```sh
+   sudo ln -sf /etc/nginx/sites-available/fintrack /etc/nginx/sites-enabled/fintrack
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+
+7. **Firewall.** Allow only SSH, 80, and 443. Docker publishes ports around UFW, which is why `web` listens on the loopback address and no other service publishes a port.
+
+8. **`ENV_FILE`**: the server's `.env`. Create each secret with `openssl rand -hex 32`.
+
+   ```sh
+   POSTGRES_PASSWORD=<hex secret>
+   BETTER_AUTH_SECRET=<hex secret>
+   BETTER_AUTH_URL=https://<DOMAIN>
+   BREVO_API_KEY=<key>
+   EMAIL_FROM=<sender address>
+   AI_MASTER_KEY=<hex secret>
+   AI_ALLOWED_ORIGINS=
+   WEB_PORT=8080
+   ```
+
+   - `POSTGRES_PASSWORD` is part of a URL, so use hex only. PostgreSQL reads it only when the volume is empty; changing it later also needs `ALTER ROLE fintrack PASSWORD …` in the database.
+   - `AI_MASTER_KEY` may stay empty; AI providers are then off. Losing or changing it makes the saved provider keys unreadable, so keep a copy in a password manager.
+   - Put single quotes around a value that holds `$` or `#`.
+   - Do not add `IMAGE_TAG` or `IMAGE_PREFIX`; the workflow appends them.
+
+9. **GitHub environment.** In the repository settings, create the environment `production`, limit its deployment branches to `main`, and add these environment secrets:
+
+   | Secret | Value |
+   | --- | --- |
+   | `SSH_HOST` | `<HOST>` |
+   | `SSH_USER` | `deploy` |
+   | `SSH_PORT` | `<PORT>`; may be left out for 22 |
+   | `SSH_PRIVATE_KEY` | the content of `fintrack-deploy` |
+   | `SSH_KNOWN_HOSTS` | the content of `known_hosts` from step 3 |
+   | `DEPLOY_PATH` | `/opt/fintrack` |
+   | `ENV_FILE` | the whole text of step 8 |
+
+   Then delete the local copies of the private key.
+
+10. **First deploy.** Push, or merge, to `main`. The run builds both images, uploads the Compose file and `.env`, migrates, and starts the services. In GitHub, check that both packages are private; a public package cannot be made private again.
+
+11. **Your account.** Sign up on `https://<DOMAIN>` and verify the email. Sign-up is open to anyone.
+
+### Deploy again
+
+Push to `main`. A run whose commit is no longer the head of `main` deploys nothing.
+
+### Roll back
+
+In GitHub, open Actions > docker-publish > Run workflow on `main`, and give `image_tag` as `sha-<7 hex>` of an earlier release. It builds nothing.
+
+- The Compose file comes from the head of `main`, not from the earlier release.
+- Migrations are never reverted. An earlier release must be able to work with the newer schema.
+
+### Known limits
+
+- GitHub keeps one waiting run per concurrency group. The newest commit can stay undeployed, shown as a cancelled run; start a manual run with its `sha-` tag.
+- A failed deploy is not rolled back. The server keeps what the failed run left; read the logs, then fix forward or roll back.
+- Nothing removes old images from GHCR. Delete old versions by hand in the package settings.
+- The deploy runs `docker image prune -f`, which removes dangling images of every project on the host.
+- The services connect as the database superuser, and there is no row-level security ([ADR-060](../decisions/ADR-060-deploy-with-ghcr.md)).
+
+## Verify
+
+1. HTTPS answers, and HTTP redirects:
+
+   ```sh
+   curl -s https://<DOMAIN>/api/health    # {"status":"ok"}
+   curl -sI http://<DOMAIN>/ | head -1    # 301
+   ```
+
+2. From another machine, the app port does not answer:
+
+   ```sh
+   curl -m 5 -sI http://<server public IP>:8080/ || echo closed
+   ```
+
+3. On the server, as `deploy`: every service is `healthy`.
+
+   ```sh
+   cd /opt/fintrack && docker compose ps
+   ```
+
+4. After you sign in once, the newest rate-limit keys start with your own public address, not a Cloudflare or Docker one:
+
+   ```sh
+   cd /opt/fintrack && docker compose exec -T postgres psql -U fintrack -d fintrack \
+     -c 'select key from rate_limits order by last_request desc limit 3'
+   ```
+
+## Troubleshooting
+
+- **`docker compose pull` is denied:** link both packages to the repository (package settings > Manage Actions access). If a server pull is still denied, log in on the server with a classic token that has only `read:packages`.
+- **`up --wait` times out:** the job prints the states and the last log lines. On the server, `docker compose logs --tail 100 api worker web` shows more. A variable missing from `ENV_FILE` stops Compose before anything starts and names it.
+- **`migrate` fails:** the new containers are not started. Fix the migration in a new commit; do not edit one that already ran.
+- **The API cannot log in to PostgreSQL:** `POSTGRES_PASSWORD` differs from the one the volume was created with (step 8).
+- **`nginx -t` reports `unknown directive "http2"`:** nginx is older than 1.25.1. Remove that line and write `listen 443 ssl http2;`.
+- **`nginx -t` reports an invalid number of arguments:** pasting into a terminal added a `\` before a `;`.
+- **Browsers show a certificate error:** the DNS record is not proxied. **A redirect loop:** the SSL/TLS mode is Flexible instead of Full (strict).
