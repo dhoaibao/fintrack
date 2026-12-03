@@ -595,7 +595,7 @@ async function openFromBudget() {
   );
   render(<App router={router} />);
   await user.click(await screen.findByRole('button', { name: 'Tài khoản' }));
-  await user.click(await screen.findByRole('menuitem', { name: 'Cài đặt' }));
+  await user.click(await screen.findByRole('button', { name: 'Cài đặt' }));
   await user.click(await screen.findByRole('button', { name: 'Sửa Claude' }));
   return { user, router };
 }

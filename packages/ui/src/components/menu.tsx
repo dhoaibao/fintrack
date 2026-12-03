@@ -1,9 +1,9 @@
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu';
+import * as PopoverPrimitive from '@radix-ui/react-popover';
 import {
   Fragment,
   useRef,
   useState,
-  type KeyboardEvent,
   type ReactElement,
   type ReactNode,
 } from 'react';
@@ -32,14 +32,15 @@ export type MenuItem = {
   onSelect: () => void;
 };
 
-/** A setting among the actions. Using its control leaves the menu open. */
+/**
+ * A setting among the actions. Using its control leaves the menu open. A menu
+ * element may not hold a control, so a menu with a row is a dialog of buttons
+ * at every width, moved by Tab (ADR-059).
+ */
 export type MenuRow = {
   /** Shown at the start of the row. */
   label: string;
-  /**
-   * At the end of the row. It has one tab stop, as a SegmentedControl does. In
-   * the menu, ArrowUp and ArrowDown leave it; the other arrows are its own.
-   */
+  /** At the end of the row. */
   control: ReactNode;
   /** The key of the item it stands above; without it the row is last. */
   before?: string;
@@ -80,60 +81,26 @@ function ItemIcon({ item, sheet }: { item: MenuItem; sheet?: boolean }) {
   );
 }
 
-function tabStop(row: HTMLElement): HTMLElement | undefined {
-  return Array.from(
-    row.querySelectorAll<HTMLElement>('a[href], button, input, [tabindex]'),
-  ).find((element) => element.tabIndex >= 0 && !element.matches(':disabled'));
-}
-
-/**
- * Up, down, Home, and End into and out of the control of a row. Radix moves
- * between items only and keeps the Tab key still, so it would never get there.
- */
-function reachRow(event: KeyboardEvent<HTMLElement>) {
-  const menu = event.currentTarget;
-  const target = event.target as HTMLElement;
-  const row = menu.querySelector<HTMLElement>('[data-menu-row]');
-  const control = row ? tabStop(row) : undefined;
-  if (!row || !control) return;
-
-  const inRow = row.contains(target);
-  // Inside the row these two belong to the control.
-  if (inRow && (event.key === 'Home' || event.key === 'End')) return;
-
-  const stops = Array.from(
-    menu.querySelectorAll<HTMLElement>(
-      '[role="menuitem"]:not([data-disabled]), [data-menu-row]',
-    ),
-    (element) => (element === row ? control : element),
+/** What a row beside the trigger shows. */
+function ItemFace({ item }: { item: MenuItem }) {
+  return (
+    <>
+      <ItemIcon item={item} />
+      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      {item.shortcut ? (
+        <kbd className="inline-flex h-5.5 flex-none items-center rounded-kbd border border-border bg-surface-2 px-1.5 font-sans text-overline tracking-normal text-text-muted">
+          {item.shortcut}
+        </kbd>
+      ) : null}
+    </>
   );
-  // Neither: the focus is on the menu itself.
-  const at = stops.indexOf(inRow ? control : target);
-  let next: HTMLElement | undefined;
-  if (event.key === 'ArrowDown') next = stops[at + 1];
-  else if (event.key === 'ArrowUp')
-    next = at < 0 ? stops.at(-1) : stops[at - 1];
-  else if (event.key === 'Home') next = stops[0];
-  else if (event.key === 'End') next = stops.at(-1);
-  else return;
-  // From one item to another stays with Radix.
-  if (!inRow && next !== control) return;
-
-  event.preventDefault();
-  event.stopPropagation();
-  next?.focus();
 }
 
 function ControlRow({ row, sheet }: { row: MenuRow; sheet?: boolean }) {
   return (
     <div
-      data-menu-row=""
       role="group"
       aria-label={row.label}
-      // Space presses the control; the menu would take it for typing.
-      onKeyDown={(event) => {
-        if (event.key === ' ') event.stopPropagation();
-      }}
       className={cn(
         'flex items-center justify-between gap-2',
         sheet ? bottomSheetRow : 'min-h-10 px-2.5 text-body text-text',
@@ -145,9 +112,17 @@ function ControlRow({ row, sheet }: { row: MenuRow; sheet?: boolean }) {
   );
 }
 
+/** A row of the menu, whether Radix draws it or it is a button in a popover. */
+const menuRowLook = 'min-h-9 text-body leading-[19px] outline-hidden';
+
+// A menu about something is as wide as the account menu of FND-09.
+const menuLook = (header: ReactNode) =>
+  cn(floatingSurface, 'min-w-57.5 overflow-y-auto p-1.5', header && 'w-70');
+
 /**
  * The actions of the redesign on one thing (ADR-044): a menu beside its trigger,
- * or a BottomSheet of buttons on a phone.
+ * a popover of buttons when it holds a setting (ADR-059), or a BottomSheet of
+ * buttons on a phone.
  */
 export function Menu({
   trigger,
@@ -183,6 +158,16 @@ export function Menu({
     if (run) queueMicrotask(run);
   }
 
+  function pick(item: MenuItem) {
+    picked.current = item.onSelect;
+    setOpen(false);
+  }
+
+  // No width of its own beside the trigger: the items and the row set it.
+  const head = header ? (
+    <div className="w-0 min-w-full px-2.5 pt-2 pb-2.5">{header}</div>
+  ) : null;
+
   if (phone) {
     return (
       <BottomSheet
@@ -207,10 +192,7 @@ export function Menu({
               <button
                 type="button"
                 disabled={item.disabled}
-                onClick={() => {
-                  picked.current = item.onSelect;
-                  setOpen(false);
-                }}
+                onClick={() => pick(item)}
                 className={cn(
                   bottomSheetRow,
                   'cursor-pointer rounded-control text-left outline-hidden focus-visible:shadow-halo-button',
@@ -229,6 +211,54 @@ export function Menu({
     );
   }
 
+  if (row) {
+    const line = <div role="separator" className={listDivider} />;
+    return (
+      // Modal, as a menu is: the focus and the pointer stay inside.
+      <PopoverPrimitive.Root modal open={open} onOpenChange={setOpen}>
+        <PopoverPrimitive.Trigger asChild>{trigger}</PopoverPrimitive.Trigger>
+        <PopoverPrimitive.Portal>
+          <PopoverPrimitive.Content
+            align={align}
+            sideOffset={8}
+            collisionPadding={8}
+            aria-label={label}
+            onCloseAutoFocus={runPicked}
+            className={cn(
+              menuLook(header),
+              'max-h-(--radix-popover-content-available-height)',
+            )}
+          >
+            {head}
+            {head ? line : null}
+            {withRow(
+              items.map((item) => (
+                <Fragment key={item.key}>
+                  {item.separatorBefore ? line : null}
+                  <button
+                    type="button"
+                    disabled={item.disabled}
+                    onClick={() => pick(item)}
+                    className={cn(
+                      listRow,
+                      menuRowLook,
+                      'w-full text-left enabled:hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:shadow-halo-button dark:enabled:hover:bg-surface-3 dark:focus-visible:bg-surface-3',
+                      item.danger ? 'text-danger' : 'text-text',
+                      'disabled:cursor-not-allowed disabled:text-text-muted disabled:opacity-55',
+                    )}
+                  >
+                    <ItemFace item={item} />
+                  </button>
+                </Fragment>
+              )),
+            )}
+          </PopoverPrimitive.Content>
+        </PopoverPrimitive.Portal>
+      </PopoverPrimitive.Root>
+    );
+  }
+
+  const line = <DropdownMenuPrimitive.Separator className={listDivider} />;
   return (
     <DropdownMenuPrimitive.Root open={open} onOpenChange={setOpen}>
       <DropdownMenuPrimitive.Trigger asChild>
@@ -244,52 +274,35 @@ export function Menu({
           // Otherwise the trigger names the menu, over the label.
           aria-labelledby={undefined}
           onCloseAutoFocus={runPicked}
-          onKeyDownCapture={reachRow}
           className={cn(
-            floatingSurface,
-            'max-h-(--radix-dropdown-menu-content-available-height) min-w-57.5 overflow-y-auto p-1.5',
-            // A menu about something is as wide as the account menu of FND-09.
-            header ? 'w-70' : null,
+            menuLook(header),
+            'max-h-(--radix-dropdown-menu-content-available-height)',
           )}
         >
-          {header ? (
-            <>
-              {/* No width of its own: the items and the row set it. */}
-              <div className="w-0 min-w-full px-2.5 pt-2 pb-2.5">{header}</div>
-              <DropdownMenuPrimitive.Separator className={listDivider} />
-            </>
-          ) : null}
-          {withRow(
-            items.map((item) => (
-              <Fragment key={item.key}>
-                {item.separatorBefore ? (
-                  <DropdownMenuPrimitive.Separator className={listDivider} />
-                ) : null}
-                <DropdownMenuPrimitive.Item
-                  disabled={item.disabled}
-                  // Typing finds a label, not the name of its shortcut.
-                  textValue={item.label}
-                  onSelect={() => {
-                    picked.current = item.onSelect;
-                  }}
-                  className={cn(
-                    listRow,
-                    'min-h-9 text-body leading-[19px] outline-hidden select-none data-highlighted:bg-surface-2 dark:data-highlighted:bg-surface-3',
-                    item.danger ? 'text-danger' : 'text-text',
-                    'data-disabled:cursor-not-allowed data-disabled:text-text-muted data-disabled:opacity-55',
-                  )}
-                >
-                  <ItemIcon item={item} />
-                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                  {item.shortcut ? (
-                    <kbd className="inline-flex h-5.5 flex-none items-center rounded-kbd border border-border bg-surface-2 px-1.5 font-sans text-overline tracking-normal text-text-muted">
-                      {item.shortcut}
-                    </kbd>
-                  ) : null}
-                </DropdownMenuPrimitive.Item>
-              </Fragment>
-            )),
-          )}
+          {head}
+          {head ? line : null}
+          {items.map((item) => (
+            <Fragment key={item.key}>
+              {item.separatorBefore ? line : null}
+              <DropdownMenuPrimitive.Item
+                disabled={item.disabled}
+                // Typing finds a label, not the name of its shortcut.
+                textValue={item.label}
+                onSelect={() => {
+                  picked.current = item.onSelect;
+                }}
+                className={cn(
+                  listRow,
+                  menuRowLook,
+                  'select-none data-highlighted:bg-surface-2 dark:data-highlighted:bg-surface-3',
+                  item.danger ? 'text-danger' : 'text-text',
+                  'data-disabled:cursor-not-allowed data-disabled:text-text-muted data-disabled:opacity-55',
+                )}
+              >
+                <ItemFace item={item} />
+              </DropdownMenuPrimitive.Item>
+            </Fragment>
+          ))}
         </DropdownMenuPrimitive.Content>
       </DropdownMenuPrimitive.Portal>
     </DropdownMenuPrimitive.Root>

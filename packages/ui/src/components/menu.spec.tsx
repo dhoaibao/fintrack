@@ -324,17 +324,28 @@ const follows = (first: Node, second: Node) =>
   );
 
 describe('Menu with a header and a row from 768px', () => {
-  const account = () => screen.getByRole('menu', { name: 'Tài khoản' });
-  const settings = () => row(/^Cài đặt/);
-  const signOut = () => row(/^Đăng xuất/);
+  const account = () => screen.getByRole('dialog', { name: 'Tài khoản' });
+  const settings = () => button('Cài đặt');
+  const signOut = () => button('Đăng xuất');
   const on = (element: () => Element) =>
     waitFor(() => expect(focused()).toBe(element()));
 
-  async function openAccount(before?: string) {
+  async function openAccount(before?: string, key?: string) {
     render(<Account before={before} />);
-    await openByKey();
+    await openByKey(key);
     await on(settings);
   }
+
+  it.each(['{Enter}', ' '])(
+    'opens with "%s" on its first button, as a dialog and not a menu',
+    async (key) => {
+      await openAccount(undefined, key);
+
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(screen.queryByRole('menuitem')).toBeNull();
+      expect(account().contains(radio('Sáng'))).toBe(true);
+    },
+  );
 
   it('shows the header over a line, and the row above its item', async () => {
     await openAccount();
@@ -347,7 +358,7 @@ describe('Menu with a header and a row from 768px', () => {
     expect(follows(underHeader!, settings())).toBe(true);
     expect(follows(settings(), group)).toBe(true);
     expect(group.nextElementSibling).toBe(beforeSignOut);
-    expect(screen.getAllByRole('menuitem')).toHaveLength(2);
+    expect(beforeSignOut!.nextElementSibling).toBe(signOut());
   });
 
   it('puts the row last without an item to stand above', async () => {
@@ -355,33 +366,51 @@ describe('Menu with a header and a row from 768px', () => {
 
     const group = screen.getByRole('group', { name: 'Giao diện' });
     expect(follows(signOut(), group)).toBe(true);
-    await userEvent.keyboard('{End}');
-    await on(() => radio('Sáng'));
-    await userEvent.keyboard('{ArrowDown}');
-    expect(focused()).toBe(radio('Sáng'));
-    await userEvent.keyboard('{ArrowUp}');
-    await on(signOut);
-    await userEvent.keyboard('{ArrowDown}');
-    await on(() => radio('Sáng'));
   });
 
-  it('reaches the control by ArrowDown and ArrowUp, and leaves it', async () => {
+  it('keeps the look of a menu', async () => {
+    await openAccount();
+
+    expect(classes(account())).toEqual(
+      expect.arrayContaining([
+        'rounded-notice',
+        'bg-surface',
+        'shadow-popover',
+        'dark:bg-surface-2',
+        'p-1.5',
+        'w-70',
+      ]),
+    );
+    expect(account().getAttribute('data-align')).toBe('end');
+    expect(classes(settings())).toEqual(
+      expect.arrayContaining([
+        'min-h-9',
+        'w-full',
+        'rounded-control',
+        'text-text',
+        'focus-visible:shadow-halo-button',
+      ]),
+    );
+  });
+
+  it('moves by Tab through the row, and keeps the focus inside', async () => {
     await openAccount();
 
     await userEvent.keyboard('{ArrowDown}');
-    await on(() => radio('Sáng'));
-    await userEvent.keyboard('{ArrowDown}');
-    await on(signOut);
-    await userEvent.keyboard('{ArrowUp}');
-    await on(() => radio('Sáng'));
-    await userEvent.keyboard('{ArrowUp}');
-    await on(settings);
+    expect(focused()).toBe(settings());
+    await userEvent.tab();
+    expect(focused()).toBe(radio('Sáng'));
+    await userEvent.tab();
+    expect(focused()).toBe(signOut());
+    await userEvent.tab();
+    expect(focused()).toBe(settings());
+    await userEvent.tab({ shift: true });
+    expect(focused()).toBe(signOut());
   });
 
   it('chooses by arrows, Home, End, Space, and Enter, and stays open', async () => {
     await openAccount();
-    await userEvent.keyboard('{ArrowDown}');
-    await on(() => radio('Sáng'));
+    await userEvent.tab();
 
     await userEvent.keyboard('{ArrowRight}');
     expect(focused()).toBe(radio('Tối'));
@@ -390,7 +419,7 @@ describe('Menu with a header and a row from 768px', () => {
     expect(chosen('Hệ thống')).toBe('true');
     await userEvent.keyboard('{Home}');
     expect(chosen('Sáng')).toBe('true');
-    await userEvent.keyboard('{ArrowLeft}');
+    await userEvent.keyboard('{ArrowUp}');
     expect(chosen('Hệ thống')).toBe('true');
     await userEvent.keyboard(' ');
     await userEvent.keyboard('{Enter}');
@@ -398,10 +427,10 @@ describe('Menu with a header and a row from 768px', () => {
     expect(account()).toBeTruthy();
     expect(focused()).toBe(radio('Hệ thống'));
     // Back in, the control is entered at its chosen segment.
-    await userEvent.keyboard('{ArrowUp}');
-    await on(settings);
-    await userEvent.keyboard('{ArrowDown}');
-    await on(() => radio('Hệ thống'));
+    await userEvent.tab({ shift: true });
+    expect(focused()).toBe(settings());
+    await userEvent.tab();
+    expect(focused()).toBe(radio('Hệ thống'));
     expect(run).not.toHaveBeenCalled();
   });
 
@@ -416,24 +445,25 @@ describe('Menu with a header and a row from 768px', () => {
     expect(run).not.toHaveBeenCalled();
   });
 
-  it('still finds an item by typing, from the control too', async () => {
+  it('closes on a pick, returns the focus, and then runs it', async () => {
+    const seen: (Element | null)[] = [];
+    run.mockImplementation(() => seen.push(focused()));
     await openAccount();
-    await userEvent.keyboard('{ArrowDown}');
-    await on(() => radio('Sáng'));
 
-    await userEvent.keyboard('đ');
+    await userEvent.keyboard('{Enter}');
 
-    await on(signOut);
+    await waitFor(() => expect(run.mock.calls).toEqual([['settings']]));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(seen).toEqual([trigger()]);
   });
 
   it('closes on Escape from the control and returns the focus', async () => {
     await openAccount();
-    await userEvent.keyboard('{ArrowDown}');
-    await on(() => radio('Sáng'));
+    await userEvent.tab();
 
     await userEvent.keyboard('{Escape}');
 
-    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
     await onTrigger();
     expect(run).not.toHaveBeenCalled();
   });

@@ -5,6 +5,7 @@ import { useMediaQuery } from './use-media-query.js';
 export type Theme = 'light' | 'dark';
 export type ThemeChoice = Theme | 'system';
 
+// The script in index.html reads this key too, and in the same way.
 export const THEME_KEY = 'fintrack.theme';
 const SYSTEM_DARK = '(prefers-color-scheme: dark)';
 
@@ -59,8 +60,8 @@ export function useTheme() {
 }
 
 /**
- * Puts the theme in effect on the page. While the choice is closed, nothing sets
- * `data-theme` (ADR-043).
+ * Keeps the theme in effect on the page, after the script in index.html has set
+ * it for the first paint. While the choice is closed, this sets nothing.
  */
 export function useAppliedTheme() {
   const { theme } = useTheme();

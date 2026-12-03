@@ -98,7 +98,8 @@ This draft has not passed independent review. Resolve these four findings before
   - `X-Content-Type-Options: nosniff`
   - `Referrer-Policy: strict-origin-when-cross-origin`
   - `X-Frame-Options: DENY`
-  - `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'`
+  - `Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-enHx7kIw85EB2rp1xJyEIYOcOLAZQghmAGhUpqB2GDY='; frame-ancestors 'none'; object-src 'none'; base-uri 'self'`
+  - The hash allows the one inline script of `apps/web/index.html`, which sets the theme before the first paint ([ADR-059](../decisions/ADR-059-redesign-theme-choice.md)). It covers the text of that script exactly, so every change of the script, spaces included, needs a new hash.
 - **5.5 Static files:** an unknown path outside `/api` returns `index.html` with 200. Hashed assets are cached long and marked immutable; `index.html` is `no-cache`. Only `/api/*` is proxied.
 - **5.6 Session cookie:** in production it is `HttpOnly`, `Secure`, and `SameSite=Lax`.
 - **5.7 Outdated comment:** update the comment in `apps/web/vite.config.ts` that names the earlier proxy choice ([ADR-014](../decisions/ADR-014-production-deployment.md)).

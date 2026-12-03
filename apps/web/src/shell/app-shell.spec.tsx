@@ -356,9 +356,12 @@ describe('the account menu', () => {
   });
 
   it.each([
-    [1440, 'menuitem'],
-    [390, 'button'],
-  ])('signs out and goes to /sign-in at %ipx', async (width, role) => {
+    [1440, 'menuitem', false],
+    // With the theme row, the menu is a popover of buttons.
+    [1440, 'button', true],
+    [390, 'button', true],
+  ])('signs out and goes to /sign-in at %ipx', async (width, role, themed) => {
+    flags.themeChoice = themed;
     const { router, user } = renderAt('/', width);
     await user.click(await account());
 
@@ -395,7 +398,10 @@ describe('the parts behind flags', () => {
     expect(document.documentElement.dataset.theme).toBe('dark');
 
     await user.click(await account());
-    const menu = await screen.findByRole('menu', { name: 'Tài khoản' });
+    // A popover of buttons: a menu element may not hold the control.
+    const menu = await screen.findByRole('dialog', { name: 'Tài khoản' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(within(menu).getByRole('button', { name: 'Cài đặt' })).toBeTruthy();
     expect(
       within(menu)
         .getAllByRole('radio')
@@ -403,7 +409,30 @@ describe('the parts behind flags', () => {
     ).toEqual(['Sáng', 'Tối', 'Hệ thống']);
     await user.click(within(menu).getByRole('radio', { name: 'Sáng' }));
     expect(document.documentElement.dataset.theme).toBe('light');
+    expect(window.localStorage.getItem('fintrack.theme')).toBe('light');
   });
+
+  it.each([
+    [null, 'Sáng', 'light'],
+    ['dark', 'Tối', 'dark'],
+  ])(
+    'marks the theme in effect with %s kept on the device',
+    async (kept, label, theme) => {
+      flags.themeChoice = true;
+      if (kept) window.localStorage.setItem('fintrack.theme', kept);
+      renderAt('/');
+      const group = await screen.findByRole('radiogroup', {
+        name: 'Giao diện',
+      });
+
+      expect(
+        within(group)
+          .getByRole('radio', { name: label })
+          .getAttribute('aria-checked'),
+      ).toBe('true');
+      expect(document.documentElement.dataset.theme).toBe(theme);
+    },
+  );
 
   it('shows "Quản lý ví" as off once its flag is on', async () => {
     flags.walletManagement = true;

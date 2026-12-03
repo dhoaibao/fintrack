@@ -64,7 +64,10 @@ test('provider profiles are added, reordered, and deleted', async ({
 
   await test.step('the account menu opens S07', async () => {
     await page.getByRole('button', { name: 'Tài khoản' }).click();
-    await page.getByRole('menuitem', { name: 'Cài đặt' }).click();
+    await page
+      .getByRole('dialog', { name: 'Tài khoản' })
+      .getByRole('button', { name: 'Cài đặt' })
+      .click();
     await expect(page).toHaveURL('/settings/ai-providers');
     await expect(nothing).toBeVisible();
   });

@@ -51,16 +51,16 @@ const profiles = () => screen.findByRole('list', { name: 'Thứ tự dự phòng
 
 describe('the ways into the settings', () => {
   it.each([
-    ['the user block of the sidebar', '/debts', 1440, 'menuitem'],
-    ['the avatar of the rail', '/debts', 1024, 'menuitem'],
+    ['the user block of the sidebar', '/debts', 1440],
+    ['the avatar of the rail', '/debts', 1024],
     // The other screens with a phone header of their own leave the avatar out.
-    ['the avatar of the overview on a phone', '/', 390, 'button'],
-  ])('opens S07 from %s', async (_where, path, width, role) => {
+    ['the avatar of the overview on a phone', '/', 390],
+  ])('opens S07 from %s', async (_where, path, width) => {
     const user = userEvent.setup();
     const router = renderAt(path, width);
 
     await user.click(await screen.findByRole('button', { name: 'Tài khoản' }));
-    await user.click(await screen.findByRole(role, { name: 'Cài đặt' }));
+    await user.click(await screen.findByRole('button', { name: 'Cài đặt' }));
 
     expect(await profiles()).toBeTruthy();
     expect(router.state.location.pathname).toBe('/settings/ai-providers');
@@ -73,7 +73,7 @@ describe('the ways into the settings', () => {
     await user.click(await screen.findByRole('button', { name: 'Tài khoản' }));
 
     expect(
-      await screen.findByRole('menuitem', { name: 'Đăng xuất' }),
+      await screen.findByRole('button', { name: 'Đăng xuất' }),
     ).toBeTruthy();
   });
 

@@ -103,7 +103,8 @@ test('every route sits in the shell at 1440, 1024, and 390px', async ({
 
   await test.step('the account menu stays inside a low window', async () => {
     await page.getByRole('button', { name: 'Tài khoản' }).click();
-    const menu = page.getByRole('menu', { name: 'Tài khoản' });
+    // With the theme row it is a popover of buttons (ADR-059).
+    const menu = page.getByRole('dialog', { name: 'Tài khoản' });
     await expect(menu).toBeInViewport({ ratio: 1 });
     await closeWithEscape(page, 'Tài khoản');
     await expect(menu).toBeHidden();
