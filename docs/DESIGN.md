@@ -179,14 +179,14 @@ Sizes outside the token scale:
 | Size / line (px) | Where |
 | --- | --- |
 | 13 / 16 | Day and month in a picker |
-| 13 / 19 | Count and short help of the recurring rules on a phone, unit at the end of a field, way over the title, line under the title of a form, amount at the end of a floating list row, month in the stepper, link under a filter section, ₫ of a filter amount, label of a switch or a tab, text of an empty region, text of the pace note, of the leftover offer, and of a budget setting on a phone, labels, lines, and headings of the goal and debt screens, of quick add, and of the provider screen |
+| 13 / 19 | Count and short help of the recurring rules on a phone, unit at the end of a field, way over the title, line under the title of a form, amount at the end of a floating list row, month in the stepper, link under a filter section, ₫ of a filter amount, label of a switch or a tab, text of an empty region, text of the pace note, of the leftover offer, and of a budget setting on a phone, labels, lines, and headings of the goal and debt screens, of quick add, and of the provider screen, text of a notification and of its settings |
 | 14 / 18 | Hour and minute in a time column |
 | 14 / 19 | Row of a floating list, menu, or filter |
 | 16 / 23, 700 | Colon between the time columns |
 | 12 / 17 | Chart tooltip, count in a filter row, notes of the goal figures, lines of the debt screens, of quick add, and of the provider screen |
 | 12 / 28 | "Xóa tất cả" beside the applied filters |
 | 15 / 21 | Row of a bottom sheet |
-| 17 / 24, 700 | Title of a bottom sheet, of the full-screen transaction detail, and of the sub-page of the recurring rules, title of a goal, of a debt, and of the AI providers on a phone |
+| 17 / 24, 700 | Title of a bottom sheet, of the full-screen transaction detail, and of the sub-page of the recurring rules, title of a goal, of a debt, of the AI providers, and of the notification settings on a phone |
 | 14 / 21 | Text of a dialog |
 | 18 / 26, 700 | Title of a dialog and of the quick add sheet |
 | 15 / 21, 600 | Title of an empty region, name of a provider in its list |
@@ -194,7 +194,7 @@ Sizes outside the token scale:
 | 12 / 18 | Note under the chain of providers |
 | 16 / 24, 600 (placeholder 500) | Sentence field of quick add |
 | 11 / 16, 500 | Note under a provider figure on a phone |
-| 16 / 23, 600 | Title of an empty screen |
+| 16 / 23, 600 | Title of an empty screen and of an empty notification list |
 | 16 / 23, 700, tracking -0.02em | Name beside the logo in the sidebar |
 | 11 / 14, 500, no tracking | "Không gian" over the name of the workspace, time of a row of S03 on a phone, line of a debt tile |
 | 11 / 14, 600, no tracking | Key cap of the shell and of quick add, name of a tab of the phone bar |
@@ -210,7 +210,7 @@ Sizes outside the token scale:
 | 15 / 18, 700 and 11 / 13, 600 | Day and month in the date tile of a payment |
 | 11 / 14, 600, tracking 0.04em, uppercase | Column heads of the latest rows and of the debt table |
 | 11 / 14, 600, no tracking | Type badge of a wallet card, month under the asset chart |
-| 14 / 20, 700 | Initials in a 36px avatar |
+| 14 / 20, 700 | Initials in a 36px avatar, title of an unread notification |
 | 16 / 23, 500 | Field of the command palette |
 | 12 / 17 and 13 / 19, 700 | Initials in a 32px and a 40px avatar |
 | 12 / 17 | Line under the title of the palette preview |
@@ -497,7 +497,9 @@ The table, chips, and rows are in the product; multi-select, swipe, the filter s
 
 **Account menu.** A header with a 36px avatar, name, and email; "Cài đặt"; "Đăng xuất" under a line. "Quản lý ví" and the setting "Giao diện" are closed.
 
-**Row above a screen.** Not on the overview, the transactions, their recurring rules, the budget, the goals and one goal, the debts and one debt, or the AI providers, which draw their own header ([ADR-048](decisions/ADR-048-redesign-overview.md), [ADR-049](decisions/ADR-049-redesign-transactions.md), [ADR-050](decisions/ADR-050-redesign-recurring.md), [ADR-051](decisions/ADR-051-redesign-budget.md), [ADR-052](decisions/ADR-052-redesign-goals.md), [ADR-053](decisions/ADR-053-redesign-debts.md), [ADR-054](decisions/ADR-054-redesign-ai.md)). From 768px, at the end: a 200 by 38px search field with "Tìm kiếm" and the key hint ("⌘K" on Apple devices, else "Ctrl K"), the 38px bell, and below 1024px "Thêm giao dịch". On a phone: a 40px avatar at the start, 44px search and bell at the end. The bell is a stroked square with a 7px `warning` dot while anything is unread.
+**Row above a screen.** No screen draws it any more: each screen has a header of its own ([ADR-048](decisions/ADR-048-redesign-overview.md) to [ADR-055](decisions/ADR-055-redesign-notifications.md)), and only the overview has the bell from 768px. The row that stood there (search, the bell, and below 1024px "Thêm giao dịch"; on a phone an avatar, search, and the bell) is removed in the cleanup run. The bell is a stroked square with a 7px `warning` dot while anything is unread.
+
+**The list behind the bell** ([ADR-055](decisions/ADR-055-redesign-notifications.md); rules in [ADR-038](decisions/ADR-038-notifications.md)). From 768px a 520px dialog with "Cảnh báo ngân sách và nhắc hạn trả nợ" under "Thông báo"; below, a bottom sheet. Chips "Tất cả" and "Chưa đọc" with counts ("Chưa đọc" off at 0). Rows over lines: a 36px tile (a card for a debt, a pie for a jar), `warning-soft` while unread and `surface-2` once read; title 14px, 700 unread and 600 read; text 13px; time 12px, "Hôm nay · HH:mm" today; an 8px `primary` dot while unread. At the end "Cài đặt thông báo": a ghost button over a line from 768px, a full-width button below. Empty: a 52px `primary-soft` bell tile, "Không có thông báo", and its line; loading: row placeholders; a failed read says so with "Thử lại".
 
 **Phone bar (below 768px).** `surface` with a line above, padding 8 and 28 below: "Tổng quan", "Giao dịch", a 56px `primary` add button in a 4px ring of the ground with `radius-fab` and `shadow-add`, raised 30px, "Ngân sách", "Mục tiêu" (also for "Nợ"). Tabs have a 22px icon over an 11px name; the current one `primary`, the others `text-muted`. A tap on add opens the transaction form, a hold quick add. Sub-pages (S07, notification settings, recurring rules, one goal, one debt) have neither the bar nor the row, but their own header.
 
@@ -649,7 +651,7 @@ Redesigned ([ADR-053](decisions/ADR-053-redesign-debts.md)). Rules: [ADR-037](de
 
 ### S07 Settings and AI providers
 
-The AI providers are redesigned ([ADR-054](decisions/ADR-054-redesign-ai.md)); the notification settings keep their look until their part. Rules: [ADR-019](decisions/ADR-019-ai-provider-calls.md), [ADR-020](decisions/ADR-020-ai-providers-screen.md), [ADR-021](decisions/ADR-021-ai-parse-chain.md), [ADR-023](decisions/ADR-023-quick-add-ai-states.md), [ADR-024](decisions/ADR-024-ai-monthly-figures.md), [ADR-026](decisions/ADR-026-provider-empty-wallet.md). The status words of a last call are listed in ADR-020.
+Redesigned: the AI providers ([ADR-054](decisions/ADR-054-redesign-ai.md)) and the notification settings ([ADR-055](decisions/ADR-055-redesign-notifications.md)). Rules: [ADR-019](decisions/ADR-019-ai-provider-calls.md), [ADR-020](decisions/ADR-020-ai-providers-screen.md), [ADR-021](decisions/ADR-021-ai-parse-chain.md), [ADR-023](decisions/ADR-023-quick-add-ai-states.md), [ADR-024](decisions/ADR-024-ai-monthly-figures.md), [ADR-026](decisions/ADR-026-provider-empty-wallet.md). The status words of a last call are listed in ADR-020.
 
 **From 768px**
 - Header: the way "Cài đặt" › "Nhà cung cấp AI", the title, a line; the search field; below 1024px "Thêm giao dịch", whose hold opens quick add; "Thêm nhà cung cấp" (at 5: off, "Tối đa 5 nhà cung cấp"). There is no bell and no settings card.
@@ -664,6 +666,12 @@ The AI providers are redesigned ([ADR-054](decisions/ADR-054-redesign-ai.md)); t
 **The form** opens by `?provider=` as a 520px dialog or a bottom sheet: "Chuẩn API" segments "OpenAI", "Anthropic", "Gemini"; name; base URL with its hint; API key (reveal button, no autofill) beside the model, each on its own line when a key is stored; "Độ sáng tạo" (hidden for Anthropic) and "Chờ tối đa"; in an edit "Bật" and a soft danger "Xóa nhà cung cấp", which asks in the alert dialog; the test result on `success-soft` or `danger-soft`; the key and free-text note; "Kiểm tra kết nối", "Hủy", and save.
 
 **No profile:** the figures, a card "Chưa kết nối AI" with "Thêm nhà cung cấp", and from 768px three step cards. **States.** The header stands while loading, with add off, over placeholders in the loaded order. The list and the figures fail by themselves, each with "Thử lại".
+
+**Notification settings** (`/settings/notifications`; rules in [ADR-038](decisions/ADR-038-notifications.md))
+- From 768px: the way "Cài đặt" › "Thông báo", the title, "Chọn điều FinTrack báo cho bạn trong ứng dụng và qua email.", the search field, below 1024px "Thêm giao dịch". There is no bell and no settings card.
+- Below 768px, a sub-page: back, "Thông báo" (17px), the line. No bottom bar.
+- A column of at most 720px: while the address is unverified, a `warning-soft` note "Email chưa được xác thực" naming the address; a card for each type: title, description, and rows of at least 52px with a 16px icon, "Trong ứng dụng" or "Email", and the switch.
+- Placeholders of the two cards while loading; a failed read says so with "Thử lại". Switches are off while a change is sent.
 
 ### S08 First run
 
