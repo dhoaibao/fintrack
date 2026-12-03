@@ -104,7 +104,13 @@ The standing approval, paths, stops, and checks are in [ui-redesign-runs.md](ui-
 
 [ui-redesign.md](ui-redesign.md#parts-in-order) sets the rules: the UI is built and hidden behind a flag, no figure is invented, the API, shared schemas, and database do not change, and nothing of the part can be reached in the product until part 14 gives it a backend (AC-5 there). Eleven items need more than one run ([ADR-047](../decisions/ADR-047-redesign-app-shell.md)), and planning needs the user. The only flag of this kind so far is `FEATURES.walletManagement` in `apps/web/src/lib/features.ts`.
 
-The boards are not in the repository: ask the user for the design canvas before planning. "Backend needed" is what its developer notes (FND-00) list for part 14.
+The boards are not in the repository. They are on the user's design canvas, the artifact [FinTrack — UI từ code](https://claude.ai/code/artifact/f56fb120-a2b3-4a26-863f-cc026ddb7132) (private to its owner; version `1796204944-4fef` on 2026-12-03):
+
+- A screen or modal board is `project/<board>-Desktop.dc.html` or `-Mobile.dc.html`, each also with `-Dark`. The foundation boards (`FND-…`), `Main`, and `S01b-Suggestions` have no size in their names.
+- Its pages are screens and modals in Light (01, 02) and Dark (05, 06), foundations (04), and proposals (03). Page 03 is outdated; ignore it.
+- Boards are a reference with sample figures. Each part still brings its values and rules into the repository, which stays the source of design ([ADR-043](../decisions/ADR-043-ui-redesign-foundations.md)).
+
+"Backend needed" below is what the developer notes of the canvas (FND-00) list for part 14.
 
 | Item | Where, and its boards | Backend needed (part 14) |
 | --- | --- | --- |
