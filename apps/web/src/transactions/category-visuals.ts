@@ -1,9 +1,12 @@
-import type {
-  Category,
-  CategoryColorToken,
-  CategoryIcon,
-  Transaction,
-  Wallet,
+import {
+  ADJUSTMENT_TITLE,
+  isAdjustment,
+  type Category,
+  type CategoryColorToken,
+  type CategoryIcon,
+  type Transaction,
+  type TransactionKind,
+  type Wallet,
 } from '@fintrack/shared';
 import {
   ArrowLeftRight,
@@ -16,6 +19,7 @@ import {
   Gift,
   GraduationCap,
   HeartPulse,
+  Scale,
   ShoppingBag,
   Tag,
   Utensils,
@@ -102,6 +106,10 @@ export function getTransactionVisual(
   if (tx.kind === 'transfer') {
     return { Icon: ArrowLeftRight, tint: TRANSFER_TINT };
   }
+  // An adjustment is neither earned nor spent, so it takes no category color.
+  if (isAdjustment(tx.kind)) {
+    return { Icon: Scale, tint: TRANSFER_TINT };
+  }
   const category = tx.categoryId ? categoryById.get(tx.categoryId) : undefined;
   if (!category) {
     return { Icon: Tag, tint: FALLBACK_TINT };
@@ -133,8 +141,28 @@ export function getTransactionDisplayTitle(
   if (tx.kind === 'transfer') {
     return 'Chuyển ví';
   }
+  if (isAdjustment(tx.kind)) {
+    return ADJUSTMENT_TITLE;
+  }
   const category = tx.categoryId ? categoryById.get(tx.categoryId) : undefined;
   return category?.name ?? 'Giao dịch';
+}
+
+/** How an amount of this kind is signed. */
+export function amountKindOf(
+  kind: TransactionKind,
+): 'income' | 'expense' | 'transfer' {
+  if (kind === 'adjustment_in') return 'income';
+  if (kind === 'adjustment_out') return 'expense';
+  return kind;
+}
+
+/**
+ * Whether an amount is written in the text color: money that moved between
+ * wallets or was set by hand is neither earned nor spent.
+ */
+export function isPlainAmount(kind: TransactionKind): boolean {
+  return kind === 'transfer' || isAdjustment(kind);
 }
 
 export function getTransactionCategoryLabel(
@@ -144,6 +172,9 @@ export function getTransactionCategoryLabel(
 ): string {
   if (tx.kind === 'transfer') {
     return 'Chuyển ví';
+  }
+  if (isAdjustment(tx.kind)) {
+    return tx.kind === 'adjustment_in' ? 'Điều chỉnh tăng' : 'Điều chỉnh giảm';
   }
   const category = tx.categoryId ? categoryById.get(tx.categoryId) : undefined;
   if (!category) {

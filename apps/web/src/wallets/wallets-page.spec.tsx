@@ -395,13 +395,85 @@ describe('the wallet form', () => {
     );
   });
 
-  it('keeps the type of a credit wallet', async () => {
+  it('sets the balance of a wallet, beside what else the edit changed', async () => {
+    const { user } = open();
+    const form = await openEdit(user, 'Techcombank');
+    const balance = form.getByRole<HTMLInputElement>('textbox', {
+      name: 'Số dư hiện tại',
+    });
+    const preview = () =>
+      screen
+        .getByRole('dialog', { name: 'Sửa ví' })
+        .querySelector('[data-money]')!.textContent;
+    expect(balance.value).toBe('182.400.000');
+    expect(
+      form.getByText(
+        'Đổi số dư sẽ tạo một giao dịch điều chỉnh để lịch sử vẫn khớp.',
+      ),
+    ).toBeTruthy();
+
+    await user.clear(balance);
+    await user.type(balance, '190000000');
+    expect(preview()).toContain('190.000.000');
+    await user.click(form.getByRole('radio', { name: 'Cam' }));
+    await user.click(form.getByRole('button', { name: 'Lưu' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(server.writes).toEqual([
+      {
+        call: `PATCH /${walletId(2)}`,
+        body: { color: 'orange', balance: '190000000' },
+      },
+    ]);
+    await waitFor(() => expect(rows()[1]).toContain('190.000.000'));
+  });
+
+  it('leaves the balance of a wallet whose field is emptied', async () => {
+    const { user } = open();
+    const form = await openEdit(user, 'Techcombank');
+    const balance = form.getByRole('textbox', { name: 'Số dư hiện tại' });
+
+    await user.clear(balance);
+    await user.click(form.getByRole('button', { name: 'Lưu' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(server.writes).toEqual([]);
+  });
+
+  it('starts empty for a balance below zero, and sends what is typed', async () => {
+    server = walletServer([
+      wallet(2, { name: 'Techcombank', balance: '-250000' }),
+    ]);
+    vi.stubGlobal('fetch', server.fetch);
+    const { user } = open();
+    const form = await openEdit(user, 'Techcombank');
+    const balance = form.getByRole<HTMLInputElement>('textbox', {
+      name: 'Số dư hiện tại',
+    });
+    const preview = () =>
+      screen
+        .getByRole('dialog', { name: 'Sửa ví' })
+        .querySelector('[data-money]')!.textContent;
+    expect(balance.value).toBe('');
+    expect(preview()).toMatch(/250\.000/);
+
+    await user.type(balance, '0');
+    await user.click(form.getByRole('button', { name: 'Lưu' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(server.writes).toEqual([
+      { call: `PATCH /${walletId(2)}`, body: { balance: '0' } },
+    ]);
+  });
+
+  it('keeps the type of a credit wallet, which takes no balance', async () => {
     const { user } = open();
     const form = await openEdit(user, 'Thẻ tín dụng');
 
     expect(form.queryByRole('radiogroup', { name: 'Loại ví' })).toBeNull();
     const type = form.getByLabelText('Loại ví') as HTMLInputElement;
     expect([type.value, type.disabled]).toEqual(['Thẻ tín dụng', true]);
+    expect(form.queryByLabelText('Số dư hiện tại')).toBeNull();
     await user.type(form.getByLabelText('4 số cuối'), '4521');
     await user.click(form.getByRole('button', { name: 'Lưu' }));
 

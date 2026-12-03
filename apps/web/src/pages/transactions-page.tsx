@@ -9,11 +9,12 @@ import {
   cn,
   useToast,
 } from '@fintrack/ui';
-import type {
-  Category,
-  Transaction,
-  TransactionDay,
-  Wallet,
+import {
+  isAdjustment,
+  type Category,
+  type Transaction,
+  type TransactionDay,
+  type Wallet,
 } from '@fintrack/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
@@ -59,10 +60,12 @@ import { SearchField } from '../shell/search-field.js';
 import { useShell } from '../shell/shell-context.js';
 import { useTransactionModal } from '../transactions/add-transaction-context.js';
 import {
+  amountKindOf,
   getTransactionCategoryLabel,
   getTransactionDisplayTitle,
   getTransactionVisual,
   getTransactionWalletLabel,
+  isPlainAmount,
 } from '../transactions/category-visuals.js';
 import { ruleDraftOf, type RuleDraft } from '../transactions/drafts.js';
 import { EmptyTransactions } from '../transactions/empty-transactions.js';
@@ -409,10 +412,10 @@ function TransactionRow({
   const amount = (
     <AmountText
       amount={tx.amount}
-      kind={tx.kind}
+      kind={amountKindOf(tx.kind)}
       className={cn(
         'text-body leading-5 font-bold',
-        tx.kind === 'transfer' && 'text-text',
+        isPlainAmount(tx.kind) && 'text-text',
       )}
     />
   );
@@ -838,19 +841,21 @@ export function TransactionsPage() {
     setRuleOpen(true);
   }
 
-  /** No rule holds a transfer. */
+  /** No rule holds a transfer or an adjustment. */
   const ruleActionFor = (tx: Transaction) =>
-    isOwner && tx.kind !== 'transfer' ? openRuleFrom : undefined;
+    isOwner && !isPlainAmount(tx.kind) ? openRuleFrom : undefined;
 
   function rowMenu(tx: Transaction) {
     if (phone || !workspaceId) return null;
     const makeRule = ruleActionFor(tx);
+    // An adjustment is only ever deleted (ADR-067).
+    const editable = !isAdjustment(tx.kind);
     return (
       <TransactionRowMenu
         workspaceId={workspaceId}
         transactionId={tx.id}
-        onEdit={() => openEditTransaction(tx)}
-        onDuplicate={() => openDuplicateTransaction(tx)}
+        onEdit={editable ? () => openEditTransaction(tx) : undefined}
+        onDuplicate={editable ? () => openDuplicateTransaction(tx) : undefined}
         onMakeRule={makeRule && (() => makeRule(tx))}
         onDelete={() => {
           void handleDeleteTransaction(tx);

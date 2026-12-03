@@ -259,22 +259,26 @@ export class RecurringRuleService {
         walletId: input.walletId ?? row.walletId,
         categoryId: input.categoryId ?? row.categoryId,
       };
-      if (input.kind || input.walletId || input.categoryId) {
-        // An edit may keep an archived wallet that the rule already holds.
+      const rule = ruleOf(input.rrule ?? row.rrule);
+      const rrule = formatRecurrenceRule(rule);
+      const startsOn = input.startsOn ?? row.startsOn;
+      const newSchedule = rrule !== row.rrule || startsOn !== row.startsOn;
+      // A new schedule gives a rule that is not paused a next date, as a resume
+      // does, so it is checked as one: nothing is kept (ADR-067).
+      const rescheduled = newSchedule && row.pausedAt === null;
+      if (rescheduled || input.kind || input.walletId || input.categoryId) {
+        // Another edit may keep an archived wallet that the rule already holds.
         await this.transactionService.validateReferences(
           row.workspaceId,
           template,
           tx,
           [],
-          [row.walletId],
+          rescheduled ? [] : [row.walletId],
         );
       }
 
-      const rule = ruleOf(input.rrule ?? row.rrule);
-      const rrule = formatRecurrenceRule(rule);
-      const startsOn = input.startsOn ?? row.startsOn;
       let schedule = {};
-      if (rrule !== row.rrule || startsOn !== row.startsOn) {
+      if (newSchedule) {
         if (
           input.startsOn === undefined ||
           input.startsOn < (await this.todayIn(tx, timezone))

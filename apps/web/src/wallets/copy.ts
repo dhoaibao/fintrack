@@ -129,6 +129,8 @@ export const WALLET_FORM_COPY = {
   digitsPlaceholder: 'Không bắt buộc',
   opening: 'Số dư ban đầu',
   openingHint: 'Số tiền đang có trong ví hôm nay.',
+  balance: 'Số dư hiện tại',
+  balanceHint: 'Đổi số dư sẽ tạo một giao dịch điều chỉnh để lịch sử vẫn khớp.',
   color: 'Màu thẻ',
   counted: 'Tính vào tổng tài sản',
   countedHint: 'Tắt cho ví giữ hộ hoặc ví chung.',
@@ -141,6 +143,7 @@ export const WALLET_FORM_COPY = {
   nameLong: 'Tên ví dài quá 100 ký tự.',
   digitsWrong: 'Nhập đúng 4 chữ số, hoặc để trống.',
   openingWrong: 'Nhập số dư, hoặc để trống nếu ví đang trống.',
+  balanceWrong: 'Nhập số dư, hoặc để trống để giữ nguyên.',
   failed: 'Không thể lưu ví lúc này. Vui lòng thử lại.',
 } as const;
 

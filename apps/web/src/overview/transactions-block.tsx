@@ -16,10 +16,12 @@ import { useState, type ReactNode } from 'react';
 import { addDaysToIsoDate, formatTimeInZone } from '../lib/date.js';
 import { useTransactionModal } from '../transactions/add-transaction-context.js';
 import {
+  amountKindOf,
   getTransactionCategoryLabel,
   getTransactionDisplayTitle,
   getTransactionVisual,
   getTransactionWalletLabel,
+  isPlainAmount,
 } from '../transactions/category-visuals.js';
 import { EmptyTransactions } from '../transactions/empty-transactions.js';
 import {
@@ -81,10 +83,10 @@ function TransactionRow({
   const amount = (
     <AmountText
       amount={tx.amount}
-      kind={tx.kind}
+      kind={amountKindOf(tx.kind)}
       className={cn(
         'text-right text-body leading-5 font-bold',
-        tx.kind === 'transfer' && 'text-text',
+        isPlainAmount(tx.kind) && 'text-text',
       )}
     />
   );
@@ -212,7 +214,7 @@ export function earlierDays(
   return kept;
 }
 
-/** Income less spending; a transfer changes neither. */
+/** Income less spending; a transfer or an adjustment changes neither. */
 function netOf(transactions: readonly Transaction[]): bigint {
   return transactions.reduce(
     (sum, tx) =>

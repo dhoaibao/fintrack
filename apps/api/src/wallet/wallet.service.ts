@@ -1,5 +1,6 @@
 import {
   idSchema,
+  MAX_VND_AMOUNT,
   type CreateWalletInput,
   type UpdateWalletInput,
   type Wallet,
@@ -188,6 +189,9 @@ export class WalletService {
       if (type === 'cash' && input.last4) {
         throw invalid('last4', 'A cash wallet has no last digits');
       }
+      if (input.balance !== undefined) {
+        await this.adjust(tx, validWorkspaceId, id.data, row, input.balance);
+      }
       const [saved] = await tx
         .update(wallets)
         .set({
@@ -253,12 +257,41 @@ export class WalletService {
     return toWallet(row!, await this.balanceOf(validWorkspaceId, id, tx));
   }
 
+  /**
+   * Records the difference between the balance of a wallet and the `wanted`
+   * one, in `tx`, which holds the wallet FOR UPDATE: another adjustment, and a
+   * write that names the wallet, wait for it. A delete, an undo, or a move of a
+   * transaction off the wallet does not, and counts as made after the record.
+   * No difference records nothing.
+   */
+  private async adjust(
+    tx: Tx,
+    workspaceId: string,
+    walletId: string,
+    row: WalletRow,
+    wanted: bigint,
+  ): Promise<void> {
+    // What is owed on a card is edited on its debt.
+    if (row.type === 'credit') {
+      throw invalid('balance', 'A credit wallet takes no adjustment');
+    }
+    if (row.archivedAt !== null) throw invalid('balance', WALLET_ARCHIVED);
+    const difference =
+      wanted - (await this.balanceOf(workspaceId, walletId, tx));
+    if (difference === 0n) return;
+    if (difference > MAX_VND_AMOUNT || difference < -MAX_VND_AMOUNT) {
+      throw invalid('balance', 'The difference is more than one entry holds');
+    }
+    await this.ledger.recordAdjustment(tx, workspaceId, walletId, difference);
+  }
+
   /** Puts the wallets in the order of `ids`, which names each of them once. */
   async reorder(workspaceId: string, ids: readonly string[]): Promise<void> {
     const validWorkspaceId = idSchema.parse(workspaceId).toLowerCase();
     await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
       await this.lockOrder(tx, validWorkspaceId);
-      // By id, as `findForWrite` locks them, so that the two cannot deadlock.
+      // A write that only names a wallet holds it FOR KEY SHARE, which this lock
+      // does not wait for, so a reorder cannot deadlock with one (ADR-067).
       const rows = await tx
         .select({ id: wallets.id })
         .from(wallets)
@@ -286,9 +319,10 @@ export class WalletService {
 
   /**
    * The wallets of `walletIds` that the workspace has, for a write that names
-   * them. Each is held FOR SHARE until `tx` ends, so that no archive passes
-   * between this read and the write; the caller refuses an archived one that it
-   * would put to a new use (ADR-066).
+   * them. Each is held FOR KEY SHARE until `tx` ends, so that no archive,
+   * restore, or edit of the wallet, which lock it FOR UPDATE, passes between
+   * this read and the write; the caller refuses an archived one that it would
+   * put to a new use (ADR-066, ADR-067).
    */
   async findForWrite(
     workspaceId: string,
@@ -311,7 +345,7 @@ export class WalletService {
         ),
       )
       .orderBy(asc(wallets.id))
-      .for('share');
+      .for('key share');
     return new Map(
       rows.map((row) => [
         row.id,

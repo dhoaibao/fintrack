@@ -1,17 +1,24 @@
-import { idSchema } from '@fintrack/shared';
+import { ADJUSTMENT_TITLE, idSchema } from '@fintrack/shared';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { DB } from '../database/tokens.js';
 import type { Db, Tx } from '../database/types.js';
 import { transactions } from './transaction.schema.js';
 
+/**
+ * What a transaction does to the wallet in its `wallet_id`: money in is plus,
+ * money out is minus. The wallet that a transfer goes into is read apart.
+ */
+const signedAmount = sql`case when ${transactions.kind} in ('income', 'adjustment_in') then ${transactions.amount} when ${transactions.kind} in ('expense', 'transfer', 'adjustment_out') then -${transactions.amount} end`;
+
 @Injectable()
 export class TransactionLedgerService {
   constructor(@Inject(DB) private readonly db: Db) {}
 
   /**
-   * Computes signed net flow per wallet from non-deleted transactions:
-   * +amount for income and incoming transfers, -amount for expense and outgoing transfers.
+   * Computes signed net flow per wallet from non-deleted transactions: +amount
+   * for income, incoming transfers, and adjustments up, -amount for expense,
+   * outgoing transfers, and adjustments down.
    */
   async getWalletNetFlows(workspaceId: string): Promise<Map<string, bigint>> {
     const validWorkspaceId = idSchema.parse(workspaceId);
@@ -20,7 +27,7 @@ export class TransactionLedgerService {
     const primaryRows = await this.db
       .select({
         walletId: transactions.walletId,
-        delta: sql<string>`coalesce(sum(case when ${transactions.kind} = 'income' then ${transactions.amount} else -${transactions.amount} end), 0)::int8`,
+        delta: sql<string>`coalesce(sum(${signedAmount}), 0)::int8`,
       })
       .from(transactions)
       .where(
@@ -70,7 +77,7 @@ export class TransactionLedgerService {
     const id = idSchema.parse(walletId);
     const [row] = await reader
       .select({
-        delta: sql<string>`coalesce(sum(case when ${transactions.toWalletId} = ${id} then ${transactions.amount} when ${transactions.kind} = 'income' then ${transactions.amount} else -${transactions.amount} end), 0)::int8`,
+        delta: sql<string>`coalesce(sum(case when ${transactions.toWalletId} = ${id} then ${transactions.amount} else ${signedAmount} end), 0)::int8`,
       })
       .from(transactions)
       .where(
@@ -113,11 +120,34 @@ export class TransactionLedgerService {
   }
 
   /**
+   * Records, in the caller's transaction, the adjustment that moves a wallet's
+   * balance by `difference`: dated now, with no category (ADR-067). The caller
+   * holds the wallet and has checked that it may be adjusted.
+   */
+  async recordAdjustment(
+    tx: Tx,
+    workspaceId: string,
+    walletId: string,
+    difference: bigint,
+  ): Promise<void> {
+    await tx.insert(transactions).values({
+      workspaceId: idSchema.parse(workspaceId),
+      kind: difference > 0n ? 'adjustment_in' : 'adjustment_out',
+      amount: difference > 0n ? difference : -difference,
+      walletId: idSchema.parse(walletId),
+      occurredAt: sql`now()`,
+      title: ADJUSTMENT_TITLE,
+      source: 'manual',
+    });
+  }
+
+  /**
    * What every month of the workspace's clock from `firstMonth` (`YYYY-MM`) on
    * changed the total of the counted wallets by, and all that came before it in
    * one sum. `uncounted` names the wallets outside that total: what they take in
    * and pay out is left out, and a transfer between them and the others moves
-   * it. With none, that is income minus expense, as a transfer changes nothing.
+   * it. With none, that is what came in minus what went out, adjustments
+   * among them, as a transfer changes nothing.
    */
   async getMonthlyNet(
     workspaceId: string,
@@ -130,13 +160,12 @@ export class TransactionLedgerService {
     const month = sql<
       string | null
     >`case when ${transactions.occurredAt} < ((${firstMonth} || '-01')::date::timestamp at time zone ${timezone}) then null else to_char(${transactions.occurredAt} at time zone ${timezone}, 'YYYY-MM') end`;
-    const amount = sql`case when ${transactions.kind} = 'income' then ${transactions.amount} else -${transactions.amount} end`;
-    let net = amount;
+    let net = signedAmount;
     if (uncounted.length > 0) {
       const ids = [...uncounted];
       const fromOutside = inArray(transactions.walletId, ids);
       const toOutside = inArray(transactions.toWalletId, ids);
-      net = sql`case when ${transactions.kind} = 'transfer' then (case when ${toOutside} then 0 else ${transactions.amount} end) - (case when ${fromOutside} then 0 else ${transactions.amount} end) when ${fromOutside} then 0 else ${amount} end`;
+      net = sql`case when ${transactions.kind} = 'transfer' then (case when ${toOutside} then 0 else ${transactions.amount} end) - (case when ${fromOutside} then 0 else ${transactions.amount} end) when ${fromOutside} then 0 else ${signedAmount} end`;
     }
 
     const rows = await this.db
@@ -149,13 +178,13 @@ export class TransactionLedgerService {
         and(
           eq(transactions.workspaceId, validWorkspaceId),
           isNull(transactions.deletedAt),
-          or(
-            eq(transactions.kind, 'income'),
-            eq(transactions.kind, 'expense'),
-            uncounted.length > 0
-              ? eq(transactions.kind, 'transfer')
-              : undefined,
-          ),
+          inArray(transactions.kind, [
+            'income',
+            'expense',
+            'adjustment_in',
+            'adjustment_out',
+            ...(uncounted.length > 0 ? (['transfer'] as const) : []),
+          ]),
         ),
       )
       // By position: the expression carries parameters, which would not match.

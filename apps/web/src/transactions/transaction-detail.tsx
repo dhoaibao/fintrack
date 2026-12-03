@@ -1,4 +1,9 @@
-import type { Category, Transaction, Wallet } from '@fintrack/shared';
+import {
+  isAdjustment,
+  type Category,
+  type Transaction,
+  type Wallet,
+} from '@fintrack/shared';
 import {
   AmountText,
   Button,
@@ -13,6 +18,8 @@ import { ChevronLeft, Pencil, Trash2, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { formatDateTimeInZone } from '../lib/date.js';
 import {
+  amountKindOf,
+  isPlainAmount,
   getTransactionCategoryLabel,
   getTransactionDisplayTitle,
   getTransactionVisual,
@@ -31,6 +38,8 @@ const KIND_LABELS = {
   expense: 'Chi',
   income: 'Thu',
   transfer: 'Chuyển ví',
+  adjustment_in: 'Điều chỉnh',
+  adjustment_out: 'Điều chỉnh',
 } as const;
 
 const BADGE =
@@ -56,7 +65,8 @@ function TransactionDetailBody({
 
   const rows: { label: string; value: ReactNode }[] = [
     {
-      label: transaction.kind === 'transfer' ? 'Loại' : 'Danh mục',
+      // What has no category says what kind of move it is.
+      label: isPlainAmount(transaction.kind) ? 'Loại' : 'Danh mục',
       value: categoryLabel,
     },
     { label: 'Ví', value: getTransactionWalletLabel(transaction, walletById) },
@@ -98,11 +108,11 @@ function TransactionDetailBody({
         <span className="text-card-title break-words text-text">{title}</span>
         <AmountText
           amount={transaction.amount}
-          kind={transaction.kind}
+          kind={amountKindOf(transaction.kind)}
           size={30}
           className={cn(
             'leading-11',
-            transaction.kind === 'transfer' && 'text-text',
+            isPlainAmount(transaction.kind) && 'text-text',
           )}
         />
         <span className="flex gap-1.5">
@@ -158,6 +168,8 @@ function extraActions(
     onMakeRule,
   }: Pick<TransactionDetailProps, 'onDuplicate' | 'onMakeRule'>,
 ) {
+  // An adjustment is only ever deleted (ADR-067).
+  if (isAdjustment(transaction.kind)) return {};
   return {
     onDuplicate: onDuplicate && (() => onDuplicate(transaction)),
     onMakeRule: onMakeRule && (() => onMakeRule(transaction)),
@@ -180,6 +192,7 @@ export function DesktopTransactionDetailPanel({
   isUndoing = false,
 }: TransactionDetailProps) {
   const rowLocked = isEditingPending || isDeleting || isUndoing;
+  const editable = !isAdjustment(transaction.kind);
   return (
     <Card
       role="region"
@@ -212,21 +225,24 @@ export function DesktopTransactionDetailPanel({
       />
 
       <div className="mt-4 flex gap-2">
-        <Button
-          variant="secondary"
-          disabled={rowLocked}
-          onClick={() => onEdit?.(transaction)}
-          className="flex-1"
-        >
-          <Pencil aria-hidden="true" className="size-4" strokeWidth={2.2} />
-          Sửa
-        </Button>
+        {editable ? (
+          <Button
+            variant="secondary"
+            disabled={rowLocked}
+            onClick={() => onEdit?.(transaction)}
+            className="flex-1"
+          >
+            <Pencil aria-hidden="true" className="size-4" strokeWidth={2.2} />
+            Sửa
+          </Button>
+        ) : null}
         <Button
           variant="danger"
           aria-label="Xóa giao dịch"
           disabled={rowLocked}
           loading={isDeleting}
           onClick={() => onDelete?.(transaction)}
+          className={editable ? undefined : 'flex-1'}
         >
           {isDeleting ? null : (
             <Trash2 aria-hidden="true" className="size-4" strokeWidth={2.2} />
@@ -255,6 +271,7 @@ export function MobileTransactionDetailDialog({
   isUndoing = false,
 }: TransactionDetailProps & { open: boolean }) {
   const rowLocked = isEditingPending || isDeleting || isUndoing;
+  const editable = !isAdjustment(transaction.kind);
   return (
     <Dialog
       open={open}
@@ -281,16 +298,18 @@ export function MobileTransactionDetailDialog({
           <span className="flex-1 text-[17px] leading-6 font-bold">
             Chi tiết giao dịch
           </span>
-          <Button
-            variant="secondary"
-            size="icon-lg"
-            aria-label="Sửa giao dịch"
-            disabled={rowLocked}
-            onClick={() => onEdit?.(transaction)}
-            className="[&_svg]:size-[17px]"
-          >
-            <Pencil aria-hidden="true" strokeWidth={2} />
-          </Button>
+          {editable ? (
+            <Button
+              variant="secondary"
+              size="icon-lg"
+              aria-label="Sửa giao dịch"
+              disabled={rowLocked}
+              onClick={() => onEdit?.(transaction)}
+              className="[&_svg]:size-[17px]"
+            >
+              <Pencil aria-hidden="true" strokeWidth={2} />
+            </Button>
+          ) : null}
           <DetailMenu
             large
             disabled={rowLocked}
@@ -309,16 +328,22 @@ export function MobileTransactionDetailDialog({
           </Card>
 
           <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              size="lg"
-              disabled={rowLocked}
-              onClick={() => onEdit?.(transaction)}
-              className="flex-1"
-            >
-              <Pencil aria-hidden="true" className="size-4" strokeWidth={2.2} />
-              Sửa
-            </Button>
+            {editable ? (
+              <Button
+                variant="secondary"
+                size="lg"
+                disabled={rowLocked}
+                onClick={() => onEdit?.(transaction)}
+                className="flex-1"
+              >
+                <Pencil
+                  aria-hidden="true"
+                  className="size-4"
+                  strokeWidth={2.2}
+                />
+                Sửa
+              </Button>
+            ) : null}
             <Button
               variant="danger"
               size="lg"

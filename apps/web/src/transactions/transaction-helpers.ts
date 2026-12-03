@@ -33,7 +33,7 @@ export function summarizeMonthDays(
       totalCount += 1;
       if (tx.kind === 'expense') expenseCount += 1;
       else if (tx.kind === 'income') incomeCount += 1;
-      else transferCount += 1;
+      else if (tx.kind === 'transfer') transferCount += 1;
     }
   }
 

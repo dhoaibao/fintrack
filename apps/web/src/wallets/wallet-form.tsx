@@ -1,6 +1,7 @@
 /** The form of a wallet, to add one or to edit it (ADR-065). */
 import {
   editableWalletTypeSchema,
+  MAX_VND_AMOUNT,
   newWalletNameSchema,
   walletColorSchema,
   walletLast4Schema,
@@ -128,6 +129,15 @@ function WalletFields({
   const [digits, setDigits] = useState(stored?.last4 ?? '');
   const [opening, setOpening] = useState<bigint | null>(null);
   const [openingUnread, setOpeningUnread] = useState(false);
+  // An edit sets the balance of a wallet that is not a card; its field starts
+  // empty for a balance that no entry can state (ADR-067).
+  const adjustable = stored !== undefined && stored.type !== 'credit';
+  const startBalance =
+    adjustable && stored.balance >= 0n && stored.balance <= MAX_VND_AMOUNT
+      ? stored.balance
+      : null;
+  const [balance, setBalance] = useState<bigint | null>(startBalance);
+  const [balanceUnread, setBalanceUnread] = useState(false);
   // Null while no swatch is picked: the wallet then follows its type.
   const [color, setColor] = useState<WalletColor | null>(stored?.color ?? null);
   const [counted, setCounted] = useState(stored?.includeInNetWorth ?? true);
@@ -135,6 +145,7 @@ function WalletFields({
     name?: string;
     digits?: string;
     opening?: string;
+    balance?: string;
   }>({});
   const [formError, setFormError] = useState<string | null>(null);
   // A write that ends after the form was closed picks and closes nothing.
@@ -170,6 +181,7 @@ function WalletFields({
       next.digits = WALLET_FORM_COPY.digitsWrong;
     }
     if (openingUnread) next.opening = WALLET_FORM_COPY.openingWrong;
+    if (balanceUnread) next.balance = WALLET_FORM_COPY.balanceWrong;
     setErrors(next);
     return Object.keys(next).length === 0;
   }
@@ -186,6 +198,9 @@ function WalletFields({
       changes.last4 = digits || null;
     }
     if (counted !== from.includeInNetWorth) changes.includeInNetWorth = counted;
+    // Sent only when changed: a balance that was read before another write
+    // must not take that write back. An empty field leaves the balance.
+    if (balance !== null && balance !== startBalance) changes.balance = balance;
     return changes;
   }
 
@@ -302,6 +317,24 @@ function WalletFields({
           />
         )}
 
+        {adjustable ? (
+          <MoneyInput
+            className="border border-border"
+            label={WALLET_FORM_COPY.balance}
+            kind="transfer"
+            allowZero
+            value={balance}
+            disabled={pending}
+            hint={WALLET_FORM_COPY.balanceHint}
+            error={errors.balance}
+            onValueChange={(next, detail) => {
+              setBalance(next);
+              setBalanceUnread(detail.status === 'invalid');
+              setErrors((previous) => ({ ...previous, balance: undefined }));
+            }}
+          />
+        ) : null}
+
         <div className="flex flex-col gap-1.5">
           <span aria-hidden="true" className={groupLabel}>
             {WALLET_FORM_COPY.color}
@@ -363,7 +396,7 @@ function WalletFields({
             </span>
           </span>
           <AmountText
-            amount={stored ? stored.balance : (opening ?? 0n)}
+            amount={stored ? (balance ?? stored.balance) : (opening ?? 0n)}
             className="text-body font-bold"
           />
         </div>

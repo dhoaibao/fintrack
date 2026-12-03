@@ -1,5 +1,9 @@
 /** What a form starts with when it is opened from a transaction (ADR-062). */
-import type { Transaction } from '@fintrack/shared';
+import {
+  isAdjustment,
+  type EntryKind,
+  type Transaction,
+} from '@fintrack/shared';
 import { toFormDateTimeParts } from '../lib/date.js';
 import { defaultMonthDay } from '../recurring/schedule.js';
 
@@ -9,14 +13,8 @@ import { defaultMonthDay } from '../recurring/schedule.js';
  */
 export type TransactionDraft = Pick<
   Transaction,
-  | 'kind'
-  | 'amount'
-  | 'title'
-  | 'categoryId'
-  | 'walletId'
-  | 'toWalletId'
-  | 'note'
->;
+  'amount' | 'title' | 'categoryId' | 'walletId' | 'toWalletId' | 'note'
+> & { kind: EntryKind };
 
 /** A monthly rule like the transaction, on its day of the month. */
 export interface RuleDraft {
@@ -30,17 +28,19 @@ export interface RuleDraft {
   monthDay: string;
 }
 
-export function duplicateDraftOf(tx: Transaction): TransactionDraft {
+/** Null for an adjustment, which is not copied (ADR-067). */
+export function duplicateDraftOf(tx: Transaction): TransactionDraft | null {
   const { kind, amount, title, categoryId, walletId, toWalletId, note } = tx;
+  if (isAdjustment(kind)) return null;
   return { kind, amount, title, categoryId, walletId, toWalletId, note };
 }
 
-/** Null for a transfer, which no rule holds. */
+/** Null for a transfer or an adjustment, which no rule holds. */
 export function ruleDraftOf(
   tx: Transaction,
   timezone: string,
 ): RuleDraft | null {
-  if (tx.kind === 'transfer') return null;
+  if (tx.kind === 'transfer' || isAdjustment(tx.kind)) return null;
   return {
     kind: tx.kind,
     amount: tx.amount,

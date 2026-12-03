@@ -13,6 +13,7 @@ import {
   createRecurringRuleInputSchema,
   createTransactionInputSchema,
   createWalletInputSchema,
+  updateWalletInputSchema,
   debtPaymentInputSchema,
   debtPlanInputSchema,
   debtsViewSchema,
@@ -266,7 +267,7 @@ export async function updateWallet(
 ): Promise<Wallet> {
   return requestJson(`${walletsPath(workspaceId)}/${walletId}`, {
     method: 'PATCH',
-    body: input,
+    body: z.encode(updateWalletInputSchema, input),
     schema: walletSchema,
   });
 }

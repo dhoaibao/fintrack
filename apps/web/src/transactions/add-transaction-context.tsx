@@ -1,4 +1,8 @@
-import type { Transaction, TransactionKind } from '@fintrack/shared';
+import {
+  isAdjustment,
+  type EntryKind,
+  type Transaction,
+} from '@fintrack/shared';
 import { useToast } from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -29,7 +33,7 @@ import { duplicateDraftOf, type TransactionDraft } from './drafts.js';
 import { TransactionFormSheet } from './transaction-form-sheet.js';
 
 interface TransactionModalApi {
-  openAddTransaction: (defaultKind?: TransactionKind) => void;
+  openAddTransaction: (defaultKind?: EntryKind) => void;
   openEditTransaction: (transaction: Transaction) => void;
   /** Opens the add form filled from a transaction; nothing is saved yet. */
   openDuplicateTransaction: (transaction: Transaction) => void;
@@ -70,13 +74,13 @@ export function AddTransactionProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [openingId, setOpeningId] = useState(0);
   const openingIdRef = useRef(0);
-  const [initialKind, setInitialKind] = useState<TransactionKind>('expense');
+  const [initialKind, setInitialKind] = useState<EntryKind>('expense');
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [editBusy, setEditBusy] = useState(false);
   const [draft, setDraft] = useState<TransactionDraft | null>(null);
 
   const openNew = useCallback(
-    (kind: TransactionKind, from: TransactionDraft | null) => {
+    (kind: EntryKind, from: TransactionDraft | null) => {
       const nextId = openingIdRef.current + 1;
       openingIdRef.current = nextId;
       setOpeningId(nextId);
@@ -90,7 +94,7 @@ export function AddTransactionProvider({ children }: { children: ReactNode }) {
   );
 
   const openAddTransaction = useCallback(
-    (defaultKind: TransactionKind = 'expense') => openNew(defaultKind, null),
+    (defaultKind: EntryKind = 'expense') => openNew(defaultKind, null),
     [openNew],
   );
 
@@ -101,13 +105,17 @@ export function AddTransactionProvider({ children }: { children: ReactNode }) {
         workspaceId,
         transaction,
       );
-      openNew(source.kind, duplicateDraftOf(source));
+      const copy = duplicateDraftOf(source);
+      if (copy) openNew(copy.kind, copy);
     },
     [openNew, queryClient, workspaceId],
   );
 
   const openEditTransaction = useCallback(
     (transaction: Transaction) => {
+      const { kind } = transaction;
+      // No screen offers it: an adjustment is deleted, never edited.
+      if (isAdjustment(kind)) return;
       const nextId = openingIdRef.current + 1;
       openingIdRef.current = nextId;
       setOpeningId(nextId);
@@ -122,7 +130,7 @@ export function AddTransactionProvider({ children }: { children: ReactNode }) {
       setEditingTx(authoritativeTx);
       setDraft(null);
       setEditBusy(busy);
-      setInitialKind(authoritativeTx.kind);
+      setInitialKind(kind);
       setOpen(true);
     },
     [queryClient, workspaceId],

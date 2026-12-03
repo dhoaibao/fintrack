@@ -1,5 +1,6 @@
 import {
   idSchema,
+  isAdjustment,
   type BudgetPeriod,
   type CreateTransactionInput,
   type SavedItem,
@@ -659,6 +660,7 @@ export class TransactionService {
     return runInWorkspace(this.db, validWorkspaceId, async (tx) => {
       const [existing] = await tx
         .select({
+          kind: transactions.kind,
           walletId: transactions.walletId,
           toWalletId: transactions.toWalletId,
         })
@@ -674,6 +676,16 @@ export class TransactionService {
 
       if (!existing) {
         throw new NotFoundException();
+      }
+
+      // An adjustment records what a balance was set to: it is deleted, never
+      // edited (ADR-067).
+      if (isAdjustment(existing.kind)) {
+        throw new AppError(
+          'CONFLICT',
+          HttpStatus.CONFLICT,
+          'A balance adjustment cannot be edited',
+        );
       }
 
       // An edit may keep an archived wallet that the transaction already holds.

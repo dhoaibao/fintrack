@@ -95,6 +95,11 @@ export const updateWalletInputSchema = z
     color: walletColorSchema.nullable().optional(),
     last4: walletLast4Schema.nullable().optional(),
     includeInNetWorth: z.boolean().optional(),
+    /**
+     * The balance that the wallet is to show: the difference from what it shows
+     * now is recorded as an adjustment (ADR-067).
+     */
+    balance: vndNonNegativeSchema.optional(),
   })
   .refine((input) => Object.keys(input).length > 0, {
     message: 'Send at least one field to change',

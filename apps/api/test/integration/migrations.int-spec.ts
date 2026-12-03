@@ -221,6 +221,82 @@ describe('migrations', () => {
     }
   });
 
+  it('widens the kinds for adjustments, and rewrites no transaction', async () => {
+    const name = `adjustments_${randomBytes(8).toString('hex')}`;
+    const url = new URL(inject('testDatabaseUrl'));
+    url.pathname = `/${name}`;
+    const quoted = pg.escapeIdentifier(name);
+    await client.query(`create database ${quoted}`);
+    const target = new pg.Client({ connectionString: url.href });
+    try {
+      await target.connect();
+      const files = (await readdir(join(apiRoot, 'drizzle')))
+        .filter((file) => file.endsWith('.sql'))
+        .sort();
+      const apply = async (file: string) => {
+        const text = await readFile(join(apiRoot, 'drizzle', file), 'utf8');
+        for (const statement of text.split('--> statement-breakpoint')) {
+          await target.query(statement);
+        }
+      };
+      const added = files.indexOf('0020_balance_adjustment.sql');
+      for (const file of files.slice(0, added)) await apply(file);
+      const one = async (text: string, values: unknown[] = []) =>
+        (await target.query<{ id: string }>(`${text} returning id`, values))
+          .rows[0]!.id;
+      const workspace = await one(
+        `insert into workspaces (name) values ('Cá nhân')`,
+      );
+      const wallet = () =>
+        one(
+          `insert into wallets (workspace_id, type, name, opening_balance) values ($1, 'bank', 'A', 0)`,
+          [workspace],
+        );
+      const [from, to] = [await wallet(), await wallet()];
+      const category = await one(
+        `insert into categories (workspace_id, name, kind, icon, color_token) values ($1, 'Ăn', 'expense', 'utensils', 'blue')`,
+        [workspace],
+      );
+      const add = (
+        kind: string,
+        categoryId: string | null,
+        toWalletId: string | null,
+      ) =>
+        target.query(
+          `insert into transactions (workspace_id, kind, amount, wallet_id, category_id, to_wallet_id, occurred_at, source)
+           values ($1, $2, 5, $3, $4, $5, now(), 'manual')`,
+          [workspace, kind, from, categoryId, toWalletId],
+        );
+      await add('expense', category, null);
+      await add('transfer', null, to);
+      await expect(add('adjustment_in', null, null)).rejects.toMatchObject({
+        code: '23514',
+      });
+      const read = async () =>
+        (await target.query('select * from transactions order by id')).rows;
+      const before = await read();
+
+      await apply(files[added]!);
+
+      expect(await read()).toEqual(before);
+      await add('adjustment_in', null, null);
+      await add('adjustment_out', null, null);
+      for (const [categoryId, toWalletId] of [
+        [category, null],
+        [null, to],
+      ] as const) {
+        await expect(
+          add('adjustment_in', categoryId, toWalletId),
+        ).rejects.toMatchObject({
+          constraint: 'transactions_kind_shape_check',
+        });
+      }
+    } finally {
+      await target.end();
+      await client.query(`drop database ${quoted} with (force)`);
+    }
+  });
+
   // PostgreSQL cuts a longer name off, which lands in another database.
   it('runs no DDL when the server picks another database', async () => {
     const name = `${'b'.repeat(47)}${randomBytes(8).toString('hex')}`;

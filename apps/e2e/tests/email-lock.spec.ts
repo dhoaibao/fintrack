@@ -37,7 +37,10 @@ for (const { name, viewport, ip } of [
     await expect(page.getByText('Cần xác thực email')).toHaveCount(2);
 
     await page.getByRole('button', { name: 'Gửi lại email xác thực' }).click();
-    await expect(page.getByText('Đã gửi lại email xác thực')).toBeVisible();
+    // The title alone: the toast also says it to a screen reader for a moment.
+    await expect(
+      page.getByText('Đã gửi lại email xác thực', { exact: true }),
+    ).toBeVisible();
     // The mail of sign-up, and the one just asked for.
     await expect
       .poll(async () => {

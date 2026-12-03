@@ -7,7 +7,18 @@ import {
   vndNonNegativeSchema,
 } from './common.js';
 
-export const transactionKindSchema = z.enum(['expense', 'income', 'transfer']);
+// An adjustment records a balance that the user set: only a wallet's edit makes
+// one, and it counts in balances and total assets alone (ADR-067).
+export const transactionKindSchema = z.enum([
+  'expense',
+  'income',
+  'transfer',
+  'adjustment_in',
+  'adjustment_out',
+]);
+
+/** The title that every adjustment is recorded with. */
+export const ADJUSTMENT_TITLE = 'Điều chỉnh số dư';
 
 /**
  * Typed in, saved from quick add, created by a recurring rule, or a transfer
@@ -126,6 +137,13 @@ export const transactionListSchema = z.object({
 });
 
 export type TransactionKind = z.output<typeof transactionKindSchema>;
+export type AdjustmentKind = 'adjustment_in' | 'adjustment_out';
+/** The kinds that a user enters by hand, quick add, or a rule. */
+export type EntryKind = Exclude<TransactionKind, AdjustmentKind>;
+
+export function isAdjustment(kind: TransactionKind): kind is AdjustmentKind {
+  return kind === 'adjustment_in' || kind === 'adjustment_out';
+}
 export type TransactionSplit = z.output<typeof transactionSplitSchema>;
 export type Transaction = z.output<typeof transactionSchema>;
 export type TransactionWire = z.input<typeof transactionSchema>;

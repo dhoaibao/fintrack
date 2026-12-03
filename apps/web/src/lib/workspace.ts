@@ -539,6 +539,7 @@ export function useCreateWalletMutation(workspaceId: string) {
 
 export function useUpdateWalletMutation(workspaceId: string) {
   const sync = useWalletWriteSync(workspaceId);
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({
       walletId,
@@ -547,7 +548,15 @@ export function useUpdateWalletMutation(workspaceId: string) {
       walletId: string;
       input: UpdateWalletInput;
     }) => updateWallet(workspaceId, walletId, input),
-    onSuccess: (saved) => sync(replacing(saved)),
+    onSuccess: (saved, { input }) => {
+      // A balance writes a transaction, so the budget is read again too.
+      if (input.balance !== undefined) {
+        void queryClient.invalidateQueries({
+          queryKey: budgetQueryKey(workspaceId),
+        });
+      }
+      return sync(replacing(saved));
+    },
   });
 }
 

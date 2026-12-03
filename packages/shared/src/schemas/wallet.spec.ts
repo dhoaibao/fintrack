@@ -204,6 +204,19 @@ describe('wallet fields of a user’s own', () => {
     }
   });
 
+  it('takes a wanted balance from 0 to the largest amount', () => {
+    expect(updateWalletInputSchema.parse({ balance: '0' }).balance).toBe(0n);
+    expect(
+      updateWalletInputSchema.parse({ balance: MAX_VND_AMOUNT.toString() })
+        .balance,
+    ).toBe(MAX_VND_AMOUNT);
+    for (const balance of ['-1', '1.5', (MAX_VND_AMOUNT + 1n).toString()]) {
+      expect(updateWalletInputSchema.safeParse({ balance }).success).toBe(
+        false,
+      );
+    }
+  });
+
   it('refuses an order that repeats a wallet', () => {
     const id = stored.id;
     expect(reorderWalletsInputSchema.safeParse({ ids: [id] }).success).toBe(

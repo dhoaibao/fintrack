@@ -147,7 +147,13 @@ export function useDebtActions({
 
   function refusalOf(cause: unknown, form: Opening['type']): Refusal {
     if (cause instanceof ApiRequestError && cause.code === 'CONFLICT') {
-      return { line: FORM_COPY.walletTaken };
+      // A payment into an archived card is refused on a path of its own.
+      return {
+        line:
+          cause.details[0]?.path[0] === 'card'
+            ? FORM_COPY.cardArchived
+            : FORM_COPY.walletTaken,
+      };
     }
     const fields = serverErrors(cause, FORM_FIELDS[form]);
     return Object.keys(fields).length > 0

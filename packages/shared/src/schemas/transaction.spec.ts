@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
   createTransactionInputSchema,
+  isAdjustment,
   transactionFilterSchema,
   transactionListSchema,
   transactionSchema,
@@ -50,6 +51,15 @@ describe('createTransactionInputSchema', () => {
 
     expect(z.encode(createTransactionInputSchema, input)).toEqual(wire);
   });
+
+  it.each(['adjustment_in', 'adjustment_out'] as const)(
+    'takes no %s, which only the edit of a wallet records',
+    (kind) => {
+      expect(accepts({ kind, ...common })).toBe(false);
+      expect(isAdjustment(kind)).toBe(true);
+      expect(transactionFilterSchema.safeParse({ kind }).success).toBe(true);
+    },
+  );
 
   it('trims title on input and rejects blank or overlong titles at path title', () => {
     const parsed = createTransactionInputSchema.parse({

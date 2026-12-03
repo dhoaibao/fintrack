@@ -141,6 +141,13 @@
       "when": 1796332260934,
       "tag": "0019_wallet_archive",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796335480660,
+      "tag": "0020_balance_adjustment",
+      "breakpoints": true
     }
   ]
 }

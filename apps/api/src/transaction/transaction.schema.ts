@@ -139,7 +139,7 @@ export const transactions = pgTable(
     check('transactions_amount_max_check', isWithinMaxAmount(table.amount)),
     check(
       'transactions_kind_shape_check',
-      sql`((${table.kind} = 'transfer' and ${table.toWalletId} is not null and ${table.toWalletId} <> ${table.walletId} and ${table.categoryId} is null) or (${table.kind} in ('expense', 'income') and ${table.toWalletId} is null and ${table.categoryId} is not null))`,
+      sql`((${table.kind} = 'transfer' and ${table.toWalletId} is not null and ${table.toWalletId} <> ${table.walletId} and ${table.categoryId} is null) or (${table.kind} in ('expense', 'income') and ${table.toWalletId} is null and ${table.categoryId} is not null) or (${table.kind} in ('adjustment_in', 'adjustment_out') and ${table.toWalletId} is null and ${table.categoryId} is null))`,
     ),
   ],
 );

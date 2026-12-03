@@ -2,8 +2,8 @@ import {
   createTransactionInputSchema,
   type Category,
   type CreateTransactionInput,
+  type EntryKind,
   type Transaction,
-  type TransactionKind,
   type Wallet,
 } from '@fintrack/shared';
 import {
@@ -63,7 +63,7 @@ type FieldErrors = Partial<
   >
 >;
 
-const KIND_LABELS: Record<TransactionKind, string> = {
+const KIND_LABELS: Record<EntryKind, string> = {
   expense: 'Chi',
   income: 'Thu',
   transfer: 'Chuyển ví',
@@ -101,7 +101,7 @@ export interface TransactionFormSheetProps {
   timezone: string;
   wallets: readonly Wallet[];
   categories: readonly Category[];
-  initialKind?: TransactionKind;
+  initialKind?: EntryKind;
   editingTransaction?: Transaction | null;
   /** What a new transaction starts with, when it copies another. */
   draft?: TransactionDraft | null;
@@ -234,7 +234,7 @@ function TransactionFormBody({
   timezone: string;
   wallets: readonly Wallet[];
   categories: readonly Category[];
-  initialKind: TransactionKind;
+  initialKind: EntryKind;
   editingTransaction: Transaction | null;
   draft: TransactionDraft | null;
   onSuccess?: (message: string) => void;
@@ -273,7 +273,10 @@ function TransactionFormBody({
   // The date and the split come from the edited one alone.
   const start = editingTransaction ?? draft;
 
-  const [kind, setKind] = useState<TransactionKind>(start?.kind ?? initialKind);
+  // An adjustment is never edited, so what starts the form is of a kind of it.
+  const [kind, setKind] = useState<EntryKind>(
+    (start?.kind as EntryKind | undefined) ?? initialKind,
+  );
   const [amount, setAmount] = useState<bigint | null>(start?.amount ?? null);
   const [amountStatus, setAmountStatus] = useState<
     'empty' | 'valid' | 'invalid'
@@ -329,7 +332,7 @@ function TransactionFormBody({
     }
   }
 
-  function handleKindChange(nextKind: TransactionKind) {
+  function handleKindChange(nextKind: EntryKind) {
     setKind(nextKind);
     setConfirmDropSplit(false);
     setFieldErrors({});
@@ -578,7 +581,7 @@ function TransactionFormBody({
                 disabled: isPending,
               }),
             )}
-            onValueChange={(next) => handleKindChange(next as TransactionKind)}
+            onValueChange={(next) => handleKindChange(next as EntryKind)}
           />
 
           <MoneyInput

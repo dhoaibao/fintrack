@@ -535,6 +535,19 @@ export class DebtService {
       }
 
       const { owed, ...changes } = input;
+      // An archived card holds nothing owed, as its archive required. Its
+      // wallet is held after the debt, as a payment holds it, so that no
+      // archive reads the debt between this check and the write (ADR-067).
+      if (row.walletId && owed !== undefined && owed > 0n) {
+        const card = await this.walletService.findForWrite(
+          row.workspaceId,
+          [row.walletId],
+          tx,
+        );
+        if (card.get(row.walletId)?.archived) {
+          throw invalid('owed', WALLET_ARCHIVED);
+        }
+      }
       await tx
         .update(debts)
         .set({
@@ -622,9 +635,15 @@ export class DebtService {
       }
       if (wallet.archived) throw invalid('walletId', WALLET_ARCHIVED);
       // A payment of a card goes into its wallet, which may be archived once
-      // nothing was owed on it.
+      // nothing was owed on it. The refusal has a path of its own, since the
+      // paying wallet is not at fault (ADR-067).
       if (row.walletId && named.get(row.walletId)?.archived) {
-        throw invalid('walletId', 'The card wallet is archived');
+        throw new AppError(
+          'CONFLICT',
+          HttpStatus.CONFLICT,
+          'The card wallet is archived',
+          [{ path: ['card'], message: 'The card wallet is archived' }],
+        );
       }
       // Paying a debt from a card only moves it.
       if (wallet.type === 'credit') {

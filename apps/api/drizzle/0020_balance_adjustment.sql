@@ -1,0 +1,4 @@
+ALTER TABLE "transactions" DROP CONSTRAINT "transactions_kind_check";--> statement-breakpoint
+ALTER TABLE "transactions" DROP CONSTRAINT "transactions_kind_shape_check";--> statement-breakpoint
+ALTER TABLE "transactions" ADD CONSTRAINT "transactions_kind_check" CHECK ("transactions"."kind" in ('expense', 'income', 'transfer', 'adjustment_in', 'adjustment_out'));--> statement-breakpoint
+ALTER TABLE "transactions" ADD CONSTRAINT "transactions_kind_shape_check" CHECK ((("transactions"."kind" = 'transfer' and "transactions"."to_wallet_id" is not null and "transactions"."to_wallet_id" <> "transactions"."wallet_id" and "transactions"."category_id" is null) or ("transactions"."kind" in ('expense', 'income') and "transactions"."to_wallet_id" is null and "transactions"."category_id" is not null) or ("transactions"."kind" in ('adjustment_in', 'adjustment_out') and "transactions"."to_wallet_id" is null and "transactions"."category_id" is null)));

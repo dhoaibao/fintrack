@@ -384,6 +384,42 @@ describe('S01 on a desktop', () => {
     expect(screen.queryByText('Chưa có giao dịch nào')).toBeNull();
   });
 
+  it('draws an adjustment among the latest rows, under no kind', async () => {
+    open({
+      transactions: {
+        days: [
+          {
+            date: '2026-11-25',
+            income: 0n,
+            expense: 0n,
+            transactions: [
+              row(3, {
+                kind: 'adjustment_out',
+                amount: 40_000n,
+                categoryId: null,
+                title: 'Điều chỉnh số dư',
+                source: 'manual',
+              }),
+            ],
+          },
+        ],
+      },
+    });
+
+    const title = await screen.findByText('Điều chỉnh số dư');
+    const item = title.closest('li')!;
+    const recent = await region('Giao dịch gần đây');
+    expect(recent.contains(item)).toBe(true);
+    expect(item.textContent).toContain('Điều chỉnh giảm');
+    const money = item.querySelector('[data-money]')!;
+    expect(money.textContent).toMatch(/[-−]40\.000/);
+    expect(money.className.split(' ')).toContain('text-text');
+
+    await user().click(within(recent).getByRole('button', { name: /^Chi$/ }));
+
+    expect(screen.queryByText('Điều chỉnh số dư')).toBeNull();
+  });
+
   it('shows a row once when the list still holds it under a past day', async () => {
     // A list read before a write, or a screen left open past midnight.
     open({

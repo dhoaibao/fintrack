@@ -65,6 +65,20 @@ const TRANSFER = transaction(3, {
   title: 'Rút tiền',
 });
 
+const ADJUSTED_UP = transaction(4, {
+  kind: 'adjustment_in',
+  amount: '250000',
+  categoryId: null,
+  title: 'Điều chỉnh số dư',
+});
+const ADJUSTED_DOWN = transaction(5, {
+  kind: 'adjustment_out',
+  amount: '40000',
+  walletId: id(2),
+  categoryId: null,
+  title: 'Điều chỉnh số dư',
+});
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
 
@@ -144,7 +158,13 @@ function createServer(role: string) {
               date: '2026-11-15',
               income: '5000000',
               expense: '100000',
-              transactions: [SPLIT, LATE_INCOME, TRANSFER],
+              transactions: [
+                SPLIT,
+                LATE_INCOME,
+                TRANSFER,
+                ADJUSTED_UP,
+                ADJUSTED_DOWN,
+              ],
             },
           ],
         });
@@ -278,6 +298,89 @@ describe('The menu of a row', () => {
     expect(
       within(detail).getByRole('button', { name: 'Sửa', hidden: true }),
     ).toBeTruthy();
+  });
+});
+
+describe('A balance adjustment', () => {
+  it('is a row of its own, signed, in the text color', async () => {
+    open();
+
+    const up = await row('Điều chỉnh tăng');
+    const down = await row('Điều chỉnh giảm');
+
+    for (const [item, wallet, amount] of [
+      [up, 'Tiền mặt', /\+250\.000/],
+      [down, 'MoMo', /[-−]40\.000/],
+    ] as const) {
+      expect(item.textContent).toContain('Điều chỉnh số dư');
+      expect(item.textContent).toContain(wallet);
+      const money = item.querySelector('[data-money]')!;
+      expect(money.textContent).toMatch(amount);
+      expect(money.className.split(' ')).toContain('text-text');
+      expect(item.querySelector('.lucide-scale')).not.toBeNull();
+    }
+  });
+
+  it('is counted by Tất cả alone, and by no kind of the chips', async () => {
+    open();
+    const user = userEvent.setup();
+    await row('Điều chỉnh tăng');
+    const chip = (name: RegExp) =>
+      screen.getByRole('button', { name }).textContent;
+
+    expect(chip(/^Tất cả/)).toBe('Tất cả5');
+    expect(chip(/^Chi\s*\d/)).toBe('Chi1');
+    expect(chip(/^Thu\s*\d/)).toBe('Thu1');
+    expect(chip(/^Chuyển ví/)).toBe('Chuyển ví1');
+    expect(screen.getByText('Chưa tính 1 lượt chuyển ví')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: /^Thu\s*\d/ }));
+
+    expect(screen.queryByText('Điều chỉnh số dư')).toBeNull();
+  });
+
+  it('offers only delete in the menu of its row', async () => {
+    open();
+    const user = userEvent.setup();
+
+    expect(names(await openRowMenu(user, 'Điều chỉnh tăng'))).toEqual([
+      'Xóa giao dịch',
+    ]);
+  });
+
+  it('is deleted from its wide detail, which holds no edit and no menu', async () => {
+    open();
+    const user = userEvent.setup();
+    await user.click(await row('Điều chỉnh giảm'));
+    const detail = await screen.findByRole('region', {
+      name: 'Chi tiết giao dịch',
+    });
+
+    expect(
+      within(detail).getByRole('button', { name: 'Xóa giao dịch' }),
+    ).toBeTruthy();
+    expect(within(detail).queryByRole('button', { name: 'Sửa' })).toBeNull();
+    expect(
+      within(detail).queryByRole('button', { name: 'Thao tác khác' }),
+    ).toBeNull();
+    expect(within(detail).getByText('Loại')).toBeTruthy();
+    expect(within(detail).getByText('Điều chỉnh')).toBeTruthy();
+  });
+
+  it('is only deleted from the detail of a phone', async () => {
+    onAPhone();
+    open();
+    const user = userEvent.setup();
+    await user.click(await row('Điều chỉnh tăng'));
+    const detail = await screen.findByRole('dialog', {
+      name: 'Chi tiết giao dịch',
+    });
+
+    expect(within(detail).getByRole('button', { name: /Xóa/ })).toBeTruthy();
+    expect(within(detail).queryByRole('button', { name: /Sửa/ })).toBeNull();
+    expect(
+      within(detail).queryByRole('button', { name: 'Thao tác khác' }),
+    ).toBeNull();
   });
 });
 
