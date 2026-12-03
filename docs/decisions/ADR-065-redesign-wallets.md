@@ -34,7 +34,7 @@ Total assets, and every point of the chart of total assets, leave it out; a tran
 - "Quản lý ví" of the account menu leads to it; `FEATURES.walletManagement` is on. From 768px the overview has "Quản lý ví" and "Thêm ví" beside its total.
 - "Tổng tài sản · N ví", here and on the overview, counts the counted wallets. "Tiền dùng hằng ngày" sums the counted wallets that are not savings, credit included, and names their types. "Tiết kiệm" sums the counted savings.
 - The order changes by the grip of a row alone: a drag after 8px, a hold of 250 ms on a touch screen, or the keys, as the chain of AI providers does. A refused order goes back and says so, with "Thử lại".
-- The form adds or edits a wallet. An edit has no balance field and sends only what changed. A credit wallet shows its type locked.
+- The form adds or edits a wallet. An edit has no balance field (superseded by [ADR-067](ADR-067-redesign-balance-adjustment.md), which adds one) and sends only what changed. A credit wallet shows its type locked.
 - The wallet fields of the transaction form and the rule form end in "Thêm ví", which picks the new wallet. The goal and debt forms do not offer it, and the goal form's new wallet stays cash, bank, or e-wallet.
 - `theme.css` gains `wallet-orange`, `wallet-sky`, and `wallet-pink`, the same in both themes. A wallet's color is on its card, its tile, and the dot beside its name.
 
@@ -44,7 +44,7 @@ Total assets, and every point of the chart of total assets, leave it out; a tran
 | --- | --- |
 | The percent, "so với 01/11", and a change on each row and card | Nothing until run 8 |
 | ⋯ on a row and "Đã lưu trữ" | Nothing until run 5 (superseded by [ADR-066](ADR-066-redesign-wallet-archive.md), which builds both) |
-| A balance that can be typed in an edit | Nothing until run 6; the preview shows the balance |
+| A balance that can be typed in an edit | Nothing until run 6; the preview shows the balance (superseded by [ADR-067](ADR-067-redesign-balance-adjustment.md), which builds it) |
 | A sub-label of a wallet, such as "Tài khoản chính" | Not stored; an uncounted wallet says "Không tính vào tổng tài sản" there |
 | "Ngân hàng, ví điện tử, tiền mặt" under "Tiền dùng hằng ngày" | The types that the figure sums |
 | "Không tính vào ngân sách chi tiêu" under "Tiết kiệm" | Left out: the budget does not read wallets |

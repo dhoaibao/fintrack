@@ -165,3 +165,25 @@ Values that no question settled. The user approved them as part of the [spec](ui
 | 5 | clarify | How does "Thử lại" of a refused order work | The move is kept and the ids are built from the latest list, read again first | The same ids again | Recommended by b-planner |
 | 5 | clarify | How are the decisions and run 4's follow-ups recorded | ADR-066, with the lines of ADR-065 marked; R1-1, R1-2, and R1-4 fixed in this run | ADR-065 amended in place | Recommended by b-planner |
 | 5 | clarify | Which client addresses and worker steps | 198.51.100.213 and 214; no worker steps | A reused address; a worker for the API | Recommended by b-planner |
+| 5 | review | Follow-up R1-1: a reorder can deadlock with a write that locks several wallets one by one | Fixed in run 6 | Leave it as a known limit | Main session: one request fails, nothing wrong is written |
+| 5 | review | Follow-up R1-2: a schedule edit of an ended rule on an archived wallet gives it a next date | Fixed in run 6 | Leave it to the job's pause | Main session: no transaction is created |
+| 5 | review | Follow-up R1-3: an amount owed can be set on an archived card, whose payment refusal names the paying wallet's field | Fixed in run 6 | Leave it | Main session: ADR-066 says the card waits for a restore |
+| 6 | clarify | Where does the API take the wanted balance | An optional `balance` in `PATCH wallets/:walletId`, in one transaction under the wallet's lock | A route of its own; a module of its own | Recommended by b-planner |
+| 6 | clarify | Which service writes the adjustment | `TransactionLedgerService`, which the wallet service already uses | `TransactionService` (an import cycle); the wallet module writing the table | Recommended by b-planner |
+| 6 | clarify | How is an adjustment stored | Kind `adjustment_in` or `adjustment_out`, the positive difference, no category or target, "Điều chỉnh số dư", source manual | A new source | Recommended by b-planner |
+| 6 | clarify | What refuses an adjustment | 400 on `balance` for a credit or archived wallet or a difference above the max of one entry; 404 across workspaces | Several rows; adjusting an archived wallet | Recommended by b-planner |
+| 6 | clarify | Who may adjust a balance | Any member | The owner only | Recommended by b-planner |
+| 6 | clarify | Which figures count adjustments | Balances, total assets, and the asset series; Thu, Chi, day totals, budget, category figures, and suggestions do not | Leaving them out of the series | Recommended by b-planner |
+| 6 | clarify | How are edit, duplicate, and rule refused | 409 on a replace; inputs never take the kinds; the web offers none of the three | A refusal in the web only | Recommended by b-planner |
+| 6 | clarify | How does the form show "Số dư hiện tại" | In "Sửa ví" of a wallet that is not credit, with the board's hint, starting at the balance or empty | A separate action | Recommended by b-planner |
+| 6 | clarify | What does the form send | The balance only when changed, in the one edit | Always | Recommended by b-planner |
+| 6 | clarify | How does an adjustment row look | "Điều chỉnh số dư", the scale icon on the transfer tint, "Điều chỉnh tăng" or "giảm", a signed amount in the text color | The green + of income; a new amount kind | Recommended by b-planner |
+| 6 | clarify | Which actions does an adjustment offer | Delete alone, with undo | No menu on its row | Recommended by b-planner |
+| 6 | clarify | Where do adjustments show in filters and counts | Under "Tất cả", a wallet filter, and the recent rows; no chip of their own | A chip "Điều chỉnh" | Recommended by b-planner |
+| 6 | clarify | How is run 5's deadlock fixed | `findForWrite` takes FOR KEY SHARE, which a reorder does not wait for | A sorted lock first; a comment only | Recommended by b-planner |
+| 6 | clarify | How is the restart of an ended rule fixed | A schedule edit of an unpaused rule checks the wallet with nothing kept | Leaving it to the job | Recommended by b-planner |
+| 6 | clarify | How is the owed amount on an archived card fixed | A debt edit locks the card and refuses it; the payment refusal is 409 on `card` | A debt lock in the archive; the paying wallet's path | Recommended by b-planner |
+| 6 | clarify | Does undo bring back a deleted adjustment as it was | Yes, as for any transaction | Refusing that undo | Recommended by b-planner |
+| 6 | clarify | How are the decisions recorded | ADR-067, with marks in ADR-002, ADR-065, and ADR-066 | Amending those in place | Recommended by b-planner |
+| 6 | clarify | Which client addresses and worker steps | 198.51.100.215 and 216 for the tests, 235 on for pictures; no worker steps | A reused address; a worker for the API | Recommended by b-planner |
+| 6 | implement | The earlier email-lock browser test failed once: its text matched the toast and what the toast says to a screen reader | Match the toast title exactly; what it asserts is unchanged | Running it again until it passes | Main session: the match depends on timing |

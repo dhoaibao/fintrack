@@ -418,6 +418,7 @@ Rules: [ADR-049](decisions/ADR-049-redesign-transactions.md).
 - "Cần xác nhận" when items wait: heading, a `warning-soft` count badge, a line, and the S02 item cards in two columns ([ADR-031](decisions/ADR-031-pending-items.md)).
 - A card: the chips "Tất cả", "Chi", "Thu", "Chuyển ví" with counts, the 180px search field, "Lọc", the applied filters, then the table. Columns: flexible, 116, 48, 110px; heads in uppercase; a gray bar for each day with its count and net; rows of at least 58px with a 36px icon box, title and "AI" or "Định kỳ" badge over category and note, the wallet after a square in its type's color, time, amount. The chosen row is `primary-soft`.
 - Each row ends in a 28px ⋯ "Thao tác", 44px to touch, over the row and beside its button: "Sửa", "Nhân bản", "Tạo lịch định kỳ" (the owner, not for a transfer), and under a line a danger "Xóa giao dịch", without key hints ([ADR-062](decisions/ADR-062-redesign-tx-menu-categories.md)).
+- A balance adjustment is a row titled "Điều chỉnh số dư" with the scale icon on the tint of a transfer, "Điều chỉnh tăng" or "Điều chỉnh giảm" in the place of the category, and the amount signed + or − in the text color. Its menu holds "Xóa giao dịch" alone; its detail has "Xóa" with no "Sửa" and no ⋯, "Loại" in the place of "Danh mục", and the badge "Điều chỉnh". Only the chip "Tất cả" counts it ([ADR-067](decisions/ADR-067-redesign-balance-adjustment.md)).
 - From 1024px a chosen row opens a 340px card beside the table: "Chi tiết giao dịch", ⋯ "Thao tác khác" ("Nhân bản", "Tạo lịch định kỳ"), close, a 56px icon box, title, a 30px amount, badges for source and kind, rows "Danh mục", "Ví", "Thời gian", "Chia tiền", "Ghi chú", then "Sửa" and a soft danger "Xóa".
 
 **Below 768px**
@@ -579,7 +580,7 @@ Remember me and the eye in a password field are drawn and not built.
 
 ### S10 Wallets
 
-`/wallets`, from "Quản lý ví" of the overview and the account menu. Rules: [ADR-065](decisions/ADR-065-redesign-wallets.md) and [ADR-066](decisions/ADR-066-redesign-wallet-archive.md).
+`/wallets`, from "Quản lý ví" of the overview and the account menu. Rules: [ADR-065](decisions/ADR-065-redesign-wallets.md), [ADR-066](decisions/ADR-066-redesign-wallet-archive.md), and [ADR-067](decisions/ADR-067-redesign-balance-adjustment.md).
 
 **From 768px**
 - Header: the way "Tổng quan" › "Quản lý ví", the title, "{n} ví đang dùng", with " · {m} ví đã lưu trữ" while any is; secondary "Chuyển ví" and primary "Thêm ví".
@@ -595,7 +596,7 @@ Remember me and the eye in a password field are drawn and not built.
 
 **The order** changes by the grip: a drag, a hold on a touch screen, or Space, the arrows, and Space. The row in motion takes `shadow-overlay`. A refused order goes back, with an error toast and "Thử lại".
 
-**The form** is a 520px dialog or a bottom sheet: "Thêm ví" over its line, or "Sửa ví". "Loại ví" segments "Ngân hàng", "Ví điện tử", "Tiền mặt", "Tiết kiệm" (a credit wallet shows "Thẻ tín dụng" in a disabled field); "Tên ví" beside "4 số cuối", which cash lacks; in a new one "Số dư ban đầu", the money field; "Màu thẻ", seven 32px swatches in `radius-icon`, the shown one ringed in `primary`; the switch "Tính vào tổng tài sản" with "Tắt cho ví giữ hộ hoặc ví chung."; a `surface-2` preview (12px) with a 36px tile, the name, the type and digits, and the balance; "Hủy" before "Thêm ví" or "Lưu". The wallet fields of the transaction and rule forms end in the action row "Thêm ví".
+**The form** is a 520px dialog or a bottom sheet: "Thêm ví" over its line, or "Sửa ví". "Loại ví" segments "Ngân hàng", "Ví điện tử", "Tiền mặt", "Tiết kiệm" (a credit wallet shows "Thẻ tín dụng" in a disabled field); "Tên ví" beside "4 số cuối", which cash lacks; in a new one "Số dư ban đầu", the money field, and in an edit of a wallet that is not credit "Số dư hiện tại" with "Đổi số dư sẽ tạo một giao dịch điều chỉnh để lịch sử vẫn khớp."; "Màu thẻ", seven 32px swatches in `radius-icon`, the shown one ringed in `primary`; the switch "Tính vào tổng tài sản" with "Tắt cho ví giữ hộ hoặc ví chung."; a `surface-2` preview (12px) with a 36px tile, the name, the type and digits, and the balance; "Hủy" before "Thêm ví" or "Lưu". The wallet fields of the transaction and rule forms end in the action row "Thêm ví".
 
 **States.** The header stands while loading, with its actions off, over placeholders of the figures and the rows. A failed read says "Không thể tải danh sách ví." with "Thử lại".
 

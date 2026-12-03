@@ -12,7 +12,7 @@ Financial data must have no rounding errors and must never leak to another user.
 
 - **Money:**
   - Stored as `bigint` in the currency's smallest unit. VND has no fractional unit: 35.000 ₫ is stored as 35000.
-  - Values are always positive; the direction lives in the `kind` column (expense, income, transfer).
+  - Values are always positive; the direction lives in the `kind` column (expense, income, transfer; [ADR-067](ADR-067-redesign-balance-adjustment.md) adds the two kinds of a balance adjustment).
   - Never use floating-point numbers for money.
 - **Rates:** interest rates and percentages are stored in basis points (integers): 28% = 2800.
 - **Time:**

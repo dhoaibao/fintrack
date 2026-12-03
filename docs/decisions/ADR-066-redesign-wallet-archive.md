@@ -25,7 +25,7 @@ Run 5 of the [backend parts of the redesign](../specs/ui-redesign-backend.md) bu
 
 - No new transaction, quick-add item or pending item, recurring rule or resume of one, goal, contribution, automatic contribution, or debt payment: 400 on the field that names it. The leftover move of the budget is refused the same way.
 - An edit of a transaction or a rule that already holds it passes, as does the undo of a delete, and an edit of a goal whose automatic contribution stays off.
-- Every such write holds the wallet's row FOR SHARE and the archive holds it FOR UPDATE, so none passes between the check and the write. The archive locks the rules and goals before the wallet, as the jobs do.
+- Every such write holds the wallet's row FOR SHARE (FOR KEY SHARE since [ADR-067](ADR-067-redesign-balance-adjustment.md#the-follow-ups-of-run-5)) and the archive holds it FOR UPDATE, so none passes between the check and the write. The archive locks the rules and goals before the wallet, as the jobs do.
 - Quick add and the AI providers are given the active wallets only, so neither the default wallet nor a learned rule gives an item an archived one.
 
 ### The screens
