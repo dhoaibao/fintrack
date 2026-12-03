@@ -5,12 +5,11 @@
  * `@import "tailwindcss";`. This file imports nothing: the app loads
  * Inter itself (docs/decisions/ADR-043-ui-redesign-foundations.md).
  *
- * The redesign lands part by part, so two sets of tokens live here: the new
- * ones, with a Light and a Dark value, and the older ones that screens not yet
- * redesigned still use. The older ones have a Light value only.
+ * Colors and elevation have a Light and a Dark value. The scale after them is
+ * the same in both themes, except the tint pairs.
  */
 
-/* ---------- 1. Colors and elevation of the redesign ---------- */
+/* ---------- 1. Colors and elevation ---------- */
 :root {
   /* Grounds and strokes */
   --bg: #f5f6fb;
@@ -114,70 +113,9 @@
   --color-tint-amber-bg: rgb(252 211 77 / 0.14);    --color-tint-amber-fg: #fcd34d;
 }
 
-/* ---------- 2. Semantic variables of screens not yet redesigned ---------- */
-:root {
-  --background: #eef1f6;            /* ink-bg: app background */
-  --foreground: #0f172a;            /* ink-900 */
-  --card: #ffffff;
-  --card-foreground: #0f172a;
-  --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  --primary-foreground: #ffffff;
-  --secondary: #e2e8f0;             /* ink-200: secondary button */
-  --secondary-foreground: #0f172a;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;      /* ink-500: ONLY on a white background */
-  --accent: #dce8fe;                /* brand-100 */
-  --accent-foreground: #1d41cc;     /* brand-700 */
-  --destructive: #d92d20;
-  --destructive-foreground: #ffffff;
-  --input: #e2e8f0;
-  --ring: #2554e6;
-  --radius: 1.75rem;                /* 28px: card */
-
-  /* Secondary text on a gray or tinted background: use ink-600 to meet AA (≥6:1) */
-  --muted-foreground-on-tint: #475569;
-
-  /* Total assets hero */
-  --hero: #2554e6;
-  --hero-foreground: #ffffff;
-  --hero-label: #dce8fe;
-  --hero-currency: #c0d5fd;
-
-  /* Overlay layers */
-  --shadow-legacy-overlay: 0 24px 48px -12px rgb(15 23 42 / 0.35);
-  --focus-ring: 0 0 0 4px rgb(37 84 230 / 0.16);
-  --scrim: rgb(15 23 42 / 0.45);    /* page behind an overlay, S-QuickAdd-Mobile.dc.html:26 */
-}
-
-/* ---------- 3. Token scale for Tailwind v4 ---------- */
+/* ---------- 2. Token scale for Tailwind v4 ---------- */
 @theme {
   --font-sans: "Inter", system-ui, sans-serif;
-
-  /* Brand · blue */
-  --color-brand-50: #eef4ff;
-  --color-brand-100: #dce8fe;
-  --color-brand-200: #c0d5fd;
-  --color-brand-300: #94b8fb;
-  --color-brand-400: #6193f7;
-  --color-brand-500: #3c70f1;
-  --color-brand-600: #2554e6;
-  --color-brand-700: #1d41cc;
-  --color-brand-800: #1e37a5;
-  --color-brand-900: #1e3383;
-
-  /* Ink · slate */
-  --color-ink-bg: #eef1f6;
-  --color-ink-50: #f8fafc;    /* inset panel, table header row */
-  --color-ink-100: #f1f5f9;
-  --color-ink-200: #e2e8f0;
-  --color-ink-300: #cbd5e1;
-  --color-ink-400: #94a3b8;   /* icons/borders only, NOT for text on a light background */
-  --color-ink-500: #64748b;
-  --color-ink-600: #475569;
-  --color-ink-700: #334155;
-  --color-ink-800: #1e293b;   /* controls on dark surfaces, dark button hover */
-  --color-ink-900: #0f172a;
 
   /* 8 tint pairs: background / text (for categories, jars, icons) */
   --color-tint-blue-bg: #e0e7ff;    --color-tint-blue-fg: #4338ca;
@@ -219,16 +157,9 @@
   --color-danger-strong: #dc2626;
   --color-on-danger: #ffffff;
 
-  /* The knob of the switch of the redesign, the same in both themes */
+  /* The knob of the switch, the same in both themes */
   --color-knob: #ffffff;
   --shadow-knob: 0 1px 2px rgb(0 0 0 / 0.25);
-
-  /* Status: background / text / border */
-  --color-success-bg: #d1fadf;  --color-success-fg: #067647;  --color-success-border: #17b26a;
-  --color-warning-bg: #fef0c7;  --color-warning-fg: #93370d;  --color-legacy-warning-border: #fec84b;
-  --color-danger-bg: #fee4e2;   --color-danger-fg: #b42318;   --color-danger-border: #fda29b;
-  --color-danger-solid: #d92d20;
-  --color-danger-bg-hover: #fecdca;   /* soft danger button hover */
 
   /* Charts: fixed order, no cycling. Gray is only for "Khác" (other). */
   --color-chart-1: #2554e6;
@@ -240,7 +171,7 @@
   --color-chart-7: #17b26a;   /* < 3:1 on white: always add a text label */
   --color-chart-other: #cbd5e1;
 
-  /* Type of the redesign: size, line height, weight, tracking */
+  /* Type: size, line height, weight, tracking */
   --text-display: 2.125rem;     --text-display--line-height: 2.5rem;       /* 34/40 · total assets */
   --text-display--font-weight: 700;     --text-display--letter-spacing: -0.03em;
   --text-h1: 1.625rem;          --text-h1--line-height: 2.125rem;          /* 26/34 · desktop page title */
@@ -255,18 +186,10 @@
   --text-body--font-weight: 500;
   --text-overline: 0.6875rem;   --text-overline--line-height: 0.875rem;    /* 11/14 · uppercase group label */
   --text-overline--font-weight: 600;    --text-overline--letter-spacing: 0.06em;
-  /* "text-small" (13/18) and "text-caption" (12/16) below serve both sets. */
+  --text-small: 0.8125rem;      --text-small--line-height: 1.125rem;       /* 13/18 · note */
+  --text-caption: 0.75rem;      --text-caption--line-height: 1rem;         /* 12/16 · small label */
 
-  /* Font sizes of screens not yet redesigned (size / line-height) */
-  --text-legacy-h1: 2rem;    --text-legacy-h1--line-height: 2.5rem;  /* 32/40 · 700 */
-  --text-legacy-h2: 1.5rem;  --text-legacy-h2--line-height: 2rem;    /* 24/32 · 700 */
-  --text-h3: 1.125rem;       --text-h3--line-height: 1.625rem;       /* 18/26 · 700 */
-  --text-legacy-body: 0.9375rem; --text-legacy-body--line-height: 1.375rem; /* 15/22 · 500 */
-  --text-body-sm: 0.875rem;  --text-body-sm--line-height: 1.25rem;   /* 14/20 · 500 */
-  --text-small: 0.8125rem;   --text-small--line-height: 1.125rem;    /* 13/18 · 500 */
-  --text-caption: 0.75rem;   --text-caption--line-height: 1rem;      /* 12/16 · 600 */
-
-  /* Corner radius of the redesign, by role. Chips and switches are fully round. */
+  /* Corner radius, by role. Chips and switches are fully round. */
   --radius-kbd: 5px;
   --radius-badge: 6px;
   --radius-segment: 7px;    /* segment of a segmented control */
@@ -278,25 +201,10 @@
   --radius-fab: 20px;       /* add button of the phone bar */
   --radius-sheet: 24px;     /* top corners of a bottom sheet */
   --radius-band: 28px;      /* band of the phone header */
-
-  /* Corner radius of screens not yet redesigned */
-  --radius-xs: 6px;    /* checkbox, keyboard shortcut */
-  --radius-sm: 12px;   /* square icon box */
-  --radius-md: 16px;   /* input, date field */
-  --radius-lg: 24px;   /* jar, wallet, notice, toast */
-  --radius-xl: 28px;   /* card */
-  --radius-2xl: 32px;  /* hero, dialog, sheet */
-
-  /* Shadows: overlay layers only (dialog, popover, toast, mobile bottom bar) */
-  --shadow-legacy-overlay: 0 24px 48px -12px rgb(15 23 42 / 0.35);
-  --shadow-nav: 0 12px 32px -8px rgb(15 23 42 / 0.18);
-  --shadow-fab: 0 12px 24px -6px rgb(37 84 230 / 0.5);
-  /* The knob of the switch of screens not yet redesigned */
-  --shadow-legacy-knob: 0 1px 2px rgb(15 23 42 / 0.2);
 }
 
-/* ---------- 4. Global defaults ---------- */
+/* ---------- 3. Global defaults ---------- */
 @layer base {
-  html { font-family: var(--font-sans); font-weight: 500; color: var(--foreground); background: var(--background); }
+  html { font-family: var(--font-sans); font-weight: 500; color: var(--text); background: var(--bg); }
   .tabular-nums, [data-money] { font-variant-numeric: tabular-nums; }
 }

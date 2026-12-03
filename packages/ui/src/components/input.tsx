@@ -1,7 +1,6 @@
 import { useId, type ComponentProps, type ReactNode } from 'react';
 import { cn } from '../lib/cn.js';
 import { FieldError } from './field-error.js';
-import { useRedesign } from './redesign-scope.js';
 
 export type InputProps = ComponentProps<'input'> & {
   label: ReactNode;
@@ -10,8 +9,8 @@ export type InputProps = ComponentProps<'input'> & {
   suffix?: ReactNode;
 };
 
-// The field of the redesign (docs/DESIGN.md, "Fields"), shared with the other
-// controls that open from a field.
+// The field of docs/DESIGN.md, "Fields", shared with the other controls that
+// open from a field.
 export function redesignLabel(disabled?: boolean) {
   return cn(
     'text-small font-semibold text-text-2',
@@ -27,7 +26,6 @@ export function redesignField(invalid: boolean) {
   );
 }
 
-// F02 "Ô nhập": C-Controls.dc.html:76-87. The canvas shows no hover state.
 export function Input({
   label,
   error,
@@ -43,7 +41,6 @@ export function Input({
   const errorId = `${inputId}-error`;
   const suffixId = `${inputId}-suffix`;
   const invalid = Boolean(error);
-  const redesign = useRedesign();
   const input = (
     <input
       id={inputId}
@@ -55,12 +52,7 @@ export function Input({
           .join(' ') || undefined
       }
       className={cn(
-        redesign
-          ? redesignField(invalid)
-          : [
-              'h-12 w-full rounded-md border-2 border-input bg-card px-4 text-legacy-body font-medium text-ink-900 caret-brand-600 outline-hidden placeholder:text-ink-500 focus:border-brand-600 focus:shadow-focus-ring disabled:border-0 disabled:bg-ink-100 disabled:text-ink-500',
-              invalid && 'border-danger-solid focus:border-danger-solid',
-            ],
+        redesignField(invalid),
         Boolean(suffix) && 'pr-16',
         className,
       )}
@@ -69,15 +61,8 @@ export function Input({
   );
 
   return (
-    <div className={cn('flex flex-col', redesign ? 'gap-1.5' : 'gap-2')}>
-      <label
-        htmlFor={inputId}
-        className={
-          redesign
-            ? redesignLabel(disabled)
-            : cn('text-small font-semibold', disabled && 'text-ink-500')
-        }
-      >
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={inputId} className={redesignLabel(disabled)}>
         {label}
       </label>
       {suffix ? (
@@ -85,12 +70,7 @@ export function Input({
           {input}
           <span
             id={suffixId}
-            className={cn(
-              'pointer-events-none absolute inset-y-0 right-3 flex items-center',
-              redesign
-                ? 'text-small leading-[19px] text-text-muted'
-                : 'text-body-sm text-ink-500',
-            )}
+            className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-small leading-[19px] text-text-muted"
           >
             {suffix}
           </span>

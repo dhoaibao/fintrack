@@ -2,27 +2,28 @@ import type { ReactNode } from 'react';
 import { Sample, Section } from './section.js';
 
 // Class names are written out in full: Tailwind finds them by text.
+// Each swatch is named by its fill without "bg-".
 const COLORS = [
-  ['bg', 'bg-bg'],
-  ['surface', 'bg-surface'],
-  ['surface-2', 'bg-surface-2'],
-  ['surface-3', 'bg-surface-3'],
-  ['border', 'bg-border'],
-  ['border-strong', 'bg-border-strong'],
-  ['text', 'bg-text'],
-  ['text-2', 'bg-text-2'],
-  ['text-muted', 'bg-text-muted'],
-  ['primary', 'bg-primary'],
-  ['primary-hover', 'bg-primary-hover'],
-  ['primary-soft', 'bg-primary-soft'],
-  ['on-primary', 'bg-on-primary'],
-  ['band', 'bg-band'],
-  ['success', 'bg-success'],
-  ['success-soft', 'bg-success-soft'],
-  ['warning', 'bg-warning'],
-  ['warning-soft', 'bg-warning-soft'],
-  ['warning-border', 'bg-warning-border'],
-  ['danger', 'bg-danger'],
+  'bg-bg',
+  'bg-surface',
+  'bg-surface-2',
+  'bg-surface-3',
+  'bg-border',
+  'bg-border-strong',
+  'bg-text',
+  'bg-text-2',
+  'bg-text-muted',
+  'bg-primary',
+  'bg-primary-hover',
+  'bg-primary-soft',
+  'bg-on-primary',
+  'bg-band',
+  'bg-success',
+  'bg-success-soft',
+  'bg-warning',
+  'bg-warning-soft',
+  'bg-warning-border',
+  'bg-danger',
 ] as const;
 
 const TINTS = [
@@ -92,8 +93,8 @@ function ThemePanel({ name }: { name: string }) {
 
       <Group title="Màu">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {COLORS.map(([token, fill]) => (
-            <Swatch key={token} token={token} fill={fill} />
+          {COLORS.map((fill) => (
+            <Swatch key={fill} token={fill.slice('bg-'.length)} fill={fill} />
           ))}
         </div>
       </Group>

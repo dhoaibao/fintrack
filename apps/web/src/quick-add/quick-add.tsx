@@ -14,7 +14,6 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
-  RedesignScope,
   cn,
 } from '@fintrack/ui';
 import { formatVnd } from '@fintrack/shared';
@@ -519,155 +518,151 @@ export function QuickAdd({
 
   if (phone) {
     return (
-      <RedesignScope>
-        <BottomSheet
-          open
-          onOpenChange={handleOpenChange}
-          onOpenAutoFocus={focusInput}
-          title={TITLE}
-          head={{ icon, line: <span className={lineClass}>{line}</span> }}
-          ground="bg"
-          footer={
-            phoneResults ? (
-              <>
-                {partialButton}
-                {saveButton}
-              </>
-            ) : (
-              parseButton
-            )
-          }
-        >
-          <div className="flex flex-col gap-3.5">
-            {phoneResults ? (
-              <>
-                <div className="flex items-center gap-2.5">
-                  {/* Not on the board (ADR-017). */}
-                  <Button
-                    variant="secondary"
-                    size="icon-lg"
-                    aria-label="Quay lại câu đã nhập"
-                    onClick={() => setShowingResults(false)}
-                    disabled={locked}
-                    className="shrink-0 [&_svg]:size-[17px]"
-                  >
-                    <ChevronLeft aria-hidden="true" strokeWidth={2.2} />
-                  </Button>
-                  <h3 className="shrink-0 text-[15px] leading-[21px] font-bold">
-                    {countTitle}
-                  </h3>
-                  <ResultPill
-                    provider={result.providerName}
-                    elapsedMs={result.elapsedMs}
-                    className="ml-auto"
-                  />
-                </div>
-                {/* The field is not on this view, which can open after an edit. */}
-                {staleNotice}
-                {found}
-                {failures}
-              </>
-            ) : (
-              <>
-                {entry}
-                {before}
-              </>
-            )}
-          </div>
-        </BottomSheet>
-      </RedesignScope>
+      <BottomSheet
+        open
+        onOpenChange={handleOpenChange}
+        onOpenAutoFocus={focusInput}
+        title={TITLE}
+        head={{ icon, line: <span className={lineClass}>{line}</span> }}
+        ground="bg"
+        footer={
+          phoneResults ? (
+            <>
+              {partialButton}
+              {saveButton}
+            </>
+          ) : (
+            parseButton
+          )
+        }
+      >
+        <div className="flex flex-col gap-3.5">
+          {phoneResults ? (
+            <>
+              <div className="flex items-center gap-2.5">
+                {/* Not on the board (ADR-017). */}
+                <Button
+                  variant="secondary"
+                  size="icon-lg"
+                  aria-label="Quay lại câu đã nhập"
+                  onClick={() => setShowingResults(false)}
+                  disabled={locked}
+                  className="shrink-0 [&_svg]:size-[17px]"
+                >
+                  <ChevronLeft aria-hidden="true" strokeWidth={2.2} />
+                </Button>
+                <h3 className="shrink-0 text-[15px] leading-[21px] font-bold">
+                  {countTitle}
+                </h3>
+                <ResultPill
+                  provider={result.providerName}
+                  elapsedMs={result.elapsedMs}
+                  className="ml-auto"
+                />
+              </div>
+              {/* The field is not on this view, which can open after an edit. */}
+              {staleNotice}
+              {found}
+              {failures}
+            </>
+          ) : (
+            <>
+              {entry}
+              {before}
+            </>
+          )}
+        </div>
+      </BottomSheet>
     );
   }
 
   return (
-    <RedesignScope>
-      <Dialog open onOpenChange={handleOpenChange}>
-        <DialogContent
-          onOpenAutoFocus={focusInput}
-          className="w-[min(760px,calc(100%-2rem))] gap-4 rounded-[20px] bg-bg p-5 *:shrink-0 dark:bg-bg"
-        >
-          <div className="flex items-center gap-3">
-            {icon}
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <DialogTitle>{TITLE}</DialogTitle>
-              <DialogDescription className={cn('mt-0', lineClass)}>
-                {line}
-              </DialogDescription>
-            </div>
-            <DialogCloseButton />
+    <Dialog open onOpenChange={handleOpenChange}>
+      <DialogContent
+        onOpenAutoFocus={focusInput}
+        className="w-[min(760px,calc(100%-2rem))] gap-4 rounded-[20px] bg-bg p-5 *:shrink-0 dark:bg-bg"
+      >
+        <div className="flex items-center gap-3">
+          {icon}
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <DialogTitle>{TITLE}</DialogTitle>
+            <DialogDescription className={cn('mt-0', lineClass)}>
+              {line}
+            </DialogDescription>
           </div>
+          <DialogCloseButton />
+        </div>
 
-          {entry}
+        {entry}
 
-          {results ? (
-            <>
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                  <h3 className="text-[15px] leading-[21px] font-bold">
-                    {countTitle}
-                  </h3>
-                  <ResultPill
-                    provider={result.providerName}
-                    elapsedMs={result.elapsedMs}
+        {results ? (
+          <>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                <h3 className="text-[15px] leading-[21px] font-bold">
+                  {countTitle}
+                </h3>
+                <ResultPill
+                  provider={result.providerName}
+                  elapsedMs={result.elapsedMs}
+                />
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={!canParse}
+                onClick={() => void handleParse()}
+                className="shrink-0"
+              >
+                <RotateCcw
+                  aria-hidden="true"
+                  className="size-4"
+                  strokeWidth={2.2}
+                />
+                Phân tích lại
+              </Button>
+            </div>
+            {staleNotice}
+            {found}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-border bg-surface px-4 py-3.5">
+              <div className="flex min-w-0 flex-col">
+                <span className="text-caption font-medium text-text-muted">
+                  Tổng chi
+                </span>
+                <span className="flex flex-wrap items-baseline gap-x-2">
+                  <AmountText
+                    amount={expense}
+                    kind={expense > 0n ? 'expense' : 'balance'}
+                    size={24}
+                    className="text-amount"
                   />
-                </div>
+                  {waiting > 0 ? (
+                    <span className="text-caption font-semibold text-danger">
+                      +{waiting} khoản chờ chọn
+                    </span>
+                  ) : null}
+                </span>
+              </div>
+              <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                 <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={!canParse}
-                  onClick={() => void handleParse()}
-                  className="shrink-0"
+                  variant="secondary"
+                  disabled={saveMutation.isPending}
+                  onClick={() => handleOpenChange(false)}
                 >
-                  <RotateCcw
-                    aria-hidden="true"
-                    className="size-4"
-                    strokeWidth={2.2}
-                  />
-                  Phân tích lại
+                  Hủy
                 </Button>
+                {partialButton}
+                {saveButton}
               </div>
-              {staleNotice}
-              {found}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-border bg-surface px-4 py-3.5">
-                <div className="flex min-w-0 flex-col">
-                  <span className="text-caption font-medium text-text-muted">
-                    Tổng chi
-                  </span>
-                  <span className="flex flex-wrap items-baseline gap-x-2">
-                    <AmountText
-                      amount={expense}
-                      kind={expense > 0n ? 'expense' : 'balance'}
-                      size={24}
-                      className="text-amount"
-                    />
-                    {waiting > 0 ? (
-                      <span className="text-caption font-semibold text-danger">
-                        +{waiting} khoản chờ chọn
-                      </span>
-                    ) : null}
-                  </span>
-                </div>
-                <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-                  <Button
-                    variant="secondary"
-                    disabled={saveMutation.isPending}
-                    onClick={() => handleOpenChange(false)}
-                  >
-                    Hủy
-                  </Button>
-                  {partialButton}
-                  {saveButton}
-                </div>
-              </div>
-            </>
-          ) : (
-            <>
-              {before}
-              {parseButton}
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
-    </RedesignScope>
+            </div>
+          </>
+        ) : (
+          <>
+            {before}
+            {parseButton}
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }

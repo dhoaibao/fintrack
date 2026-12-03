@@ -2,9 +2,7 @@ import { formatVnd, MAX_VND_AMOUNT, parseVnMoney } from '@fintrack/shared';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { cn } from '../lib/cn.js';
 import { FieldError } from './field-error.js';
-import { useRedesign } from './redesign-scope.js';
 
-// C-Controls.dc.html:201.
 const QUICK_ADDS = [
   { label: '+10k', amount: 10_000n },
   { label: '+50k', amount: 50_000n },
@@ -12,7 +10,6 @@ const QUICK_ADDS = [
   { label: '+500k', amount: 500_000n },
 ];
 
-// C-Controls.dc.html:84.
 /** What a field says about text that gives no amount. */
 export const UNREADABLE_AMOUNT = 'Không đọc được số tiền. Thử “35k”.';
 
@@ -22,32 +19,10 @@ const KINDS = {
   transfer: { sign: '' },
 } as const;
 
-// F02 "Ô số tiền": C-Controls.dc.html:100-114.
-const LEGACY_LOOK = {
-  panel:
-    'flex flex-col gap-2.5 rounded-lg bg-ink-100 p-5 has-[[data-amount]:focus]:shadow-focus-ring',
-  label: 'text-small font-semibold',
-  // 44/52: C-Controls.dc.html:109.
-  amount:
-    'flex min-w-0 items-baseline text-[44px] leading-13 font-bold tracking-[-0.04em]',
-  // C-Controls.dc.html:200: the sign and the amount share one color.
-  // On bg-ink-100, neutral text uses ink-600 rather than ink-500 (DESIGN.md).
-  colors: {
-    expense: 'text-ink-900',
-    income: 'text-success-fg',
-    transfer: 'text-ink-600',
-  } as Record<keyof typeof KINDS, string>,
-  input:
-    'col-start-1 row-start-1 min-h-11 w-0 min-w-full bg-transparent tabular-nums caret-brand-600 outline-hidden placeholder:text-ink-600',
-  // 29px: C-Controls.dc.html:110. ink-600 on bg-ink-100.
-  currency: 'text-[29px] font-semibold text-ink-600',
-  chips: 'flex flex-wrap gap-2',
-  chip: 'inline-flex h-11 cursor-pointer items-center rounded-full bg-card px-3.5 text-small font-semibold outline-hidden focus-visible:shadow-button-ring disabled:cursor-not-allowed disabled:opacity-40 lg:h-9',
-};
-
-// The money field of the redesign (docs/DESIGN.md, "Money"). On a phone its
-// 30px chips take 44px to touch, and their rows stand apart for that.
-const REDESIGN_LOOK: typeof LEGACY_LOOK = {
+// The money field (docs/DESIGN.md, "Money"). The sign and the amount share one
+// color. On a phone the 30px chips take 44px to touch, and their rows stand
+// apart for that.
+const LOOK = {
   panel:
     'flex flex-col gap-2 rounded-notice bg-surface-2 p-4 text-text has-[[data-amount]:focus]:shadow-halo-field',
   label: 'text-small font-semibold text-text-2',
@@ -57,7 +32,7 @@ const REDESIGN_LOOK: typeof LEGACY_LOOK = {
     expense: 'text-text',
     income: 'text-success',
     transfer: 'text-text-muted',
-  },
+  } as Record<keyof typeof KINDS, string>,
   input:
     'col-start-1 row-start-1 min-h-11 w-0 min-w-full bg-transparent tabular-nums caret-primary outline-hidden placeholder:text-text-muted',
   currency: 'text-[22px] font-semibold text-text-muted',
@@ -119,7 +94,6 @@ export function MoneyInput({
   const errorId = `${inputId}-error`;
   const hintId = `${inputId}-hint`;
   const inputRef = useRef<HTMLInputElement>(null);
-  const look = useRedesign() ? REDESIGN_LOOK : LEGACY_LOOK;
 
   // `amount` is what the text stands for. It is kept beside the text because
   // not every formatted amount can be read back: "500" is below the bare
@@ -171,9 +145,9 @@ export function MoneyInput({
   }
 
   return (
-    <div className={cn(look.panel, className)}>
+    <div className={cn(LOOK.panel, className)}>
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={inputId} className={look.label}>
+        <label htmlFor={inputId} className={LOOK.label}>
           {label}
         </label>
         {headerEnd}
@@ -188,7 +162,7 @@ export function MoneyInput({
           disabled ? 'cursor-not-allowed opacity-60' : 'cursor-text',
         )}
       >
-        <span className={cn(look.amount, look.colors[kind])}>
+        <span className={cn(LOOK.amount, LOOK.colors[kind])}>
           <span>{sign}</span>
           {/* The hidden copy of the text gives the field its width (min 44px hit width). */}
           <span className="inline-grid min-w-11 grid-cols-[minmax(0,auto)]">
@@ -216,7 +190,7 @@ export function MoneyInput({
               aria-describedby={invalid ? errorId : hint ? hintId : undefined}
               // Zero width keeps the browser's own input width out of the
               // grid column, so the hidden copy alone sizes it.
-              className={look.input}
+              className={LOOK.input}
               onChange={(event) => {
                 const text = event.target.value;
                 change(text, parseVnMoney(text));
@@ -231,9 +205,9 @@ export function MoneyInput({
             />
           </span>
         </span>
-        <span className={look.currency}>₫</span>
+        <span className={LOOK.currency}>₫</span>
       </div>
-      <div className={look.chips}>
+      <div className={LOOK.chips}>
         {QUICK_ADDS.map((chip) => {
           const sum = (draft.amount ?? 0n) + chip.amount;
           return (
@@ -241,7 +215,7 @@ export function MoneyInput({
               key={chip.label}
               type="button"
               disabled={disabled || (!unreadable && sum > MAX_VND_AMOUNT)}
-              className={look.chip}
+              className={LOOK.chip}
               onClick={() => {
                 // Adding to text that cannot be read would throw it away.
                 if (!unreadable) change(formatVnd(sum), sum);

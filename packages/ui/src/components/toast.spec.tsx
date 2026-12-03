@@ -1,6 +1,5 @@
 import {
   act,
-  cleanup,
   fireEvent,
   renderHook,
   screen,
@@ -8,6 +7,7 @@ import {
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BottomSheet } from './bottom-sheet.js';
 import {
   Dialog,
   DialogClose,
@@ -15,14 +15,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from './dialog.js';
-import { RedesignScope } from './redesign-scope.js';
-import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetTitle,
-  SheetTrigger,
-} from './sheet.js';
 import { ToastProvider, useToast, type ToastOptions } from './toast.js';
 
 const classes = (element: Element) => element.className.split(' ');
@@ -422,67 +414,9 @@ describe('Toast', () => {
     expect(titles()).toEqual(['Hai', 'Ba', 'Bốn']);
   });
 
-  it.each([
-    ['success', 'bg-brand-600'],
-    ['ai', 'bg-ink-800'],
-  ] as const)('marks the %s tone with %s', (tone, fill) => {
-    show({ tone, title: 'Xong' });
-
-    expect(classes(toasts()[0]!.querySelector('[data-toast-icon]')!)).toContain(
-      fill,
-    );
-  });
-
-  it('draws the dark card with a readable second line', () => {
-    show({ title: 'Đã lưu', description: 'Ví Tiền mặt' });
-
-    expect(classes(toasts()[0]!)).toEqual(
-      expect.arrayContaining([
-        'bg-ink-900',
-        'rounded-lg',
-        'shadow-legacy-overlay',
-      ]),
-    );
-    expect(classes(within(toasts()[0]!).getByText('Ví Tiền mặt'))).toContain(
-      'text-ink-400',
-    );
-  });
-
-  it('hides the close button below lg on a toast that closes itself', () => {
-    undoToast();
-
-    expect(classes(button('Đóng'))).toEqual(
-      expect.arrayContaining(['hidden', 'lg:inline-flex', 'size-8']),
-    );
-    expect(classes(button('Hoàn tác'))).toEqual(
-      expect.arrayContaining(['h-11', 'lg:h-9']),
-    );
-  });
-
-  it('keeps a 44px close button on an error below lg', () => {
-    show({
-      tone: 'error',
-      title: 'Lỗi',
-      action: { label: 'Thử lại', onClick: vi.fn() },
-    });
-
-    expect(classes(button('Đóng'))).toEqual(
-      expect.arrayContaining(['inline-flex', 'size-11', 'lg:size-8']),
-    );
-    expect(classes(button('Đóng'))).not.toContain('hidden');
-    expect(classes(toasts()[0]!.querySelector('[data-toast-icon]')!)).toContain(
-      'bg-danger-solid',
-    );
-    act(() => button('Đóng').click());
-    expect(toasts()).toHaveLength(0);
-  });
-
   it('shows a compact pill without buttons for 4 seconds', () => {
     show({ tone: 'compact', title: 'Đã sao chép số tài khoản' });
 
-    expect(classes(toasts()[0]!)).toEqual(
-      expect.arrayContaining(['rounded-full', 'h-10']),
-    );
     expect(within(toasts()[0]!).queryByRole('button')).toBeNull();
     wait(4000);
     expect(toasts()).toHaveLength(0);
@@ -510,20 +444,18 @@ describe('Toast over a modal overlay', () => {
     const locked = () => document.body.getAttribute('data-scroll-locked');
     const overlays = renderHook(() => null, {
       wrapper: () => (
-        <Sheet>
-          <SheetTrigger>Mở sheet</SheetTrigger>
-          <SheetContent aria-describedby={undefined}>
-            <SheetTitle>Sửa giao dịch</SheetTitle>
-            <Dialog>
-              <DialogTrigger>Mở hộp thoại</DialogTrigger>
-              <DialogContent aria-describedby={undefined}>
-                <DialogTitle>Xóa?</DialogTitle>
-                <DialogClose>Đóng hộp thoại</DialogClose>
-              </DialogContent>
-            </Dialog>
-            <SheetClose>Đóng sheet</SheetClose>
-          </SheetContent>
-        </Sheet>
+        <BottomSheet
+          trigger={<button type="button">Mở sheet</button>}
+          title="Sửa giao dịch"
+        >
+          <Dialog>
+            <DialogTrigger>Mở hộp thoại</DialogTrigger>
+            <DialogContent aria-describedby={undefined}>
+              <DialogTitle>Xóa?</DialogTitle>
+              <DialogClose>Đóng hộp thoại</DialogClose>
+            </DialogContent>
+          </Dialog>
+        </BottomSheet>
       ),
     });
     const press = (name: string) => {
@@ -538,7 +470,7 @@ describe('Toast over a modal overlay', () => {
     expect(locked()).toBe('2');
     press('Đóng hộp thoại');
     expect(locked()).toBe('1');
-    press('Đóng sheet');
+    press('Đóng');
     expect(locked()).toBeNull();
     overlays.unmount();
   });
@@ -553,12 +485,13 @@ describe('Toast over a modal overlay', () => {
       const { result } = renderHook(useToast, {
         wrapper: ({ children }: { children: ReactNode }) => (
           <ToastProvider>
-            <Sheet onOpenChange={onOpenChange}>
-              <SheetTrigger>Mở sheet</SheetTrigger>
-              <SheetContent aria-describedby={undefined}>
-                <SheetTitle>Sửa giao dịch</SheetTitle>
-              </SheetContent>
-            </Sheet>
+            <BottomSheet
+              trigger={<button type="button">Mở sheet</button>}
+              title="Sửa giao dịch"
+              onOpenChange={onOpenChange}
+            >
+              Nội dung
+            </BottomSheet>
             {children}
           </ToastProvider>
         ),
@@ -593,10 +526,13 @@ describe('Toast over a modal overlay', () => {
 describe('Toast outside act()', () => {
   const globals = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const rendered = () => new Promise((resolve) => setTimeout(resolve, 100));
-  // The pause follows Radix on timers of its own, so a busy machine can need
-  // longer than one fixed wait.
-  const paused = () =>
-    vi.waitFor(() => expect(bar()?.style.animationPlayState).toBe('paused'));
+  // The toast and its pause follow Radix on timers of its own, so a busy
+  // machine can need longer than any fixed wait.
+  const eventually = (check: () => void) =>
+    vi.waitFor(check, { timeout: 3000 });
+  const barIs = (state: 'paused' | 'running') =>
+    expect(bar()?.style.animationPlayState).toBe(state);
+  const paused = () => eventually(() => barIs('paused'));
 
   beforeEach(() => {
     vi.useRealTimers();
@@ -616,16 +552,21 @@ describe('Toast outside act()', () => {
 
   it('runs the next toast after the last one left while paused', async () => {
     const id = api.current.toast({ title: 'Đã lưu', undo: vi.fn() });
-    await rendered();
-    region().dispatchEvent(new Event('pointermove', { bubbles: true }));
-    await paused();
+    // A move before Radix listens is lost, so the pointer moves until it holds.
+    await eventually(() => {
+      region().dispatchEvent(new Event('pointermove', { bubbles: true }));
+      barIs('paused');
+    });
     api.current.dismiss(id);
+    await eventually(() => expect(toasts()).toHaveLength(0));
     await rendered();
 
     api.current.toast({ title: 'Đã lưu tiếp', undo: vi.fn() });
+    await eventually(() => barIs('running'));
+    // A pause kept from the toast that left would arrive after the first frame.
     await rendered();
 
-    expect(bar()?.style.animationPlayState).toBe('running');
+    barIs('running');
   });
 });
 
@@ -908,113 +849,10 @@ describe('Toast swipe', () => {
 const SWIPE_CLASS =
   'data-[swipe=move]:translate-x-(--radix-toast-swipe-move-x)';
 
-// Tag and classes of a toast and of everything in it, with the stroke of an icon.
-const shape = (toast: Element) =>
-  [toast, ...toast.querySelectorAll('*')]
-    .filter((element) => !element.parentElement?.closest('svg'))
-    .map((element) =>
-      [
-        element.tagName.toLowerCase(),
-        element.getAttribute('stroke-width'),
-        element
-          .getAttribute('class')
-          ?.replace(/^lucide \S+(?: lucide-\S+)* /, ''),
-      ]
-        .filter(Boolean)
-        .join(' '),
-    );
-
 const VIEWPORT_CLASS =
-  'fixed inset-x-4 bottom-26 z-[60] flex flex-col items-center gap-2.5 rounded-lg outline-hidden focus-visible:shadow-button-ring sm:inset-x-auto sm:bottom-6 sm:left-1/2 sm:w-[420px] sm:-translate-x-1/2 in-data-scroll-locked:top-4 in-data-scroll-locked:bottom-auto sm:in-data-scroll-locked:top-6 sm:in-data-scroll-locked:bottom-auto';
+  'fixed inset-x-4 bottom-26 z-[60] flex flex-col items-center gap-2.5 rounded-notice outline-hidden focus-visible:shadow-halo-button sm:inset-x-auto sm:bottom-6 sm:left-1/2 sm:w-[420px] sm:-translate-x-1/2 in-data-scroll-locked:top-4 in-data-scroll-locked:bottom-auto sm:in-data-scroll-locked:top-6 sm:in-data-scroll-locked:bottom-auto';
 
-// As at commit 1630b27: nothing here changes outside RedesignScope.
-describe('Toast outside RedesignScope', () => {
-  const card = `li relative flex w-full items-center gap-3 overflow-hidden rounded-lg bg-ink-900 py-3 pr-2.5 pl-3 text-card shadow-legacy-overlay outline-hidden focus-visible:shadow-button-ring ${SWIPE_CLASS}`;
-  const icon =
-    'span flex size-9 shrink-0 items-center justify-center rounded-full';
-  const column = 'div flex min-w-0 flex-1 flex-col gap-px';
-  const title = 'div text-body-sm font-semibold';
-  const action =
-    'button inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full bg-ink-800 px-3.5 text-small font-bold outline-hidden focus-visible:shadow-button-ring lg:h-9 lg:px-3';
-  const close =
-    'button shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-500 outline-hidden focus-visible:shadow-button-ring';
-
-  it('keeps the classes of an undo toast', () => {
-    show({ title: 'Đã xóa', description: 'Ví Tiền mặt', undo: vi.fn() });
-
-    expect(shape(toasts()[0]!)).toEqual([
-      card,
-      `${icon} bg-brand-600 text-card`,
-      'svg 2.4 size-4.5',
-      column,
-      title,
-      'div text-small text-ink-400',
-      action,
-      `${close} hidden size-8 lg:inline-flex`,
-      'svg 2.4 size-4',
-      'span absolute bottom-0 left-0 h-[3px] w-full origin-left animate-toast-countdown bg-brand-400',
-    ]);
-    expect(region().querySelector('ol')!.className).toBe(VIEWPORT_CLASS);
-  });
-
-  it('keeps the classes of an error toast', () => {
-    show({
-      tone: 'error',
-      title: 'Lỗi',
-      action: { label: 'Thử lại', onClick: vi.fn() },
-    });
-
-    expect(shape(toasts()[0]!)).toEqual([
-      card,
-      `${icon} bg-danger-solid text-card`,
-      'svg 2.4 size-4.5',
-      column,
-      title,
-      action,
-      `${close} inline-flex size-11 lg:size-8`,
-      'svg 2.4 size-4',
-    ]);
-  });
-
-  it('keeps the classes of a compact toast', () => {
-    show({ tone: 'compact', title: 'Đã sao chép' });
-
-    expect(shape(toasts()[0]!)).toEqual([
-      `li flex h-10 items-center gap-2 rounded-full bg-ink-900 px-4 text-small font-semibold text-card shadow-legacy-overlay outline-hidden focus-visible:shadow-button-ring ${SWIPE_CLASS}`,
-      'svg 2.6 size-4 text-success-border',
-      'div',
-    ]);
-  });
-
-  // The look follows the scope where the provider stands (ADR-044).
-  it('keeps the old look when only the children of the provider are scoped', () => {
-    cleanup();
-    const { result } = renderHook(useToast, {
-      wrapper: ({ children }: { children: ReactNode }) => (
-        <ToastProvider>
-          <RedesignScope>{children}</RedesignScope>
-        </ToastProvider>
-      ),
-    });
-
-    act(() => void result.current.toast({ title: 'Đã lưu' }));
-
-    expect(classes(toasts()[0]!)).toContain('bg-ink-900');
-  });
-});
-
-describe('Toast inside RedesignScope', () => {
-  beforeEach(() => {
-    cleanup();
-    api = renderHook(useToast, {
-      wrapper: ({ children }: { children: ReactNode }) => (
-        <RedesignScope>
-          <ToastProvider>{children}</ToastProvider>
-        </RedesignScope>
-      ),
-    }).result;
-  });
-
+describe('Toast look', () => {
   const part = (selector: string) => toasts()[0]!.querySelector(selector)!;
 
   it('draws a surface card with a stroke and the overlay shadow', () => {
@@ -1048,7 +886,6 @@ describe('Toast inside RedesignScope', () => {
         'text-text-muted',
       ]),
     );
-    expect(toasts()[0]!.outerHTML).not.toMatch(/-ink-|-brand-|legacy/);
   });
 
   it.each([
@@ -1139,7 +976,7 @@ describe('Toast inside RedesignScope', () => {
     expect(within(toasts()[0]!).queryByRole('button')).toBeNull();
   });
 
-  it('leaves the viewport as it is', () => {
+  it('places the viewport above the bottom edge', () => {
     show({ title: 'Đã lưu' });
 
     expect(region().querySelector('ol')!.className).toBe(VIEWPORT_CLASS);

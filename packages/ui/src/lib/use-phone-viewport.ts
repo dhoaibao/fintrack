@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-// "Below 768px" in docs/DESIGN.md, "Layout of the redesign".
+// "Below 768px" in docs/DESIGN.md, "Layout".
 const PHONE = '(max-width: 767px)';
 
 function subscribe(onChange: () => void) {

@@ -1,7 +1,7 @@
-import { Button, RedesignScope } from '@fintrack/ui';
+import { Button } from '@fintrack/ui';
 import { useEffect, useState } from 'react';
 import { Components } from './components.js';
-import { Controls, RedesignControls } from './controls.js';
+import { Controls } from './controls.js';
 import { Dates } from './dates.js';
 import { Display } from './display.js';
 import { Foundations } from './foundations.js';
@@ -28,37 +28,29 @@ export function Gallery() {
   return (
     <div className="min-h-screen bg-bg text-text">
       <main className="mx-auto flex max-w-6xl flex-col gap-8 p-4">
-        <RedesignScope>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-h1">Trang xem thử component</h1>
-            <div role="group" aria-label="Giao diện" className="flex gap-2">
-              {THEMES.map(([value, label]) => (
-                <Button
-                  key={value}
-                  size="sm"
-                  variant={theme === value ? 'primary' : 'secondary'}
-                  aria-pressed={theme === value}
-                  onClick={() => setTheme(value)}
-                >
-                  {label}
-                </Button>
-              ))}
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-h1">Trang xem thử component</h1>
+          <div role="group" aria-label="Giao diện" className="flex gap-2">
+            {THEMES.map(([value, label]) => (
+              <Button
+                key={value}
+                size="sm"
+                variant={theme === value ? 'primary' : 'secondary'}
+                aria-pressed={theme === value}
+                onClick={() => setTheme(value)}
+              >
+                {label}
+              </Button>
+            ))}
           </div>
-          <RedesignControls />
-          <Pickers />
-          <Dates />
-          <Components />
-        </RedesignScope>
-        {/* The older components and their tokens have a Light theme alone. */}
-        {theme === 'light' ? (
-          <div className="flex flex-col gap-8 text-foreground">
-            <Foundations />
-            <Controls />
-            <Display />
-            <Overlays />
-          </div>
-        ) : null}
+        </div>
+        <Foundations />
+        <Controls />
+        <Pickers />
+        <Dates />
+        <Components />
+        <Display />
+        <Overlays />
       </main>
     </div>
   );

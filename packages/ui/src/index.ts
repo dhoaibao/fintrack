@@ -76,7 +76,6 @@ export {
   MonthPicker,
   type MonthPickerProps,
 } from './components/month-picker.js';
-export { RedesignScope } from './components/redesign-scope.js';
 export {
   SegmentedControl,
   type SegmentedControlProps,
@@ -87,15 +86,6 @@ export {
   type SelectOption,
   type SelectProps,
 } from './components/select.js';
-export {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from './components/sheet.js';
 export { Skeleton, type SkeletonProps } from './components/skeleton.js';
 export { Switch, type SwitchProps } from './components/switch.js';
 export {

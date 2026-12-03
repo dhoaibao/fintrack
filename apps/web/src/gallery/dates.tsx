@@ -1,5 +1,5 @@
-// Samples of the redesign: its date, month, and time pickers and the filter of a
-// list (ADR-045). The names, figures, and marked days are sample data of this
+// Samples of the date, month, and time pickers and the filter of a list
+// (ADR-045). The names, figures, and marked days are sample data of this
 // page alone.
 import {
   AppliedFilters,

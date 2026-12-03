@@ -13,7 +13,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from './dialog.js';
-import { RedesignScope } from './redesign-scope.js';
 
 const classes = (element: Element) => element.className.split(' ');
 
@@ -48,7 +47,7 @@ function Example({
 }
 
 const trigger = () => screen.getByRole('button', { name: 'Xóa' });
-const scrim = () => document.querySelector('.bg-scrim')!;
+const backdrop = () => document.querySelector('.bg-backdrop')!;
 
 describe('Dialog', () => {
   it('opens as a dialog named by its title and described', async () => {
@@ -84,7 +83,7 @@ describe('Dialog', () => {
     render(<Example />);
     await userEvent.click(trigger());
 
-    await userEvent.click(scrim());
+    await userEvent.click(backdrop());
 
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -93,7 +92,7 @@ describe('Dialog', () => {
     render(<Example alert />);
     await userEvent.click(trigger());
 
-    await userEvent.click(scrim());
+    await userEvent.click(backdrop());
 
     expect(
       screen.getByRole('alertdialog', { name: 'Xóa 2 giao dịch?' }),
@@ -161,73 +160,12 @@ describe('Dialog', () => {
     expect(document.activeElement).toBe(trigger());
   });
 
-  it('draws the F05 panel over the scrim', async () => {
+  it('is a 420px card on the backdrop', async () => {
     render(<Example alert />);
     await userEvent.click(trigger());
+    const icon = screen.getByTestId('icon');
 
     expect(classes(screen.getByRole('alertdialog'))).toEqual(
-      expect.arrayContaining([
-        'bg-card',
-        'rounded-2xl',
-        'shadow-legacy-overlay',
-      ]),
-    );
-    expect(classes(scrim())).toContain('fixed');
-    expect(classes(screen.getByTestId('icon'))).toEqual(
-      expect.arrayContaining(['size-16', 'bg-danger-bg', 'text-danger-fg']),
-    );
-    expect(screen.getByTestId('icon').getAttribute('aria-hidden')).toBe('true');
-  });
-
-  it('has a 44px touch target for the close button on mobile', async () => {
-    render(<Example />);
-    await userEvent.click(trigger());
-
-    expect(
-      screen.getByRole('button', { name: 'Đóng' }).className.split(' '),
-    ).toContain('max-lg:size-11');
-  });
-});
-
-describe('Dialog looks', () => {
-  async function open(scoped: boolean) {
-    const dialog = <Example alert />;
-    render(scoped ? <RedesignScope>{dialog}</RedesignScope> : dialog);
-    await userEvent.click(screen.getByRole('button', { name: 'Xóa' }));
-    const panel = screen.getByRole('alertdialog');
-    return {
-      panel,
-      title: screen.getByRole('heading'),
-      text: screen.getByText('Bạn có 8 giây để hoàn tác.'),
-      icon: screen.getByTestId('icon'),
-      actions: screen.getByRole('button', { name: 'Xóa giao dịch' })
-        .parentElement!,
-    };
-  }
-
-  it('keeps the old classes outside the redesign', async () => {
-    const parts = await open(false);
-
-    expect(parts.panel.className).toBe(
-      'fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100dvh-2rem)] w-[min(400px,calc(100%-2rem))] flex-col items-center gap-3.5 overflow-y-auto rounded-2xl bg-card px-7 pt-8 pb-6 text-center shadow-legacy-overlay outline-hidden',
-    );
-    expect(parts.title.className).toBe(
-      'text-[22px] leading-7 font-bold tracking-[-0.02em]',
-    );
-    expect(parts.text.className).toBe('text-legacy-body text-ink-600');
-    expect(parts.icon.className).toBe(
-      'flex size-16 shrink-0 items-center justify-center rounded-full bg-danger-bg text-danger-fg [&_svg]:size-7',
-    );
-    expect(parts.actions.className).toBe(
-      'flex w-full flex-col gap-2 pt-2.5 *:h-13 *:text-legacy-body *:font-bold',
-    );
-    expect(document.querySelector('.bg-scrim')).not.toBeNull();
-  });
-
-  it('is a 420px card on the backdrop in the redesign', async () => {
-    const parts = await open(true);
-
-    expect(classes(parts.panel)).toEqual(
       expect.arrayContaining([
         'w-[min(420px,calc(100%-3rem))]',
         'rounded-card',
@@ -237,35 +175,36 @@ describe('Dialog looks', () => {
         'dark:bg-surface-2',
       ]),
     );
-    expect(classes(parts.title)).toContain('text-[18px]');
-    expect(classes(parts.text)).toContain('text-text-2');
-    expect(classes(parts.icon)).toEqual(
+    expect(classes(screen.getByRole('heading'))).toContain('text-[18px]');
+    expect(classes(screen.getByText('Bạn có 8 giây để hoàn tác.'))).toContain(
+      'text-text-2',
+    );
+    expect(classes(icon)).toEqual(
       expect.arrayContaining(['size-11', 'bg-danger-soft', 'text-danger']),
     );
-    expect(classes(parts.actions)).toEqual(
-      expect.arrayContaining(['justify-end', '*:h-9.5']),
-    );
-    expect(document.querySelector('.bg-backdrop')).not.toBeNull();
-    expect(document.querySelector('.bg-scrim')).toBeNull();
-    expect(document.activeElement?.textContent).toBe('Hủy');
+    expect(icon.getAttribute('aria-hidden')).toBe('true');
+    expect(
+      classes(
+        screen.getByRole('button', { name: 'Xóa giao dịch' }).parentElement!,
+      ),
+    ).toEqual(expect.arrayContaining(['justify-end', '*:h-9.5']));
+    expect(classes(backdrop())).toContain('fixed');
   });
 
   it('draws a neutral icon, a divided footer, and a 32px close button', () => {
     render(
-      <RedesignScope>
-        <Dialog defaultOpen>
-          <DialogContent aria-describedby={undefined}>
-            <DialogIcon tone="neutral" data-testid="icon">
-              !
-            </DialogIcon>
-            <DialogTitle>Thêm ví</DialogTitle>
-            <DialogCloseButton />
-            <DialogActions divided>
-              <Button>Lưu</Button>
-            </DialogActions>
-          </DialogContent>
-        </Dialog>
-      </RedesignScope>,
+      <Dialog defaultOpen>
+        <DialogContent aria-describedby={undefined}>
+          <DialogIcon tone="neutral" data-testid="icon">
+            !
+          </DialogIcon>
+          <DialogTitle>Thêm ví</DialogTitle>
+          <DialogCloseButton />
+          <DialogActions divided>
+            <Button>Lưu</Button>
+          </DialogActions>
+        </DialogContent>
+      </Dialog>,
     );
 
     expect(classes(screen.getByTestId('icon'))).toEqual(
@@ -278,6 +217,7 @@ describe('Dialog looks', () => {
     expect(
       classes(screen.getByRole('button', { name: 'Lưu' }).parentElement!),
     ).toContain('border-t');
+    // 32px, and 44px to touch on a phone.
     expect(classes(screen.getByRole('button', { name: 'Đóng' }))).toEqual(
       expect.arrayContaining(['size-8', 'max-md:after:-inset-1.75']),
     );

@@ -1,6 +1,6 @@
 /** Screen S05, the list, as its boards draw it (ADR-052). */
 import type { GoalsView } from '@fintrack/shared';
-import { Button, Card, EmptyState, RedesignScope, cn } from '@fintrack/ui';
+import { Button, Card, EmptyState, cn } from '@fintrack/ui';
 import { PiggyBank, Plus } from 'lucide-react';
 import { getTodayIsoDate } from '../lib/date.js';
 import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
@@ -44,38 +44,34 @@ export function GoalsPage() {
   const member = screen.role !== undefined && !screen.isOwner;
 
   return (
-    <RedesignScope>
-      <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-5 md:gap-6">
-        <GoalsHeader
-          phone={phone}
-          line={
-            !view
-              ? ''
-              : isEmpty(view)
-                ? GOALS_PAGE.emptyLine
-                : subtitle(view.goals)
-          }
-          create={
-            member
-              ? null
-              : { onCreate: owner && (() => owner.create('sinking')) }
-          }
-        />
-        <GoalsSectionSwitch current="goals" redesigned />
-        {!view ? (
-          screen.failed ? (
-            <LoadError onRetry={screen.retry} />
-          ) : (
-            <ListLoading />
-          )
-        ) : isEmpty(view) ? (
-          <Empty view={view} phone={phone} actions={owner} />
+    <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-5 md:gap-6">
+      <GoalsHeader
+        phone={phone}
+        line={
+          !view
+            ? ''
+            : isEmpty(view)
+              ? GOALS_PAGE.emptyLine
+              : subtitle(view.goals)
+        }
+        create={
+          member ? null : { onCreate: owner && (() => owner.create('sinking')) }
+        }
+      />
+      <GoalsSectionSwitch current="goals" />
+      {!view ? (
+        screen.failed ? (
+          <LoadError onRetry={screen.retry} />
         ) : (
-          <List view={view} phone={phone} actions={owner} screen={screen} />
-        )}
-        {sheet}
-      </section>
-    </RedesignScope>
+          <ListLoading />
+        )
+      ) : isEmpty(view) ? (
+        <Empty view={view} phone={phone} actions={owner} />
+      ) : (
+        <List view={view} phone={phone} actions={owner} screen={screen} />
+      )}
+      {sheet}
+    </section>
   );
 }
 

@@ -16,7 +16,6 @@ import { popoverFooter } from './date-picker-calendar.js';
 import { FieldError } from './field-error.js';
 import { FloatingLayer } from './floating-layer.js';
 import { redesignField, redesignLabel } from './input.js';
-import { RedesignScope } from './redesign-scope.js';
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 const MINUTES = Array.from({ length: 12 }, (_, step) => step * 5);
@@ -223,106 +222,96 @@ export function TimePicker({
   );
 
   return (
-    <RedesignScope>
-      <div className={cn('flex flex-col gap-1.5', className)}>
-        <label
-          id={labelId}
-          htmlFor={fieldId}
-          className={redesignLabel(disabled)}
-        >
-          {label}
-        </label>
-        <div className={cn('relative flex h-10', disabled && 'opacity-60')}>
-          <input
-            id={fieldId}
-            disabled={disabled}
-            inputMode="text"
-            autoComplete="off"
-            aria-invalid={invalid || undefined}
-            aria-describedby={invalid ? errorId : undefined}
-            value={typed ?? chosen ?? ''}
-            onChange={(event) => setTyped(event.target.value)}
-            onBlur={() => read()}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                // Enter that only reads the text must not also send a form.
-                if (typed !== null) event.preventDefault();
-                read();
-              } else if (event.key === 'ArrowDown') {
-                event.preventDefault();
-                changeOpen(true);
-              }
-            }}
-            // The box behind it draws the field, so that the layer stands
-            // under all of it.
-            className="peer relative z-10 mr-10 min-w-0 flex-1 rounded-control bg-transparent pl-3 text-body text-text tabular-nums caret-primary outline-hidden placeholder:text-text-muted disabled:cursor-not-allowed"
-          />
-          <FloatingLayer
-            title={label}
-            open={open}
-            onOpenChange={changeOpen}
-            popoverClassName="w-50"
-            footer={phone ? actions : undefined}
-            onOpenAutoFocus={(event) => {
-              if (!hours.current) return;
+    <div className={cn('flex flex-col gap-1.5', className)}>
+      <label id={labelId} htmlFor={fieldId} className={redesignLabel(disabled)}>
+        {label}
+      </label>
+      <div className={cn('relative flex h-10', disabled && 'opacity-60')}>
+        <input
+          id={fieldId}
+          disabled={disabled}
+          inputMode="text"
+          autoComplete="off"
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? errorId : undefined}
+          value={typed ?? chosen ?? ''}
+          onChange={(event) => setTyped(event.target.value)}
+          onBlur={() => read()}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              // Enter that only reads the text must not also send a form.
+              if (typed !== null) event.preventDefault();
+              read();
+            } else if (event.key === 'ArrowDown') {
               event.preventDefault();
-              hours.current.focus();
-            }}
-            trigger={
-              <button
-                type="button"
-                disabled={disabled}
-                aria-labelledby={labelId}
-                className={cn(
-                  redesignField(invalid),
-                  'absolute inset-0 flex cursor-pointer items-center justify-end peer-focus:border-primary peer-focus:shadow-halo-field focus-visible:border-primary focus-visible:shadow-halo-field data-[state=open]:border-primary data-[state=open]:shadow-halo-field disabled:cursor-not-allowed disabled:opacity-100',
-                  invalid &&
-                    'peer-focus:border-danger peer-focus:shadow-halo-error focus-visible:border-danger focus-visible:shadow-halo-error data-[state=open]:border-danger data-[state=open]:shadow-halo-error',
-                )}
-              >
-                <Clock aria-hidden="true" className="size-4 flex-none" />
-              </button>
+              changeOpen(true);
             }
-          >
-            <div className="md:p-0.5">
-              <div className="flex items-center gap-1.5">
-                <Column
-                  label="Giờ"
-                  values={HOURS}
-                  current={held.hour}
-                  onChange={(hour) => setHeld((time) => ({ ...time, hour }))}
-                  onKeyDown={(event) => columnKey(event, minutes)}
-                  listRef={hours}
-                />
-                <span
-                  aria-hidden="true"
-                  className="text-h2 leading-[23px] text-text-muted"
-                >
-                  :
-                </span>
-                <Column
-                  label="Phút"
-                  values={MINUTES}
-                  current={held.minute}
-                  onChange={(minute) =>
-                    setHeld((time) => ({ ...time, minute }))
-                  }
-                  onKeyDown={(event) => columnKey(event, hours)}
-                  listRef={minutes}
-                />
-              </div>
-              {phone ? null : (
-                <div
-                  className={cn(popoverFooter, 'mt-2 justify-between px-0.5')}
-                >
-                  {actions}
-                </div>
+          }}
+          // The box behind it draws the field, so that the layer stands
+          // under all of it.
+          className="peer relative z-10 mr-10 min-w-0 flex-1 rounded-control bg-transparent pl-3 text-body text-text tabular-nums caret-primary outline-hidden placeholder:text-text-muted disabled:cursor-not-allowed"
+        />
+        <FloatingLayer
+          title={label}
+          open={open}
+          onOpenChange={changeOpen}
+          popoverClassName="w-50"
+          footer={phone ? actions : undefined}
+          onOpenAutoFocus={(event) => {
+            if (!hours.current) return;
+            event.preventDefault();
+            hours.current.focus();
+          }}
+          trigger={
+            <button
+              type="button"
+              disabled={disabled}
+              aria-labelledby={labelId}
+              className={cn(
+                redesignField(invalid),
+                'absolute inset-0 flex cursor-pointer items-center justify-end peer-focus:border-primary peer-focus:shadow-halo-field focus-visible:border-primary focus-visible:shadow-halo-field data-[state=open]:border-primary data-[state=open]:shadow-halo-field disabled:cursor-not-allowed disabled:opacity-100',
+                invalid &&
+                  'peer-focus:border-danger peer-focus:shadow-halo-error focus-visible:border-danger focus-visible:shadow-halo-error data-[state=open]:border-danger data-[state=open]:shadow-halo-error',
               )}
+            >
+              <Clock aria-hidden="true" className="size-4 flex-none" />
+            </button>
+          }
+        >
+          <div className="md:p-0.5">
+            <div className="flex items-center gap-1.5">
+              <Column
+                label="Giờ"
+                values={HOURS}
+                current={held.hour}
+                onChange={(hour) => setHeld((time) => ({ ...time, hour }))}
+                onKeyDown={(event) => columnKey(event, minutes)}
+                listRef={hours}
+              />
+              <span
+                aria-hidden="true"
+                className="text-h2 leading-[23px] text-text-muted"
+              >
+                :
+              </span>
+              <Column
+                label="Phút"
+                values={MINUTES}
+                current={held.minute}
+                onChange={(minute) => setHeld((time) => ({ ...time, minute }))}
+                onKeyDown={(event) => columnKey(event, hours)}
+                listRef={minutes}
+              />
             </div>
-          </FloatingLayer>
-        </div>
-        {invalid ? <FieldError id={errorId}>{error}</FieldError> : null}
+            {phone ? null : (
+              <div className={cn(popoverFooter, 'mt-2 justify-between px-0.5')}>
+                {actions}
+              </div>
+            )}
+          </div>
+        </FloatingLayer>
       </div>
-    </RedesignScope>
+      {invalid ? <FieldError id={errorId}>{error}</FieldError> : null}
+    </div>
   );
 }

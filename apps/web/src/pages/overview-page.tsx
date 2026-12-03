@@ -3,7 +3,7 @@
  * the phone of S01-Overview-Mobile below. Each block reads, loads, and fails by
  * itself.
  */
-import { Button, Card, RedesignScope, Skeleton, cn } from '@fintrack/ui';
+import { Button, Card, Skeleton, cn } from '@fintrack/ui';
 import {
   CalendarDays,
   ChartPie,
@@ -534,34 +534,30 @@ export function OverviewPage() {
     ) : null;
   const waiting = workspace.isLoading ? <OverviewSkeleton /> : null;
 
-  return (
-    <RedesignScope>
-      {phone ? (
-        <div className="flex flex-col gap-4">
-          <PhoneBand
-            greeting={hello}
-            name={displayName}
-            overview={shownOverview}
-            totalLabel={totalLabel(wallets?.length)}
-          />
-          {waiting || workspaceFailed ? (
-            <div className="px-4">{waiting ?? workspaceFailed}</div>
-          ) : workspaceId ? (
-            phoneContent()
-          ) : null}
-        </div>
-      ) : (
-        <div className="flex flex-col gap-6">
-          <OverviewHeader
-            date={formatFullDateInZone(timezone)}
-            title={title}
-            month={formatMonthTitle(currentMonth)}
-            onCustomize={() => setCustomizing(true)}
-          />
-          {waiting ?? workspaceFailed ?? (workspaceId ? wideContent() : null)}
-          <CustomizeOverlay {...customize} phone={false} />
-        </div>
-      )}
-    </RedesignScope>
+  return phone ? (
+    <div className="flex flex-col gap-4">
+      <PhoneBand
+        greeting={hello}
+        name={displayName}
+        overview={shownOverview}
+        totalLabel={totalLabel(wallets?.length)}
+      />
+      {waiting || workspaceFailed ? (
+        <div className="px-4">{waiting ?? workspaceFailed}</div>
+      ) : workspaceId ? (
+        phoneContent()
+      ) : null}
+    </div>
+  ) : (
+    <div className="flex flex-col gap-6">
+      <OverviewHeader
+        date={formatFullDateInZone(timezone)}
+        title={title}
+        month={formatMonthTitle(currentMonth)}
+        onCustomize={() => setCustomizing(true)}
+      />
+      {waiting ?? workspaceFailed ?? (workspaceId ? wideContent() : null)}
+      <CustomizeOverlay {...customize} phone={false} />
+    </div>
   );
 }

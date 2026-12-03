@@ -1,6 +1,6 @@
 /** One debt, as S06-DebtDetail draws it (ADR-037, ADR-053). */
 import type { Debt, DebtStrategy } from '@fintrack/shared';
-import { AmountText, Button, Card, RedesignScope } from '@fintrack/ui';
+import { AmountText, Button, Card } from '@fintrack/ui';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { Check, ChevronLeft, ChevronRight, Pencil } from 'lucide-react';
 import { money } from '../goals/copy.js';
@@ -40,49 +40,43 @@ export function DebtDetailPage() {
       : { debt, actions: owner };
 
   return (
-    <RedesignScope>
-      <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-4 md:gap-6">
-        <Header
-          phone={phone}
-          debt={debt}
-          strategy={view?.plan.strategy}
-          writing={writing}
-          onBack={toList}
-        />
-        {!view ? (
-          screen.failed ? (
-            <LoadError onRetry={screen.retry} />
-          ) : (
-            <DetailLoading />
-          )
-        ) : debt ? (
-          <Detail
-            debt={debt}
-            strategy={view.plan.strategy}
-            today={getTodayIsoDate(screen.timezone)}
-            phone={phone}
-            actions={owner}
-          />
+    <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-4 md:gap-6">
+      <Header
+        phone={phone}
+        debt={debt}
+        strategy={view?.plan.strategy}
+        writing={writing}
+        onBack={toList}
+      />
+      {!view ? (
+        screen.failed ? (
+          <LoadError onRetry={screen.retry} />
         ) : (
-          <Card
-            padding="none"
-            className="flex flex-col items-center gap-3 px-4 py-10 text-center"
-          >
-            <p className="text-body font-semibold text-text">
-              {DEBTS_COPY.notFound}
-            </p>
-            <Button
-              variant="secondary"
-              onClick={toList}
-              className="max-md:h-11"
-            >
-              {DEBTS_COPY.backToList}
-            </Button>
-          </Card>
-        )}
-        {overlay}
-      </section>
-    </RedesignScope>
+          <DetailLoading />
+        )
+      ) : debt ? (
+        <Detail
+          debt={debt}
+          strategy={view.plan.strategy}
+          today={getTodayIsoDate(screen.timezone)}
+          phone={phone}
+          actions={owner}
+        />
+      ) : (
+        <Card
+          padding="none"
+          className="flex flex-col items-center gap-3 px-4 py-10 text-center"
+        >
+          <p className="text-body font-semibold text-text">
+            {DEBTS_COPY.notFound}
+          </p>
+          <Button variant="secondary" onClick={toList} className="max-md:h-11">
+            {DEBTS_COPY.backToList}
+          </Button>
+        </Card>
+      )}
+      {overlay}
+    </section>
   );
 }
 

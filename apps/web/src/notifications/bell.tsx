@@ -1,5 +1,5 @@
 /** The bell of the shell (ADR-038, ADR-047). */
-import { cn, RedesignScope } from '@fintrack/ui';
+import { cn } from '@fintrack/ui';
 import { Bell } from 'lucide-react';
 import { useState } from 'react';
 import { useActiveWorkspace } from '../lib/workspace.js';
@@ -17,24 +17,22 @@ export function useNotificationCenter() {
   const [open, setOpen] = useState(false);
 
   const overlay = (
-    <RedesignScope>
-      <FormOverlay
-        open={open}
-        onOpenChange={setOpen}
-        title={NOTIFICATION_COPY.title}
-        hint={NOTIFICATION_COPY.description}
-        description={NOTIFICATION_COPY.description}
-      >
-        {userId && workspaceId ? (
-          <NotificationList
-            userId={userId}
-            workspaceId={workspaceId}
-            timezone={timezone}
-            onLeave={() => setOpen(false)}
-          />
-        ) : null}
-      </FormOverlay>
-    </RedesignScope>
+    <FormOverlay
+      open={open}
+      onOpenChange={setOpen}
+      title={NOTIFICATION_COPY.title}
+      hint={NOTIFICATION_COPY.description}
+      description={NOTIFICATION_COPY.description}
+    >
+      {userId && workspaceId ? (
+        <NotificationList
+          userId={userId}
+          workspaceId={workspaceId}
+          timezone={timezone}
+          onLeave={() => setOpen(false)}
+        />
+      ) : null}
+    </FormOverlay>
   );
 
   return { unread, open: () => setOpen(true), overlay };

@@ -19,7 +19,6 @@ import { usePhoneViewport } from '../lib/use-phone-viewport.js';
 import { Button } from './button.js';
 import { PickerHeader, popoverFooter } from './date-picker-calendar.js';
 import { FloatingLayer } from './floating-layer.js';
-import { RedesignScope } from './redesign-scope.js';
 
 export type MonthPickerProps = {
   /** Names the stepper and the layer it opens. */
@@ -126,138 +125,126 @@ export function MonthPicker({
   );
 
   return (
-    <RedesignScope>
-      <div
-        role="group"
-        aria-label={label}
-        className={cn(
-          'inline-flex h-9.5 items-center gap-0.5 rounded-control border border-border bg-surface px-0.75',
-          className,
-        )}
+    <div
+      role="group"
+      aria-label={label}
+      className={cn(
+        'inline-flex h-9.5 items-center gap-0.5 rounded-control border border-border bg-surface px-0.75',
+        className,
+      )}
+    >
+      <button
+        type="button"
+        aria-label="Tháng trước"
+        disabled={!allowed(addMonths(chosen, -1))}
+        onClick={() => select(addMonths(chosen, -1))}
+        className={step}
       >
-        <button
-          type="button"
-          aria-label="Tháng trước"
-          disabled={!allowed(addMonths(chosen, -1))}
-          onClick={() => select(addMonths(chosen, -1))}
-          className={step}
-        >
-          <ChevronLeft
-            aria-hidden="true"
-            className="size-4"
-            strokeWidth={2.2}
+        <ChevronLeft aria-hidden="true" className="size-4" strokeWidth={2.2} />
+      </button>
+      <FloatingLayer
+        title={label}
+        open={open}
+        onOpenChange={(next) => {
+          if (next) setCursor(clamp(chosen));
+          setOpen(next);
+        }}
+        popoverClassName="w-70"
+        footer={phone ? current : undefined}
+        onOpenAutoFocus={(event) => {
+          const target =
+            gridRef.current?.querySelector<HTMLElement>('[data-cursor]');
+          if (!target) return;
+          event.preventDefault();
+          target.focus();
+        }}
+        trigger={
+          <button
+            type="button"
+            className="flex h-7.5 cursor-pointer items-center gap-1.5 rounded-control px-1.5 text-small leading-[19px] font-semibold whitespace-nowrap text-text tabular-nums outline-hidden focus-visible:shadow-halo-button data-[state=open]:bg-surface-2 max-md:relative max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-1.75"
+          >
+            {formatMonth(chosen)}
+            <ChevronDown aria-hidden="true" className="size-[15px]" />
+          </button>
+        }
+      >
+        <div className="md:p-1">
+          <PickerHeader
+            title={String(year)}
+            previousLabel={String(year - 1)}
+            nextLabel={String(year + 1)}
+            previousDisabled={Boolean(min && monthKey(year - 1, 12) < min)}
+            nextDisabled={Boolean(max && monthKey(year + 1, 1) > max)}
+            onPrevious={() => setCursor(clamp(addMonths(cursor, -12)))}
+            onNext={() => setCursor(clamp(addMonths(cursor, 12)))}
           />
-        </button>
-        <FloatingLayer
-          title={label}
-          open={open}
-          onOpenChange={(next) => {
-            if (next) setCursor(clamp(chosen));
-            setOpen(next);
-          }}
-          popoverClassName="w-70"
-          footer={phone ? current : undefined}
-          onOpenAutoFocus={(event) => {
-            const target =
-              gridRef.current?.querySelector<HTMLElement>('[data-cursor]');
-            if (!target) return;
-            event.preventDefault();
-            target.focus();
-          }}
-          trigger={
-            <button
-              type="button"
-              className="flex h-7.5 cursor-pointer items-center gap-1.5 rounded-control px-1.5 text-small leading-[19px] font-semibold whitespace-nowrap text-text tabular-nums outline-hidden focus-visible:shadow-halo-button data-[state=open]:bg-surface-2 max-md:relative max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-1.75"
-            >
-              {formatMonth(chosen)}
-              <ChevronDown aria-hidden="true" className="size-[15px]" />
-            </button>
-          }
-        >
-          <div className="md:p-1">
-            <PickerHeader
-              title={String(year)}
-              previousLabel={String(year - 1)}
-              nextLabel={String(year + 1)}
-              previousDisabled={Boolean(min && monthKey(year - 1, 12) < min)}
-              nextDisabled={Boolean(max && monthKey(year + 1, 1) > max)}
-              onPrevious={() => setCursor(clamp(addMonths(cursor, -12)))}
-              onNext={() => setCursor(clamp(addMonths(cursor, 12)))}
-            />
-            <div
-              ref={gridRef}
-              role="grid"
-              aria-label={String(year)}
-              onKeyDown={onKeyDown}
-              className="flex flex-col gap-1"
-            >
-              {[0, 4, 8].map((start) => (
-                <div key={start} role="row" className="grid grid-cols-4 gap-1">
-                  {[1, 2, 3, 4].map((offset) => {
-                    const month = monthKey(year, start + offset);
-                    return (
-                      <div
-                        key={month}
-                        role="gridcell"
-                        aria-selected={month === chosen}
+          <div
+            ref={gridRef}
+            role="grid"
+            aria-label={String(year)}
+            onKeyDown={onKeyDown}
+            className="flex flex-col gap-1"
+          >
+            {[0, 4, 8].map((start) => (
+              <div key={start} role="row" className="grid grid-cols-4 gap-1">
+                {[1, 2, 3, 4].map((offset) => {
+                  const month = monthKey(year, start + offset);
+                  return (
+                    <div
+                      key={month}
+                      role="gridcell"
+                      aria-selected={month === chosen}
+                    >
+                      <button
+                        type="button"
+                        tabIndex={month === cursor ? 0 : -1}
+                        data-cursor={month === cursor ? '' : undefined}
+                        aria-label={formatMonth(month)}
+                        aria-current={month === thisMonth ? 'date' : undefined}
+                        disabled={!allowed(month)}
+                        onClick={() => pick(month)}
+                        className={cn(
+                          'flex h-10 w-full cursor-pointer items-center justify-center rounded-icon text-small leading-4 outline-hidden focus-visible:shadow-halo-button disabled:cursor-not-allowed disabled:opacity-40 max-md:h-11',
+                          month === chosen
+                            ? 'bg-primary font-bold text-on-primary'
+                            : 'text-text enabled:hover:bg-surface-2',
+                        )}
                       >
-                        <button
-                          type="button"
-                          tabIndex={month === cursor ? 0 : -1}
-                          data-cursor={month === cursor ? '' : undefined}
-                          aria-label={formatMonth(month)}
-                          aria-current={
-                            month === thisMonth ? 'date' : undefined
-                          }
-                          disabled={!allowed(month)}
-                          onClick={() => pick(month)}
-                          className={cn(
-                            'flex h-10 w-full cursor-pointer items-center justify-center rounded-icon text-small leading-4 outline-hidden focus-visible:shadow-halo-button disabled:cursor-not-allowed disabled:opacity-40 max-md:h-11',
-                            month === chosen
-                              ? 'bg-primary font-bold text-on-primary'
-                              : 'text-text enabled:hover:bg-surface-2',
-                          )}
-                        >
-                          T{start + offset}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-            {phone ? (
-              note ? (
-                <p className="px-1 pt-2.5 text-caption font-medium text-text-muted">
-                  {note}
-                </p>
-              ) : null
-            ) : (
-              <div
-                className={cn(popoverFooter, 'mt-2 items-center gap-1 px-0.5')}
-              >
-                <span className="flex-1 text-caption font-medium text-text-muted">
-                  {note}
-                </span>
-                {current}
+                        T{start + offset}
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
-            )}
+            ))}
           </div>
-        </FloatingLayer>
-        <button
-          type="button"
-          aria-label="Tháng sau"
-          disabled={!allowed(addMonths(chosen, 1))}
-          onClick={() => select(addMonths(chosen, 1))}
-          className={step}
-        >
-          <ChevronRight
-            aria-hidden="true"
-            className="size-4"
-            strokeWidth={2.2}
-          />
-        </button>
-      </div>
-    </RedesignScope>
+          {phone ? (
+            note ? (
+              <p className="px-1 pt-2.5 text-caption font-medium text-text-muted">
+                {note}
+              </p>
+            ) : null
+          ) : (
+            <div
+              className={cn(popoverFooter, 'mt-2 items-center gap-1 px-0.5')}
+            >
+              <span className="flex-1 text-caption font-medium text-text-muted">
+                {note}
+              </span>
+              {current}
+            </div>
+          )}
+        </div>
+      </FloatingLayer>
+      <button
+        type="button"
+        aria-label="Tháng sau"
+        disabled={!allowed(addMonths(chosen, 1))}
+        onClick={() => select(addMonths(chosen, 1))}
+        className={step}
+      >
+        <ChevronRight aria-hidden="true" className="size-4" strokeWidth={2.2} />
+      </button>
+    </div>
   );
 }

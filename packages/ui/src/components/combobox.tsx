@@ -4,7 +4,6 @@ import { useId, useState, type KeyboardEvent } from 'react';
 import { cn } from '../lib/cn.js';
 import { floatingSurface } from './floating-layer.js';
 import { Input, type InputProps } from './input.js';
-import { RedesignScope } from './redesign-scope.js';
 import {
   isComposing,
   keepInView,
@@ -148,100 +147,98 @@ export function Combobox({
   ));
 
   return (
-    <RedesignScope>
-      <PopoverPrimitive.Root open={expanded} onOpenChange={setOpen}>
-        <PopoverPrimitive.Anchor asChild>
-          <Input
-            {...props}
-            id={fieldId}
-            label={label}
-            disabled={disabled}
-            readOnly={readOnly}
-            value={value}
-            role="combobox"
-            aria-expanded={expanded}
-            aria-controls={expanded ? listId : undefined}
-            aria-activedescendant={expanded ? idOf(active) : undefined}
-            aria-autocomplete="list"
-            autoComplete="off"
-            onChange={(event) => {
-              onValueChange(event.target.value);
-              setOpen(true);
-              setPointed(0);
-            }}
-            onKeyDown={handleKeyDown}
-          />
-        </PopoverPrimitive.Anchor>
-        {/*
+    <PopoverPrimitive.Root open={expanded} onOpenChange={setOpen}>
+      <PopoverPrimitive.Anchor asChild>
+        <Input
+          {...props}
+          id={fieldId}
+          label={label}
+          disabled={disabled}
+          readOnly={readOnly}
+          value={value}
+          role="combobox"
+          aria-expanded={expanded}
+          aria-controls={expanded ? listId : undefined}
+          aria-activedescendant={expanded ? idOf(active) : undefined}
+          aria-autocomplete="list"
+          autoComplete="off"
+          onChange={(event) => {
+            onValueChange(event.target.value);
+            setOpen(true);
+            setPointed(0);
+          }}
+          onKeyDown={handleKeyDown}
+        />
+      </PopoverPrimitive.Anchor>
+      {/*
           No portal: inside a dialog the list then scrolls with it. As a layer
           of its own, it takes Escape before the dialog does.
         */}
-        <PopoverPrimitive.Content
-          role="presentation"
-          align="start"
-          sideOffset={8}
-          onOpenAutoFocus={(event) => event.preventDefault()}
-          onCloseAutoFocus={(event) => event.preventDefault()}
-          onEscapeKeyDown={(event) => {
-            if (event.isComposing) event.preventDefault();
-          }}
-          onInteractOutside={(event) => {
-            if ((event.target as Element).id === fieldId) {
-              event.preventDefault();
-            }
-          }}
-          // A press in the list leaves the focus in the field.
-          onMouseDown={(event) => event.preventDefault()}
-          className={cn(
-            floatingSurface,
-            'max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) overflow-y-auto p-1.5',
-          )}
+      <PopoverPrimitive.Content
+        role="presentation"
+        align="start"
+        sideOffset={8}
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        onCloseAutoFocus={(event) => event.preventDefault()}
+        onEscapeKeyDown={(event) => {
+          if (event.isComposing) event.preventDefault();
+        }}
+        onInteractOutside={(event) => {
+          if ((event.target as Element).id === fieldId) {
+            event.preventDefault();
+          }
+        }}
+        // A press in the list leaves the focus in the field.
+        onMouseDown={(event) => event.preventDefault()}
+        className={cn(
+          floatingSurface,
+          'max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) overflow-y-auto p-1.5',
+        )}
+      >
+        <div
+          id={listId}
+          role="listbox"
+          aria-label={label}
+          className="text-body leading-[19px]"
         >
-          <div
-            id={listId}
-            role="listbox"
-            aria-label={label}
-            className="text-body leading-[19px]"
-          >
-            {heading && matches.length > 0 ? (
-              <div role="group" aria-labelledby={headingId}>
-                <div id={headingId} className={listHeading}>
-                  {heading}
-                </div>
-                {suggestions}
+          {heading && matches.length > 0 ? (
+            <div role="group" aria-labelledby={headingId}>
+              <div id={headingId} className={listHeading}>
+                {heading}
               </div>
-            ) : (
-              suggestions
-            )}
-            {keeps ? (
-              <>
-                {matches.length > 0 ? (
-                  <div aria-hidden="true" className={listDivider} />
-                ) : null}
-                <div
-                  {...rowProps(matches.length)}
-                  className={cn(
-                    listRow,
-                    'min-h-12',
-                    active === matches.length && listRowActive,
-                  )}
+              {suggestions}
+            </div>
+          ) : (
+            suggestions
+          )}
+          {keeps ? (
+            <>
+              {matches.length > 0 ? (
+                <div aria-hidden="true" className={listDivider} />
+              ) : null}
+              <div
+                {...rowProps(matches.length)}
+                className={cn(
+                  listRow,
+                  'min-h-12',
+                  active === matches.length && listRowActive,
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className="flex size-7.5 flex-none items-center justify-center rounded-icon-sm bg-surface-2 text-text-2 dark:bg-surface-3"
                 >
-                  <span
-                    aria-hidden="true"
-                    className="flex size-7.5 flex-none items-center justify-center rounded-icon-sm bg-surface-2 text-text-2 dark:bg-surface-3"
-                  >
-                    <Plus className="size-[15px]" />
-                  </span>
-                  <OptionText
-                    label={`Dùng “${typed}”`}
-                    description={newTextNote}
-                  />
-                </div>
-              </>
-            ) : null}
-          </div>
-        </PopoverPrimitive.Content>
-      </PopoverPrimitive.Root>
-    </RedesignScope>
+                  <Plus className="size-[15px]" />
+                </span>
+                <OptionText
+                  label={`Dùng “${typed}”`}
+                  description={newTextNote}
+                />
+              </div>
+            </>
+          ) : null}
+        </div>
+      </PopoverPrimitive.Content>
+    </PopoverPrimitive.Root>
   );
 }

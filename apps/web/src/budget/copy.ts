@@ -212,8 +212,6 @@ export const BUDGET_COPY = {
   loadError: 'Không tải được ngân sách. Vui lòng thử lại.',
   retry: 'Thử lại',
   search: 'Tìm kiếm',
-  addTransaction: 'Thêm giao dịch',
-  addHint: 'Bấm giữ để nhập nhanh',
   paceTitle: 'Nhịp là gì?',
   settingsTitle: 'Thiết lập kỳ',
   unmappedTitle: 'Chưa phân loại',

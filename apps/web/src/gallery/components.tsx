@@ -1,6 +1,5 @@
-// Samples of the redesign: the new look of the components that old screens
-// already use (ADR-046). The names and figures are sample data of this page
-// alone.
+// Samples of the chips, switches, cards, dialogs, toasts, and empty states
+// (ADR-046). The names and figures are sample data of this page alone.
 import {
   AmountText,
   Button,
@@ -23,7 +22,6 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-  ToastProvider,
   useToast,
 } from '@fintrack/ui';
 import { Receipt, Trash2, Wallet } from 'lucide-react';
@@ -203,9 +201,7 @@ export function Components() {
           </Dialog>
         </Sample>
         <Sample id="redesign-toast">
-          <ToastProvider>
-            <Toasts />
-          </ToastProvider>
+          <Toasts />
         </Sample>
         <Sample id="redesign-empty" className="grid gap-4 md:grid-cols-2">
           <EmptyState

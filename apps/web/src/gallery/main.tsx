@@ -1,4 +1,4 @@
-// Dev-only page for checking components against the design canvas. Vite builds
+// Dev-only page for checking components against docs/DESIGN.md. Vite builds
 // index.html alone, so none of this reaches production.
 import { ToastProvider } from '@fintrack/ui';
 import { StrictMode } from 'react';

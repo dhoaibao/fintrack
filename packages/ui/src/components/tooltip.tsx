@@ -2,7 +2,6 @@ import * as TooltipPrimitive from '@radix-ui/react-tooltip';
 import type { ReactElement, ReactNode } from 'react';
 import { cn } from '../lib/cn.js';
 import { floatingSurface } from './floating-layer.js';
-import { RedesignScope } from './redesign-scope.js';
 
 export type TooltipRow = {
   label: string;
@@ -89,14 +88,11 @@ export function Tooltip({ trigger, ...content }: TooltipProps) {
                 : 'z-50 max-w-(--radix-tooltip-content-available-width) rounded-icon-sm bg-text px-2.5 py-1.5 text-caption font-semibold text-bg'
             }
           >
-            {/* Inside the content: the portal hands its ref to its own child. */}
-            <RedesignScope>
-              {content.text === undefined ? (
-                <Values {...content} />
-              ) : (
-                content.text
-              )}
-            </RedesignScope>
+            {content.text === undefined ? (
+              <Values {...content} />
+            ) : (
+              content.text
+            )}
             {chart ? null : (
               <TooltipPrimitive.Arrow
                 width={11}

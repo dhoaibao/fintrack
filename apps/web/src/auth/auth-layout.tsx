@@ -1,5 +1,4 @@
 /** The frame of the sign-in, sign-up, and verification screens (ADR-056). */
-import { RedesignScope } from '@fintrack/ui';
 import type { ReactNode } from 'react';
 import { useAppliedTheme } from '../lib/theme.js';
 import { useIsMobileViewport } from '../transactions/transaction-detail.js';
@@ -73,36 +72,34 @@ export function AuthLayout({
   useAppliedTheme();
 
   return (
-    <RedesignScope>
-      <main className="flex min-h-screen bg-bg text-text">
-        {narrow ? null : <Panel />}
-        <div
-          className={
-            narrow
-              ? 'flex w-full justify-center px-5 py-8'
-              : 'flex w-140 flex-none items-center justify-center p-12'
-          }
-        >
-          <div className="flex w-full max-w-100 min-w-0 flex-col gap-7">
-            {narrow ? <Brand large={false} /> : null}
-            <div className="flex flex-col gap-1.5">
-              <h1
-                className={
-                  narrow
-                    ? 'text-h1 text-text'
-                    : 'text-[28px] leading-9 font-bold tracking-[-0.025em] text-text'
-                }
-              >
-                {title}
-              </h1>
-              <p className="text-body leading-[21px] text-text-muted">
-                {description}
-              </p>
-            </div>
-            {children}
+    <main className="flex min-h-screen bg-bg text-text">
+      {narrow ? null : <Panel />}
+      <div
+        className={
+          narrow
+            ? 'flex w-full justify-center px-5 py-8'
+            : 'flex w-140 flex-none items-center justify-center p-12'
+        }
+      >
+        <div className="flex w-full max-w-100 min-w-0 flex-col gap-7">
+          {narrow ? <Brand large={false} /> : null}
+          <div className="flex flex-col gap-1.5">
+            <h1
+              className={
+                narrow
+                  ? 'text-h1 text-text'
+                  : 'text-[28px] leading-9 font-bold tracking-[-0.025em] text-text'
+              }
+            >
+              {title}
+            </h1>
+            <p className="text-body leading-[21px] text-text-muted">
+              {description}
+            </p>
           </div>
+          {children}
         </div>
-      </main>
-    </RedesignScope>
+      </div>
+    </main>
   );
 }

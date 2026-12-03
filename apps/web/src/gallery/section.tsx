@@ -10,7 +10,7 @@ export function Section({
 }) {
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-h3 font-bold">{title}</h2>
+      <h2 className="text-h2">{title}</h2>
       <Card className="flex flex-col gap-5">{children}</Card>
     </section>
   );

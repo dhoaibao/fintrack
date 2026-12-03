@@ -20,10 +20,12 @@
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-text: var(--text);
   --color-text-2: var(--text-2);
   --color-text-muted: var(--text-muted);
+  --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-primary-soft: var(--primary-soft);
   --color-primary-soft-strong: var(--primary-soft-strong);
@@ -46,34 +48,6 @@
   --shadow-halo-field: var(--halo-field);
   --shadow-halo-button: var(--halo-button);
   --shadow-halo-error: var(--halo-error);
-
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-hero: var(--hero);
-  --color-hero-foreground: var(--hero-foreground);
-  --color-hero-currency: var(--hero-currency);
-  --color-hero-label: var(--hero-label);
-  --color-scrim: var(--scrim);
-
-  /* The soft halo of a focused field (C-Controls.dc.html:80). */
-  --shadow-focus-ring: var(--focus-ring);
-  /* Keyboard focus on a button: a gap, then a ring (C-Controls.dc.html:167). */
-  --shadow-button-ring: 0 0 0 3px var(--card), 0 0 0 6px var(--ring);
 }
 
 @theme {

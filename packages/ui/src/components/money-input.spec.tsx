@@ -3,7 +3,6 @@ import { userEvent } from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { MoneyInput, type MoneyInputProps } from './money-input.js';
-import { RedesignScope } from './redesign-scope.js';
 
 const UNREADABLE = 'Không đọc được số tiền. Thử “35k”.';
 
@@ -328,9 +327,9 @@ describe('MoneyInput', () => {
   });
 
   it.each([
-    ['expense', '\u2212', 'text-ink-900'],
-    ['income', '+', 'text-success-fg'],
-    ['transfer', '', 'text-ink-600'],
+    ['expense', '\u2212', 'text-text'],
+    ['income', '+', 'text-success'],
+    ['transfer', '', 'text-text-muted'],
   ] as const)('signs an %s with %s in %s', (kind, sign, color) => {
     const { field } = setup({ kind });
     const amount = field.parentElement!.parentElement!;
@@ -351,11 +350,15 @@ describe('MoneyInput', () => {
     expect(document.activeElement).toBe(field);
   });
 
-  it('keeps quick-add chips at 44px on mobile', () => {
+  it('keeps 30px quick-add chips at 44px to touch on a phone', () => {
     const { button } = setup();
 
     expect(button('+10k').className.split(' ')).toEqual(
-      expect.arrayContaining(['h-11', 'lg:h-9']),
+      expect.arrayContaining([
+        'h-7.5',
+        'bg-surface',
+        'max-md:after:-inset-y-2',
+      ]),
     );
   });
 
@@ -366,35 +369,21 @@ describe('MoneyInput', () => {
   });
 });
 
-describe('MoneyInput looks', () => {
-  const show = (scoped: boolean) => {
-    const field = (
-      <MoneyInput label="Số tiền" value={35_000n} onValueChange={vi.fn()} />
+describe('MoneyInput look', () => {
+  const show = () => {
+    render(
+      <MoneyInput label="Số tiền" value={35_000n} onValueChange={vi.fn()} />,
     );
-    render(scoped ? <RedesignScope>{field}</RedesignScope> : field);
     const input = screen.getByRole('textbox', { name: 'Số tiền' });
     return {
       input,
       panel: screen.getByText('Số tiền').parentElement!.parentElement!,
       currency: screen.getByText('₫'),
-      chip: screen.getByRole('button', { name: '+50k' }),
     };
   };
 
-  it('keeps the old classes outside the redesign', () => {
-    const { panel, currency, chip } = show(false);
-
-    expect(panel.className).toBe(
-      'flex flex-col gap-2.5 rounded-lg bg-ink-100 p-5 has-[[data-amount]:focus]:shadow-focus-ring',
-    );
-    expect(currency.className).toBe('text-[29px] font-semibold text-ink-600');
-    expect(chip.className).toBe(
-      'inline-flex h-11 cursor-pointer items-center rounded-full bg-card px-3.5 text-small font-semibold outline-hidden focus-visible:shadow-button-ring disabled:cursor-not-allowed disabled:opacity-40 lg:h-9',
-    );
-  });
-
-  it('draws a 36px amount with a 22px ₫ and 30px chips in the redesign', () => {
-    const { panel, currency, chip, input } = show(true);
+  it('draws a 36px amount with a 22px ₫ on a surface panel', () => {
+    const { panel, currency, input } = show();
 
     expect(panel.className.split(' ')).toEqual(
       expect.arrayContaining(['rounded-notice', 'bg-surface-2', 'p-4']),
@@ -403,17 +392,10 @@ describe('MoneyInput looks', () => {
       'text-[36px]',
     );
     expect(currency.className).toContain('text-[22px]');
-    expect(chip.className.split(' ')).toEqual(
-      expect.arrayContaining([
-        'h-7.5',
-        'bg-surface',
-        'max-md:after:-inset-y-2',
-      ]),
-    );
   });
 
   it('says what it cannot read with the shared message', async () => {
-    show(true);
+    show();
     const input = screen.getByRole('textbox', { name: 'Số tiền' });
 
     await userEvent.clear(input);

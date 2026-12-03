@@ -1,4 +1,4 @@
-// Samples of the redesign: its lists, menus, tooltips, and the sheet of a phone
+// Samples of the lists, menus, tooltips, and the sheet of a phone
 // (ADR-044). The names and figures are sample data of this page alone.
 import {
   BottomSheet,

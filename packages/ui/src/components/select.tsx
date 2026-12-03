@@ -13,7 +13,6 @@ import { bottomSheetRow } from './bottom-sheet.js';
 import { FieldError } from './field-error.js';
 import { FloatingLayer } from './floating-layer.js';
 import { redesignField, redesignLabel } from './input.js';
-import { RedesignScope } from './redesign-scope.js';
 
 export type ListOption = {
   value: string;
@@ -499,11 +498,7 @@ export function Select({
           focusRef={focusRef}
         />
       </FloatingLayer>
-      {invalid ? (
-        <RedesignScope>
-          <FieldError id={errorId}>{error}</FieldError>
-        </RedesignScope>
-      ) : null}
+      {invalid ? <FieldError id={errorId}>{error}</FieldError> : null}
     </div>
   );
 }

@@ -13,8 +13,8 @@ export function RequireSession() {
         aria-label="Đang tải phiên đăng nhập"
         className="mx-auto flex min-h-screen w-full max-w-[1200px] flex-col gap-5 px-4 py-8 lg:px-0"
       >
-        <Skeleton className="h-14 w-full rounded-full" />
-        <Skeleton className="h-[340px] w-full rounded-xl" />
+        <Skeleton className="h-14 w-full rounded-card" />
+        <Skeleton className="h-[340px] w-full rounded-card" />
       </main>
     );
   }

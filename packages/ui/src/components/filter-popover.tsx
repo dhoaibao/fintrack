@@ -11,7 +11,6 @@ import { FieldError } from './field-error.js';
 import { FloatingLayer } from './floating-layer.js';
 import { redesignField } from './input.js';
 import { UNREADABLE_AMOUNT } from './money-input.js';
-import { RedesignScope } from './redesign-scope.js';
 
 // The filter of a list in the redesign (docs/DESIGN.md, "Filters"). The
 // caller holds the values and builds the sections.
@@ -79,41 +78,33 @@ export function FilterPopover({
   );
 
   return (
-    <RedesignScope>
-      <FloatingLayer
-        title="Lọc"
-        open={open}
-        onOpenChange={changeOpen}
-        popoverClassName="w-72.5"
-        footer={phone ? actions : undefined}
-        trigger={
-          <Button
-            variant="secondary"
-            size="sm"
-            className={cn(
-              'max-md:relative max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-1.5',
-              count > 0 && 'border-primary',
-            )}
-          >
-            <ListFilter
-              aria-hidden="true"
-              className="size-4"
-              strokeWidth={2.2}
-            />
-            {count > 0 ? `Lọc · ${count}` : 'Lọc'}
-          </Button>
-        }
-      >
-        <div key={cleared}>{children}</div>
-        {phone ? null : (
-          <div
-            className={cn(popoverFooter, 'mt-0 justify-between px-2.5 pb-1')}
-          >
-            {actions}
-          </div>
-        )}
-      </FloatingLayer>
-    </RedesignScope>
+    <FloatingLayer
+      title="Lọc"
+      open={open}
+      onOpenChange={changeOpen}
+      popoverClassName="w-72.5"
+      footer={phone ? actions : undefined}
+      trigger={
+        <Button
+          variant="secondary"
+          size="sm"
+          className={cn(
+            'max-md:relative max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-1.5',
+            count > 0 && 'border-primary',
+          )}
+        >
+          <ListFilter aria-hidden="true" className="size-4" strokeWidth={2.2} />
+          {count > 0 ? `Lọc · ${count}` : 'Lọc'}
+        </Button>
+      }
+    >
+      <div key={cleared}>{children}</div>
+      {phone ? null : (
+        <div className={cn(popoverFooter, 'mt-0 justify-between px-2.5 pb-1')}>
+          {actions}
+        </div>
+      )}
+    </FloatingLayer>
   );
 }
 

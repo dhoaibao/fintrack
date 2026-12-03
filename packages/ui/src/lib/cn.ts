@@ -2,7 +2,7 @@ import { clsx, type ClassValue } from 'clsx';
 import { extendTailwindMerge } from 'tailwind-merge';
 
 // Without the custom names of theme.css and styles.css, tailwind-merge takes
-// "text-legacy-body" for a text color and drops it next to "text-ink-500".
+// "text-body" for a text color and drops it next to "text-text-2".
 const merge = extendTailwindMerge({
   extend: {
     theme: {
@@ -14,11 +14,6 @@ const merge = extendTailwindMerge({
         'card-title',
         'body',
         'overline',
-        'legacy-h1',
-        'legacy-h2',
-        'h3',
-        'legacy-body',
-        'body-sm',
         'small',
         'caption',
       ],
@@ -45,12 +40,6 @@ const merge = extendTailwindMerge({
         'halo-field',
         'halo-button',
         'halo-error',
-        'legacy-overlay',
-        'legacy-knob',
-        'nav',
-        'fab',
-        'focus-ring',
-        'button-ring',
       ],
       animate: ['skeleton', 'button-spin', 'toast-countdown'],
     },

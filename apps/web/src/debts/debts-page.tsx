@@ -1,6 +1,6 @@
 /** Screen S06, the list, as its boards draw it (ADR-053). */
 import { debtKindSchema, type DebtsView } from '@fintrack/shared';
-import { Button, Card, RedesignScope } from '@fintrack/ui';
+import { Button, Card } from '@fintrack/ui';
 import { CreditCard, Plus } from 'lucide-react';
 import { GoalsSectionSwitch } from '../goals/section-switch.js';
 import { getTodayIsoDate } from '../lib/date.js';
@@ -33,39 +33,37 @@ export function DebtsPage() {
   const empty = view?.debts.length === 0;
 
   return (
-    <RedesignScope>
-      <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-5 md:gap-6">
-        <DebtsHeader
-          phone={phone}
-          line={
-            !view
-              ? ''
-              : empty
-                ? DEBTS_PAGE.emptyLine
-                : subtitle(view.plan.strategy)
-          }
-          create={member ? null : { onCreate: owner && (() => owner.create()) }}
-        />
-        <GoalsSectionSwitch current="debts" redesigned />
-        {!view ? (
-          screen.failed ? (
-            <LoadError onRetry={screen.retry} />
-          ) : (
-            <ListLoading />
-          )
-        ) : empty ? (
-          <Empty phone={phone} actions={owner} />
+    <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-5 md:gap-6">
+      <DebtsHeader
+        phone={phone}
+        line={
+          !view
+            ? ''
+            : empty
+              ? DEBTS_PAGE.emptyLine
+              : subtitle(view.plan.strategy)
+        }
+        create={member ? null : { onCreate: owner && (() => owner.create()) }}
+      />
+      <GoalsSectionSwitch current="debts" />
+      {!view ? (
+        screen.failed ? (
+          <LoadError onRetry={screen.retry} />
         ) : (
-          <List
-            view={view}
-            phone={phone}
-            actions={owner}
-            today={getTodayIsoDate(screen.timezone)}
-          />
-        )}
-        {overlay}
-      </section>
-    </RedesignScope>
+          <ListLoading />
+        )
+      ) : empty ? (
+        <Empty phone={phone} actions={owner} />
+      ) : (
+        <List
+          view={view}
+          phone={phone}
+          actions={owner}
+          today={getTodayIsoDate(screen.timezone)}
+        />
+      )}
+      {overlay}
+    </section>
   );
 }
 

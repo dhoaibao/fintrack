@@ -66,9 +66,16 @@ describe('App routing and session guard', () => {
     render(<App router={router} />);
 
     const main = await screen.findByLabelText('Đang tải phiên đăng nhập');
+    const placeholders = [...main.querySelectorAll('[aria-hidden="true"]')];
+    // A header bar over one block, both drawn as cards.
     expect(
-      main.querySelectorAll('[aria-hidden="true"]').length,
-    ).toBeGreaterThan(0);
+      placeholders.map((item) =>
+        item.className.split(' ').filter((name) => /^(h-|rounded-)/.test(name)),
+      ),
+    ).toEqual([
+      ['h-14', 'rounded-card'],
+      ['h-[340px]', 'rounded-card'],
+    ]);
   });
 
   it('clears cached workspace data and pending undo toasts across account switches without page reload', async () => {

@@ -4,7 +4,6 @@ import {
   Card,
   Chip,
   MonthPicker,
-  RedesignScope,
   Skeleton,
   buttonVariants,
   cn,
@@ -106,10 +105,7 @@ function RecurringRulesLink({ phone }: { phone: boolean }) {
     <Link
       to={RECURRING_RULES_PATH}
       aria-label={phone ? RECURRING_COPY.entryLabel : undefined}
-      className={cn(
-        buttonVariants({ variant: 'secondary' }),
-        'h-9.5 gap-2 rounded-control border border-border bg-surface px-3.5 text-small font-semibold text-text hover:bg-surface-2 focus-visible:shadow-halo-button max-md:h-11',
-      )}
+      className={cn(buttonVariants({ variant: 'secondary' }), 'max-md:h-11')}
     >
       <Repeat aria-hidden="true" className="size-4" strokeWidth={2.2} />
       {RECURRING_COPY.entry}
@@ -875,28 +871,25 @@ export function TransactionsPage() {
 
   return (
     <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-5 md:gap-6">
-      <RedesignScope>
-        <PageHeader
-          phone={phone}
-          monthKey={monthKey}
-          today={todayIso}
-          counts={
-            ready
-              ? `${summary.totalCount} giao dịch trên ${wallets.length} ví`
-              : null
-          }
-          listed={isLoading || ready}
-          onMonth={changeMonth}
-        />
-        {isLoading ? (
-          <SummarySkeleton phone={phone} />
-        ) : ready ? (
-          <SummaryCards summary={summary} monthKey={monthKey} phone={phone} />
-        ) : null}
-      </RedesignScope>
+      <PageHeader
+        phone={phone}
+        monthKey={monthKey}
+        today={todayIso}
+        counts={
+          ready
+            ? `${summary.totalCount} giao dịch trên ${wallets.length} ví`
+            : null
+        }
+        listed={isLoading || ready}
+        onMonth={changeMonth}
+      />
+      {isLoading ? (
+        <SummarySkeleton phone={phone} />
+      ) : ready ? (
+        <SummaryCards summary={summary} monthKey={monthKey} phone={phone} />
+      ) : null}
 
-      {/* Not tied to the month, and shown with the list or without it. Its
-          item cards are those of quick add, which keep their look. */}
+      {/* Not tied to the month, and shown with the list or without it. */}
       {workspaceId && walletsQuery.data && categoriesQuery.data ? (
         <PendingItems
           workspaceId={workspaceId}
@@ -906,131 +899,129 @@ export function TransactionsPage() {
         />
       ) : null}
 
-      <RedesignScope>
-        {!isLoading && queryError ? (
-          <ReadFailed
-            message={
-              queryError instanceof ApiRequestError
-                ? queryError.userMessage
-                : null
-            }
-            onRetry={retry}
-          />
-        ) : readNothing ? (
-          <EmptyTransactions />
-        ) : (
-          <div
-            className={cn(
-              'grid grid-cols-1 items-start gap-4',
-              selectedTx && !isMobile && 'lg:grid-cols-[minmax(0,1fr)_340px]',
-            )}
-          >
-            <div className="flex min-w-0 flex-col gap-3">
-              {phone && isLoading ? (
-                <Card padding="none" className="flex flex-col gap-3 p-4">
-                  <ChipSkeletons />
-                  <RowSkeletons />
+      {!isLoading && queryError ? (
+        <ReadFailed
+          message={
+            queryError instanceof ApiRequestError
+              ? queryError.userMessage
+              : null
+          }
+          onRetry={retry}
+        />
+      ) : readNothing ? (
+        <EmptyTransactions />
+      ) : (
+        <div
+          className={cn(
+            'grid grid-cols-1 items-start gap-4',
+            selectedTx && !isMobile && 'lg:grid-cols-[minmax(0,1fr)_340px]',
+          )}
+        >
+          <div className="flex min-w-0 flex-col gap-3">
+            {phone && isLoading ? (
+              <Card padding="none" className="flex flex-col gap-3 p-4">
+                <ChipSkeletons />
+                <RowSkeletons />
+              </Card>
+            ) : phone ? (
+              <>
+                <div
+                  role="group"
+                  aria-label="Lọc theo loại"
+                  className="flex flex-wrap items-center gap-1.5"
+                >
+                  {chips}
+                  {filterButton}
+                </div>
+                {applied}
+                <Card padding="none" className="px-4 pt-1 pb-3">
+                  {rows}
                 </Card>
-              ) : phone ? (
-                <>
-                  <div
-                    role="group"
-                    aria-label="Lọc theo loại"
-                    className="flex flex-wrap items-center gap-1.5"
-                  >
-                    {chips}
-                    {filterButton}
-                  </div>
-                  {applied}
-                  <Card padding="none" className="px-4 pt-1 pb-3">
-                    {rows}
-                  </Card>
-                </>
-              ) : (
-                // The search field keeps its place from loading to loaded, so
-                // that a press on it is not lost.
-                <Card className="flex min-w-0 flex-col gap-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    {isLoading ? (
-                      <ChipSkeletons />
-                    ) : (
-                      <div
-                        role="group"
-                        aria-label="Lọc theo loại"
-                        className="flex flex-wrap items-center gap-1.5"
-                      >
-                        {chips}
-                      </div>
-                    )}
-                    <div className="flex items-center gap-3">
-                      <SearchField />
-                      {isLoading ? null : filterButton}
-                    </div>
-                  </div>
+              </>
+            ) : (
+              // The search field keeps its place from loading to loaded, so
+              // that a press on it is not lost.
+              <Card className="flex min-w-0 flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   {isLoading ? (
-                    <RowSkeletons />
+                    <ChipSkeletons />
                   ) : (
-                    <>
-                      {applied}
-                      <div className="flex flex-col">
-                        {filteredDays.length > 0 ? (
-                          <div
-                            aria-hidden="true"
-                            className={cn(
-                              COLUMNS,
-                              'px-3 pt-1 text-overline tracking-[0.04em] text-text-muted uppercase',
-                            )}
-                          >
-                            <span>Giao dịch</span>
-                            <span>Ví</span>
-                            <span>Giờ</span>
-                            <span className="text-right">Số tiền</span>
-                          </div>
-                        ) : null}
-                        {rows}
-                      </div>
-                    </>
+                    <div
+                      role="group"
+                      aria-label="Lọc theo loại"
+                      className="flex flex-wrap items-center gap-1.5"
+                    >
+                      {chips}
+                    </div>
                   )}
-                </Card>
-              )}
-            </div>
-
-            {selectedTx && !isMobile ? (
-              <DesktopTransactionDetailPanel
-                transaction={selectedTx}
-                categoryById={categoryById}
-                walletById={walletById}
-                timezone={timezone}
-                onClose={() => setSelectedTx(undefined)}
-                onEdit={(tx) => openEditTransaction(tx)}
-                onDelete={(tx) => {
-                  void handleDeleteTransaction(tx);
-                }}
-                isDeleting={selectedRowPending.isDeletePending}
-                isEditingPending={selectedRowPending.isEditPending}
-                isUndoing={selectedRowPending.isUndoPending}
-              />
-            ) : null}
+                  <div className="flex items-center gap-3">
+                    <SearchField />
+                    {isLoading ? null : filterButton}
+                  </div>
+                </div>
+                {isLoading ? (
+                  <RowSkeletons />
+                ) : (
+                  <>
+                    {applied}
+                    <div className="flex flex-col">
+                      {filteredDays.length > 0 ? (
+                        <div
+                          aria-hidden="true"
+                          className={cn(
+                            COLUMNS,
+                            'px-3 pt-1 text-overline tracking-[0.04em] text-text-muted uppercase',
+                          )}
+                        >
+                          <span>Giao dịch</span>
+                          <span>Ví</span>
+                          <span>Giờ</span>
+                          <span className="text-right">Số tiền</span>
+                        </div>
+                      ) : null}
+                      {rows}
+                    </div>
+                  </>
+                )}
+              </Card>
+            )}
           </div>
-        )}
-        {ready && selectedTx && isMobile ? (
-          <MobileTransactionDetailDialog
-            open
-            transaction={selectedTx}
-            categoryById={categoryById}
-            walletById={walletById}
-            timezone={timezone}
-            onClose={() => setSelectedTx(undefined)}
-            onEdit={(tx) => openEditTransaction(tx)}
-            onDelete={(tx) => {
-              void handleDeleteTransaction(tx);
-            }}
-            isDeleting={selectedRowPending.isDeletePending}
-            isEditingPending={selectedRowPending.isEditPending}
-            isUndoing={selectedRowPending.isUndoPending}
-          />
-        ) : null}
-      </RedesignScope>
+
+          {selectedTx && !isMobile ? (
+            <DesktopTransactionDetailPanel
+              transaction={selectedTx}
+              categoryById={categoryById}
+              walletById={walletById}
+              timezone={timezone}
+              onClose={() => setSelectedTx(undefined)}
+              onEdit={(tx) => openEditTransaction(tx)}
+              onDelete={(tx) => {
+                void handleDeleteTransaction(tx);
+              }}
+              isDeleting={selectedRowPending.isDeletePending}
+              isEditingPending={selectedRowPending.isEditPending}
+              isUndoing={selectedRowPending.isUndoPending}
+            />
+          ) : null}
+        </div>
+      )}
+      {ready && selectedTx && isMobile ? (
+        <MobileTransactionDetailDialog
+          open
+          transaction={selectedTx}
+          categoryById={categoryById}
+          walletById={walletById}
+          timezone={timezone}
+          onClose={() => setSelectedTx(undefined)}
+          onEdit={(tx) => openEditTransaction(tx)}
+          onDelete={(tx) => {
+            void handleDeleteTransaction(tx);
+          }}
+          isDeleting={selectedRowPending.isDeletePending}
+          isEditingPending={selectedRowPending.isEditPending}
+          isUndoing={selectedRowPending.isUndoPending}
+        />
+      ) : null}
     </section>
   );
 }

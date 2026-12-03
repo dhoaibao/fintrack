@@ -11,7 +11,6 @@ import { cn } from '../lib/cn.js';
 import { usePhoneViewport } from '../lib/use-phone-viewport.js';
 import { BottomSheet, bottomSheetRow } from './bottom-sheet.js';
 import { floatingSurface } from './floating-layer.js';
-import { RedesignScope } from './redesign-scope.js';
 import { listDivider, listRow } from './select.js';
 
 export type MenuItem = {
@@ -253,51 +252,44 @@ export function Menu({
             header ? 'w-70' : null,
           )}
         >
-          {/* Inside the content: the portal hands its ref to its own child. */}
-          <RedesignScope>
-            {header ? (
-              <>
-                {/* No width of its own: the items and the row set it. */}
-                <div className="w-0 min-w-full px-2.5 pt-2 pb-2.5">
-                  {header}
-                </div>
-                <DropdownMenuPrimitive.Separator className={listDivider} />
-              </>
-            ) : null}
-            {withRow(
-              items.map((item) => (
-                <Fragment key={item.key}>
-                  {item.separatorBefore ? (
-                    <DropdownMenuPrimitive.Separator className={listDivider} />
+          {header ? (
+            <>
+              {/* No width of its own: the items and the row set it. */}
+              <div className="w-0 min-w-full px-2.5 pt-2 pb-2.5">{header}</div>
+              <DropdownMenuPrimitive.Separator className={listDivider} />
+            </>
+          ) : null}
+          {withRow(
+            items.map((item) => (
+              <Fragment key={item.key}>
+                {item.separatorBefore ? (
+                  <DropdownMenuPrimitive.Separator className={listDivider} />
+                ) : null}
+                <DropdownMenuPrimitive.Item
+                  disabled={item.disabled}
+                  // Typing finds a label, not the name of its shortcut.
+                  textValue={item.label}
+                  onSelect={() => {
+                    picked.current = item.onSelect;
+                  }}
+                  className={cn(
+                    listRow,
+                    'min-h-9 text-body leading-[19px] outline-hidden select-none data-highlighted:bg-surface-2 dark:data-highlighted:bg-surface-3',
+                    item.danger ? 'text-danger' : 'text-text',
+                    'data-disabled:cursor-not-allowed data-disabled:text-text-muted data-disabled:opacity-55',
+                  )}
+                >
+                  <ItemIcon item={item} />
+                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  {item.shortcut ? (
+                    <kbd className="inline-flex h-5.5 flex-none items-center rounded-kbd border border-border bg-surface-2 px-1.5 font-sans text-overline tracking-normal text-text-muted">
+                      {item.shortcut}
+                    </kbd>
                   ) : null}
-                  <DropdownMenuPrimitive.Item
-                    disabled={item.disabled}
-                    // Typing finds a label, not the name of its shortcut.
-                    textValue={item.label}
-                    onSelect={() => {
-                      picked.current = item.onSelect;
-                    }}
-                    className={cn(
-                      listRow,
-                      'min-h-9 text-body leading-[19px] outline-hidden select-none data-highlighted:bg-surface-2 dark:data-highlighted:bg-surface-3',
-                      item.danger ? 'text-danger' : 'text-text',
-                      'data-disabled:cursor-not-allowed data-disabled:text-text-muted data-disabled:opacity-55',
-                    )}
-                  >
-                    <ItemIcon item={item} />
-                    <span className="min-w-0 flex-1 truncate">
-                      {item.label}
-                    </span>
-                    {item.shortcut ? (
-                      <kbd className="inline-flex h-5.5 flex-none items-center rounded-kbd border border-border bg-surface-2 px-1.5 font-sans text-overline tracking-normal text-text-muted">
-                        {item.shortcut}
-                      </kbd>
-                    ) : null}
-                  </DropdownMenuPrimitive.Item>
-                </Fragment>
-              )),
-            )}
-          </RedesignScope>
+                </DropdownMenuPrimitive.Item>
+              </Fragment>
+            )),
+          )}
         </DropdownMenuPrimitive.Content>
       </DropdownMenuPrimitive.Portal>
     </DropdownMenuPrimitive.Root>

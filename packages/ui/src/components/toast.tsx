@@ -13,7 +13,6 @@ import {
   type ReactNode,
 } from 'react';
 import { cn } from '../lib/cn.js';
-import { useRedesign } from './redesign-scope.js';
 
 // C-Feedback.dc.html:158-159.
 const LIMIT = 3;
@@ -189,7 +188,7 @@ function ToastStack({
       <ToastPrimitive.Viewport
         ref={watchPointer}
         label="Thông báo ({hotkey})"
-        className="fixed inset-x-4 bottom-26 z-[60] flex flex-col items-center gap-2.5 rounded-lg outline-hidden focus-visible:shadow-button-ring sm:inset-x-auto sm:bottom-6 sm:left-1/2 sm:w-[420px] sm:-translate-x-1/2 in-data-scroll-locked:top-4 in-data-scroll-locked:bottom-auto sm:in-data-scroll-locked:top-6 sm:in-data-scroll-locked:bottom-auto"
+        className="fixed inset-x-4 bottom-26 z-[60] flex flex-col items-center gap-2.5 rounded-notice outline-hidden focus-visible:shadow-halo-button sm:inset-x-auto sm:bottom-6 sm:left-1/2 sm:w-[420px] sm:-translate-x-1/2 in-data-scroll-locked:top-4 in-data-scroll-locked:bottom-auto sm:in-data-scroll-locked:top-6 sm:in-data-scroll-locked:bottom-auto"
       />
     </ToastPrimitive.Provider>
   );
@@ -197,42 +196,10 @@ function ToastStack({
 
 const SWIPE = 'data-[swipe=move]:translate-x-(--radix-toast-swipe-move-x)';
 
-// C-Feedback.dc.html:32-43,152-154. The close button on mobile is for an error
-// only: the others close by themselves.
-const LEGACY_LOOK = {
-  compact:
-    'flex h-10 items-center gap-2 rounded-full bg-ink-900 px-4 text-small font-semibold text-card shadow-legacy-overlay outline-hidden focus-visible:shadow-button-ring',
-  compactIcon: 'size-4 text-success-border',
-  compactStroke: 2.6,
-  card: 'relative flex w-full items-center gap-3 overflow-hidden rounded-lg bg-ink-900 py-3 pr-2.5 pl-3 text-card shadow-legacy-overlay outline-hidden focus-visible:shadow-button-ring',
-  iconBox: 'flex size-9 shrink-0 items-center justify-center rounded-full',
-  tones: {
-    success: 'bg-brand-600 text-card',
-    ai: 'bg-ink-800 text-brand-300',
-    error: 'bg-danger-solid text-card',
-  },
-  icon: 'size-4.5',
-  iconStroke: 2.4,
-  column: 'flex min-w-0 flex-1 flex-col gap-px',
-  title: 'text-body-sm font-semibold',
-  // ink-400, not the canvas ink-500, which is too faint on the dark card
-  // (ADR-007).
-  description: 'text-small text-ink-400',
-  // 44px below lg (mobile nav layout): S-QuickAdd-Mobile.dc.html:90.
-  action:
-    'inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full bg-ink-800 px-3.5 text-small font-bold outline-hidden focus-visible:shadow-button-ring lg:h-9 lg:px-3',
-  close:
-    'shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-500 outline-hidden focus-visible:shadow-button-ring',
-  closeError: 'inline-flex size-11 lg:size-8',
-  closeOther: 'hidden size-8 lg:inline-flex',
-  closeIcon: 'size-4',
-  closeStroke: 2.4,
-  bar: 'absolute bottom-0 left-0 h-[3px] w-full origin-left animate-toast-countdown bg-brand-400',
-};
-
 // Boards M-Toasts and FND-07 (ADR-044). They draw no AI tone, compact pill, or
-// phone toast: those keep their structure and take the same tokens.
-const REDESIGN_LOOK: typeof LEGACY_LOOK = {
+// phone toast: those keep their structure and take the same tokens. The close
+// button on a phone is for an error only: the others close by themselves.
+const LOOK = {
   compact:
     'flex h-10 items-center gap-2 rounded-full border border-border bg-surface px-4 text-small font-semibold text-text shadow-overlay outline-hidden focus-visible:shadow-halo-button dark:border-border-strong dark:bg-surface-2',
   compactIcon: 'size-3.75 text-success',
@@ -287,8 +254,6 @@ function ToastItem({
   onPausedChange: (paused: boolean) => void;
   onClose: () => void;
 }) {
-  // A toast renders under its provider, so the scope is the provider's.
-  const look = useRedesign() ? REDESIGN_LOOK : LEGACY_LOOK;
   const duration =
     item.tone === 'error'
       ? Infinity
@@ -347,11 +312,11 @@ function ToastItem({
 
   if (item.tone === 'compact') {
     return (
-      <ToastPrimitive.Root {...shared} className={cn(look.compact, SWIPE)}>
+      <ToastPrimitive.Root {...shared} className={cn(LOOK.compact, SWIPE)}>
         <Check
           aria-hidden="true"
-          className={look.compactIcon}
-          strokeWidth={look.compactStroke}
+          className={LOOK.compactIcon}
+          strokeWidth={LOOK.compactStroke}
         />
         <ToastPrimitive.Title data-toast-title="">
           {item.title}
@@ -369,14 +334,14 @@ function ToastItem({
         : null;
 
   return (
-    <ToastPrimitive.Root {...shared} className={cn(look.card, SWIPE)}>
-      <ToneIcon tone={item.tone ?? 'success'} look={look} />
-      <div className={look.column}>
-        <ToastPrimitive.Title data-toast-title="" className={look.title}>
+    <ToastPrimitive.Root {...shared} className={cn(LOOK.card, SWIPE)}>
+      <ToneIcon tone={item.tone ?? 'success'} />
+      <div className={LOOK.column}>
+        <ToastPrimitive.Title data-toast-title="" className={LOOK.title}>
           {item.title}
         </ToastPrimitive.Title>
         {item.description ? (
-          <ToastPrimitive.Description className={look.description}>
+          <ToastPrimitive.Description className={LOOK.description}>
             {item.description}
           </ToastPrimitive.Description>
         ) : null}
@@ -394,7 +359,7 @@ function ToastItem({
             action.onClick();
             if (event.defaultPrevented) onClose();
           }}
-          className={look.action}
+          className={LOOK.action}
         >
           {action.label}
         </ToastPrimitive.Action>
@@ -410,18 +375,18 @@ function ToastItem({
           clearSwipe();
           if (event.defaultPrevented) onClose();
         }}
-        className={cn(look.close, error ? look.closeError : look.closeOther)}
+        className={cn(LOOK.close, error ? LOOK.closeError : LOOK.closeOther)}
       >
         <X
           aria-hidden="true"
-          className={look.closeIcon}
-          strokeWidth={look.closeStroke}
+          className={LOOK.closeIcon}
+          strokeWidth={LOOK.closeStroke}
         />
       </ToastPrimitive.Close>
       {duration === UNDO_DURATION ? (
         <span
           aria-hidden="true"
-          className={look.bar}
+          className={LOOK.bar}
           style={{
             animationDuration: `${duration}ms`,
             animationPlayState: paused ? 'paused' : 'running',
@@ -434,22 +399,16 @@ function ToastItem({
 
 const TONES = { success: Check, ai: Sparkle, error: CircleAlert } as const;
 
-function ToneIcon({
-  tone,
-  look,
-}: {
-  tone: keyof typeof TONES;
-  look: typeof LEGACY_LOOK;
-}) {
+function ToneIcon({ tone }: { tone: keyof typeof TONES }) {
   const Icon = TONES[tone];
 
   return (
     <span
       aria-hidden="true"
       data-toast-icon=""
-      className={cn(look.iconBox, look.tones[tone])}
+      className={cn(LOOK.iconBox, LOOK.tones[tone])}
     >
-      <Icon className={look.icon} strokeWidth={look.iconStroke} />
+      <Icon className={LOOK.icon} strokeWidth={LOOK.iconStroke} />
     </span>
   );
 }

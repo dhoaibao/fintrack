@@ -1,6 +1,6 @@
 /** One goal or the fund, as S05-GoalDetail draws it (ADR-036, ADR-052). */
 import type { Goal, GoalsView } from '@fintrack/shared';
-import { AmountText, Button, Card, RedesignScope, cn } from '@fintrack/ui';
+import { AmountText, Button, Card, cn } from '@fintrack/ui';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight, Pencil, Plus } from 'lucide-react';
 import { getTodayIsoDate, toFormDateTimeParts } from '../lib/date.js';
@@ -55,48 +55,42 @@ export function GoalDetailPage() {
       : { goal: goal ?? undefined, actions: owner };
 
   return (
-    <RedesignScope>
-      <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-4 md:gap-6">
-        <Header
-          phone={phone}
-          goal={goal ?? undefined}
-          writing={writing}
-          onBack={toList}
-        />
-        {!view ? (
-          screen.failed ? (
-            <LoadError onRetry={screen.retry} />
-          ) : (
-            <DetailLoading />
-          )
-        ) : goal ? (
-          <Detail
-            goal={goal}
-            view={view}
-            screen={screen}
-            phone={phone}
-            actions={owner}
-          />
+    <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-4 md:gap-6">
+      <Header
+        phone={phone}
+        goal={goal ?? undefined}
+        writing={writing}
+        onBack={toList}
+      />
+      {!view ? (
+        screen.failed ? (
+          <LoadError onRetry={screen.retry} />
         ) : (
-          <Card
-            padding="none"
-            className="flex flex-col items-center gap-3 px-4 py-10 text-center"
-          >
-            <p className="text-body font-semibold text-text">
-              {GOALS_COPY.notFound}
-            </p>
-            <Button
-              variant="secondary"
-              onClick={toList}
-              className="max-md:h-11"
-            >
-              {GOALS_COPY.backToList}
-            </Button>
-          </Card>
-        )}
-        {sheet}
-      </section>
-    </RedesignScope>
+          <DetailLoading />
+        )
+      ) : goal ? (
+        <Detail
+          goal={goal}
+          view={view}
+          screen={screen}
+          phone={phone}
+          actions={owner}
+        />
+      ) : (
+        <Card
+          padding="none"
+          className="flex flex-col items-center gap-3 px-4 py-10 text-center"
+        >
+          <p className="text-body font-semibold text-text">
+            {GOALS_COPY.notFound}
+          </p>
+          <Button variant="secondary" onClick={toList} className="max-md:h-11">
+            {GOALS_COPY.backToList}
+          </Button>
+        </Card>
+      )}
+      {sheet}
+    </section>
   );
 }
 

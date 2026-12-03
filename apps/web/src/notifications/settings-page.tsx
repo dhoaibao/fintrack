@@ -1,13 +1,6 @@
 /** The notification switches of a member (ADR-038), as S07b draws them. */
 import type { NotificationSetting } from '@fintrack/shared';
-import {
-  Button,
-  Card,
-  RedesignScope,
-  Skeleton,
-  Switch,
-  useToast,
-} from '@fintrack/ui';
+import { Button, Card, Skeleton, Switch, useToast } from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import {
@@ -41,59 +34,54 @@ export function NotificationSettingsPage() {
   const navigate = useNavigate();
 
   return (
-    <RedesignScope>
-      <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-4 max-md:pb-8 md:gap-6">
-        {phone ? (
-          <header className="flex items-center gap-2.5">
-            <Button
-              variant="secondary"
-              size="icon-lg"
-              aria-label={SETTINGS_COPY.back}
-              onClick={() => {
-                if (router.history.canGoBack()) router.history.back();
-                else void navigate({ to: '/' });
-              }}
-              className="shrink-0 [&_svg]:size-[17px]"
-            >
-              <ChevronLeft aria-hidden="true" strokeWidth={2.2} />
-            </Button>
-            <h1 className="min-w-0 flex-1 text-[17px] leading-6 font-bold text-text">
-              {SETTINGS_COPY.title}
-            </h1>
-          </header>
-        ) : (
-          <header className="flex flex-wrap items-end justify-between gap-4">
-            <div className="flex min-w-0 flex-col gap-1">
-              <div className="flex items-center gap-1.5 text-small leading-[19px] text-text-muted">
-                <span>{SETTINGS_COPY.settings}</span>
-                <ChevronRight
-                  aria-hidden="true"
-                  className="size-3.5 flex-none"
-                />
-                <span className="font-semibold text-text-2">
-                  {SETTINGS_COPY.title}
-                </span>
-              </div>
-              <h1 className="text-h1 text-text">{SETTINGS_COPY.title}</h1>
-              <p className="text-body text-text-muted">{SETTINGS_COPY.intro}</p>
+    <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-4 max-md:pb-8 md:gap-6">
+      {phone ? (
+        <header className="flex items-center gap-2.5">
+          <Button
+            variant="secondary"
+            size="icon-lg"
+            aria-label={SETTINGS_COPY.back}
+            onClick={() => {
+              if (router.history.canGoBack()) router.history.back();
+              else void navigate({ to: '/' });
+            }}
+            className="shrink-0 [&_svg]:size-[17px]"
+          >
+            <ChevronLeft aria-hidden="true" strokeWidth={2.2} />
+          </Button>
+          <h1 className="min-w-0 flex-1 text-[17px] leading-6 font-bold text-text">
+            {SETTINGS_COPY.title}
+          </h1>
+        </header>
+      ) : (
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex items-center gap-1.5 text-small leading-[19px] text-text-muted">
+              <span>{SETTINGS_COPY.settings}</span>
+              <ChevronRight aria-hidden="true" className="size-3.5 flex-none" />
+              <span className="font-semibold text-text-2">
+                {SETTINGS_COPY.title}
+              </span>
             </div>
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <SearchField />
-              {narrow ? <AddTransactionButton /> : null}
-            </div>
-          </header>
-        )}
-        {phone ? (
-          <p className="text-small leading-[19px] text-text-muted">
-            {SETTINGS_COPY.intro}
-          </p>
-        ) : null}
-        <div className="flex flex-col gap-3 md:max-w-180 md:gap-4">
-          <Unverified />
-          <Switches />
-        </div>
-      </section>
-    </RedesignScope>
+            <h1 className="text-h1 text-text">{SETTINGS_COPY.title}</h1>
+            <p className="text-body text-text-muted">{SETTINGS_COPY.intro}</p>
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <SearchField />
+            {narrow ? <AddTransactionButton /> : null}
+          </div>
+        </header>
+      )}
+      {phone ? (
+        <p className="text-small leading-[19px] text-text-muted">
+          {SETTINGS_COPY.intro}
+        </p>
+      ) : null}
+      <div className="flex flex-col gap-3 md:max-w-180 md:gap-4">
+        <Unverified />
+        <Switches />
+      </div>
+    </section>
   );
 }
 

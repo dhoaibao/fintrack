@@ -1,6 +1,6 @@
 /** Screen S07, as its boards draw it (ADR-020, ADR-054). */
 import { MAX_AI_PROVIDERS, type AiProvider } from '@fintrack/shared';
-import { Button, Card, RedesignScope, Skeleton } from '@fintrack/ui';
+import { Button, Card, Skeleton } from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { Plus, Sparkle } from 'lucide-react';
@@ -163,17 +163,13 @@ function Frame({
 }) {
   const back = useBack();
   return (
-    <RedesignScope>
-      <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-4 max-md:pb-8 md:gap-5">
-        <AiHeader phone={phone} line={line} add={add} onBack={back} />
-        {phone ? (
-          <p className="text-small leading-[19px] text-text-muted">
-            {PAGE.line}
-          </p>
-        ) : null}
-        {children}
-      </section>
-    </RedesignScope>
+    <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-4 max-md:pb-8 md:gap-5">
+      <AiHeader phone={phone} line={line} add={add} onBack={back} />
+      {phone ? (
+        <p className="text-small leading-[19px] text-text-muted">{PAGE.line}</p>
+      ) : null}
+      {children}
+    </section>
   );
 }
 

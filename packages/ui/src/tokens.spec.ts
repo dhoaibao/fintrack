@@ -55,7 +55,40 @@ const NAMED = `(?<![a-z-])(?:${NAMED_COLORS})(?![a-z-])`;
 // No spaces or quotes, so that code such as ['red'] is not read as a class.
 const INSIDE = `[^\\]\\s'"\`]*`;
 
-const FORBIDDEN: [string, RegExp][] = [
+// The color names of the set that the redesign replaced. "card" and "popover"
+// are shadows too, so "shadow-" takes none of these.
+const OLD_COLORS =
+  'brand-\\d+|ink-(?:bg|\\d+)|background|foreground|card|card-foreground|popover|popover-foreground|primary-foreground|secondary|secondary-foreground|muted|muted-foreground|muted-foreground-on-tint|accent|accent-foreground|destructive|destructive-foreground|input|ring|hero|hero-foreground|hero-currency|hero-label|scrim|success-(?:bg|fg|border)|warning-(?:bg|fg)|danger-(?:bg|fg|border|solid|bg-hover)';
+
+const OLD_NAMES = [
+  `(?<![\\w-])(?:${COLOR_UTILITIES.replace('|shadow|', '|')})-(?:${OLD_COLORS})(?![\\w-])`,
+  `(?<![\\w-])--(?:color-)?(?:${OLD_COLORS}|focus-ring)(?![\\w-])`,
+  '(?<![\\w-])(?:--)?(?:text-(?:h3|body-sm)|shadow-(?:nav|fab|focus-ring|button-ring))(?![\\w-])',
+  '(?<![\\w-])--radius(?:-(?:xs|sm|md|lg|xl|2xl))?(?![\\w-])',
+  // Every name that was kept beside a new one of the same meaning.
+  '-legacy-',
+].join('|');
+
+// A bare "rounded" is Tailwind's 4px corner. It is also an English word and a
+// variable name, so only a word of a quoted string counts.
+const BARE_ROUNDED = /^(?:\S*:)?!?rounded(?:-[trblse]{1,2})?!?$/;
+const bareRadius = {
+  test: (text: string) =>
+    (text.match(/(["'`])(?:(?!\1)[^\n])*\1/g) ?? []).some((quoted) =>
+      quoted
+        .slice(1, -1)
+        .split(/\s+/)
+        .some((word) => BARE_ROUNDED.test(word)),
+    ),
+};
+
+const FORBIDDEN: [string, { test: (text: string) => boolean }][] = [
+  ['an old token name', new RegExp(OLD_NAMES)],
+  [
+    'a default radius class',
+    /(?<![\w-])rounded(?:-[trblse]{1,2})?-(?:xs|sm|md|lg|xl|2xl|3xl|4xl)(?![\w-])/,
+  ],
+  ['a bare default radius class', bareRadius],
   ['a hex color', /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])/i],
   // "_" is a space in an arbitrary value, so a name may stand right after it.
   [
@@ -130,18 +163,35 @@ describe('design tokens', () => {
     'className="[color:navy]"',
     'className="shadow-[0_0_0_1px_Black]"',
     'className="shadow-[0_1px_2px_rgb(15_23_42/0.2)]"',
+    'className="bg-ink-100"',
+    'className="hover:bg-card"',
+    'className="text-muted-foreground"',
+    'className="focus-visible:outline-ring"',
+    'className="text-success-fg"',
+    'className="text-body-sm"',
+    'className="text-legacy-h1"',
+    'className="shadow-nav"',
+    'color: var(--foreground)',
+    'border-radius: var(--radius-md)',
+    'className="rounded-lg"',
+    'className="max-md:rounded-t-2xl"',
+    "cn('flex rounded border')",
+    'className="hover:rounded-b"',
   ])('catches %s', (text) => {
     expect(violations(text)).not.toEqual([]);
   });
 
   it.each([
     'bg-tint-sky-bg text-tint-sky-fg',
-    'bg-ink-100 text-success-fg bg-card text-primary-foreground',
+    'bg-surface text-success shadow-card rounded-card text-card-title',
+    '"rounded-full rounded-t-sheet rounded-[12px] shadow-popover text-text-muted"',
+    '"border-warning-border bg-primary-soft rounded-icon-sm var(--shadow-card)"',
     "getElementById('root')",
-    'color: var(--hero-currency)',
-    'bg-tint-green-bg whitespace-nowrap font-black bg-scrim',
-    'text-[13px] text-[color:var(--hero-currency)] bg-[transparent]',
-    'grid-cols-[minmax(0,auto)] has-[[data-amount]:focus]:shadow-focus-ring',
+    'color: var(--text-muted)',
+    'bg-tint-green-bg whitespace-nowrap font-black bg-backdrop',
+    'text-[13px] text-[color:var(--text-2)] bg-[transparent]',
+    'grid-cols-[minmax(0,auto)] has-[[data-amount]:focus]:shadow-halo-field',
+    'const rounded = Math.round(part); return `${rounded}%`;',
     "const tones = ['red', 'tan']; const byName: { [key:string]: string } = {};",
   ])('allows %s', (text) => {
     expect(violations(text)).toEqual([]);
@@ -150,8 +200,8 @@ describe('design tokens', () => {
 
 describe('themes', () => {
   const theme = stylesheets['./theme.css']!;
-  // The first :root block is the Light theme of the redesign.
-  const [light, ...otherRoots] = blocks(theme, ':root').map(declared);
+  const roots = blocks(theme, ':root').map(declared);
+  const [light] = roots;
   const [dark] = blocks(theme, "[data-theme='dark']").map(declared);
   const tints = blocks(theme, '@theme')
     .flatMap(declared)
@@ -168,10 +218,8 @@ describe('themes', () => {
   });
 
   // A later :root block would win over the Dark one on the html element.
-  it('declares no redesign token again for screens not yet redesigned', () => {
-    expect(otherRoots.flat().filter((name) => light!.includes(name))).toEqual(
-      [],
-    );
+  it('has one :root block', () => {
+    expect(roots).toHaveLength(1);
   });
 
   it.each(Object.entries(stylesheets))(

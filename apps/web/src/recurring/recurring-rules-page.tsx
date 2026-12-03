@@ -7,7 +7,6 @@ import {
   Chip,
   cn,
   EmptyState,
-  RedesignScope,
   Skeleton,
   useToast,
 } from '@fintrack/ui';
@@ -361,11 +360,9 @@ function Columns({ phone, children }: { phone: boolean; children: ReactNode }) {
 
 function Page({ children }: { children: ReactNode }) {
   return (
-    <RedesignScope>
-      <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-4 md:gap-6">
-        {children}
-      </section>
-    </RedesignScope>
+    <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-4 md:gap-6">
+      {children}
+    </section>
   );
 }
 

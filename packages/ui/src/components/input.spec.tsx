@@ -2,19 +2,18 @@ import { render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Input } from './input.js';
-import { RedesignScope } from './redesign-scope.js';
 
 const field = (name: string) =>
   screen.getByRole<HTMLInputElement>('textbox', { name });
 
 describe('Input', () => {
-  it('ties the label to a field with a brand caret', async () => {
+  it('ties the label to a field with a primary caret', async () => {
     render(<Input label="Tên ví" />);
 
     await userEvent.type(field('Tên ví'), 'Tiền mặt');
 
     expect(field('Tên ví').value).toBe('Tiền mặt');
-    expect(field('Tên ví').className).toContain('caret-brand-600');
+    expect(field('Tên ví').className).toContain('caret-primary');
     expect(field('Tên ví').getAttribute('aria-invalid')).toBeNull();
     expect(field('Tên ví').getAttribute('aria-describedby')).toBeNull();
   });
@@ -46,11 +45,15 @@ describe('Input', () => {
     expect(field('Tên ví').getAttribute('aria-describedby')).toBe(alert.id);
     expect(field('Tên ví').className.split(' ')).toEqual(
       expect.arrayContaining([
-        'border-danger-solid',
-        'focus:border-danger-solid',
+        'border-danger',
+        'shadow-halo-error',
+        'focus:shadow-halo-error',
       ]),
     );
-    expect(field('Tên ví').className).not.toContain('focus:border-brand-600');
+    expect(field('Tên ví').className).not.toContain('focus:shadow-halo-field');
+    expect(alert.className.split(' ')).toEqual(
+      expect.arrayContaining(['text-caption', 'text-danger']),
+    );
   });
 
   it('keeps a description passed by the caller', () => {
@@ -71,38 +74,8 @@ describe('Input', () => {
     expect(field('Tên ví').value).toBe('');
   });
 
-  it('keeps its older classes outside the redesign scope', () => {
-    render(<Input label="Tên ví" error="Sai" />);
-    const alert = screen.getByRole('alert');
-
-    expect(field('Tên ví').className).toBe(
-      'h-12 w-full rounded-md border-2 bg-card px-4 text-legacy-body font-medium text-ink-900 caret-brand-600 outline-hidden placeholder:text-ink-500 focus:shadow-focus-ring disabled:border-0 disabled:bg-ink-100 disabled:text-ink-500 border-danger-solid focus:border-danger-solid',
-    );
-    expect(field('Tên ví').parentElement!.className).toBe(
-      'flex flex-col gap-2',
-    );
-    expect(field('Tên ví').labels![0]!.className).toBe(
-      'text-small font-semibold',
-    );
-    expect(alert.className).toBe(
-      'flex items-center gap-1.5 text-small font-semibold text-danger-fg',
-    );
-    expect(alert.querySelector('svg')!.getAttribute('class')).toContain(
-      'size-[15px] flex-none',
-    );
-  });
-});
-
-describe('Input in the redesign scope', () => {
-  const draw = (props: { error?: string; disabled?: boolean }) =>
-    render(
-      <RedesignScope>
-        <Input label="Tên ví" {...props} />
-      </RedesignScope>,
-    );
-
   it('is a 40px field with the halo of keyboard focus', () => {
-    draw({});
+    render(<Input label="Tên ví" />);
 
     expect(field('Tên ví').className.split(' ')).toEqual(
       expect.arrayContaining([
@@ -117,25 +90,8 @@ describe('Input in the redesign scope', () => {
     );
   });
 
-  it('keeps the error halo and a smaller message', () => {
-    draw({ error: 'Sai' });
-    const drawn = field('Tên ví').className.split(' ');
-
-    expect(drawn).toEqual(
-      expect.arrayContaining([
-        'border-danger',
-        'shadow-halo-error',
-        'focus:shadow-halo-error',
-      ]),
-    );
-    expect(drawn).not.toContain('focus:shadow-halo-field');
-    expect(screen.getByRole('alert').className.split(' ')).toEqual(
-      expect.arrayContaining(['text-caption', 'text-danger']),
-    );
-  });
-
   it('dims a disabled field and its label', () => {
-    draw({ disabled: true });
+    render(<Input label="Tên ví" disabled />);
 
     expect(field('Tên ví').className.split(' ')).toContain(
       'disabled:opacity-60',

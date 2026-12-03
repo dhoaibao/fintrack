@@ -1,4 +1,4 @@
-import { Button, Card, RedesignScope, Skeleton } from '@fintrack/ui';
+import { Button, Card, Skeleton } from '@fintrack/ui';
 import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { useActiveWorkspace } from '../lib/workspace.js';
 import { BudgetHeader } from './budget-header.js';
@@ -79,49 +79,47 @@ export function BudgetPage() {
     ) : null;
 
   return (
-    <RedesignScope>
-      <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-5 md:gap-6">
-        <BudgetHeader
-          phone={phone}
-          title={settingUp ? BUDGET_COPY.setupTitle : BUDGET_COPY.title}
-          line={
-            settingUp
-              ? phone
-                ? BUDGET_COPY.setupShort
-                : BUDGET_COPY.setupLine
-              : plan && view
-                ? periodLine(view.period, plan.method, view.closedAt !== null)
-                : ''
-          }
-          switcher={
-            settingUp || failed ? null : (
-              <MethodSwitch
-                workspaceId={workspaceId}
-                method={plan?.method ?? null}
-                disabled={!plan || write.pending || view?.closedAt !== null}
-                write={write}
-              />
-            )
-          }
-          action={phone ? null : start}
-        />
+    <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-5 md:gap-6">
+      <BudgetHeader
+        phone={phone}
+        title={settingUp ? BUDGET_COPY.setupTitle : BUDGET_COPY.title}
+        line={
+          settingUp
+            ? phone
+              ? BUDGET_COPY.setupShort
+              : BUDGET_COPY.setupLine
+            : plan && view
+              ? periodLine(view.period, plan.method, view.closedAt !== null)
+              : ''
+        }
+        switcher={
+          settingUp || failed ? null : (
+            <MethodSwitch
+              workspaceId={workspaceId}
+              method={plan?.method ?? null}
+              disabled={!plan || write.pending || view?.closedAt !== null}
+              write={write}
+            />
+          )
+        }
+        action={phone ? null : start}
+      />
 
-        {failed ? (
-          <LoadError onRetry={retry} />
-        ) : !view || !workspaceId ? (
-          <BudgetSkeleton />
-        ) : plan ? (
-          <PlanScreen workspaceId={workspaceId} view={view} write={write} />
-        ) : (
-          <>
-            <SetupBody view={view} setup={setup} error={write.error} />
-            {phone ? (
-              // Above the bar of the phone, where the board sets it.
-              <div className="sticky bottom-24 z-10">{start}</div>
-            ) : null}
-          </>
-        )}
-      </section>
-    </RedesignScope>
+      {failed ? (
+        <LoadError onRetry={retry} />
+      ) : !view || !workspaceId ? (
+        <BudgetSkeleton />
+      ) : plan ? (
+        <PlanScreen workspaceId={workspaceId} view={view} write={write} />
+      ) : (
+        <>
+          <SetupBody view={view} setup={setup} error={write.error} />
+          {phone ? (
+            // Above the bar of the phone, where the board sets it.
+            <div className="sticky bottom-24 z-10">{start}</div>
+          ) : null}
+        </>
+      )}
+    </section>
   );
 }

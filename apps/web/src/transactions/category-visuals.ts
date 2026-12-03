@@ -47,7 +47,7 @@ const TINT_MAP: Record<CategoryColorToken, TintClasses> = {
   blue: {
     bg: 'bg-tint-blue-bg',
     fg: 'text-tint-blue-fg',
-    dot: 'bg-brand-600',
+    dot: 'bg-chart-1',
   },
   mint: {
     bg: 'bg-tint-mint-bg',

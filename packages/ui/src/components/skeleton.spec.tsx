@@ -1,7 +1,6 @@
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
-import { RedesignScope } from './redesign-scope.js';
 import { Skeleton } from './skeleton.js';
 
 const draw = (element: ReactElement) =>
@@ -16,25 +15,9 @@ describe('Skeleton', () => {
       expect.arrayContaining([
         'animate-skeleton',
         'motion-reduce:animate-none',
-        'bg-ink-200',
+        'bg-surface-3',
         'h-24',
       ]),
-    );
-  });
-
-  it.each([
-    ['block', 'rounded-lg'],
-    ['circle', 'rounded-full'],
-    ['line', 'h-3'],
-  ] as const)('shapes a %s with %s', (shape, expected) => {
-    expect(draw(<Skeleton shape={shape} />).className.split(' ')).toContain(
-      expected,
-    );
-  });
-
-  it('keeps its older classes outside the redesign scope', () => {
-    expect(draw(<Skeleton />).className).toBe(
-      'block animate-skeleton bg-ink-200 motion-reduce:animate-none rounded-lg',
     );
   });
 
@@ -42,15 +25,15 @@ describe('Skeleton', () => {
     ['block', 'rounded-icon'],
     ['circle', 'rounded-full'],
     ['line', 'rounded-badge'],
-  ] as const)('draws a %s of the redesign with %s', (shape, radius) => {
-    const skeleton = render(
-      <RedesignScope>
-        <Skeleton shape={shape} />
-      </RedesignScope>,
-    ).container.firstElementChild!;
+  ] as const)('draws a %s with %s', (shape, radius) => {
+    expect(draw(<Skeleton shape={shape} />).className.split(' ')).toContain(
+      radius,
+    );
+  });
 
-    expect(skeleton.className.split(' ')).toEqual(
-      expect.arrayContaining(['bg-surface-3', radius]),
+  it('gives a line a height of its own', () => {
+    expect(draw(<Skeleton shape="line" />).className.split(' ')).toContain(
+      'h-3',
     );
   });
 });

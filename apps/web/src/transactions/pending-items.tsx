@@ -1,5 +1,5 @@
 import type { Category, PendingListItem, Wallet } from '@fintrack/shared';
-import { Button, RedesignScope, useToast } from '@fintrack/ui';
+import { Button, useToast } from '@fintrack/ui';
 import { Check } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { ApiRequestError } from '../lib/api.js';
@@ -63,22 +63,20 @@ export function PendingItems({
       error !== null &&
       (!(error instanceof ApiRequestError) || error.status >= 500);
     return failed ? (
-      <RedesignScope>
-        <div
-          role="status"
-          className="flex items-center justify-between gap-3 rounded-card border border-border bg-surface px-4 py-3 text-small font-semibold text-text shadow-card"
+      <div
+        role="status"
+        className="flex items-center justify-between gap-3 rounded-card border border-border bg-surface px-4 py-3 text-small font-semibold text-text shadow-card"
+      >
+        <span>Không tải được các khoản cần xác nhận.</span>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => void query.refetch()}
+          className="shrink-0 max-md:h-11"
         >
-          <span>Không tải được các khoản cần xác nhận.</span>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => void query.refetch()}
-            className="shrink-0 max-md:h-11"
-          >
-            Thử lại
-          </Button>
-        </div>
-      </RedesignScope>
+          Thử lại
+        </Button>
+      </div>
     ) : null;
   }
 
@@ -164,73 +162,70 @@ export function PendingItems({
   }
 
   return (
-    // The page around it does not wrap it (ADR-054).
-    <RedesignScope>
-      <section
-        aria-labelledby="pending-items-title"
-        className="flex flex-col gap-3"
-      >
-        <div className="flex flex-col gap-0.5">
-          <div className="flex items-center gap-2">
-            <h2 id="pending-items-title" className="text-h2 text-text">
-              Cần xác nhận
-            </h2>
-            <span className="inline-flex h-5.5 items-center rounded-badge bg-warning-soft px-2 text-caption font-semibold whitespace-nowrap text-warning">
-              {items.length} khoản
-            </span>
-          </div>
-          <p className="text-small text-text-muted">
-            Chưa tính vào số dư và tổng thu chi cho tới khi bạn lưu.
-          </p>
+    <section
+      aria-labelledby="pending-items-title"
+      className="flex flex-col gap-3"
+    >
+      <div className="flex flex-col gap-0.5">
+        <div className="flex items-center gap-2">
+          <h2 id="pending-items-title" className="text-h2 text-text">
+            Cần xác nhận
+          </h2>
+          <span className="inline-flex h-5.5 items-center rounded-badge bg-warning-soft px-2 text-caption font-semibold whitespace-nowrap text-warning">
+            {items.length} khoản
+          </span>
         </div>
-        <ul className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
-          {items.map((item) => {
-            const key = keyOf(item);
-            const draft = draftOf(item);
-            const working = busy.has(key);
-            return (
-              <ItemCard
-                key={key}
-                draft={draft}
-                today={today}
-                categories={categories}
-                wallets={wallets}
-                hint={null}
-                onChange={(next) => {
-                  setErrors((current) => without(current, key));
-                  setEdits((current) => ({ ...current, [key]: next }));
-                }}
-                onRemove={working ? undefined : () => void discard(item)}
-              >
-                {errors[key] ? (
-                  <p
-                    role="alert"
-                    className="text-small font-medium [overflow-wrap:anywhere] text-danger"
-                  >
-                    {errors[key]}
-                  </p>
-                ) : null}
-                <Button
-                  size="sm"
-                  onClick={() => void confirm(item, draft)}
-                  disabled={!isReady(draft) || working}
-                  loading={working}
-                  className="max-md:h-11 md:self-end"
+        <p className="text-small text-text-muted">
+          Chưa tính vào số dư và tổng thu chi cho tới khi bạn lưu.
+        </p>
+      </div>
+      <ul className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+        {items.map((item) => {
+          const key = keyOf(item);
+          const draft = draftOf(item);
+          const working = busy.has(key);
+          return (
+            <ItemCard
+              key={key}
+              draft={draft}
+              today={today}
+              categories={categories}
+              wallets={wallets}
+              hint={null}
+              onChange={(next) => {
+                setErrors((current) => without(current, key));
+                setEdits((current) => ({ ...current, [key]: next }));
+              }}
+              onRemove={working ? undefined : () => void discard(item)}
+            >
+              {errors[key] ? (
+                <p
+                  role="alert"
+                  className="text-small font-medium [overflow-wrap:anywhere] text-danger"
                 >
-                  {working ? null : (
-                    <Check
-                      aria-hidden="true"
-                      className="size-4"
-                      strokeWidth={2.4}
-                    />
-                  )}
-                  Lưu giao dịch
-                </Button>
-              </ItemCard>
-            );
-          })}
-        </ul>
-      </section>
-    </RedesignScope>
+                  {errors[key]}
+                </p>
+              ) : null}
+              <Button
+                size="sm"
+                onClick={() => void confirm(item, draft)}
+                disabled={!isReady(draft) || working}
+                loading={working}
+                className="max-md:h-11 md:self-end"
+              >
+                {working ? null : (
+                  <Check
+                    aria-hidden="true"
+                    className="size-4"
+                    strokeWidth={2.4}
+                  />
+                )}
+                Lưu giao dịch
+              </Button>
+            </ItemCard>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

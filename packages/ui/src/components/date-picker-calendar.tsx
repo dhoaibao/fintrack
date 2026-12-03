@@ -22,7 +22,6 @@ import { Button } from './button.js';
 import { FieldError } from './field-error.js';
 import { FloatingLayer } from './floating-layer.js';
 import { redesignField, redesignLabel } from './input.js';
-import { RedesignScope } from './redesign-scope.js';
 
 // The parts the date, range, and month pickers share (docs/DESIGN.md,
 // "Pickers").
@@ -327,69 +326,63 @@ export function PickerField({
   const layerRef = useRef<HTMLDivElement>(null);
 
   return (
-    <RedesignScope>
-      <div className="flex flex-col gap-1.5">
-        <label
-          id={labelId}
-          htmlFor={fieldId}
-          className={redesignLabel(disabled)}
-        >
-          {label}
-        </label>
-        <FloatingLayer
-          title={label}
-          open={open}
-          onOpenChange={onOpenChange}
-          popoverClassName={popoverClassName}
-          footer={footer}
-          // The picker starts on its value rather than on a button before it.
-          onOpenAutoFocus={(event) => {
-            const cursor =
-              layerRef.current?.querySelector<HTMLElement>('[data-cursor]');
-            if (!cursor) return;
-            event.preventDefault();
-            cursor.focus();
-          }}
-          trigger={
-            <button
-              type="button"
-              id={fieldId}
-              disabled={disabled}
-              aria-labelledby={`${labelId} ${valueId}`}
-              aria-describedby={invalid ? errorId : undefined}
-              onKeyDown={(event) => {
-                if (event.key === 'ArrowDown') {
-                  event.preventDefault();
-                  onOpenChange(true);
-                }
-              }}
+    <div className="flex flex-col gap-1.5">
+      <label id={labelId} htmlFor={fieldId} className={redesignLabel(disabled)}>
+        {label}
+      </label>
+      <FloatingLayer
+        title={label}
+        open={open}
+        onOpenChange={onOpenChange}
+        popoverClassName={popoverClassName}
+        footer={footer}
+        // The picker starts on its value rather than on a button before it.
+        onOpenAutoFocus={(event) => {
+          const cursor =
+            layerRef.current?.querySelector<HTMLElement>('[data-cursor]');
+          if (!cursor) return;
+          event.preventDefault();
+          cursor.focus();
+        }}
+        trigger={
+          <button
+            type="button"
+            id={fieldId}
+            disabled={disabled}
+            aria-labelledby={`${labelId} ${valueId}`}
+            aria-describedby={invalid ? errorId : undefined}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                onOpenChange(true);
+              }
+            }}
+            className={cn(
+              redesignField(invalid),
+              'flex cursor-pointer items-center gap-2 text-left tabular-nums data-[state=open]:border-primary data-[state=open]:shadow-halo-field disabled:cursor-not-allowed',
+              invalid &&
+                'data-[state=open]:border-danger data-[state=open]:shadow-halo-error',
+              className,
+            )}
+          >
+            <span
+              id={valueId}
               className={cn(
-                redesignField(invalid),
-                'flex cursor-pointer items-center gap-2 text-left tabular-nums data-[state=open]:border-primary data-[state=open]:shadow-halo-field disabled:cursor-not-allowed',
-                invalid &&
-                  'data-[state=open]:border-danger data-[state=open]:shadow-halo-error',
-                className,
+                'min-w-0 flex-1 truncate',
+                text === null && 'text-text-muted',
               )}
             >
-              <span
-                id={valueId}
-                className={cn(
-                  'min-w-0 flex-1 truncate',
-                  text === null && 'text-text-muted',
-                )}
-              >
-                {text ?? placeholder}
-              </span>
-              <Icon aria-hidden="true" className="size-4 flex-none" />
-            </button>
-          }
-        >
-          <div ref={layerRef} className="md:p-1">
-            {children}
-          </div>
-        </FloatingLayer>
-        {invalid ? <FieldError id={errorId}>{error}</FieldError> : null}
-      </div>
-    </RedesignScope>
+              {text ?? placeholder}
+            </span>
+            <Icon aria-hidden="true" className="size-4 flex-none" />
+          </button>
+        }
+      >
+        <div ref={layerRef} className="md:p-1">
+          {children}
+        </div>
+      </FloatingLayer>
+      {invalid ? <FieldError id={errorId}>{error}</FieldError> : null}
+    </div>
   );
 }

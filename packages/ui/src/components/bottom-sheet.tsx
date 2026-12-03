@@ -3,7 +3,6 @@ import { X } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { cn } from '../lib/cn.js';
 import { Button } from './button.js';
-import { RedesignScope } from './redesign-scope.js';
 
 /**
  * A row of a list in the sheet, at least 52px high. A list that picks a value
@@ -44,7 +43,7 @@ export type BottomSheetProps = {
 };
 
 /**
- * The sheet of the redesign for a phone (ADR-044). As in ADR-007, its handle
+ * The sheet for a phone (ADR-044). As in ADR-007, its handle
  * does not drag, nothing animates, and its top stays 64px down.
  */
 export function BottomSheet({
@@ -80,53 +79,50 @@ export function BottomSheet({
             ground === 'bg' ? 'bg-bg' : 'bg-surface dark:bg-surface-2',
           )}
         >
-          {/* Inside the content: the portal hands its ref to its own child. */}
-          <RedesignScope>
-            <span
-              aria-hidden="true"
-              className="h-1 w-9 shrink-0 self-center rounded-full bg-border-strong"
-            />
-            <div className="flex shrink-0 items-center justify-between gap-3">
-              {head ? (
-                <>
-                  {head.icon}
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <DialogPrimitive.Title className="text-[18px] leading-[26px] font-bold">
-                      {title}
-                    </DialogPrimitive.Title>
-                    {head.line}
-                  </div>
-                </>
-              ) : (
-                <DialogPrimitive.Title className="text-[17px] leading-6 font-bold">
-                  {title}
-                </DialogPrimitive.Title>
-              )}
-              <DialogPrimitive.Close asChild>
-                <Button
-                  variant="secondary"
-                  size="icon-sm"
-                  aria-label="Đóng"
-                  className={cn(
-                    'shrink-0',
-                    // The drawn head has a 32px button, 44px to touch.
-                    head
-                      ? 'relative size-8 after:absolute after:-inset-1.5'
-                      : 'size-9',
-                  )}
-                >
-                  <X aria-hidden="true" />
-                </Button>
-              </DialogPrimitive.Close>
-            </div>
-            {/* The padding keeps a focus halo from being cut off. */}
-            <div className="-mx-4 -my-0.75 min-h-0 overflow-y-auto px-4 py-0.75">
-              {children}
-            </div>
-            {footer ? (
-              <div className="flex shrink-0 gap-2.5 *:flex-1">{footer}</div>
-            ) : null}
-          </RedesignScope>
+          <span
+            aria-hidden="true"
+            className="h-1 w-9 shrink-0 self-center rounded-full bg-border-strong"
+          />
+          <div className="flex shrink-0 items-center justify-between gap-3">
+            {head ? (
+              <>
+                {head.icon}
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <DialogPrimitive.Title className="text-[18px] leading-[26px] font-bold">
+                    {title}
+                  </DialogPrimitive.Title>
+                  {head.line}
+                </div>
+              </>
+            ) : (
+              <DialogPrimitive.Title className="text-[17px] leading-6 font-bold">
+                {title}
+              </DialogPrimitive.Title>
+            )}
+            <DialogPrimitive.Close asChild>
+              <Button
+                variant="secondary"
+                size="icon-sm"
+                aria-label="Đóng"
+                className={cn(
+                  'shrink-0',
+                  // The drawn head has a 32px button, 44px to touch.
+                  head
+                    ? 'relative size-8 after:absolute after:-inset-1.5'
+                    : 'size-9',
+                )}
+              >
+                <X aria-hidden="true" />
+              </Button>
+            </DialogPrimitive.Close>
+          </div>
+          {/* The padding keeps a focus halo from being cut off. */}
+          <div className="-mx-4 -my-0.75 min-h-0 overflow-y-auto px-4 py-0.75">
+            {children}
+          </div>
+          {footer ? (
+            <div className="flex shrink-0 gap-2.5 *:flex-1">{footer}</div>
+          ) : null}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

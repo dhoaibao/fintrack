@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { cn } from '../lib/cn.js';
 import { usePhoneViewport } from '../lib/use-phone-viewport.js';
 import { BottomSheet, type BottomSheetProps } from './bottom-sheet.js';
-import { RedesignScope } from './redesign-scope.js';
 
 /** The ground of a list or a menu that floats beside its trigger. */
 export const floatingSurface =
@@ -66,13 +65,10 @@ export function FloatingLayer({
             popoverClassName,
           )}
         >
-          {/* Inside the content: the portal hands its ref to its own child. */}
-          <RedesignScope>
-            <div className="min-h-0 overflow-y-auto p-1.5">{children}</div>
-            {footer ? (
-              <div className="flex shrink-0 gap-2 p-1.5 *:flex-1">{footer}</div>
-            ) : null}
-          </RedesignScope>
+          <div className="min-h-0 overflow-y-auto p-1.5">{children}</div>
+          {footer ? (
+            <div className="flex shrink-0 gap-2 p-1.5 *:flex-1">{footer}</div>
+          ) : null}
         </PopoverPrimitive.Content>
       </PopoverPrimitive.Portal>
     </PopoverPrimitive.Root>

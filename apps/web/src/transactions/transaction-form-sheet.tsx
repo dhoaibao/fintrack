@@ -19,7 +19,6 @@ import {
   DialogTitle,
   Input,
   MoneyInput,
-  RedesignScope,
   SegmentedControl,
   Select,
   Skeleton,
@@ -251,78 +250,76 @@ export function TransactionFormSheet({
   };
 
   return (
-    <RedesignScope>
-      <FormOverlay
-        open={open}
-        onOpenChange={onOpenChange}
-        title={isEditing ? 'Sửa giao dịch' : 'Thêm giao dịch'}
-        hint={isEditing ? null : 'Hoặc dùng Nhập AI để gõ như nhắn tin'}
-        description="Nhập số tiền, loại, ví và thời gian giao dịch"
-      >
-        {open ? (
-          isPreparing ? (
-            <div
-              aria-label="Đang chuẩn bị biểu mẫu"
-              role="status"
-              className="flex flex-col gap-3 py-1"
-            >
-              <Skeleton className="h-9.5 w-full rounded-control" />
-              <Skeleton className="h-32 w-full rounded-notice" />
-              <Skeleton className="h-10 w-full rounded-control" />
-            </div>
-          ) : prepareError || !workspaceId ? (
-            <div className="flex flex-col items-center gap-3 py-6 text-center">
-              <p className="text-body font-semibold text-text">
-                {prepareError ?? 'Không thể mở biểu mẫu giao dịch.'}
-              </p>
-              <div className="flex w-full gap-2.5 pt-1 *:flex-1 max-md:*:h-11">
-                <Button variant="secondary" onClick={() => onOpenChange(false)}>
-                  Đóng
-                </Button>
-                {onRetryPrepare ? (
-                  <Button onClick={onRetryPrepare}>
-                    <RotateCcw
-                      aria-hidden="true"
-                      className="size-4"
-                      strokeWidth={2.2}
-                    />
-                    Thử lại
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-          ) : editBusy ? (
-            <div className="flex flex-col items-center gap-3 py-6 text-center">
-              <p className="text-body font-semibold text-text">
-                Giao dịch này đang lưu thay đổi trước đó.
-              </p>
-              <p className="text-small text-text-muted">
-                Vui lòng đợi cập nhật hoàn tất rồi mở lại để sửa.
-              </p>
-              <Button
-                variant="secondary"
-                onClick={closeCurrentOpening}
-                className="mt-1 w-full max-md:h-11"
-              >
+    <FormOverlay
+      open={open}
+      onOpenChange={onOpenChange}
+      title={isEditing ? 'Sửa giao dịch' : 'Thêm giao dịch'}
+      hint={isEditing ? null : 'Hoặc dùng Nhập AI để gõ như nhắn tin'}
+      description="Nhập số tiền, loại, ví và thời gian giao dịch"
+    >
+      {open ? (
+        isPreparing ? (
+          <div
+            aria-label="Đang chuẩn bị biểu mẫu"
+            role="status"
+            className="flex flex-col gap-3 py-1"
+          >
+            <Skeleton className="h-9.5 w-full rounded-control" />
+            <Skeleton className="h-32 w-full rounded-notice" />
+            <Skeleton className="h-10 w-full rounded-control" />
+          </div>
+        ) : prepareError || !workspaceId ? (
+          <div className="flex flex-col items-center gap-3 py-6 text-center">
+            <p className="text-body font-semibold text-text">
+              {prepareError ?? 'Không thể mở biểu mẫu giao dịch.'}
+            </p>
+            <div className="flex w-full gap-2.5 pt-1 *:flex-1 max-md:*:h-11">
+              <Button variant="secondary" onClick={() => onOpenChange(false)}>
                 Đóng
               </Button>
+              {onRetryPrepare ? (
+                <Button onClick={onRetryPrepare}>
+                  <RotateCcw
+                    aria-hidden="true"
+                    className="size-4"
+                    strokeWidth={2.2}
+                  />
+                  Thử lại
+                </Button>
+              ) : null}
             </div>
-          ) : (
-            <TransactionFormBody
-              key={bodyKey}
-              onClose={closeCurrentOpening}
-              workspaceId={workspaceId}
-              timezone={timezone}
-              wallets={wallets}
-              categories={categories}
-              initialKind={initialKind}
-              editingTransaction={editingTransaction}
-              onSuccess={onSuccess}
-            />
-          )
-        ) : null}
-      </FormOverlay>
-    </RedesignScope>
+          </div>
+        ) : editBusy ? (
+          <div className="flex flex-col items-center gap-3 py-6 text-center">
+            <p className="text-body font-semibold text-text">
+              Giao dịch này đang lưu thay đổi trước đó.
+            </p>
+            <p className="text-small text-text-muted">
+              Vui lòng đợi cập nhật hoàn tất rồi mở lại để sửa.
+            </p>
+            <Button
+              variant="secondary"
+              onClick={closeCurrentOpening}
+              className="mt-1 w-full max-md:h-11"
+            >
+              Đóng
+            </Button>
+          </div>
+        ) : (
+          <TransactionFormBody
+            key={bodyKey}
+            onClose={closeCurrentOpening}
+            workspaceId={workspaceId}
+            timezone={timezone}
+            wallets={wallets}
+            categories={categories}
+            initialKind={initialKind}
+            editingTransaction={editingTransaction}
+            onSuccess={onSuccess}
+          />
+        )
+      ) : null}
+    </FormOverlay>
   );
 }
 
