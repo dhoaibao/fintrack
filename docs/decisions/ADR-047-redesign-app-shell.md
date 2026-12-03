@@ -1,6 +1,6 @@
 # ADR-047: Redesign of the app shell
 
-- Status: Accepted; [ADR-048](ADR-048-redesign-overview.md) takes the row from `/`, [ADR-049](ADR-049-redesign-transactions.md) from `/transactions`, [ADR-050](ADR-050-redesign-recurring.md) from the recurring rules, [ADR-051](ADR-051-redesign-budget.md) from `/budget`, [ADR-052](ADR-052-redesign-goals.md) from the goals and one goal, [ADR-053](ADR-053-redesign-debts.md) from the debts and one debt, [ADR-054](ADR-054-redesign-ai.md) from the AI providers, and [ADR-055](ADR-055-redesign-notifications.md) from the notification settings, the last screen with it.
+- Status: Accepted; [ADR-048](ADR-048-redesign-overview.md) takes the row from `/`, [ADR-049](ADR-049-redesign-transactions.md) from `/transactions`, [ADR-050](ADR-050-redesign-recurring.md) from the recurring rules, [ADR-051](ADR-051-redesign-budget.md) from `/budget`, [ADR-052](ADR-052-redesign-goals.md) from the goals and one goal, [ADR-053](ADR-053-redesign-debts.md) from the debts and one debt, [ADR-054](ADR-054-redesign-ai.md) from the AI providers, and [ADR-055](ADR-055-redesign-notifications.md) from the notification settings, the last screen with it. [ADR-059](ADR-059-redesign-theme-choice.md) opens the theme choice and makes the account menu a popover of buttons from 768px.
 - Date: 2026-12-02
 - Supersedes: the width from which the command palette and its shortcuts exist, and the top bar, in [ADR-018](ADR-018-command-palette.md#screens-and-shortcuts); the places of the bell in [ADR-038](ADR-038-notifications.md).
 

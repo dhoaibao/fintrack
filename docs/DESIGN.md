@@ -2,7 +2,7 @@
 
 Shared UI design standard for FinTrack, a Vietnamese personal finance app. Indigo is the one accent, on a light blue-gray ground or, in Dark, a deep indigo one. Cards are quiet white surfaces with a hairline stroke, text carries the hierarchy, and color is kept for meaning.
 
-A [UI redesign](specs/ui-redesign.md) replaced the screens part by part ([ADR-043](decisions/ADR-043-ui-redesign-foundations.md)). This document describes the one set of tokens and components that came out of it ([ADR-057](decisions/ADR-057-one-look.md)). The theme choice is not open yet.
+A [UI redesign](specs/ui-redesign.md) replaced the screens part by part ([ADR-043](decisions/ADR-043-ui-redesign-foundations.md)). This document describes the one set of tokens and components that came out of it ([ADR-057](decisions/ADR-057-one-look.md)). Each device chooses a Light or a Dark theme ([ADR-059](decisions/ADR-059-redesign-theme-choice.md)).
 
 ## Source of truth
 
@@ -43,7 +43,7 @@ Values are in [`theme.css`](../packages/ui/src/theme.css). `packages/ui/src/styl
 
 ### Themes
 
-Dark values apply under `[data-theme='dark']`, on any element, and the `dark:` variant keys on the same attribute. No style follows the color scheme of the system by itself. The theme choice is closed, so the product does not set the attribute yet.
+Dark values apply under `[data-theme='dark']`, on any element, and the `dark:` variant keys on the same attribute. No style follows the color scheme of the system by itself. A script in `apps/web/index.html` sets the attribute before the first paint from the choice that the device keeps: Light, Dark, or that of the system. A device that has chosen none is Light ([ADR-059](decisions/ADR-059-redesign-theme-choice.md)).
 
 ### Colors
 
@@ -317,7 +317,7 @@ Values are `YYYY-MM-DD`, `YYYY-MM`, and `HH:mm`; the caller gives today and now 
 - A sheet may draw a head in place of its title: an icon, the title (18px) over a line, and a 32px close button; and it may stand on `bg`, as quick add does. That line describes the dialog.
 - **Select:** rows 40px (48px with a second line, 56px in a sheet), `radius-control`; the pointed row is `surface-2` (Dark: `surface-3`); the chosen one has a `primary` check, or in a sheet a filled radio circle. Groups have a `text-overline` heading. A disabled row is at 55% opacity. A searchable list has a search field that stays at its top; on a phone the list, not that field, takes the focus.
 - **Combobox:** a field that takes any text, with suggestions under it on every width (52px rows, the typed part bold) and a last row `Dùng “…”` with "Tên mới".
-- **Menu:** at least 230px, rows 36px with a 16px icon and, at the end, a key hint 22px high; a destructive action is `danger`, apart under a line. In a sheet: 52px rows with 18px icons and no key hints. Over its rows it may have a header about its subject, and among them one setting, a label with a control that leaves it open; with a header it is 280px. It lines up with the end of its trigger, or its start, and keeps 8px from the edge of the window.
+- **Menu:** at least 230px, rows 36px with a 16px icon and, at the end, a key hint 22px high; a destructive action is `danger`, apart under a line. In a sheet: 52px rows with 18px icons and no key hints. Over its rows it may have a header about its subject, and among them one setting, a label with a control that leaves it open; with a header it is 280px. It lines up with the end of its trigger, or its start, and keeps 8px from the edge of the window. From 768px a menu with a setting is a modal dialog of buttons with the same look, moved by Tab, since a menu may not hold a control ([ADR-059](decisions/ADR-059-redesign-theme-choice.md)).
 - **Tooltip:** a line about a control is `text` ground with `bg` text, `text-caption` 600, `radius-icon-sm`, with an arrow. The values of a chart point stand on the floating surface, at least 190px: a title, a row for each series with its 8px color square, and an optional note under a line. A touch opens neither form.
 
 #### Toasts
@@ -350,11 +350,11 @@ Values are `YYYY-MM-DD`, `YYYY-MM`, and `HH:mm`; the caller gives today and now 
 
 [ADR-047](decisions/ADR-047-redesign-app-shell.md). The widths are those of "Layout".
 
-**Sidebar (from 1280px).** 248px, `surface` with a `border` stroke at its end, the height of the window, padding 18 above, 12 at the sides, 16 below. The app icon at 32px, "FinTrack", and a 28px button that folds the sidebar. The workspace: a `surface-2` box with a stroke and `radius-icon`, a 24px `primary-soft-strong` tile with its initial, "Không gian" over its name. Two groups under `text-overline` headings: "Tài chính" (Tổng quan, Giao dịch, Ngân sách, Mục tiêu, Nợ, Định kỳ) and "Cài đặt" (Nhà cung cấp AI, Thông báo). Entries 38px, `radius-control`, 18px icon, `text-2`; the current one `primary-soft` with `primary` 600 and a 3px bar at the edge of the window. At the foot, over a line, the user block: a 32px avatar, name, email, and a chevron.
+**Sidebar (from 1280px).** 248px, `surface` with a `border` stroke at its end, the height of the window, padding 18 above, 12 at the sides, 16 below. The app icon at 32px, "FinTrack", and a 28px button that folds the sidebar. The workspace: a `surface-2` box with a stroke and `radius-icon`, a 24px `primary-soft-strong` tile with its initial, "Không gian" over its name. Two groups under `text-overline` headings: "Tài chính" (Tổng quan, Giao dịch, Ngân sách, Mục tiêu, Nợ, Định kỳ) and "Cài đặt" (Nhà cung cấp AI, Thông báo). Entries 38px, `radius-control`, 18px icon, `text-2`; the current one `primary-soft` with `primary` 600 and a 3px bar at the edge of the window. At the foot, over a line, "Giao diện" in `text-caption` `text-muted` with the segments "Sáng" and "Tối", the theme in effect pressed, and under it the user block: a 32px avatar, name, email, and a chevron.
 
 **Rail (768 to 1279px, or folded).** 72px: the icon, a button that opens the sidebar where there is room, the six "Tài chính" entries as 44 by 40px icons of 19px with their names as titles, and the avatar at the foot.
 
-**Account menu.** A header with a 36px avatar, name, and email; "Cài đặt"; "Đăng xuất" under a line. "Quản lý ví" and the setting "Giao diện" are closed.
+**Account menu.** A header with a 36px avatar, name, and email; "Cài đặt"; the setting "Giao diện" with "Sáng", "Tối", and "Hệ thống"; "Đăng xuất" under a line. "Quản lý ví" is closed. From 768px it is a dialog of buttons ([ADR-059](decisions/ADR-059-redesign-theme-choice.md)).
 
 **Bell.** Each screen has a header of its own ([ADR-048](decisions/ADR-048-redesign-overview.md) to [ADR-055](decisions/ADR-055-redesign-notifications.md)), and only the overview has the bell from 768px. It is a stroked square with a 7px `warning` dot while anything is unread.
 

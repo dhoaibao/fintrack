@@ -1,6 +1,6 @@
 # ADR-057: One look and one set of tokens
 
-- Status: Accepted
+- Status: Accepted; the theme choice that it keeps closed opened with [ADR-059](ADR-059-redesign-theme-choice.md).
 - Date: 2026-12-03
 - Supersedes: the second set of tokens that [ADR-043](ADR-043-ui-redesign-foundations.md#consequences) keeps until the last screen lands; the redesign scope of [ADR-044](ADR-044-redesign-shared-components.md#a-redesign-scope-gives-older-components-the-new-look); the look of the toast and the `Sheet` component of [ADR-007](ADR-007-overlay-components.md).
 

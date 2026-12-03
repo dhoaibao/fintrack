@@ -17,8 +17,8 @@ First finish the redesign program: one set of looks and tokens, the deferred iss
 | Run | Slug | What | State |
 | --- | --- | --- | --- |
 | 11 | `redesign-dark-cleanup` | Remove the old looks and legacy tokens | Done ([ADR-057](../decisions/ADR-057-one-look.md)) |
-| 12 | `redesign-followups` | Fix the deferred issues | Approved, not planned |
-| 13 | `redesign-theme-choice` | Open the theme choice | Approved, not planned |
+| 12 | `redesign-followups` | Fix the deferred issues | Done ([ADR-058](../decisions/ADR-058-redesign-followups.md)) |
+| 13 | `redesign-theme-choice` | Open the theme choice | Done ([ADR-059](../decisions/ADR-059-redesign-theme-choice.md)) |
 | Part 13 | - | Screens without a backend, hidden behind flags | Not planned; more than one run |
 | Part 14 | - | The backend of part 13 | Needs its own spec first |
 
@@ -75,11 +75,7 @@ Left by the runs of parts 1 and 2:
 
 ## Run 13: open the theme choice
 
-- `FEATURES.themeChoice` becomes true. The control has three choices in the account menu and two in the sidebar.
-- `data-theme` is set before the first paint (decision 3).
-- First look again at the setting row inside the account menu: its place in the ARIA tree, and what the pointer does to the focus ([ADR-047](../decisions/ADR-047-redesign-app-shell.md)).
-- Browser tests in Dark.
-- As the last run, it sets [ui-redesign-runs.md](ui-redesign-runs.md) to `implemented`.
+Done. [ADR-059](../decisions/ADR-059-redesign-theme-choice.md) records the choice, the script before the first paint, the account menu that became a popover of buttons, and the browser tests in Dark.
 
 ## Rules for all three
 

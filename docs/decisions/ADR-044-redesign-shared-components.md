@@ -1,6 +1,6 @@
 # ADR-044: Redesign shared components, floating layers
 
-- Status: Accepted; [ADR-045](ADR-045-redesign-pickers.md) supersedes the split of part 2 into two runs, and [ADR-057](ADR-057-one-look.md) the redesign scope.
+- Status: Accepted; [ADR-045](ADR-045-redesign-pickers.md) supersedes the split of part 2 into two runs, [ADR-057](ADR-057-one-look.md) the redesign scope, and [ADR-059](ADR-059-redesign-theme-choice.md) the menu from 768px where a menu holds a setting.
 - Date: 2026-12-02
 - Supersedes: the sheet radius of [ADR-043](ADR-043-ui-redesign-foundations.md#type-radius-and-elevation), and its rule that a menu takes the overlay shadow.
 
