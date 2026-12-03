@@ -14,11 +14,14 @@ import {
 import { useRef, useState } from 'react';
 import { setNotificationSetting } from '../lib/api.js';
 import { authClient } from '../lib/auth-client.js';
-import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
+import {
+  NARROW_QUERY,
+  PHONE_QUERY,
+  useMediaQuery,
+} from '../lib/use-media-query.js';
 import { useActiveWorkspace } from '../lib/workspace.js';
 import { AddTransactionButton } from '../shell/add-transaction-button.js';
 import { SearchField } from '../shell/search-field.js';
-import { useIsMobileViewport } from '../transactions/transaction-detail.js';
 import { SETTINGS_COPY, TYPE_COPY } from './copy.js';
 import {
   notificationSettingsQueryKey,
@@ -29,7 +32,7 @@ import {
 export function NotificationSettingsPage() {
   const phone = useMediaQuery(PHONE_QUERY);
   // Below the old wide layout, the screen keeps the add of a transaction.
-  const narrow = useIsMobileViewport();
+  const narrow = useMediaQuery(NARROW_QUERY);
   const router = useRouter();
   const navigate = useNavigate();
 

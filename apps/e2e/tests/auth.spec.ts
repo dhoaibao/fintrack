@@ -84,7 +84,9 @@ test('sign up, sign in too early, verify, and open a bad link at 1440 and 390px'
       await page.getByRole('button', { name: 'Đăng nhập' }).click();
       const callout = page.getByRole('alert');
       await expect(callout).toContainText('Email chưa được xác thực');
-      await callout
+      // The alert reads the message alone; the way to resend stands under it.
+      await expect(callout.getByRole('button')).toHaveCount(0);
+      await page
         .getByRole('button', { name: 'Gửi lại email xác thực' })
         .click();
       await expect(

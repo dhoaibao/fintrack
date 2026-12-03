@@ -59,6 +59,11 @@ export type MoneyInputProps = {
     detail: { status: MoneyInputStatus; text: string },
   ) => void;
   kind?: keyof typeof KINDS;
+  /**
+   * Text of zeros reads as 0, for an amount that may be nothing. Without it, a
+   * zero is text that gives no amount.
+   */
+  allowZero?: boolean;
   /** Shown while the text itself has no error. */
   error?: ReactNode;
   /** A line under the amount while it has no error, such as its upper bound. */
@@ -80,6 +85,7 @@ export function MoneyInput({
   value,
   onValueChange,
   kind = 'expense',
+  allowZero = false,
   error,
   hint,
   headerEnd,
@@ -125,6 +131,10 @@ export function MoneyInput({
   const invalid = Boolean(message);
   const { sign } = KINDS[kind];
 
+  // parseVnMoney reads no zero: an amount of a transaction is never nothing.
+  const read = (text: string) =>
+    allowZero && /^0+$/.test(text.trim()) ? 0n : parseVnMoney(text);
+
   function change(text: string, amount: bigint | null) {
     setDraft({ ...draft, text, amount });
     const status: MoneyInputStatus =
@@ -135,8 +145,7 @@ export function MoneyInput({
   function commit() {
     const formatted = display(draft.amount);
     // Keep the typed text when the formatted form could not be read again.
-    const readable =
-      draft.amount !== null && parseVnMoney(formatted) === draft.amount;
+    const readable = draft.amount !== null && read(formatted) === draft.amount;
     setDraft({
       ...draft,
       text: readable ? formatted : draft.text,
@@ -193,7 +202,7 @@ export function MoneyInput({
               className={LOOK.input}
               onChange={(event) => {
                 const text = event.target.value;
-                change(text, parseVnMoney(text));
+                change(text, read(text));
               }}
               onBlur={commit}
               onKeyDown={(event) => {

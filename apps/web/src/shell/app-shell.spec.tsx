@@ -45,7 +45,9 @@ const SUB_PAGES = [
   '/settings/ai-providers',
   '/settings/notifications',
   '/transactions/recurring',
+  '/transactions/recurring/',
   GOAL,
+  `${GOAL}/`,
   DEBT,
 ];
 
@@ -135,6 +137,7 @@ describe('the sidebar from 1280px', () => {
     ['/', 'Tổng quan'],
     ['/transactions', 'Giao dịch'],
     ['/transactions/recurring', 'Định kỳ'],
+    ['/transactions/recurring/', 'Định kỳ'],
     [GOAL, 'Mục tiêu'],
     ['/debts', 'Nợ'],
     [DEBT, 'Nợ'],
@@ -211,6 +214,29 @@ describe('the rail from 768 to 1279px', () => {
     expect(
       await screen.findByRole('dialog', { name: 'Thêm giao dịch' }),
     ).toBeTruthy();
+  });
+
+  const headerAdd = () =>
+    screen
+      .getAllByRole('button', { name: 'Thêm giao dịch' })
+      .find((button) => button.closest('header'))!;
+
+  it('opens quick add when the add of the transactions is held below 1024px', async () => {
+    renderAt('/transactions', 900);
+    await sideNav();
+
+    fireEvent.pointerDown(headerAdd(), { button: 0 });
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Nhập nhanh bằng AI' }),
+    ).toBeTruthy();
+  });
+
+  it('keeps the plain add button of the transactions from 1024px', async () => {
+    renderAt('/transactions', 1024);
+    await sideNav();
+
+    expect(headerAdd().getAttribute('title')).toBeNull();
   });
 
   it('has no add button of its own from 1024px', async () => {

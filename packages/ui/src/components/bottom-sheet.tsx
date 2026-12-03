@@ -22,7 +22,7 @@ export type BottomSheetProps = {
   title: string;
   /**
    * A drawn head in place of the title row: the title stands beside the icon,
-   * over the line (ADR-054).
+   * over the line (ADR-054). The line describes the dialog.
    */
   head?: { icon: ReactNode; line: ReactNode };
   /** The ground of the sheet; a sheet that holds cards stands on `bg`. */
@@ -71,7 +71,8 @@ export function BottomSheet({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-backdrop" />
         <DialogPrimitive.Content
-          aria-describedby={undefined}
+          // A sheet without a drawn head has nothing that describes it.
+          {...(head ? {} : { 'aria-describedby': undefined })}
           onOpenAutoFocus={onOpenAutoFocus}
           onCloseAutoFocus={onCloseAutoFocus}
           className={cn(
@@ -91,7 +92,9 @@ export function BottomSheet({
                   <DialogPrimitive.Title className="text-[18px] leading-[26px] font-bold">
                     {title}
                   </DialogPrimitive.Title>
-                  {head.line}
+                  <DialogPrimitive.Description asChild>
+                    <div className="flex flex-col">{head.line}</div>
+                  </DialogPrimitive.Description>
                 </div>
               </>
             ) : (

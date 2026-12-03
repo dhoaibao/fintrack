@@ -46,9 +46,9 @@ const MOVES: Record<string, number> = {
   PageDown: 12,
 };
 
-// 30px, and 44px to touch on a phone.
+// 30px, and 44px to touch on a phone, over the month that stands beside it.
 const step =
-  'flex size-7.5 flex-none cursor-pointer items-center justify-center rounded-control text-text-2 outline-hidden hover:bg-surface-2 focus-visible:shadow-halo-button disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent max-md:relative max-md:after:absolute max-md:after:-inset-1.75';
+  'flex size-7.5 flex-none cursor-pointer items-center justify-center rounded-control text-text-2 outline-hidden hover:bg-surface-2 focus-visible:shadow-halo-button disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent max-md:relative max-md:z-1 max-md:after:absolute max-md:after:-inset-1.75';
 
 /** The month stepper of the redesign, whose month opens a grid of months. */
 export function MonthPicker({

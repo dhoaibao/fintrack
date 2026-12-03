@@ -27,7 +27,11 @@ import {
   getCurrentYearMonth,
   getTodayIsoDate,
 } from '../lib/date.js';
-import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
+import {
+  NARROW_QUERY,
+  PHONE_QUERY,
+  useMediaQuery,
+} from '../lib/use-media-query.js';
 import {
   getRowEpoch,
   isRowBusy,
@@ -48,6 +52,7 @@ import { walletLook } from '../overview/visuals.js';
 import { RECURRING_COPY } from '../recurring/copy.js';
 import { RECURRING_RULES_PATH } from '../recurring/path.js';
 import type { TransactionsSearch } from '../routes.js';
+import { AddTransactionButton } from '../shell/add-transaction-button.js';
 import { SearchField } from '../shell/search-field.js';
 import { useShell } from '../shell/shell-context.js';
 import { useTransactionModal } from '../transactions/add-transaction-context.js';
@@ -63,7 +68,6 @@ import { RowFilterButton, RowFilterChips } from '../transactions/row-filter.js';
 import {
   DesktopTransactionDetailPanel,
   MobileTransactionDetailDialog,
-  useIsMobileViewport,
 } from '../transactions/transaction-detail.js';
 import {
   NO_FILTER,
@@ -132,6 +136,7 @@ function PageHeader({
   onMonth: (month: string) => void;
 }) {
   const shell = useShell();
+  const narrow = useMediaQuery(NARROW_QUERY);
   const { openAddTransaction } = useTransactionModal();
   const month = monthWithYear(monthKey);
   const picker = (
@@ -190,10 +195,15 @@ function PageHeader({
         {listed ? null : <SearchField />}
         <RecurringRulesLink phone={false} />
         {picker}
-        <Button onClick={() => openAddTransaction()}>
-          <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
-          Thêm giao dịch
-        </Button>
+        {/* Without a bottom bar to hold, this button takes the hold. */}
+        {narrow ? (
+          <AddTransactionButton />
+        ) : (
+          <Button onClick={() => openAddTransaction()}>
+            <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
+            Thêm giao dịch
+          </Button>
+        )}
       </div>
     </header>
   );
@@ -527,7 +537,7 @@ export function TransactionsPage() {
   const { openEditTransaction, lastQuickSave } = useTransactionModal();
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as TransactionsSearch;
-  const isMobile = useIsMobileViewport();
+  const isMobile = useMediaQuery(NARROW_QUERY);
   const phone = useMediaQuery(PHONE_QUERY);
 
   const workspaceQuery = useActiveWorkspace();

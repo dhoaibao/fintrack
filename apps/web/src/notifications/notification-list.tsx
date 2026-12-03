@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEBT_DETAIL_PATH } from '../debts/path.js';
 import { markNotificationsRead } from '../lib/api.js';
 import { getTodayIsoDate, toFormDateTimeParts } from '../lib/date.js';
-import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
+import { useOverlayPhone } from '../shell/form-overlay.js';
 import { NOTIFICATION_COPY, rowWords, whenText } from './copy.js';
 import { NOTIFICATION_SETTINGS_PATH } from './path.js';
 import { notificationsQueryKey, useNotificationsQuery } from './queries.js';
@@ -33,7 +33,7 @@ export function NotificationList({
 }) {
   const queryClient = useQueryClient();
   const query = useNotificationsQuery(userId, workspaceId);
-  const phone = useMediaQuery(PHONE_QUERY);
+  const phone = useOverlayPhone();
   const [onlyUnread, setOnlyUnread] = useState(false);
   const { refetch } = query;
   // What was unread when the list opened keeps its mark until it closes. The
@@ -152,7 +152,7 @@ export function NotificationList({
         <ul
           aria-label={NOTIFICATION_COPY.title}
           // A sheet scrolls itself; a dialog keeps its head and end in place.
-          className="md:max-h-[50dvh] md:overflow-y-auto"
+          className={cn(!phone && 'max-h-[50dvh] overflow-y-auto')}
         >
           {shown.map((row) => (
             <Row

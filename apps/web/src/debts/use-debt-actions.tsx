@@ -10,7 +10,7 @@ import { useRef, useState } from 'react';
 import { serverErrors } from '../goals/fields.js';
 import { ApiRequestError } from '../lib/api.js';
 import { useCategoriesQuery, useWalletsQuery } from '../lib/workspace.js';
-import { FormOverlay } from '../transactions/transaction-form-sheet.js';
+import { FormOverlay } from '../shell/form-overlay.js';
 import { DEBTS_COPY } from './copy.js';
 import { DebtForm } from './debt-form.js';
 import {

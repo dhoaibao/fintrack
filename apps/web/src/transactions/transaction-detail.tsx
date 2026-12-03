@@ -10,7 +10,7 @@ import {
   cn,
 } from '@fintrack/ui';
 import { ChevronLeft, Pencil, Trash2, X } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { formatDateTimeInZone } from '../lib/date.js';
 import {
   getTransactionCategoryLabel,
@@ -18,30 +18,6 @@ import {
   getTransactionVisual,
   getTransactionWalletLabel,
 } from './category-visuals.js';
-
-export function useIsMobileViewport(): boolean {
-  const [isMobile, setIsMobile] = useState(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia('(max-width: 1023px)').matches
-      : false,
-  );
-
-  useEffect(() => {
-    if (
-      typeof window === 'undefined' ||
-      typeof window.matchMedia !== 'function'
-    ) {
-      return;
-    }
-    const mq = window.matchMedia('(max-width: 1023px)');
-    const update = () => setIsMobile(mq.matches);
-    update();
-    mq.addEventListener('change', update);
-    return () => mq.removeEventListener('change', update);
-  }, []);
-
-  return isMobile;
-}
 
 interface TransactionDetailBodyProps {
   transaction: Transaction;

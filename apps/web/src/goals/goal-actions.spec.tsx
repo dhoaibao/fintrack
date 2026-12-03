@@ -451,6 +451,22 @@ describe('one-click changes (AC-4)', () => {
     ]);
   });
 
+  it('gives the switch of a card 44px to touch below 1024px', async () => {
+    open();
+
+    const toggle = await screen.findByRole('switch', {
+      name: 'Tự góp cho Tết 2027',
+    });
+
+    expect(toggle.className.split(' ')).toEqual(
+      expect.arrayContaining([
+        'max-lg:after:absolute',
+        'max-lg:after:-inset-x-1',
+        'max-lg:after:-inset-y-3',
+      ]),
+    );
+  });
+
   it('opens the form when nothing is set yet', async () => {
     const { server, user } = open({
       view: viewOf(null, [sinking(1, { auto: null, monthsLate: null })]),
@@ -607,6 +623,22 @@ describe('the segment and the hint of the forms (ADR-052)', () => {
       amount: '9000000',
       walletId: id(1),
     });
+  });
+
+  it('shows the default wallet of a direction after each turn', async () => {
+    const { user } = open({ path: `/goals/${id(901)}` });
+    await user.click(await button('Góp thêm'));
+    let form = await dialog('Góp thêm vào Tết 2027');
+    await pick(user, form, 'Từ ví', 'Tiền mặt');
+
+    await user.click(form.getByRole('radio', { name: 'Rút ra' }));
+    form = await dialog('Rút ra từ Tết 2027');
+    expect(field(form, 'Về ví').textContent).toContain('Vietcombank');
+    await pick(user, form, 'Về ví', 'Thẻ tín dụng');
+
+    await user.click(form.getByRole('radio', { name: 'Góp thêm' }));
+    form = await dialog('Góp thêm vào Tết 2027');
+    expect(field(form, 'Từ ví').textContent).toContain('Vietcombank');
   });
 
   it('says that an auto amount is enough only once it is', async () => {

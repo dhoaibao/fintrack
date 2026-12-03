@@ -1,7 +1,7 @@
 /** The top of S01: the header of the wide screen and the band of a phone. */
 import type { Overview } from '@fintrack/shared';
 import { formatVnd } from '@fintrack/shared';
-import { Button, cn } from '@fintrack/ui';
+import { Button, Skeleton, cn } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
 import {
   ArrowDownRight,
@@ -118,12 +118,15 @@ export function PhoneBand({
   greeting,
   name,
   overview,
+  loading,
   totalLabel,
 }: {
   greeting: string;
   name: string;
   /** Undefined while it loads or after it failed. */
   overview: Overview | undefined;
+  /** The total is still to come, and its placeholder holds its place. */
+  loading: boolean;
   totalLabel: string;
 }) {
   const shell = useShell();
@@ -202,6 +205,16 @@ export function PhoneBand({
             </span>
           </span>
           <BandNet net={overview.monthIncome - overview.monthExpense} />
+        </div>
+      ) : loading ? (
+        // The label, the total, and the pill of the month under it.
+        <div
+          data-testid="band-total-loading"
+          className="flex flex-col gap-1.5 px-4 pt-5.5"
+        >
+          <Skeleton className="h-4.75 w-32 rounded-full bg-band-fill" />
+          <Skeleton className="h-10 w-56 rounded-control bg-band-fill" />
+          <Skeleton className="h-5.5 w-40 rounded-badge bg-band-fill" />
         </div>
       ) : null}
 

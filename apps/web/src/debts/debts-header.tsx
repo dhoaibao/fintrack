@@ -1,11 +1,11 @@
 /** The header of /debts, which stands from loading to loaded (ADR-053). */
 import { Button } from '@fintrack/ui';
 import { Plus, Search } from 'lucide-react';
+import { NARROW_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { BellButton } from '../notifications/bell.js';
 import { AddTransactionButton } from '../shell/add-transaction-button.js';
 import { SearchField } from '../shell/search-field.js';
 import { useShell } from '../shell/shell-context.js';
-import { useIsMobileViewport } from '../transactions/transaction-detail.js';
 import { DEBTS_COPY, DEBTS_PAGE } from './copy.js';
 import { ACTION_COPY } from './form-copy.js';
 
@@ -21,7 +21,7 @@ export function DebtsHeader({
   create: { onCreate?: () => void } | null;
 }) {
   const shell = useShell();
-  const narrow = useIsMobileViewport();
+  const narrow = useMediaQuery(NARROW_QUERY);
 
   if (phone) {
     return (

@@ -27,6 +27,21 @@ const disabled = (name: string) => (button(name) as HTMLButtonElement).disabled;
 afterEach(() => vi.unstubAllGlobals());
 
 describe('MonthPicker', () => {
+  it('lays the 44px of its arrows over the month beside them', () => {
+    show();
+
+    // jsdom lays nothing out, so this holds the rules that keep the 44px.
+    for (const name of ['Tháng trước', 'Tháng sau']) {
+      expect(classes(button(name))).toEqual(
+        expect.arrayContaining([
+          'max-md:relative',
+          'max-md:z-1',
+          'max-md:after:-inset-1.75',
+        ]),
+      );
+    }
+  });
+
   it('steps by a month across a year end', async () => {
     const onValueChange = show();
     expect(button('Tháng 12/2026')).toBeDefined();

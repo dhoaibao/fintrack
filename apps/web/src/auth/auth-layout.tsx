@@ -1,7 +1,7 @@
 /** The frame of the sign-in, sign-up, and verification screens (ADR-056). */
 import type { ReactNode } from 'react';
 import { useAppliedTheme } from '../lib/theme.js';
-import { useIsMobileViewport } from '../transactions/transaction-detail.js';
+import { NARROW_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 
 const PANEL_TITLE = 'Gõ như nhắn tin, sổ chi tiêu tự cập nhật.';
 const PANEL_LINE =
@@ -68,7 +68,7 @@ export function AuthLayout({
   children: ReactNode;
 }) {
   // The panel needs the width of the old desktop.
-  const narrow = useIsMobileViewport();
+  const narrow = useMediaQuery(NARROW_QUERY);
   useAppliedTheme();
 
   return (

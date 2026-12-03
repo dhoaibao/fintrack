@@ -70,6 +70,23 @@ describe('SegmentedControl', () => {
     expect(onValueChange.mock.calls).toEqual([['income']]);
   });
 
+  it('keeps the segment that it showed when its caller lets go', () => {
+    const control = (value?: string) => (
+      <SegmentedControl
+        label="Loại"
+        options={KINDS}
+        defaultValue="expense"
+        value={value}
+      />
+    );
+    const { rerender } = render(control('income'));
+
+    rerender(control('transfer'));
+    rerender(control(undefined));
+
+    expect(checked()).toBe('Chuyển ví');
+  });
+
   it('raises the chosen segment on the track', () => {
     show({ stretch: true, size: 'md' });
 

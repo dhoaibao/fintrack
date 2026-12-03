@@ -116,6 +116,10 @@ describe('BottomSheet', () => {
     const sheet = screen.getByRole('dialog', { name: 'Chọn ví' });
 
     expect(sheet.textContent).toContain('Biểu tượngChọn víDòng phụ');
+    expect(
+      document.getElementById(sheet.getAttribute('aria-describedby')!)!
+        .textContent,
+    ).toBe('Dòng phụ');
     expect(classes(screen.getByText('Chọn ví'))).toContain('text-[18px]');
     expect(classes(sheet)).toEqual(expect.arrayContaining(['bg-bg']));
     expect(classes(sheet)).not.toContain('bg-surface');

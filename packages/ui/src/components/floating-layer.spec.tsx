@@ -4,6 +4,23 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button } from './button.js';
 import { FloatingLayer, type FloatingLayerProps } from './floating-layer.js';
 
+// jsdom lays nothing out, so what the popover asks of its position is read from
+// the props that Radix is given.
+const popoverProps = vi.hoisted(() => vi.fn());
+
+vi.mock('@radix-ui/react-popover', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@radix-ui/react-popover')>();
+  const { createElement } = await import('react');
+  return {
+    ...actual,
+    Content: (props: Parameters<typeof actual.Content>[0]) => {
+      popoverProps(props);
+      return createElement(actual.Content, props);
+    },
+  };
+});
+
 const classes = (element: Element) => element.className.split(' ');
 
 function Example(props: Partial<FloatingLayerProps>) {
@@ -54,6 +71,17 @@ describe('FloatingLayer from 768px', () => {
     expect(screen.queryByRole('button', { name: 'Đóng' })).toBeNull();
     expect(document.activeElement).toBe(button('MoMo'));
     expect(classes(button('MoMo'))).toContain('rounded-control');
+  });
+
+  it('keeps 8px from the edge of the window', async () => {
+    vi.stubGlobal('innerWidth', 768);
+    render(<Example />);
+
+    await open();
+
+    expect(popoverProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({ collisionPadding: 8, align: 'start' }),
+    );
   });
 
   it('keeps the focus inside and shows a footer at the bottom', async () => {

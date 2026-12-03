@@ -10,6 +10,7 @@ import { AmountText, Button, Card, Input, MoneyInput, cn } from '@fintrack/ui';
 import { useState } from 'react';
 import { setupBudget } from '../lib/api.js';
 import { useActiveWorkspace } from '../lib/workspace.js';
+import { NOTICE } from '../shell/form-overlay.js';
 import {
   METHOD_COPY,
   METHOD_ORDER,
@@ -35,8 +36,6 @@ const METHOD_DEFAULTS: Record<
   envelopes: [],
   zero_based: [],
 };
-
-const NOTICE = 'rounded-control px-3.5 py-2.5 text-small font-medium';
 
 /**
  * What S08 holds while the workspace has no plan: the method, the income, and

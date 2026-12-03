@@ -267,10 +267,14 @@ describe('Auth pages', () => {
     });
     // The callout and the field around it are the ones that were there.
     expect(screen.getByLabelText('Email')).toBe(email);
+    // The alert reads the message alone; the way to resend stands under it.
+    expect(within(callout).queryByRole('button')).toBeNull();
+    const resend = screen.getByRole('button', {
+      name: 'Gửi lại email xác thực',
+    });
+    expect(callout.parentElement!.contains(resend)).toBe(true);
 
-    await user.click(
-      within(callout).getByRole('button', { name: 'Gửi lại email xác thực' }),
-    );
+    await user.click(resend);
     expect(await screen.findByText('Đã gửi lại email xác thực')).toBeTruthy();
     expect(sendVerificationEmailMock).toHaveBeenCalledWith({
       email: 'anh@example.com',

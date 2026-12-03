@@ -131,26 +131,31 @@ export function SignInPage() {
         />
 
         {formError ? (
-          <AuthNotice tone="danger" title={formError} alert>
-            {unverifiedEmail ? (
-              <button
-                type="button"
-                disabled={resending}
-                aria-busy={resending || undefined}
-                onClick={handleResend}
-                className="relative mt-1.5 inline-flex cursor-pointer items-center gap-1.5 self-start rounded-badge text-small leading-[19px] font-semibold text-danger underline outline-hidden focus-visible:shadow-halo-button disabled:cursor-default disabled:opacity-40 max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-3.5"
-              >
-                {resending ? (
-                  <LoaderCircle
-                    aria-hidden="true"
-                    className="size-4 animate-button-spin"
-                    strokeWidth={2.4}
-                  />
-                ) : null}
-                Gửi lại email xác thực
-              </button>
-            ) : null}
-          </AuthNotice>
+          <AuthNotice
+            tone="danger"
+            title={formError}
+            alert
+            action={
+              unverifiedEmail ? (
+                <button
+                  type="button"
+                  disabled={resending}
+                  aria-busy={resending || undefined}
+                  onClick={handleResend}
+                  className="relative mt-1.5 inline-flex cursor-pointer items-center gap-1.5 self-start rounded-badge text-small leading-[19px] font-semibold text-danger underline outline-hidden focus-visible:shadow-halo-button disabled:cursor-default disabled:opacity-40 max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-3.5"
+                >
+                  {resending ? (
+                    <LoaderCircle
+                      aria-hidden="true"
+                      className="size-4 animate-button-spin"
+                      strokeWidth={2.4}
+                    />
+                  ) : null}
+                  Gửi lại email xác thực
+                </button>
+              ) : null
+            }
+          />
         ) : null}
 
         <Button type="submit" size="lg" loading={submitting} className="w-full">

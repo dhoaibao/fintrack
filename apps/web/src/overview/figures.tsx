@@ -164,6 +164,37 @@ export function MonthCards({
   );
 }
 
+/** Why `/overview` gave no figures, and how to read it again. */
+export interface ReadError {
+  message: string;
+  retry: () => void;
+}
+
+/** "Thu" and "Chi" of a month that was not read: each says why. */
+function UnreadMonthCards({
+  month,
+  error,
+}: {
+  month: string;
+  error: ReadError;
+}) {
+  const label = formatMonthChipLabel(month).toLowerCase();
+  const cards = [
+    { label: `Thu ${label}`, Icon: ArrowUpRight },
+    { label: `Chi ${label}`, Icon: ArrowDownLeft },
+  ];
+  return cards.map((card) => (
+    <FigureCard key={card.label} label={card.label} Icon={card.Icon}>
+      <BlockError
+        message={error.message}
+        text={error.message}
+        onRetry={error.retry}
+        className="flex-1"
+      />
+    </FigureCard>
+  ));
+}
+
 const PACE_BADGE = {
   on_pace: { tone: 'success', text: OVERVIEW_COPY.onPace },
   ahead: { tone: 'warning', text: OVERVIEW_COPY.aheadOfPace },
@@ -217,16 +248,23 @@ function DebtCard({ debts }: { debts: BlockData<DebtsView> }) {
   );
 }
 
-/** The four cards from 768px: two to a row until there is room for four. */
+/**
+ * The four cards from 768px: two to a row until there is room for four. The
+ * budget and the debts have reads of their own, which a failed `/overview` does
+ * not hide.
+ */
 export function FigureCards({
   overview,
+  readError,
   insights,
   budget,
   debts,
   month,
   today,
 }: {
-  overview: Overview;
+  /** Left out where its read failed. */
+  overview: Overview | undefined;
+  readError: ReadError;
   insights: OverviewInsights | undefined;
   budget: BlockData<BudgetView>;
   debts: BlockData<DebtsView>;
@@ -235,12 +273,16 @@ export function FigureCards({
 }) {
   return (
     <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-      <MonthCards
-        overview={overview}
-        insights={insights}
-        month={month}
-        today={today}
-      />
+      {overview ? (
+        <MonthCards
+          overview={overview}
+          insights={insights}
+          month={month}
+          today={today}
+        />
+      ) : (
+        <UnreadMonthCards month={month} error={readError} />
+      )}
       <BudgetLeftCard budget={budget} />
       <DebtCard debts={debts} />
     </div>

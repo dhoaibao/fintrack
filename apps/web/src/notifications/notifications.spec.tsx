@@ -6,7 +6,7 @@ import {
 } from '@fintrack/shared';
 import { focusManager, QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory } from '@tanstack/react-router';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -360,6 +360,24 @@ describe('the list (AC-2, AC-3)', () => {
     expect((await dialog()).textContent).toContain(
       'Cảnh báo ngân sách và nhắc hạn trả nợ',
     );
+  });
+
+  it('keeps the look of the dialog that it opened in on a narrow resize', async () => {
+    vi.stubGlobal('innerWidth', 1024);
+    const { user } = open();
+    await user.click(await bell('Thông báo, 1 chưa đọc'));
+    const rows = await list();
+    const settings = () =>
+      screen.getByRole('link', { name: /Cài đặt thông báo/ });
+
+    act(() => {
+      vi.stubGlobal('innerWidth', 390);
+      window.dispatchEvent(new Event('resize'));
+    });
+
+    expect(settings().className.split(' ')).toContain('h-9.5');
+    expect(settings().className.split(' ')).not.toContain('w-full');
+    expect(rows.className.split(' ')).toContain('overflow-y-auto');
   });
 
   it.each([

@@ -70,6 +70,18 @@ test('the transactions act at 1440, 1024, and 390px', async ({
   await test.step('"Lọc" narrows the rows and lets them go', async () => {
     await page.getByRole('button', { name: 'Lọc', exact: true }).click();
     const layer = page.getByRole('dialog', { name: 'Lọc' });
+    // The layer keeps 8px from every edge of the window.
+    await expect
+      .poll(async () => {
+        const box = (await layer.boundingBox())!;
+        return Math.min(
+          box.x,
+          box.y,
+          1440 - (box.x + box.width),
+          900 - (box.y + box.height),
+        );
+      })
+      .toBeGreaterThanOrEqual(8);
     await layer.getByRole('checkbox', { name: /Di chuyển/ }).check();
     await layer.getByRole('button', { name: 'Áp dụng · 1 giao dịch' }).click();
     await expect(row(page, 'Phở bò')).toHaveCount(0);
@@ -107,6 +119,21 @@ test('the transactions act at 1440, 1024, and 390px', async ({
     ).toBeVisible();
     await expect.poll(() => overflow(page)).toBe(0);
     await page.getByRole('button', { name: 'Đóng chi tiết' }).click();
+  });
+
+  await test.step('below 1024px holding the add opens quick add', async () => {
+    await page.setViewportSize({ width: 900, height: 800 });
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: 'Thêm giao dịch' })
+      .first()
+      .hover();
+    await page.mouse.down();
+    const quick = page.getByRole('dialog', { name: 'Nhập nhanh bằng AI' });
+    await expect(quick).toBeVisible();
+    await page.mouse.up();
+    await page.keyboard.press('Escape');
+    await expect(quick).toBeHidden();
   });
 
   await test.step('on a phone the detail covers the screen', async () => {

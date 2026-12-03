@@ -3,7 +3,7 @@ import { cn } from '@fintrack/ui';
 import { Bell } from 'lucide-react';
 import { useState } from 'react';
 import { useActiveWorkspace } from '../lib/workspace.js';
-import { FormOverlay } from '../transactions/transaction-form-sheet.js';
+import { FormOverlay } from '../shell/form-overlay.js';
 import { NOTIFICATION_COPY } from './copy.js';
 import { NotificationList } from './notification-list.js';
 import { useNotificationsQuery } from './queries.js';

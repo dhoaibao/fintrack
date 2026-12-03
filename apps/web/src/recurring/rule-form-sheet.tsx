@@ -41,8 +41,9 @@ import {
   categoryOption,
   FORM_ACTIONS,
   FormOverlay,
+  NOTICE,
   walletOption,
-} from '../transactions/transaction-form-sheet.js';
+} from '../shell/form-overlay.js';
 import {
   FIELD_ERRORS,
   FORM_COPY,
@@ -88,8 +89,6 @@ const END_OPTIONS = [
   { value: 'never', label: FORM_COPY.endNever },
   { value: 'onDate', label: FORM_COPY.endOnDate },
 ];
-
-const NOTICE = 'rounded-control px-3.5 py-2.5 text-small font-medium';
 
 /** The first message for each field of an API validation error. */
 function serverFieldErrors(

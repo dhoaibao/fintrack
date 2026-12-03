@@ -744,6 +744,54 @@ describe('the states of S01', () => {
     expect(wallets.compareDocumentPosition(figures) & follows).toBeTruthy();
   });
 
+  it('holds the total of a phone in its band while it loads', async () => {
+    vi.stubGlobal('matchMedia', phoneMedia());
+    open({ overview: pending });
+
+    const total = await screen.findByTestId('band-total-loading');
+    const wallets = await screen.findByRole('list', { name: 'Ví' });
+    const figures = screen.getByTestId('figures-loading');
+    const follows = Node.DOCUMENT_POSITION_FOLLOWING;
+
+    expect(total.closest('header')).not.toBeNull();
+    expect(total.compareDocumentPosition(wallets) & follows).toBeTruthy();
+    expect(wallets.compareDocumentPosition(figures) & follows).toBeTruthy();
+  });
+
+  it.each([false, true])(
+    'holds the places in the loaded order while the workspace is read (phone: %s)',
+    async (phone) => {
+      if (phone) vi.stubGlobal('matchMedia', phoneMedia());
+      const answers = overviewFetch();
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((input: RequestInfo | URL) =>
+          String(input) === '/api/workspaces' ? pending() : answers(input),
+        ),
+      );
+      render(
+        <App
+          router={createAppRouter(
+            createMemoryHistory({ initialEntries: ['/'] }),
+          )}
+          queryClient={new QueryClient()}
+        />,
+      );
+
+      const wallets = await screen.findByLabelText(
+        'Đang tải ví trên tổng quan',
+      );
+      const figures = screen.getByTestId('figures-loading');
+      const total = phone
+        ? screen.getByTestId('band-total-loading')
+        : screen.getByLabelText('Đang tải tổng quan').querySelector('span')!;
+      const follows = Node.DOCUMENT_POSITION_FOLLOWING;
+
+      expect(total.compareDocumentPosition(wallets) & follows).toBeTruthy();
+      expect(wallets.compareDocumentPosition(figures) & follows).toBeTruthy();
+    },
+  );
+
   it('shows the chart and the earlier days loading (AC-4)', async () => {
     open({ insights: pending, transactions: pending });
 
@@ -846,12 +894,28 @@ describe('the states of S01', () => {
     let fail = true;
     open({ overview: () => (fail ? broken() : json(OVERVIEW)) });
 
-    // The figures and today's rows are of that read, and nothing else is.
+    // The total, "Thu", "Chi", and today's rows are of that read, and nothing
+    // else is.
     await waitFor(() =>
       expect(screen.getAllByRole('button', { name: /^Thử lại/ })).toHaveLength(
-        2,
+        4,
       ),
     );
+    const why = 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.';
+    for (const name of ['Thu tháng 11', 'Chi tháng 11']) {
+      const card = await region(name);
+      expect(within(card).getByRole('alert').textContent).toBe(why);
+      expect(
+        within(card).getByRole('button', { name: `Thử lại: ${why}` }),
+      ).toBeTruthy();
+    }
+    // The budget left and the debts have reads of their own.
+    const left = await region('Ngân sách còn lại');
+    await waitFor(() => expect(left.textContent).toContain('₫'));
+    expect(within(left).queryByRole('alert')).toBeNull();
+    const owed = await region('Nợ còn lại');
+    await waitFor(() => expect(owed.textContent).toContain('khoản nợ'));
+    expect(within(owed).queryByRole('alert')).toBeNull();
     await region(BUDGET_TITLE);
     await screen.findByText('Netflix');
     // The wallets are of a read of their own.

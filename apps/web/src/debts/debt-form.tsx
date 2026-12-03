@@ -28,7 +28,7 @@ import { Trash2 } from 'lucide-react';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { readAmount, useAmountText, without } from '../goals/fields.js';
 import { createDebt, deleteDebt, updateDebt } from '../lib/api.js';
-import { walletOption } from '../transactions/transaction-form-sheet.js';
+import { walletOption } from '../shell/form-overlay.js';
 import { aprText } from './copy.js';
 import { FormError, FormButtons, type Save } from './form-parts.js';
 import {

@@ -37,10 +37,7 @@ import { Trash2 } from 'lucide-react';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { createGoal, deleteGoal, updateGoal } from '../lib/api.js';
 import { getTodayIsoDate } from '../lib/date.js';
-import {
-  FORM_ACTIONS,
-  walletOption,
-} from '../transactions/transaction-form-sheet.js';
+import { FORM_ACTIONS, NOTICE, walletOption } from '../shell/form-overlay.js';
 import { monthText } from './copy.js';
 import {
   errorMessage,
@@ -64,8 +61,6 @@ const NEW_WALLET = 'new';
 const DEADLINE_YEARS = 30;
 
 type WalletType = keyof typeof WALLET_TYPE_LABELS;
-
-const NOTICE = 'rounded-control px-3.5 py-2.5 text-small font-medium';
 
 export interface GoalFormProps {
   userId: string;

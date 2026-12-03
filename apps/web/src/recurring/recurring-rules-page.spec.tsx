@@ -196,7 +196,10 @@ async function openRule(
 }
 
 beforeEach(() => vi.clearAllMocks());
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe('the recurring rule screen', () => {
   it('shows a skeleton and then the empty state with a way to add', async () => {
@@ -261,7 +264,9 @@ describe('the recurring rule screen', () => {
 
     const rows = within(await list()).getAllByRole('listitem');
     expect(rows).toHaveLength(5);
-    expect(rows[0]!.textContent).toContain('Hằng tháng · ngày 5 · Vietcombank');
+    expect(rows[0]!.textContent).toContain(
+      'Hằng tháng · ngày 5 · Tiền nhà · Vietcombank',
+    );
     expect(rows[0]!.textContent).toContain('Lần tới 05/02/2027');
     expect(within(rows[1]!).getByText('Tạm dừng').className).toContain(
       'bg-surface-2',
@@ -277,8 +282,30 @@ describe('the recurring rule screen', () => {
       'Danh mục không còn phù hợp. Đổi danh mục rồi tiếp tục.',
     );
     expect(within(rows[4]!).getByText('Đã kết thúc')).toBeTruthy();
-    // Without a title, the category names the row.
+    // Without a title, the category names the row, and its line does not.
     expect(within(rows[4]!).getByText('Tiền nhà')).toBeTruthy();
+    expect(rows[4]!.textContent).toContain('Hằng tháng · ngày 5 · Vietcombank');
+  });
+
+  it('asks for a monthly day when the rule starts on the 29th', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-29T05:00:00Z'));
+    const server = createServer();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    open(server);
+    await screen.findByText('Chưa có lịch định kỳ');
+    await user.click(
+      screen.getAllByRole('button', { name: 'Thêm lịch định kỳ' })[0]!,
+    );
+    const form = within(await screen.findByRole('dialog'));
+    expect(fieldText(form, 'Ngày trong tháng')).toContain('Chọn ngày');
+
+    await user.type(form.getByLabelText('Số tiền'), '7000000');
+    await pick(user, form, 'Danh mục', 'Tiền nhà');
+    await user.click(form.getByRole('button', { name: 'Lưu lịch' }));
+
+    expect(form.getByText('Chọn ngày trong tháng.')).toBeTruthy();
+    expect(server.writes()).toEqual([]);
   });
 
   it('lets a member read only', async () => {

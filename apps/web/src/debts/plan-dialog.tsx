@@ -19,6 +19,13 @@ function Month({
   month: string | null | undefined;
   good?: boolean;
 }) {
+  // A month that cannot be counted says so alone, not "Hết nợ" of it.
+  const text =
+    month === undefined
+      ? '—'
+      : month === null
+        ? debtFreeText(month)
+        : PLAN_COPY.debtFree(debtFreeText(month));
   return (
     <div className="flex min-w-0 flex-1 flex-col rounded-card border border-border bg-surface p-3.5 shadow-card">
       <dt
@@ -35,7 +42,7 @@ function Month({
           good ? 'text-success' : 'text-text',
         )}
       >
-        {month === undefined ? '—' : PLAN_COPY.debtFree(debtFreeText(month))}
+        {text}
       </dd>
     </div>
   );
@@ -60,7 +67,7 @@ export function PlanForm({
 }) {
   const queryClient = useQueryClient();
   const [opened] = useState(view.plan.extraAmount);
-  // The amount the typed text stands for; an empty field or "0" is none.
+  // The amount the typed text stands for; an empty field is none, as 0 is.
   const [amount, setAmount] = useState<bigint | null>(
     opened === 0n ? null : opened,
   );
@@ -102,6 +109,7 @@ export function PlanForm({
           className="border border-border"
           label={PLAN_COPY.amount}
           kind="transfer"
+          allowZero
           value={amount}
           autoFocus
           disabled={pending}
@@ -109,7 +117,7 @@ export function PlanForm({
           hint={PLAN_COPY.hint}
           onValueChange={(next, { text }) => {
             setAmount(next);
-            setEmpty(text.trim() === '' || text.trim() === '0');
+            setEmpty(text.trim() === '');
             setTouched(true);
             setError(undefined);
             setFormError(null);

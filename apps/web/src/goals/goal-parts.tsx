@@ -328,7 +328,8 @@ export function GoalCard({
             onChange={() => actions?.toggleAuto(goal)}
             disabled={!actions || actions.busy}
             label={`Tự góp cho ${goal.name}`}
-            className="relative z-10 flex-none"
+            // The cards also stand on a tablet, where a switch is touched too.
+            className="relative z-10 flex-none max-lg:after:absolute max-lg:after:-inset-x-1 max-lg:after:-inset-y-3"
           />
         </div>
       </Card>

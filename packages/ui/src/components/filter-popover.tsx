@@ -238,22 +238,40 @@ export type FilterAmountRangeProps = {
   onValueChange: (value: AmountRange) => void;
 };
 
-/** The least and the most amount of a filter, typed as "50k" or "2tr5". */
+/**
+ * The least and the most amount of a filter, typed as "50k" or "2tr5". The
+ * caller keeps the range object that it is given: another object counts as a
+ * replacement, such as a cleared filter, and empties unreadable text.
+ */
 export function FilterAmountRange({
   value,
   onValueChange,
 }: FilterAmountRangeProps) {
+  // The range that the fields last saw or sent. Unreadable text reports null,
+  // so a replacement by null shows only in the object.
+  const [seen, setSeen] = useState({ range: value, replaced: 0 });
+  if (value !== seen.range) {
+    setSeen({ range: value, replaced: seen.replaced + 1 });
+  }
+
+  function report(range: AmountRange) {
+    setSeen((before) => ({ ...before, range }));
+    onValueChange(range);
+  }
+
   return (
     <div className="grid grid-cols-2 gap-2 px-2.5 pt-1 pb-2">
       <Amount
         label="Từ"
         value={value.min}
-        onValueChange={(min) => onValueChange({ ...value, min })}
+        replaced={seen.replaced}
+        onValueChange={(min) => report({ ...value, min })}
       />
       <Amount
         label="Tối đa"
         value={value.max}
-        onValueChange={(max) => onValueChange({ ...value, max })}
+        replaced={seen.replaced}
+        onValueChange={(max) => report({ ...value, max })}
       />
     </div>
   );
@@ -262,20 +280,27 @@ export function FilterAmountRange({
 function Amount({
   label,
   value,
+  replaced,
   onValueChange,
 }: {
   label: string;
   value: bigint | null;
+  /** How many times the caller has replaced the range. */
+  replaced: number;
   onValueChange: (value: bigint | null) => void;
 }) {
   const errorId = useId();
   const show = (amount: bigint | null) =>
     amount === null ? '' : formatVnd(amount);
-  const [draft, setDraft] = useState({ value, text: show(value) });
+  const [draft, setDraft] = useState({ value, replaced, text: show(value) });
   const [left, setLeft] = useState(false);
 
-  // The caller replaced the value, for example by clearing the filters.
-  if (value !== draft.value) setDraft({ value, text: show(value) });
+  if (value !== draft.value) {
+    setDraft({ value, replaced, text: show(value) });
+  } else if (replaced !== draft.replaced) {
+    // Text that gave no amount is of the range that is gone.
+    setDraft({ value, replaced, text: value === null ? '' : draft.text });
+  }
 
   const invalid = left && draft.text.trim() !== '' && draft.value === null;
 
@@ -299,9 +324,9 @@ function Amount({
           onChange={(event) => {
             const text = event.target.value;
             const amount = parseVnMoney(text);
-            setDraft({ value: amount, text });
+            setDraft({ value: amount, replaced, text });
             setLeft(false);
-            if (amount !== value) onValueChange(amount);
+            onValueChange(amount);
           }}
           onBlur={() => setLeft(true)}
           className="min-w-0 flex-1 bg-transparent tabular-nums caret-primary outline-hidden placeholder:text-text-muted"
@@ -367,7 +392,8 @@ export function AppliedFilters({ filters, onClearAll }: AppliedFiltersProps) {
         onClick={onClearAll}
         className={cn(
           'cursor-pointer rounded-badge text-caption leading-7 font-semibold text-text-muted outline-hidden focus-visible:shadow-halo-button',
-          'relative max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2',
+          // The space keeps it off the 44px of the button before it.
+          'relative max-md:ml-0.5 max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2',
         )}
       >
         Xóa tất cả

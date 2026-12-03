@@ -15,10 +15,7 @@ import {
 } from '@fintrack/ui';
 import { useState, type FormEvent } from 'react';
 import { contributeToGoal } from '../lib/api.js';
-import {
-  FORM_ACTIONS,
-  walletOption,
-} from '../transactions/transaction-form-sheet.js';
+import { FORM_ACTIONS, NOTICE, walletOption } from '../shell/form-overlay.js';
 import { errorMessage, serverErrors, without } from './fields.js';
 import {
   ACTION_COPY,
@@ -39,8 +36,6 @@ export interface ContributionFormProps {
   onClose: () => void;
   onSaved: (notice: string) => void;
 }
-
-const NOTICE = 'rounded-control px-3.5 py-2.5 text-small font-medium';
 
 export function ContributionForm({
   userId,
@@ -131,7 +126,9 @@ export function ContributionForm({
       : undefined);
 
   function turn(next: string) {
-    // What the other direction was told does not stand for this one.
+    // What the other direction was told does not stand for this one, and
+    // neither does the wallet picked for it: each turn shows its own default.
+    setWalletId('');
     setErrors({});
     setFormError(null);
     setAmountRefused(false);

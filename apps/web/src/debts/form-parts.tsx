@@ -1,7 +1,7 @@
 /** What the three debt forms share. */
 import type { DebtsView } from '@fintrack/shared';
 import { Button, DialogActions, cn } from '@fintrack/ui';
-import { FORM_ACTIONS } from '../transactions/transaction-form-sheet.js';
+import { FORM_ACTIONS, NOTICE } from '../shell/form-overlay.js';
 import { FORM_COPY } from './form-copy.js';
 
 /** What a form still has to show after a write that did not go through. */
@@ -15,8 +15,6 @@ export type Save = (
   work: () => Promise<DebtsView | void>,
   notice: string,
 ) => Promise<Refusal | null>;
-
-export const NOTICE = 'rounded-control px-3.5 py-2.5 text-small font-medium';
 
 export function FormError({ children }: { children: string | null }) {
   return children ? (

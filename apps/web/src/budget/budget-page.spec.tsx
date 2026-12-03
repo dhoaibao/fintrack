@@ -317,6 +317,10 @@ describe('the header of /budget', () => {
   });
 });
 
+/** The sign that a money field writes before its amount. */
+const signOf = (field: HTMLElement) =>
+  field.parentElement!.parentElement!.firstElementChild!.textContent;
+
 describe('the plan of S04', () => {
   it('writes the method that is pressed, and no other (AC-3)', async () => {
     const { writes } = page();
@@ -344,6 +348,7 @@ describe('the plan of S04', () => {
     const field = main().getByRole('textbox', {
       name: 'Hạn mức của phong bì',
     });
+    expect(signOf(field)).toBe('');
     await actions.clear(field);
     await actions.type(field, '1000000');
     await actions.click(main().getByRole('button', { name: 'Lưu hạn mức' }));
@@ -472,10 +477,9 @@ describe('the settings of the period', () => {
     const add = within(form).getByRole('button', { name: 'Thêm' });
     expect((add as HTMLButtonElement).disabled).toBe(true);
     await actions.type(within(form).getByLabelText('Tên'), 'Đi lại');
-    await actions.type(
-      within(form).getByRole('textbox', { name: 'Hạn mức' }),
-      '700000',
-    );
+    const limit = within(form).getByRole('textbox', { name: 'Hạn mức' });
+    expect(signOf(limit)).toBe('');
+    await actions.type(limit, '700000');
     // Under a ratio method a new limit lives in a jar.
     expect((add as HTMLButtonElement).disabled).toBe(true);
     await pick(actions, form, 'Thuộc lọ', 'Giáo dục');

@@ -1,9 +1,9 @@
 /** The header of S07, which stands in every state of the screen (ADR-054). */
 import { Button } from '@fintrack/ui';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { NARROW_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { AddTransactionButton } from '../shell/add-transaction-button.js';
 import { SearchField } from '../shell/search-field.js';
-import { useIsMobileViewport } from '../transactions/transaction-detail.js';
 import { PAGE } from './copy.js';
 
 export interface AddProvider {
@@ -25,7 +25,7 @@ export function AiHeader({
   onBack: () => void;
 }) {
   // Below the old wide layout, the screen keeps the add of a transaction.
-  const narrow = useIsMobileViewport();
+  const narrow = useMediaQuery(NARROW_QUERY);
   if (phone) {
     return (
       <header className="flex items-center gap-2.5">

@@ -43,6 +43,8 @@ export function SegmentedControl({
   className,
 }: SegmentedControlProps) {
   const [ownValue, setOwnValue] = useState(defaultValue);
+  // A control that its caller lets go of keeps the segment that it showed.
+  if (value !== undefined && value !== ownValue) setOwnValue(value);
   const chosen = value ?? ownValue;
   const trackRef = useRef<HTMLDivElement>(null);
   const enabled = options.filter((option) => !option.disabled);

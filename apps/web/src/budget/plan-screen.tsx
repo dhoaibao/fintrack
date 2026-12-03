@@ -24,6 +24,7 @@ import {
   updateBudgetBucket,
   updateBudgetPlan,
 } from '../lib/api.js';
+import { NOTICE } from '../shell/form-overlay.js';
 import { AutomationBlock } from './automation-block.js';
 import { BucketCard, type OnCover, type OnLimit } from './bucket-card.js';
 import {
@@ -218,8 +219,6 @@ function PaceNote({ view }: { view: BudgetView }) {
     </div>
   );
 }
-
-const NOTICE = 'rounded-control px-3.5 py-2.5 text-small font-medium';
 
 interface Cover {
   bucket: BudgetBucketView;

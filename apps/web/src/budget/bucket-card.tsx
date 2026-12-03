@@ -130,6 +130,8 @@ function LimitEditor({
       <MoneyInput
         className="border border-border"
         label={label}
+        // A limit moves no money, so it takes no sign.
+        kind="transfer"
         value={draft.limit}
         onValueChange={draft.setLimit}
       />

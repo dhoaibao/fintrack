@@ -109,24 +109,21 @@ function AppShellContent() {
 
   // A trailing slash names the same screen.
   const path = location.pathname.replace(/(?<=.)\/$/, '');
-  // `/goals/` is still the list, so something has to follow the slash.
-  const isUnder = (list: string) =>
-    location.pathname.startsWith(`${list}/`) &&
-    location.pathname.length > list.length + 1;
   // One goal of S05 (S-Goals-Mobile 02), or one debt of S06.
-  const detailOf = [GOALS_PATH, DEBTS_PATH].find(isUnder);
+  const detailOf = [GOALS_PATH, DEBTS_PATH].find((list) =>
+    path.startsWith(`${list}/`),
+  );
   // On a phone, a settings screen has a header of its own and no bottom bar
   // (S-AI-Mobile.dc.html). The rule screen, a goal, and a debt do the same
   // (ADR-035, ADR-036, ADR-037).
   const subPage =
     path === AI_PROVIDERS_PATH ||
     path === NOTIFICATION_SETTINGS_PATH ||
-    location.pathname === RECURRING_RULES_PATH ||
+    path === RECURRING_RULES_PATH ||
     detailOf !== undefined;
   // The sidebar has its own entry for the rule screen; a detail is of its list.
-  const current = detailOf ?? location.pathname;
-  const section =
-    location.pathname === RECURRING_RULES_PATH ? '/transactions' : current;
+  const current = detailOf ?? path;
+  const section = path === RECURRING_RULES_PATH ? '/transactions' : current;
   const actions = useMemo(
     () => ({
       openSearch: openPalette,

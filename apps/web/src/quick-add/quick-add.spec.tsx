@@ -1162,6 +1162,20 @@ describe('on mobile (AC-2)', () => {
     ).toBeTruthy();
   });
 
+  it('describes the sheet with the line under its title', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await openQuickAdd(user);
+
+    const sheet = screen.getByRole('dialog', { name: 'Nhập nhanh bằng AI' });
+    const described = document.getElementById(
+      sheet.getAttribute('aria-describedby')!,
+    );
+
+    expect(described!.textContent).not.toBe('');
+    expect(sheet.contains(described)).toBe(true);
+  });
+
   it('shows the items to confirm first, and goes back with the text kept', async () => {
     const user = userEvent.setup();
     renderApp();

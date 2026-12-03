@@ -55,13 +55,16 @@ const NAMED = `(?<![a-z-])(?:${NAMED_COLORS})(?![a-z-])`;
 // No spaces or quotes, so that code such as ['red'] is not read as a class.
 const INSIDE = `[^\\]\\s'"\`]*`;
 
-// The color names of the set that the redesign replaced. "card" and "popover"
-// are shadows too, so "shadow-" takes none of these.
-const OLD_COLORS =
-  'brand-\\d+|ink-(?:bg|\\d+)|background|foreground|card|card-foreground|popover|popover-foreground|primary-foreground|secondary|secondary-foreground|muted|muted-foreground|muted-foreground-on-tint|accent|accent-foreground|destructive|destructive-foreground|input|ring|hero|hero-foreground|hero-currency|hero-label|scrim|success-(?:bg|fg|border)|warning-(?:bg|fg)|danger-(?:bg|fg|border|solid|bg-hover)';
+// The numbered scales of the set that the redesign replaced.
+const OLD_PALETTE = 'brand-\\d+|ink-(?:bg|\\d+)';
+
+// Its other color names. "card" and "popover" are shadows too, so "shadow-"
+// takes only the scales.
+const OLD_COLORS = `${OLD_PALETTE}|background|foreground|card|card-foreground|popover|popover-foreground|primary-foreground|secondary|secondary-foreground|muted|muted-foreground|muted-foreground-on-tint|accent|accent-foreground|destructive|destructive-foreground|input|ring|hero|hero-foreground|hero-currency|hero-label|scrim|success-(?:bg|fg|border)|warning-(?:bg|fg)|danger-(?:bg|fg|border|solid|bg-hover)`;
 
 const OLD_NAMES = [
   `(?<![\\w-])(?:${COLOR_UTILITIES.replace('|shadow|', '|')})-(?:${OLD_COLORS})(?![\\w-])`,
+  `(?<![\\w-])shadow-(?:${OLD_PALETTE})(?![\\w-])`,
   `(?<![\\w-])--(?:color-)?(?:${OLD_COLORS}|focus-ring)(?![\\w-])`,
   '(?<![\\w-])(?:--)?(?:text-(?:h3|body-sm)|shadow-(?:nav|fab|focus-ring|button-ring))(?![\\w-])',
   '(?<![\\w-])--radius(?:-(?:xs|sm|md|lg|xl|2xl))?(?![\\w-])',
@@ -171,6 +174,8 @@ describe('design tokens', () => {
     'className="text-body-sm"',
     'className="text-legacy-h1"',
     'className="shadow-nav"',
+    'className="shadow-ink-200"',
+    'className="hover:shadow-brand-500/30"',
     'color: var(--foreground)',
     'border-radius: var(--radius-md)',
     'className="rounded-lg"',

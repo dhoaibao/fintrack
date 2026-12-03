@@ -16,8 +16,9 @@ import { useState, type FormEvent } from 'react';
 import {
   FORM_ACTIONS,
   FormOverlay,
+  NOTICE,
   walletOption,
-} from '../transactions/transaction-form-sheet.js';
+} from '../shell/form-overlay.js';
 import { AUTOMATION_COPY, BUDGET_COPY, limitText } from './copy.js';
 import { SheetNote } from './plan-settings.js';
 
@@ -40,8 +41,6 @@ function without(
   delete rest[field];
   return rest;
 }
-
-const NOTICE = 'rounded-control px-3.5 py-2.5 text-small font-medium';
 
 function LeftoverForm({
   offer,

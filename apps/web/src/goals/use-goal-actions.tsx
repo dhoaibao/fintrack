@@ -13,7 +13,7 @@ import { Button, Skeleton, useToast } from '@fintrack/ui';
 import { useRef, useState } from 'react';
 import { updateGoal } from '../lib/api.js';
 import { useWalletsQuery } from '../lib/workspace.js';
-import { FormOverlay } from '../transactions/transaction-form-sheet.js';
+import { FormOverlay } from '../shell/form-overlay.js';
 import { ContributionForm } from './contribution-form.js';
 import { GOALS_COPY } from './copy.js';
 import { errorMessage } from './fields.js';

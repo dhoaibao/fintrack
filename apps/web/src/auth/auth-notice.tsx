@@ -26,18 +26,20 @@ export function AuthNotice({
   tone,
   title,
   alert = false,
+  action,
   children,
 }: {
   tone: keyof typeof TONES;
   title: string;
   /** A failure, which a screen reader hears at once. */
   alert?: boolean;
+  /** A control under the message; it is no part of what an alert reads. */
+  action?: ReactNode;
   children?: ReactNode;
 }) {
   const { box, tile, Icon } = TONES[tone];
   return (
     <div
-      role={alert ? 'alert' : undefined}
       className={cn(
         'flex items-start gap-3 rounded-notice border px-4 py-3.5',
         box,
@@ -53,10 +55,16 @@ export function AuthNotice({
         <Icon className="size-4" strokeWidth={2} />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <p className="text-body font-semibold [overflow-wrap:anywhere] text-text">
-          {title}
-        </p>
-        {children}
+        <div
+          role={alert ? 'alert' : undefined}
+          className="flex flex-col gap-0.5"
+        >
+          <p className="text-body font-semibold [overflow-wrap:anywhere] text-text">
+            {title}
+          </p>
+          {children}
+        </div>
+        {action}
       </div>
     </div>
   );

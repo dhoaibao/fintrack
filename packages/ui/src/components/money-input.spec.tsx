@@ -233,6 +233,38 @@ describe('MoneyInput', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('reads zeros as 0 only where the amount may be nothing', async () => {
+    const { user, field, value, onValueChange } = setup({ allowZero: true });
+
+    await user.type(field, '0');
+    await user.tab();
+
+    expect(value()).toBe('0');
+    expect(onValueChange).toHaveBeenLastCalledWith(0n, {
+      status: 'valid',
+      text: '0',
+    });
+    expect(field.value).toBe('0');
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    await user.clear(field);
+    await user.type(field, 'abc');
+    await user.tab();
+
+    expect(value()).toBe('null');
+    expect(screen.getByRole('alert').textContent).toBe(UNREADABLE);
+  });
+
+  it('takes a zero for unreadable text by itself', async () => {
+    const { user, field, value } = setup();
+
+    await user.type(field, '0');
+    await user.tab();
+
+    expect(value()).toBe('null');
+    expect(screen.getByRole('alert').textContent).toBe(UNREADABLE);
+  });
+
   describe('quick-add chips', () => {
     it('counts an empty field as zero and keeps adding', async () => {
       const { user, field, value, button, onValueChange } = setup();

@@ -35,10 +35,7 @@ import {
 import { getTodayIsoDate } from '../lib/date.js';
 import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { useActiveWorkspace, useCategoriesQuery } from '../lib/workspace.js';
-import {
-  FORM_ACTIONS,
-  FormOverlay,
-} from '../transactions/transaction-form-sheet.js';
+import { FORM_ACTIONS, FormOverlay, NOTICE } from '../shell/form-overlay.js';
 import { BUDGET_COPY, parseShareBps, shareLabel } from './copy.js';
 import type { BudgetWrite } from './queries.js';
 
@@ -75,8 +72,6 @@ const PANELS: Record<
     text: 'Chốt kỳ sẽ giữ nguyên kế hoạch và số đã chi của kỳ đó. Giao dịch ghi lùi ngày sau đó không làm kỳ đã chốt thay đổi. Kỳ đã kết thúc phải được chốt trước khi đổi phương pháp, hạn mức hay ánh xạ.',
   },
 };
-
-const NOTICE = 'rounded-control px-3.5 py-2.5 text-small font-medium';
 
 /**
  * A bottom sheet has no line under its title, so what a setting does opens its
@@ -283,6 +278,7 @@ function AddForm({ workspaceId, view, write, onClose }: FormProps) {
       <MoneyInput
         className="border border-border"
         label="Hạn mức"
+        kind="transfer"
         value={limit}
         onValueChange={setLimit}
       />

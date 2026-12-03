@@ -56,6 +56,8 @@ export function FloatingLayer({
         <PopoverPrimitive.Content
           align="start"
           sideOffset={8}
+          // Kept off the edge of the window, as a Menu is.
+          collisionPadding={8}
           aria-label={title}
           onOpenAutoFocus={onOpenAutoFocus}
           onCloseAutoFocus={onCloseAutoFocus}

@@ -2,11 +2,11 @@
 import { Button } from '@fintrack/ui';
 import { Search } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { NARROW_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { BellButton } from '../notifications/bell.js';
 import { AddTransactionButton } from '../shell/add-transaction-button.js';
 import { SearchField } from '../shell/search-field.js';
 import { useShell } from '../shell/shell-context.js';
-import { useIsMobileViewport } from '../transactions/transaction-detail.js';
 import { BUDGET_COPY } from './copy.js';
 
 export function BudgetHeader({
@@ -26,7 +26,7 @@ export function BudgetHeader({
   action: ReactNode;
 }) {
   const shell = useShell();
-  const narrow = useIsMobileViewport();
+  const narrow = useMediaQuery(NARROW_QUERY);
 
   if (phone) {
     return (

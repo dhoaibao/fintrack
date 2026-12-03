@@ -923,6 +923,45 @@ describe('a write the API refuses (AC-6)', () => {
     );
   });
 
+  it('saves a typed 0 with no error', async () => {
+    const { server, user } = open();
+    await user.click(await button('Đổi số tiền trả thêm mỗi tháng'));
+    await type(user, 'Số tiền trả thêm mỗi tháng', '0');
+    await user.tab();
+    expect(
+      (await inForm()).queryByText('Không đọc được số tiền. Thử “35k”.'),
+    ).toBeNull();
+    await press(user, 'Lưu');
+
+    await noForm();
+    expect(server.writes.map((write) => write.body)).toEqual([
+      { strategy: 'avalanche', extraAmount: '0' },
+    ]);
+  });
+
+  it('says of a plan that never ends only that it cannot be counted', async () => {
+    const view = sampleView();
+    const { user } = open({
+      view: {
+        ...view,
+        strategies: {
+          ...view.strategies,
+          avalanche: {
+            ...view.strategies.avalanche,
+            debtFreeMonth: null,
+            months: null,
+          },
+        },
+      },
+    });
+    await user.click(await button('Đổi số tiền trả thêm mỗi tháng'));
+    const dialog = await inForm();
+
+    expect(dialog.getByText('Hiện tại').parentElement!.textContent).toBe(
+      'Hiện tạiChưa tính được',
+    );
+  });
+
   it('writes nothing when the extra amount is saved unchanged (R1-1)', async () => {
     const { server, user } = open();
     await user.click(await button('Đổi số tiền trả thêm mỗi tháng'));

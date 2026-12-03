@@ -10,12 +10,9 @@ import { Info } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { without } from '../goals/fields.js';
 import { payDebt } from '../lib/api.js';
-import {
-  categoryOption,
-  walletOption,
-} from '../transactions/transaction-form-sheet.js';
+import { NOTICE, categoryOption, walletOption } from '../shell/form-overlay.js';
 import { NOTICES, PAYMENT_COPY } from './form-copy.js';
-import { FormButtons, FormError, NOTICE, type Save } from './form-parts.js';
+import { FormButtons, FormError, type Save } from './form-parts.js';
 
 export interface PaymentFormProps {
   workspaceId: string;

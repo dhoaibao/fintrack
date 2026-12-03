@@ -31,7 +31,7 @@ import {
   describeQuickAddError,
   saveMayHaveHappened,
 } from '../quick-add/errors.js';
-import { FormOverlay } from '../transactions/transaction-form-sheet.js';
+import { FormOverlay } from '../shell/form-overlay.js';
 import {
   BASE_URL_DROPPED,
   FIELD_ERRORS,

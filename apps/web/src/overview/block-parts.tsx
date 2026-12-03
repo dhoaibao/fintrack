@@ -90,11 +90,14 @@ export function BlockSkeleton({
 export function BlockError({
   message,
   onRetry,
+  text = OVERVIEW_COPY.blockFailed,
   className,
 }: {
   /** What failed, for the name of the retry button. */
   message: string;
   onRetry: () => void;
+  /** The line of the block, where it says more than that it failed. */
+  text?: string;
   className?: string;
 }) {
   return (
@@ -105,7 +108,7 @@ export function BlockError({
       )}
     >
       <p role="alert" className="text-small text-text-2">
-        {OVERVIEW_COPY.blockFailed}
+        {text}
       </p>
       <Button
         variant="secondary"

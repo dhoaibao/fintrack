@@ -4,8 +4,11 @@ import { Button, Card } from '@fintrack/ui';
 import { CreditCard, Plus } from 'lucide-react';
 import { GoalsSectionSwitch } from '../goals/section-switch.js';
 import { getTodayIsoDate } from '../lib/date.js';
-import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
-import { useIsMobileViewport } from '../transactions/transaction-detail.js';
+import {
+  NARROW_QUERY,
+  PHONE_QUERY,
+  useMediaQuery,
+} from '../lib/use-media-query.js';
 import { DEBTS_COPY, DEBTS_PAGE, dueDebtOf, subtitle } from './copy.js';
 import {
   DebtRows,
@@ -131,7 +134,7 @@ function List({
   today: string;
 }) {
   // The table needs the width of the old desktop; below it, the debts are rows.
-  const narrow = useIsMobileViewport();
+  const narrow = useMediaQuery(NARROW_QUERY);
   const due = dueDebtOf(view.debts);
   const dueBlock = due ? (
     <DueBlock debt={due} today={today} actions={actions} />

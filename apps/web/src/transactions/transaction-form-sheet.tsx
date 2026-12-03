@@ -8,15 +8,9 @@ import {
 } from '@fintrack/shared';
 import {
   AmountText,
-  BottomSheet,
   Button,
   DatePicker,
-  Dialog,
   DialogActions,
-  DialogCloseButton,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
   Input,
   MoneyInput,
   SegmentedControl,
@@ -25,24 +19,16 @@ import {
   TimePicker,
   UNREADABLE_AMOUNT,
   cn,
-  type SelectOption,
 } from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { RotateCcw } from 'lucide-react';
-import {
-  useId,
-  useMemo,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from 'react';
+import { useId, useMemo, useState, type FormEvent } from 'react';
 import { ApiRequestError } from '../lib/api.js';
 import {
   getTodayIsoDate,
   localDateTimeToIsoOffset,
   toFormDateTimeParts,
 } from '../lib/date.js';
-import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import {
   isRowBusy,
   isRowDeleted,
@@ -51,8 +37,13 @@ import {
   useReplaceTransactionMutation,
   useRowDraftStatus,
 } from '../lib/workspace.js';
-import { walletLook } from '../overview/visuals.js';
-import { getCategoryIcon, getCategoryTint } from './category-visuals.js';
+import {
+  FORM_ACTIONS,
+  FormOverlay,
+  NOTICE,
+  categoryOption,
+  walletOption,
+} from '../shell/form-overlay.js';
 
 type FieldErrors = Partial<
   Record<
@@ -94,111 +85,6 @@ function mapFieldIssueMessage(field: keyof FieldErrors): string {
 
 function getCurrentTimeHHmm(timeZone: string): string {
   return toFormDateTimeParts(new Date().toISOString(), timeZone).time;
-}
-
-export function categoryOption(category: Category): SelectOption {
-  const Icon = getCategoryIcon(category.icon);
-  const tint = getCategoryTint(category.colorToken);
-  return {
-    value: category.id,
-    label: category.name,
-    leading: (
-      <span
-        aria-hidden="true"
-        className={cn(
-          'flex size-6 flex-none items-center justify-center rounded-segment',
-          tint.bg,
-          tint.fg,
-        )}
-      >
-        <Icon className="size-3.5" strokeWidth={2} />
-      </span>
-    ),
-  };
-}
-
-export function walletOption(wallet: Wallet): SelectOption {
-  return {
-    value: wallet.id,
-    label: wallet.name,
-    leading: (
-      <span
-        aria-hidden="true"
-        className={cn(
-          'size-2 flex-none rounded-[3px]',
-          walletLook(wallet.type).fill,
-        )}
-      />
-    ),
-    trailing: (
-      <AmountText
-        amount={wallet.balance}
-        className="text-small leading-[19px] font-semibold"
-      />
-    ),
-  };
-}
-
-/** The actions of a form: at the end of a dialog, across a bottom sheet. */
-export const FORM_ACTIONS =
-  'max-md:mt-0 max-md:gap-2.5 max-md:border-t-0 max-md:pt-1 max-md:*:h-11 max-md:*:flex-1 max-md:*:text-body';
-
-const NOTICE = 'rounded-control px-3.5 py-2.5 text-small font-medium';
-
-/**
- * A 520px dialog, or a bottom sheet on a phone. Which of the two is settled as
- * it opens: turning a device must not throw away what was typed.
- */
-export function FormOverlay({
-  open,
-  onOpenChange,
-  title,
-  hint,
-  description,
-  children,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  title: string;
-  /** Shown under the title of the dialog. */
-  hint: string | null;
-  /** Without a hint, what a screen reader alone hears of the dialog. */
-  description: string;
-  children: ReactNode;
-}) {
-  const narrow = useMediaQuery(PHONE_QUERY);
-  const [phone, setPhone] = useState(narrow);
-  if (!open && phone !== narrow) setPhone(narrow);
-
-  if (phone) {
-    return (
-      <BottomSheet title={title} open={open} onOpenChange={onOpenChange}>
-        {children}
-      </BottomSheet>
-    );
-  }
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[min(520px,calc(100%-3rem))]">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <DialogTitle>{title}</DialogTitle>
-            <DialogDescription
-              className={
-                hint
-                  ? 'mt-0 text-small leading-[19px] text-text-muted'
-                  : 'sr-only'
-              }
-            >
-              {hint ?? description}
-            </DialogDescription>
-          </div>
-          <DialogCloseButton />
-        </div>
-        {children}
-      </DialogContent>
-    </Dialog>
-  );
 }
 
 export interface TransactionFormSheetProps {

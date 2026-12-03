@@ -255,6 +255,8 @@ function RuleRow({
       : null;
   const line = [
     describeSchedule(rule.rrule, rule.startsOn),
+    // A rule without a title is already named by its category (ADR-058).
+    rule.title ? category?.name : undefined,
     walletById.get(rule.walletId)?.name,
   ]
     .filter(Boolean)

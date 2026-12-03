@@ -3,6 +3,7 @@
  * the phone of S01-Overview-Mobile below. Each block reads, loads, and fails by
  * itself.
  */
+import type { Wallet } from '@fintrack/shared';
 import { Button, Card, Skeleton, cn } from '@fintrack/ui';
 import {
   CalendarDays,
@@ -59,6 +60,7 @@ import {
   MonthCards,
   TotalAssets,
   totalLabel,
+  type ReadError,
 } from '../overview/figures.js';
 import {
   GoalsBody,
@@ -95,11 +97,23 @@ function FigureSkeletons() {
   );
 }
 
-/** The total and the figures together, as a phone stands them under the wallets. */
-function OverviewSkeleton() {
+/** The figures of a phone, whose total waits in the band. */
+function MonthSkeleton() {
   return (
-    <div aria-label={OVERVIEW_COPY.loading} className="flex flex-col gap-4">
-      <Skeleton className="h-20 rounded-card" />
+    <div aria-label={OVERVIEW_COPY.loading}>
+      <FigureSkeletons />
+    </div>
+  );
+}
+
+/** While the workspace is read, in the order that the wide screen loads in. */
+function WideSkeleton({ wallets }: { wallets: BlockData<readonly Wallet[]> }) {
+  return (
+    <div aria-label={OVERVIEW_COPY.loading} className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3.5">
+        <Skeleton className="h-20 rounded-card" />
+        <WalletBlock wallets={wallets} phone={false} />
+      </div>
       <FigureSkeletons />
     </div>
   );
@@ -261,15 +275,15 @@ export function OverviewPage() {
     );
   }
 
+  const readError: ReadError = {
+    message:
+      overviewQuery.error instanceof ApiRequestError
+        ? overviewQuery.error.userMessage
+        : OVERVIEW_COPY.loadError,
+    retry: () => void overviewQuery.refetch(),
+  };
   const readFailed = (
-    <ReadFailed
-      message={
-        overviewQuery.error instanceof ApiRequestError
-          ? overviewQuery.error.userMessage
-          : OVERVIEW_COPY.loadError
-      }
-      onRetry={() => void overviewQuery.refetch()}
-    />
+    <ReadFailed message={readError.message} onRetry={readError.retry} />
   );
 
   function phoneRows(): MoreRow[] {
@@ -380,7 +394,7 @@ export function OverviewPage() {
         <WalletBlock wallets={walletBlock} phone />
         <div className="flex flex-col gap-3 px-4">
           {overviewLoading ? (
-            <OverviewSkeleton />
+            <MonthSkeleton />
           ) : !overview ? (
             readFailed
           ) : (
@@ -472,7 +486,6 @@ export function OverviewPage() {
     ];
     const hasSide = side.some((each) => each !== null);
 
-    const figures = overviewLoading ? undefined : overview;
     return (
       <>
         <div className="flex flex-col gap-3.5">
@@ -480,8 +493,8 @@ export function OverviewPage() {
             <div aria-label={OVERVIEW_COPY.loading}>
               <Skeleton className="h-20 rounded-card" />
             </div>
-          ) : figures ? (
-            <TotalAssets overview={figures} wallets={wallets?.length} />
+          ) : overview ? (
+            <TotalAssets overview={overview} wallets={wallets?.length} />
           ) : (
             readFailed
           )}
@@ -489,16 +502,17 @@ export function OverviewPage() {
         </div>
         {overviewLoading ? (
           <FigureSkeletons />
-        ) : figures ? (
+        ) : (
           <FigureCards
-            overview={figures}
+            overview={overview}
+            readError={readError}
             insights={insights.data}
             budget={budget}
             debts={blockData(debtsQuery)}
             month={currentMonth}
             today={today}
           />
-        ) : null}
+        )}
         <div
           className={cn(
             'grid items-start gap-4',
@@ -532,7 +546,7 @@ export function OverviewPage() {
         onRetry={() => void workspace.refetch()}
       />
     ) : null;
-  const waiting = workspace.isLoading ? <OverviewSkeleton /> : null;
+  const waiting = workspace.isLoading;
 
   return phone ? (
     <div className="flex flex-col gap-4">
@@ -540,10 +554,18 @@ export function OverviewPage() {
         greeting={hello}
         name={displayName}
         overview={shownOverview}
+        loading={waiting || overviewLoading}
         totalLabel={totalLabel(wallets?.length)}
       />
-      {waiting || workspaceFailed ? (
-        <div className="px-4">{waiting ?? workspaceFailed}</div>
+      {waiting ? (
+        <>
+          <WalletBlock wallets={walletBlock} phone />
+          <div className="px-4">
+            <MonthSkeleton />
+          </div>
+        </>
+      ) : workspaceFailed ? (
+        <div className="px-4">{workspaceFailed}</div>
       ) : workspaceId ? (
         phoneContent()
       ) : null}
@@ -556,7 +578,11 @@ export function OverviewPage() {
         month={formatMonthTitle(currentMonth)}
         onCustomize={() => setCustomizing(true)}
       />
-      {waiting ?? workspaceFailed ?? (workspaceId ? wideContent() : null)}
+      {waiting ? (
+        <WideSkeleton wallets={walletBlock} />
+      ) : (
+        (workspaceFailed ?? (workspaceId ? wideContent() : null))
+      )}
       <CustomizeOverlay {...customize} phone={false} />
     </div>
   );

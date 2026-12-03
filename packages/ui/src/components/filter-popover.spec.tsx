@@ -151,6 +151,34 @@ describe('FilterPopover', () => {
     expect(within(layer()).queryByRole('alert')).toBeNull();
   });
 
+  it('empties unreadable text when its caller replaces the range', async () => {
+    function Cleared() {
+      const [range, setRange] = useState<AmountRange>({ min: null, max: null });
+      return (
+        <>
+          <FilterAmountRange value={range} onValueChange={setRange} />
+          <button
+            type="button"
+            onClick={() => setRange({ min: null, max: null })}
+          >
+            Xóa từ ngoài
+          </button>
+        </>
+      );
+    }
+    render(<Cleared />);
+    const least = () =>
+      screen.getByRole<HTMLInputElement>('textbox', { name: 'Từ' });
+
+    await userEvent.type(least(), 'abc');
+    // The report of unreadable text is not taken for a replacement.
+    expect(least().value).toBe('abc');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Xóa từ ngoài' }));
+
+    expect(least().value).toBe('');
+  });
+
   it('clears and applies once each', async () => {
     render(<Example />);
     await userEvent.click(trigger());
@@ -214,6 +242,20 @@ describe('AppliedFilters', () => {
 
     expect(remove).toHaveBeenCalledOnce();
     expect(clear).toHaveBeenCalledOnce();
+  });
+
+  it('keeps "Xóa tất cả" off the touch area of the button before it', () => {
+    render(
+      <AppliedFilters
+        filters={[{ key: 'wallet', label: 'MoMo', onRemove: vi.fn() }]}
+        onClearAll={vi.fn()}
+      />,
+    );
+
+    // jsdom lays nothing out, so this holds the rule that keeps the 44px.
+    expect(
+      classes(screen.getByRole('button', { name: 'Xóa tất cả' })),
+    ).toContain('max-md:ml-0.5');
   });
 
   it('draws nothing without a filter', () => {
