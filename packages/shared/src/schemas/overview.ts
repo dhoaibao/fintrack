@@ -25,6 +25,12 @@ export const overviewCategorySchema = z.object({
   amount: vndTotalSchema,
 });
 
+/** A category that money was spent on, beside what it took last month. */
+export const overviewSpendingCategorySchema = overviewCategorySchema.extend({
+  /** Spent over the same days of last month; 0 where nothing was. */
+  previous: vndTotalSchema,
+});
+
 /** A debt or a recurring expense that comes up in the next days. */
 export const upcomingPaymentSchema = z.object({
   type: z.enum(['debt', 'recurring']),
@@ -90,6 +96,20 @@ export const overviewInsightsSchema = z.object({
     .array(z.object({ month: goalMonthSchema, total: vndSignedTotalSchema }))
     .min(1)
     .max(12),
+  /**
+   * What came in and was spent in each of those months, the current one up to
+   * today. Transfers and balance adjustments are neither (ADR-068).
+   */
+  cashFlow: z
+    .array(
+      z.object({
+        month: goalMonthSchema,
+        income: vndTotalSchema,
+        expense: vndTotalSchema,
+      }),
+    )
+    .min(1)
+    .max(12),
   income: z.object({
     total: vndTotalSchema,
     categories: z.array(overviewCategorySchema),
@@ -98,7 +118,7 @@ export const overviewInsightsSchema = z.object({
     total: vndTotalSchema,
     /** The month before, over the same days. */
     previousTotal: vndTotalSchema,
-    categories: z.array(overviewCategorySchema),
+    categories: z.array(overviewSpendingCategorySchema),
   }),
   upcoming: z.object({
     /** By date. */
@@ -110,6 +130,10 @@ export const overviewInsightsSchema = z.object({
 });
 
 export type OverviewCategory = z.output<typeof overviewCategorySchema>;
+export type OverviewSpendingCategory = z.output<
+  typeof overviewSpendingCategorySchema
+>;
+export type CashFlowMonth = OverviewInsights['cashFlow'][number];
 export type UpcomingPayment = z.output<typeof upcomingPaymentSchema>;
 export type OverviewSuggestion = z.output<typeof overviewSuggestionSchema>;
 export type OverviewInsights = z.output<typeof overviewInsightsSchema>;

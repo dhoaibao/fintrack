@@ -1,5 +1,6 @@
 import {
   assetSeries,
+  cashFlowSeries,
   firstAssetMonth,
   idSchema,
   isUpcoming,
@@ -98,6 +99,7 @@ export class InsightsService {
 
     const [
       net,
+      flows,
       income,
       spent,
       spentBefore,
@@ -109,6 +111,11 @@ export class InsightsService {
       periods,
     ] = await Promise.all([
       this.ledger.getMonthlyNet(id, first, timezone, uncounted),
+      this.ledger.getMonthlyIncomeAndExpense(
+        id,
+        { start: `${first}-01`, end: today },
+        timezone,
+      ),
       this.ledger.sumIncomeByCategory(id, thisMonth, timezone),
       this.transactionService.sumExpensesByCategory(id, thisMonth, timezone),
       this.transactionService.sumExpensesByCategory(
@@ -129,6 +136,12 @@ export class InsightsService {
     ]);
 
     const categories = new Map(categoryList.map((each) => [each.id, each]));
+    const spentOnBefore = new Map(
+      byParent(spentBefore, categories).map((each) => [
+        each.categoryId,
+        each.amount,
+      ]),
+    );
     const payments: UpcomingPayment[] = [
       ...due.debts
         .filter(
@@ -174,6 +187,7 @@ export class InsightsService {
         netByMonth: net.byMonth,
         now: total(counted.map((wallet) => wallet.balance)),
       }),
+      cashFlow: cashFlowSeries({ first, month, byMonth: flows }),
       income: {
         total: total(income.values()),
         categories: byParent(income, categories),
@@ -181,7 +195,10 @@ export class InsightsService {
       spending: {
         total: total(spent.values()),
         previousTotal: total(spentBefore.values()),
-        categories: byParent(spent, categories),
+        categories: byParent(spent, categories).map((each) => ({
+          ...each,
+          previous: spentOnBefore.get(each.categoryId) ?? 0n,
+        })),
       },
       upcoming: {
         payments,

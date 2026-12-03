@@ -200,6 +200,52 @@ export class TransactionLedgerService {
   }
 
   /**
+   * What came in and was spent in each month over a span of days of the
+   * workspace's clock, both days included, in every wallet. A transfer and an
+   * adjustment are neither. A month without an entry is left out.
+   */
+  async getMonthlyIncomeAndExpense(
+    workspaceId: string,
+    span: { start: string; end: string },
+    timezone: string,
+  ): Promise<Map<string, { income: bigint; expense: bigint }>> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const rows = await this.db
+      .select({
+        month:
+          sql<string>`to_char(${transactions.occurredAt} at time zone ${timezone}, 'YYYY-MM')`.as(
+            'month',
+          ),
+        income: sql<string>`coalesce(sum(${transactions.amount}) filter (where ${transactions.kind} = 'income'), 0)`,
+        expense: sql<string>`coalesce(sum(${transactions.amount}) filter (where ${transactions.kind} = 'expense'), 0)`,
+      })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.workspaceId, validWorkspaceId),
+          isNull(transactions.deletedAt),
+          inArray(transactions.kind, ['income', 'expense']),
+          gte(
+            transactions.occurredAt,
+            sql`(${span.start}::date::timestamp at time zone ${timezone})`,
+          ),
+          lt(
+            transactions.occurredAt,
+            sql`((${span.end}::date + 1)::timestamp at time zone ${timezone})`,
+          ),
+        ),
+      )
+      // By position: the expression carries parameters, which would not match.
+      .groupBy(sql`1`);
+    return new Map(
+      rows.map((row) => [
+        row.month,
+        { income: BigInt(row.income), expense: BigInt(row.expense) },
+      ]),
+    );
+  }
+
+  /**
    * The income of each category over a span of days of the workspace's clock,
    * both days included. Spending comes from `TransactionService`.
    */

@@ -203,13 +203,11 @@ describe('S01 on a desktop', () => {
     open();
     await loaded();
 
+    const flow = await region('Dòng tiền');
     expect(
-      screen.getByRole('img', {
-        name: 'Tổng tài sản tăng 31% trong 12 tháng',
-      }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('radio', { name: '1N' }).getAttribute('aria-checked'),
+      within(flow)
+        .getByRole('radio', { name: '6T' })
+        .getAttribute('aria-checked'),
     ).toBe('true');
 
     const recent = await region('Giao dịch gần đây');
@@ -326,7 +324,7 @@ describe('S01 on a desktop', () => {
     open();
     await loaded();
 
-    for (const text of ['Dòng tiền', 'Lịch', 'Chi tiết', 'Góp mục tiêu']) {
+    for (const text of ['Lịch', 'Chi tiết', 'Góp mục tiêu']) {
       expect(screen.queryByText(text)).toBeNull();
     }
   });
@@ -528,6 +526,7 @@ describe('S01 on a phone', () => {
     noRegion('Nợ còn lại');
     // The phone draws no chart.
     expect(screen.queryByRole('radio', { name: '1N' })).toBeNull();
+    noRegion('Dòng tiền');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       'Chào buổi sáng, Minh Anh',
     );
@@ -860,7 +859,7 @@ describe('the states of S01', () => {
     open({ insights: pending, transactions: pending });
 
     expect(
-      await screen.findByLabelText('Đang tải biểu đồ tổng tài sản'),
+      await screen.findByLabelText('Đang tải biểu đồ dòng tiền'),
     ).toBeTruthy();
     expect(screen.getByLabelText('Đang tải chi theo danh mục')).toBeTruthy();
     expect(screen.getByLabelText('Đang tải khoản sắp đến hạn')).toBeTruthy();
@@ -993,33 +992,70 @@ describe('the states of S01', () => {
 });
 
 describe('the charts of S01', () => {
-  it('puts the total first and a floating label on a month (AC-5)', async () => {
+  const months = (flow: HTMLElement) =>
+    within(flow).getAllByRole('button', { name: /^Tháng \d+\/\d{4}:/ });
+
+  it('draws the cash flow of 6, 3, and 12 months, each with its sums', async () => {
     open();
-    const chart = await screen.findByRole('img', {
-      name: 'Tổng tài sản tăng 31% trong 12 tháng',
-    });
+    const flow = await region('Dòng tiền');
+    await within(flow).findByRole('radiogroup');
     const total = screen.getByText(/^Tổng tài sản · /);
     expect(
-      total.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING,
+      total.compareDocumentPosition(flow) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    expect(screen.queryByRole('img', { name: /^Tổng tài sản/ })).toBeNull();
+
+    expect(flow.textContent).toContain('Thu và chi 6 tháng gần nhất');
+    expect(flow.textContent).toMatch(/Thu 6 tháng180\.000\.000\s₫/);
+    expect(flow.textContent).toMatch(/Chi 6 tháng120\.000\.000\s₫/);
+    expect(flow.textContent).toContain('Tỉ lệ tiết kiệm33,3%');
+    expect(flow.textContent).toMatch(
+      /Tháng 11 · đến 26\/11Thu 32 tr · Chi 17,44 tr/,
+    );
+    expect(months(flow)).toHaveLength(6);
+    for (const month of months(flow)) {
+      expect(month.querySelectorAll('[data-bar]')).toHaveLength(2);
+    }
+    const [income, expense] = Array.from(
+      months(flow).at(-1)!.querySelectorAll<HTMLElement>('[data-bar]'),
+    );
+    expect(income!.className).toContain('bg-primary');
+    expect(expense!.className).toContain('bg-warning');
+    // The highest bar of the range is the full one.
+    expect(income!.style.height).toBe('100%');
+    expect(expense!.style.height).toBe('54.5%');
+    expect(income!.className).not.toContain('opacity-55');
+    expect(months(flow)[0]!.querySelector('[data-bar]')!.className).toContain(
+      'opacity-55',
+    );
+
+    await user().click(within(flow).getByRole('radio', { name: '3T' }));
+    expect(months(flow)).toHaveLength(3);
+    expect(flow.textContent).toMatch(/Thu 3 tháng93\.000\.000\s₫/);
+    expect(flow.textContent).toContain('Tỉ lệ tiết kiệm35,4%');
+
+    await user().click(within(flow).getByRole('radio', { name: '1N' }));
+    expect(months(flow).map((month) => month.textContent)).toEqual(
+      [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((month) => `T${month}`),
+    );
+    expect(flow.textContent).toContain('Tỉ lệ tiết kiệm36,3%');
+  });
+
+  it('floats the figures of a pointed, focused, or tapped month', async () => {
+    open();
+    const flow = await region('Dòng tiền');
+    const august = await within(flow).findByRole('button', {
+      name: 'Tháng 8/2026: Thu 30.000.000 ₫, Chi 19.000.000 ₫',
+    });
     expect(screen.queryByTestId('chart-tooltip')).toBeNull();
 
-    const august = screen.getByRole('button', {
-      name: 'Tháng 8/2026: 171.500.000 ₫',
-    });
     fireEvent.mouseEnter(august);
     const pill = screen.getByTestId('chart-tooltip');
     expect(pill.className).toContain('shadow-popover');
-    expect(pill.textContent).toBe('Tháng 8/2026171.500.000 ₫');
-    // A high point leaves the pill the lower half, and a low one the upper.
-    expect(pill.className.split(' ')).toContain('bottom-0');
-    fireEvent.mouseEnter(
-      screen.getByRole('button', { name: 'Tháng 12/2025: 142.000.000 ₫' }),
+    expect(pill.textContent).toMatch(
+      /^Tháng 8\/2026Thu 30\.000\.000\s₫Chi 19\.000\.000\s₫$/,
     );
-    expect(screen.getByTestId('chart-tooltip').className.split(' ')).toContain(
-      'top-0',
-    );
-    fireEvent.mouseLeave(august.parentElement!);
+    fireEvent.mouseLeave(august.parentElement!.parentElement!);
     expect(screen.queryByTestId('chart-tooltip')).toBeNull();
 
     fireEvent.focus(august);
@@ -1029,36 +1065,109 @@ describe('the charts of S01', () => {
     fireEvent.click(august);
     expect(screen.getByTestId('chart-tooltip')).toBeTruthy();
 
-    const labels = () =>
-      Array.from(
-        august.parentElement!.nextElementSibling!.children,
-        (each) => each.textContent,
-      );
-    expect(labels()).toEqual(['Th12', 'Th3', 'Th6', 'Th9', 'Nay']);
-
-    await user().click(screen.getByRole('radio', { name: '6T' }));
-    expect(
-      screen.getAllByRole('button', { name: /^Tháng \d+\/\d{4}:/ }),
-    ).toHaveLength(6);
-    expect(
-      screen.getByRole('img', {
-        name: 'Tổng tài sản tăng 14% trong 6 tháng',
-      }),
-    ).toBeTruthy();
+    // A new range starts without a pointed month.
+    await user().click(within(flow).getByRole('radio', { name: '3T' }));
     expect(screen.queryByTestId('chart-tooltip')).toBeNull();
   });
 
-  it('draws a flat line for one month of history', async () => {
+  it('shows the months there are, and says a loss without a green rate', async () => {
     open({
-      insights: { ...INSIGHTS, assets: INSIGHTS.assets.slice(-1) },
+      insights: {
+        ...INSIGHTS,
+        cashFlow: [{ month: '2026-11', income: 100n, expense: 150n }],
+      },
     });
-    const chart = await screen.findByRole('img', {
-      name: 'Tổng tài sản của tháng này',
-    });
-    expect(chart.querySelectorAll('path')[1]!.getAttribute('d')).toMatch(
-      /^M0,[\d.]+L400\.0,[\d.]+$/,
+    const flow = await region('Dòng tiền');
+    await within(flow).findByRole('radiogroup');
+
+    expect(flow.textContent).toContain('Thu và chi 1 tháng gần nhất');
+    expect(months(flow)).toHaveLength(1);
+    expect(within(flow).getByText('−50,0%').className).toContain(
+      'text-warning',
     );
-    expect(screen.getByText('Nay')).toBeTruthy();
+  });
+
+  it('says nothing of a rate without income', async () => {
+    open({
+      insights: {
+        ...INSIGHTS,
+        cashFlow: [{ month: '2026-11', income: 0n, expense: 150n }],
+      },
+    });
+    const flow = await region('Dòng tiền');
+    await within(flow).findByRole('radiogroup');
+
+    expect(flow.textContent).not.toContain('Tỉ lệ tiết kiệm');
+  });
+
+  it('says that months without a figure hold none, and keeps the ranges', async () => {
+    open({
+      insights: {
+        ...INSIGHTS,
+        cashFlow: INSIGHTS.cashFlow.map((each, index) => ({
+          ...each,
+          // An entry before the range is not in it.
+          income: index === 0 ? 5n : 0n,
+          expense: 0n,
+        })),
+      },
+    });
+    const flow = await region('Dòng tiền');
+
+    expect(
+      await within(flow).findByText('Chưa có khoản thu hay chi nào.'),
+    ).toBeTruthy();
+    expect(
+      within(flow).queryAllByRole('button', { name: /^Tháng/ }),
+    ).toHaveLength(0);
+    await user().click(within(flow).getByRole('radio', { name: '1N' }));
+    expect(months(flow)).toHaveLength(12);
+  });
+
+  const remark = 'Hóa đơn tăng 29% so với cùng kỳ T10';
+
+  it('names under the categories the one that rose the most', async () => {
+    open();
+    const categories = await region('Chi theo danh mục');
+    await within(categories).findByRole('img');
+
+    expect(categories.textContent?.endsWith(remark)).toBe(true);
+    expect(within(categories).getByText('−6% so với T10')).toBeTruthy();
+  });
+
+  it('says nothing under categories that did not rise', async () => {
+    open({
+      insights: {
+        ...INSIGHTS,
+        spending: {
+          ...INSIGHTS.spending,
+          categories: INSIGHTS.spending.categories.map((each) => ({
+            ...each,
+            previous: each.amount,
+          })),
+        },
+      },
+    });
+    const categories = await region('Chi theo danh mục');
+    await within(categories).findByRole('img');
+
+    expect(categories.textContent).not.toContain('so với cùng kỳ');
+  });
+
+  it('ends the opened row of a phone with the same remark', async () => {
+    vi.stubGlobal('matchMedia', phoneMedia());
+    open();
+
+    await user().click(
+      await screen.findByRole('button', { name: /^Chi theo danh mục/ }),
+    );
+
+    expect(
+      await screen.findByText(
+        (_, node) => node?.tagName === 'P' && node.textContent === remark,
+      ),
+    ).toBeTruthy();
+    noRegion('Dòng tiền');
   });
 
   it('names every part of the spending, in the tints of its categories', async () => {

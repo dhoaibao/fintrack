@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   assetSeries,
+  cashFlowSeries,
   categoryUp,
   firstAssetMonth,
   isUpcoming,
@@ -55,6 +56,37 @@ describe('the assets series', () => {
         now: 7n,
       }),
     ).toEqual([{ month: '2026-11', total: 7n }]);
+  });
+});
+
+describe('the cash flow', () => {
+  it('has every month in turn, with 0 where nothing was entered', () => {
+    expect(
+      cashFlowSeries({
+        first: '2026-11',
+        month: '2027-01',
+        byMonth: new Map([
+          ['2026-11', { income: 500n, expense: 20n }],
+          ['2027-01', { income: 0n, expense: 7n }],
+          // Before the first month, so in no entry.
+          ['2026-10', { income: 9n, expense: 9n }],
+        ]),
+      }),
+    ).toEqual([
+      { month: '2026-11', income: 500n, expense: 20n },
+      { month: '2026-12', income: 0n, expense: 0n },
+      { month: '2027-01', income: 0n, expense: 7n },
+    ]);
+  });
+
+  it('has one month in the first month', () => {
+    expect(
+      cashFlowSeries({
+        first: '2026-11',
+        month: '2026-11',
+        byMonth: new Map(),
+      }),
+    ).toEqual([{ month: '2026-11', income: 0n, expense: 0n }]);
   });
 });
 

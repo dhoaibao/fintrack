@@ -35,7 +35,7 @@ import {
   useWalletsQuery,
 } from '../lib/workspace.js';
 import { pickableWallets } from '../lib/wallets.js';
-import { AssetsCard } from '../overview/assets-chart.js';
+import { CashFlowCard } from '../overview/assets-chart.js';
 import {
   BlockCard,
   BlockError,
@@ -531,7 +531,7 @@ export function OverviewPage() {
           )}
         >
           <div data-block="main" className="flex min-w-0 flex-col gap-4">
-            <AssetsCard insights={insights} />
+            <CashFlowCard insights={insights} today={today} />
             {main}
           </div>
           {hasSide ? (

@@ -75,6 +75,18 @@ async function seed(page: Page) {
   const hasEarlier =
     localDay(yesterday).slice(0, 7) === localDay(now).slice(0, 7);
   await entry('expense', '52000', 'Mua sắm', 'Bách hóa hôm qua', yesterday);
+  // Day 1 of last month is within its same days, whatever today is.
+  const [year, month] = localDay(now).split('-').map(Number);
+  const lastMonth = new Date(Date.UTC(year!, month! - 2, 1))
+    .toISOString()
+    .slice(0, 7);
+  await entry(
+    'expense',
+    '1000000',
+    'Hóa đơn',
+    'Tiền điện tháng trước',
+    new Date(`${lastMonth}-01T12:00:00+07:00`),
+  );
 
   const later = new Date(now.getTime() + 70 * DAY);
   await create(page, `${base}/goals`, {
@@ -99,7 +111,9 @@ async function seed(page: Page) {
     dueDay: Number(dueOn.slice(8)),
   });
 
-  return { dueOn, hasEarlier };
+  const spentThisMonth = hasEarlier ? '2.027.000' : '1.975.000';
+  const remark = `Hóa đơn tăng 25% so với cùng kỳ T${Number(lastMonth.slice(5))}`;
+  return { dueOn, hasEarlier, spentThisMonth, remark };
 }
 
 async function expectNoSidewaysScroll(page: Page) {
@@ -155,14 +169,16 @@ test('the overview shows the seeded figures on a desktop', async ({
   await page.setExtraHTTPHeaders({ 'x-forwarded-for': '198.51.100.151' });
   await signUp(page, request);
   await page.setViewportSize(DESKTOP);
-  const { dueOn, hasEarlier } = await seed(page);
+  const { dueOn, hasEarlier, spentThisMonth, remark } = await seed(page);
   await page.goto('/');
 
   await expect(
     page.getByRole('heading', { name: /^Chào buổi (sáng|chiều|tối), / }),
   ).toBeVisible();
   await expect(page.getByText(/^Tổng tài sản · \d+ ví$/)).toBeVisible();
-  await expect(page.getByRole('img', { name: /^Tổng tài sản/ })).toBeVisible();
+  const flow = page.getByRole('region', { name: 'Dòng tiền' });
+  await expect(flow.getByRole('radio', { name: '6T' })).toBeChecked();
+  await expect(page.getByRole('img', { name: /^Tổng tài sản/ })).toHaveCount(0);
   await expect(
     page.getByRole('list', { name: 'Ví' }).getByRole('listitem').first(),
   ).toBeVisible();
@@ -183,6 +199,7 @@ test('the overview shows the seeded figures on a desktop', async ({
   await expect(
     categories.getByRole('img', { name: /Hóa đơn \d+%/ }),
   ).toBeVisible();
+  await expect(categories).toContainText(remark);
 
   const [, month, day] = dueOn.split('-');
   await expect(
@@ -208,11 +225,16 @@ test('the overview shows the seeded figures on a desktop', async ({
   await useHeader(page);
   await page.screenshot(shot(testInfo.outputPath('desktop.png')));
 
-  await page
+  await flow
     .getByRole('button', { name: /^Tháng \d+\/\d{4}:/ })
     .last()
     .hover();
-  await expect(page.getByTestId('chart-tooltip')).toBeVisible();
+  await expect(page.getByTestId('chart-tooltip')).toContainText(
+    /Thu 20\.000\.000\s₫/,
+  );
+  await expect(page.getByTestId('chart-tooltip')).toContainText(
+    new RegExp(`Chi ${spentThisMonth.replaceAll('.', '\\.')}\\s₫`),
+  );
   await page.screenshot(shot(testInfo.outputPath('desktop-tooltip.png')));
 
   // Every legend row keeps room for its name.
@@ -244,17 +266,20 @@ test('the overview shows the seeded figures on a desktop', async ({
       response,
       json: {
         ...body,
-        assets: totals.map((total, index) => ({
+        cashFlow: totals.map((total, index) => ({
           month: new Date(Date.UTC(year!, month! - 12 + index, 1))
             .toISOString()
             .slice(0, 7),
-          total: `${total}000`,
+          income: `${total}000`,
+          expense: `${total / 2}000`,
         })),
       },
     });
   });
   await page.reload();
   const months = page.getByRole('button', { name: /^Tháng \d+\/\d{4}:/ });
+  await expect(months).toHaveCount(6);
+  await flow.getByRole('radio', { name: '1N' }).click();
   await expect(months).toHaveCount(12);
   await months.nth(8).hover();
   await expect(page.getByTestId('chart-tooltip')).toContainText(
@@ -282,12 +307,13 @@ test('the overview fits a phone and opens its rows', async ({
   await page.setExtraHTTPHeaders({ 'x-forwarded-for': '198.51.100.152' });
   await signUp(page, request);
   await page.setViewportSize(MOBILE);
-  await seed(page);
+  const { remark } = await seed(page);
   await page.goto('/');
 
   await expect(page.getByText(/^Tổng tài sản · \d+ ví$/)).toBeVisible();
   const jars = page.getByRole('region', { name: BUDGET });
   await expect(jars.getByRole('link', { name: 'Cả 6 lọ' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Dòng tiền' })).toHaveCount(0);
   await expect(
     page.getByRole('list', { name: 'Ví' }).getByRole('listitem').first(),
   ).toBeVisible();
@@ -307,6 +333,7 @@ test('the overview fits a phone and opens its rows', async ({
   await expect(
     more.getByRole('img', { name: /^Chi theo danh mục:/ }),
   ).toBeVisible();
+  await expect(more).toContainText(remark);
   await expect(more.getByText('Tết e2e')).toBeVisible();
   await expect(more.getByText('Vay xe e2e', { exact: true })).toBeVisible();
   await expectNoSidewaysScroll(page);

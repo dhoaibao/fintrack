@@ -6,6 +6,7 @@ import {
   type BudgetPeriod,
   type Goal,
   type OverviewCategory,
+  type OverviewSpendingCategory,
   type OverviewSuggestion,
   type UpcomingPayment,
 } from '@fintrack/shared';
@@ -38,10 +39,13 @@ export const OVERVIEW_COPY = {
   add: 'Thêm',
   transfer: 'Chuyển',
   quickAdd: 'Nhập AI',
-  chartLoading: 'Đang tải biểu đồ tổng tài sản',
+  chartLoading: 'Đang tải biểu đồ dòng tiền',
   chartError: 'Không tải được biểu đồ.',
   chartRange: 'Khoảng thời gian của biểu đồ',
-  now: 'Nay',
+  chartEmpty: 'Chưa có khoản thu hay chi nào.',
+  income: 'Thu',
+  expense: 'Chi',
+  savingsRate: 'Tỉ lệ tiết kiệm',
   jarsTitle: 'Ngân sách',
   jarsLoading: 'Đang tải ngân sách trên tổng quan',
   jarsError: 'Không tải được ngân sách.',
@@ -101,7 +105,7 @@ export const OVERVIEW_COPY = {
   aheadOfPace: 'Vượt nhịp',
   overPlan: 'Vượt kế hoạch',
   noDebts: 'Không còn khoản nợ',
-  chartTitle: 'Tổng tài sản',
+  chartTitle: 'Dòng tiền',
   filters: 'Lọc giao dịch',
   filterAll: 'Tất cả',
   filterExpense: 'Chi',
@@ -263,6 +267,11 @@ export function goalLine(goal: Goal): string {
   return `Hạn ${monthText(goal.deadline!)}`;
 }
 
+/** The month before `YYYY-MM`'s, as "T10". */
+function monthBefore(month: string): string {
+  return `T${((Number(month.slice(5)) + 10) % 12) + 1}`;
+}
+
 /** How spending compares with the month before over the same days. */
 export function spendingChange(
   total: bigint,
@@ -270,13 +279,60 @@ export function spendingChange(
   month: string,
 ): { text: string; lower: boolean } | null {
   if (previous === 0n) return null;
-  const before = `T${((Number(month.slice(5)) + 10) % 12) + 1}`;
+  const before = monthBefore(month);
   // Toward zero, so that a change under 1% reads as none.
   const percent = ((total - previous) * 100n) / previous;
   if (percent === 0n) return { text: `Gần bằng ${before}`, lower: false };
   const sign = percent < 0n ? '−' : '+';
   const size = formatVnd(percent < 0n ? -percent : percent);
   return { text: `${sign}${size}% so với ${before}`, lower: percent < 0n };
+}
+
+/**
+ * The category whose spending rose the most in đồng against the same days of
+ * last month, among those with something to compare with and a rise of 1% or
+ * more (ADR-068). The percent is rounded down.
+ */
+export function categoryRise(
+  categories: readonly OverviewSpendingCategory[],
+  month: string,
+): { name: string; rest: string } | null {
+  const [top] = categories
+    .filter(
+      ({ amount, previous }) =>
+        previous > 0n && (amount - previous) * 100n >= previous,
+    )
+    .sort((a, b) => {
+      const difference = b.amount - b.previous - (a.amount - a.previous);
+      if (difference !== 0n) return difference > 0n ? 1 : -1;
+      return a.name.localeCompare(b.name);
+    });
+  if (!top) return null;
+  const percent = ((top.amount - top.previous) * 100n) / top.previous;
+  return {
+    name: top.name,
+    rest: ` tăng ${formatVnd(percent)}% so với cùng kỳ ${monthBefore(month)}`,
+  };
+}
+
+/**
+ * What is left of the income, in percent to one decimal, rounded down; nothing
+ * to say without income.
+ */
+export function savingsRate(
+  income: bigint,
+  expense: bigint,
+): { text: string; saved: boolean } | null {
+  if (income === 0n) return null;
+  const left = (income - expense) * 1_000n;
+  let tenths = left / income;
+  // Division rounds toward zero, which for a loss is up.
+  if (left < 0n && left % income !== 0n) tenths -= 1n;
+  const size = tenths < 0n ? -tenths : tenths;
+  return {
+    text: `${tenths < 0n ? '−' : ''}${formatVnd(size / 10n)},${size % 10n}%`,
+    saved: tenths >= 0n,
+  };
 }
 
 /** A share of a total in whole percent, rounded to the nearest. */

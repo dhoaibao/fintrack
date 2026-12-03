@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { axisMonth, barHeight, highestAmount, monthTotals } from './chart.js';
 import {
-  axisMonth,
-  chartPoints,
-  chartSummary,
-  labelledIndexes,
-  linePath,
-} from './chart.js';
-import {
+  categoryRise,
   compactMoney,
+  savingsRate,
   daysLeftText,
   greeting,
   incomeBreakdown,
@@ -134,37 +130,81 @@ describe('the words of S01', () => {
   });
 });
 
-describe('the shape of the assets chart', () => {
-  it('stands the lowest and the highest where the artboard does', () => {
-    expect(chartPoints([-5n, 0n, 5n]).map((each) => each.y)).toEqual([
-      129.6,
-      expect.closeTo(71.9, 5),
-      expect.closeTo(14.2, 5),
-    ]);
-    const flat = chartPoints([7n, 7n]);
-    expect(flat[0]!.y).toBe(flat[1]!.y);
-    expect(linePath([])).toBe('');
+describe('the shape of the cash flow', () => {
+  const months = [
+    { month: '2026-10', income: 400n, expense: 100n },
+    { month: '2026-11', income: 0n, expense: 1_000_000n },
+  ];
+
+  it('measures every bar against the highest one', () => {
+    expect(highestAmount(months)).toBe(1_000_000n);
+    expect(barHeight(1_000_000n, 1_000_000n)).toBe(100);
+    expect(barHeight(250_000n, 1_000_000n)).toBe(25);
+    expect(barHeight(0n, 0n)).toBe(0);
+    expect(monthTotals(months)).toEqual({ income: 400n, expense: 1_000_100n });
+    expect(axisMonth('2026-03')).toBe('T3');
   });
 
-  it('labels every third month and the last', () => {
-    expect(labelledIndexes(12)).toEqual([0, 3, 6, 9, 11]);
-    // Th9 would run into "Nay" here, so it is left out.
-    expect(labelledIndexes(11)).toEqual([0, 3, 6, 10]);
-    expect(labelledIndexes(6)).toEqual([0, 3, 5]);
-    expect(labelledIndexes(2)).toEqual([1]);
-    expect(labelledIndexes(1)).toEqual([0]);
-    expect(labelledIndexes(0)).toEqual([]);
-    expect(axisMonth('2026-03')).toBe('Th3');
+  it('says what was saved of the income, rounded down', () => {
+    expect(savingsRate(0n, 5n)).toBeNull();
+    expect(savingsRate(180n, 120n)).toEqual({ text: '33,3%', saved: true });
+    expect(savingsRate(5n, 5n)).toEqual({ text: '0,0%', saved: true });
+    expect(savingsRate(3n, 4n)).toEqual({ text: '−33,4%', saved: false });
+    expect(savingsRate(10_000n, 10_001n)).toEqual({
+      text: '−0,1%',
+      saved: false,
+    });
+    expect(savingsRate(1n, 100n)).toEqual({ text: '−9.900,0%', saved: false });
+  });
+});
+
+describe('the category that rose the most', () => {
+  const spending = (name: string, previous: bigint, amount: bigint) => ({
+    categoryId: name,
+    name,
+    previous,
+    amount,
   });
 
-  it('says in words what the line shows', () => {
-    expect(chartSummary([100n, 50n])).toBe(
-      'Tổng tài sản giảm 50% trong 2 tháng',
-    );
-    expect(chartSummary([0n, 50n])).toBe('Tổng tài sản tăng trong 2 tháng');
-    expect(chartSummary([5n, 9n, 5n])).toBe(
-      'Tổng tài sản không đổi trong 3 tháng',
-    );
+  it('is the one with the largest rise in đồng, its percent rounded down', () => {
+    expect(
+      categoryRise(
+        [
+          // A larger percent on a smaller base.
+          spending('Cà phê', 100n, 500n),
+          spending('Hóa đơn', 2_400n, 3_100n),
+          spending('Mua sắm', 3_000n, 2_000n),
+          // Nothing to compare with.
+          spending('Học tập', 0n, 9_000n),
+        ],
+        '2026-01',
+      ),
+    ).toEqual({ name: 'Hóa đơn', rest: ' tăng 29% so với cùng kỳ T12' });
+  });
+
+  it('goes by name between equal rises', () => {
+    expect(
+      categoryRise(
+        [spending('Mua sắm', 100n, 200n), spending('Ăn uống', 50n, 150n)],
+        '2026-11',
+      ),
+    ).toEqual({ name: 'Ăn uống', rest: ' tăng 200% so với cùng kỳ T10' });
+  });
+
+  it('is none for falls, new categories, and rises under 1%', () => {
+    expect(
+      categoryRise(
+        [
+          spending('Hóa đơn', 1_000n, 1_009n),
+          spending('Mua sắm', 5n, 5n),
+          spending('Học tập', 0n, 9_000n),
+        ],
+        '2026-11',
+      ),
+    ).toBeNull();
+    expect(
+      categoryRise([spending('Hóa đơn', 1_000n, 1_010n)], '2026-11')?.rest,
+    ).toBe(' tăng 1% so với cùng kỳ T10');
   });
 });
 

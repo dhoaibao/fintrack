@@ -131,6 +131,9 @@ describe('api client', () => {
         JSON.stringify({
           month: '2026-11',
           assets: [{ month: '2026-11', total: '-1999999999999998' }],
+          cashFlow: [
+            { month: '2026-11', income: '1999999999999998', expense: '0' },
+          ],
           income: { total: '1999999999999998', categories: [] },
           spending: { total: '0', previousTotal: '0', categories: [] },
           upcoming: { payments: [], total: '0' },

@@ -154,6 +154,26 @@ export const INSIGHTS: OverviewInsights = {
       186_400_000n,
     ][index]!,
   })),
+  cashFlow: (
+    [
+      ['2025-12', 25, 15_000_000n],
+      ['2026-01', 25, 15_000_000n],
+      ['2026-02', 25, 15_000_000n],
+      ['2026-03', 25, 15_000_000n],
+      ['2026-04', 25, 15_000_000n],
+      ['2026-05', 25, 15_000_000n],
+      ['2026-06', 28, 20_000_000n],
+      ['2026-07', 29, 21_000_000n],
+      ['2026-08', 30, 19_000_000n],
+      ['2026-09', 31, 22_000_000n],
+      ['2026-10', 30, 20_560_000n],
+      ['2026-11', 32, 17_440_000n],
+    ] as const
+  ).map(([month, millions, expense]) => ({
+    month,
+    income: BigInt(millions) * 1_000_000n,
+    expense,
+  })),
   income: {
     total: 32_000_000n,
     categories: [
@@ -167,14 +187,14 @@ export const INSIGHTS: OverviewInsights = {
     total: 17_440_000n,
     previousTotal: 18_560_000n,
     categories: [
-      spent(FOOD, 5_200_000n),
-      spent(BILLS, 3_100_000n),
-      spent(SHOPPING, 2_400_000n),
-      spent(FUN, 1_900_000n),
-      spent(TRAVEL, 1_600_000n),
-      spent(STUDY, 1_150_000n),
-      spent(HEALTH, 1_090_000n),
-      spent(OTHER, 1_000_000n),
+      { ...spent(FOOD, 5_200_000n), previous: 4_800_000n },
+      { ...spent(BILLS, 3_100_000n), previous: 2_400_000n },
+      { ...spent(SHOPPING, 2_400_000n), previous: 3_000_000n },
+      { ...spent(FUN, 1_900_000n), previous: 1_900_000n },
+      { ...spent(TRAVEL, 1_600_000n), previous: 2_200_000n },
+      { ...spent(STUDY, 1_150_000n), previous: 0n },
+      { ...spent(HEALTH, 1_090_000n), previous: 1_090_000n },
+      { ...spent(OTHER, 1_000_000n), previous: 3_170_000n },
     ],
   },
   upcoming: {

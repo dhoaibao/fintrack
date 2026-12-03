@@ -1,7 +1,7 @@
 /** Spending by category: one bar of parts, and a row for each (ADR-048). */
 import type { Category, OverviewInsights } from '@fintrack/shared';
 import { AmountText, cn } from '@fintrack/ui';
-import { Tag } from 'lucide-react';
+import { ArrowUpRight, Tag } from 'lucide-react';
 import {
   getCategoryIcon,
   getCategoryTint,
@@ -13,7 +13,13 @@ import {
   BlockSkeleton,
   type BlockData,
 } from './block-parts.js';
-import { OVERVIEW_COPY, money, sharePercent, spendingChange } from './copy.js';
+import {
+  OVERVIEW_COPY,
+  categoryRise,
+  money,
+  sharePercent,
+  spendingChange,
+} from './copy.js';
 import {
   TINT_BARS,
   categoryColors,
@@ -86,6 +92,7 @@ function Breakdown({
     categoryColors(categories),
   );
   const change = spendingChange(total, previousTotal, insights.month);
+  const rise = categoryRise(insights.spending.categories, insights.month);
   if (segments.length === 0) {
     return (
       <p className="py-4 text-center text-small text-text-muted">
@@ -133,6 +140,19 @@ function Breakdown({
           );
         })}
       </ul>
+      {rise ? (
+        <p className="flex items-center gap-2 rounded-icon bg-surface-2 px-3 py-2.5 text-caption font-medium text-text-2">
+          <ArrowUpRight
+            aria-hidden="true"
+            className="size-3.5 flex-none text-warning"
+            strokeWidth={2.2}
+          />
+          <span className="min-w-0">
+            <span className="font-semibold text-text">{rise.name}</span>
+            {rise.rest}
+          </span>
+        </p>
+      ) : null}
     </div>
   );
 }

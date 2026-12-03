@@ -7,6 +7,7 @@ import {
   monthOf,
   overviewInsightsSchema,
   overviewSchema,
+  previousSpan,
   type OverviewInsights,
 } from '@fintrack/shared';
 import type { INestApplication } from '@nestjs/common';
@@ -326,5 +327,115 @@ describe('the overview insights', () => {
     expect(apiErrorSchema.parse(refused.body).code).toBe('FORBIDDEN');
     // A workspace sees its own figures only.
     expect((await stranger.insights()).spending.total).toBe(0n);
+  });
+
+  it('gives what came in and was spent in each month (cash flow)', async () => {
+    const m = await member('Hải');
+    const dayIn = (monthsAgo: number, day = '15') =>
+      `${addMonths(MONTH, -monthsAgo)}-${day}`;
+    await m.startedOn(dayIn(3, '01'));
+    const added = await m.agent
+      .post(`${m.base}/wallets`)
+      .send({
+        type: 'bank',
+        name: 'Giữ hộ',
+        openingBalance: '10000000',
+        includeInNetWorth: false,
+      })
+      .expect(201);
+    const held = added.body.id as string;
+    // Before the first month of the series, so in no entry.
+    await m.entry('income', '900000', 'Lương', dayIn(5));
+    await m.entry('income', '3000000', 'Lương', dayIn(3));
+    await m.entry('expense', '120000', 'Ăn uống', dayIn(3));
+    await m.entry('expense', '50000', 'Cà phê', dayIn(2), held);
+    // Half past midnight of day 1, which is still last month in UTC.
+    await m.agent
+      .post(`${m.base}/transactions`)
+      .send({
+        kind: 'expense',
+        amount: '7000',
+        walletId: m.walletId,
+        categoryId: m.categoryId('Ăn uống'),
+        occurredAt: `${dayIn(1, '01')}T00:30:00+07:00`,
+      })
+      .expect(201);
+    await m.entry('income', '2000000', 'Lương');
+    await m.entry('expense', '300000', 'Ăn uống');
+    const gone = await m.entry('expense', '999000', 'Ăn uống');
+    await m.agent
+      .delete(`${m.base}/transactions/${gone.body.id as string}`)
+      .expect(204);
+    // A date after today waits for its own day.
+    const tomorrow = addDays(TODAY, 1);
+    if (monthOf(tomorrow) === MONTH) {
+      await m.entry('expense', '888000', 'Ăn uống', tomorrow);
+    }
+    await m.agent
+      .post(`${m.base}/transactions`)
+      .send({
+        kind: 'transfer',
+        amount: '700000',
+        walletId: held,
+        toWalletId: m.walletId,
+        occurredAt: noon(TODAY),
+      })
+      .expect(201);
+    // One adjustment up and one down, each of them in this month.
+    for (const balance of ['20000000', '15000000']) {
+      await m.agent
+        .patch(`${m.base}/wallets/${m.walletId}`)
+        .send({ balance })
+        .expect(200);
+    }
+
+    const found = await m.insights();
+
+    expect(found.cashFlow).toEqual([
+      { month: addMonths(MONTH, -3), income: 3_000_000n, expense: 120_000n },
+      { month: addMonths(MONTH, -2), income: 0n, expense: 50_000n },
+      { month: addMonths(MONTH, -1), income: 0n, expense: 7_000n },
+      { month: MONTH, income: 2_000_000n, expense: 300_000n },
+    ]);
+    expect(found.assets.map((point) => point.month)).toEqual(
+      found.cashFlow.map((point) => point.month),
+    );
+    const fresh = await member('Mới');
+    expect((await fresh.insights()).cashFlow).toEqual([
+      { month: MONTH, income: 0n, expense: 0n },
+    ]);
+  });
+
+  it('sets each category beside the same days of last month', async () => {
+    const m = await member('Khánh');
+    const last = addMonths(MONTH, -1);
+    const first = `${last}-01`;
+    await m.startedOn(`${addMonths(MONTH, -2)}-01`);
+    await m.entry('expense', '1250000', 'Hóa đơn');
+    await m.entry('expense', '85000', 'Ăn uống');
+    await m.entry('expense', '40000', 'Cà phê');
+    await m.entry('expense', '60000', 'Mua sắm');
+    await m.entry('expense', '1000000', 'Hóa đơn', first);
+    await m.entry('expense', '30000', 'Ăn uống', first);
+    await m.entry('expense', '20000', 'Cà phê', first);
+    // Spent last month after the same days, where such a day exists.
+    const after = addDays(previousSpan(TODAY).end, 1);
+    const later = monthOf(after) === last;
+    if (later) await m.entry('expense', '500000', 'Mua sắm', after);
+
+    const { spending } = await m.insights();
+
+    expect(
+      spending.categories.map(({ name, amount, previous }) => ({
+        name,
+        amount,
+        previous,
+      })),
+    ).toEqual([
+      { name: 'Hóa đơn', amount: 1_250_000n, previous: 1_000_000n },
+      { name: 'Ăn uống', amount: 125_000n, previous: 50_000n },
+      { name: 'Mua sắm', amount: 60_000n, previous: 0n },
+    ]);
+    expect(spending.previousTotal).toBe(1_050_000n);
   });
 });

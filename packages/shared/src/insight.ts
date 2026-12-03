@@ -11,7 +11,7 @@ import {
 import type { DebtKind } from './debt.js';
 import type { BudgetView } from './schemas/budget.js';
 import type { Goal } from './schemas/goal.js';
-import type { OverviewSuggestion } from './schemas/overview.js';
+import type { CashFlowMonth, OverviewSuggestion } from './schemas/overview.js';
 
 /** How many months the assets chart can show. */
 export const ASSET_MONTHS = 12;
@@ -55,6 +55,31 @@ export function assetSeries({
     series.push({ month: each, total });
   }
   series.push({ month, total: now });
+  return series;
+}
+
+/**
+ * What came in and was spent in each month from `first` to `month`, oldest
+ * first, with 0 for a month that holds no entry.
+ */
+export function cashFlowSeries({
+  first,
+  month,
+  byMonth,
+}: {
+  first: string;
+  month: string;
+  byMonth: ReadonlyMap<string, { income: bigint; expense: bigint }>;
+}): CashFlowMonth[] {
+  const series: CashFlowMonth[] = [];
+  for (let each = first; each <= month; each = addMonths(each, 1)) {
+    const found = byMonth.get(each);
+    series.push({
+      month: each,
+      income: found?.income ?? 0n,
+      expense: found?.expense ?? 0n,
+    });
+  }
   return series;
 }
 
