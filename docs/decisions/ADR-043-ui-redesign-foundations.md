@@ -1,6 +1,6 @@
 # ADR-043: Redesign foundations
 
-- Status: Accepted; the sheet radius, and the overlay shadow of a menu, are superseded by [ADR-044](ADR-044-redesign-shared-components.md)
+- Status: Accepted; the sheet radius, and the overlay shadow of a menu, are superseded by [ADR-044](ADR-044-redesign-shared-components.md), and the second set of tokens ended with [ADR-057](ADR-057-one-look.md)
 - Date: 2026-12-02
 - Supersedes: the Fonts section of [ADR-006](ADR-006-design-system-foundation.md), and its secondary-action fill for every component that is redesigned. Reverses, as each part lands, the rules of [`docs/DESIGN.md`](../DESIGN.md) that this ADR names.
 

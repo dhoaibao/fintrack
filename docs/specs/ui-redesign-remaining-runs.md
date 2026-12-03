@@ -11,14 +11,14 @@ First finish the redesign program: one set of looks and tokens, the deferred iss
 ## Where it stands
 
 - Runs 1 to 10 are committed on `main`; they built parts 3 to 12.
-- Three runs are left. On 2026-12-03 the user chose to split the cleanup run into these three.
-- Run 11 is planned and **not approved**. Its spec and plan are in `.b-agentic/runs/20261203-redesign-dark-cleanup/`, which is local and not in git. No source file has changed for it.
+- Three runs were left. On 2026-12-03 the user chose to split the cleanup run into these three, and approved all three to run one after another. [ui-redesign-runs.md](ui-redesign-runs.md#decisions) records the answers given then.
+- Run 11 was planned again from this note, as the spec of its first plan was not in the checkout.
 
 | Run | Slug | What | State |
 | --- | --- | --- | --- |
-| 11 | `redesign-dark-cleanup` | Remove the old looks and legacy tokens | Planned, waits for approval |
-| 12 | `redesign-followups` | Fix the deferred issues | Not planned |
-| 13 | `redesign-theme-choice` | Open the theme choice | Not planned |
+| 11 | `redesign-dark-cleanup` | Remove the old looks and legacy tokens | Done ([ADR-057](../decisions/ADR-057-one-look.md)) |
+| 12 | `redesign-followups` | Fix the deferred issues | Approved, not planned |
+| 13 | `redesign-theme-choice` | Open the theme choice | Approved, not planned |
 | Part 13 | - | Screens without a backend, hidden behind flags | Not planned; more than one run |
 | Part 14 | - | The backend of part 13 | Needs its own spec first |
 
@@ -28,31 +28,9 @@ First finish the redesign program: one set of looks and tokens, the deferred iss
 2. Run 11 may delete these six files: `apps/web/src/pages/coming-soon-page.tsx`, `apps/web/src/settings/settings-nav.tsx`, `apps/web/src/debts/debt-overlay.tsx`, `packages/ui/src/components/sheet.tsx`, `packages/ui/src/components/sheet.spec.tsx`, `packages/ui/src/components/redesign-scope.tsx`. Any other deletion asks again.
 3. Run 13 sets `data-theme` before the first paint with an inline script in `apps/web/index.html`. The draft [deployment spec](phase-2-first-deployment.md) sets `default-src 'self'`, which will need the hash of that script.
 
-## How to continue
-
-1. Run `/b-flow resume`. It still asks for the approval of run 11, and for whether runs 12 and 13 start by themselves.
-2. A run that may commit starts on a clean tree, so commit or remove this file first.
-3. If `main` has moved past `714bf9d`, check the spec of run 11 against the code again before approving.
-
-While run 11 is unfinished, a new run cannot start until it is resumed or left.
-
 ## Run 11: remove the old looks
 
-Size at planning: 36 source files use legacy color, shadow, or type tokens, 27 components of `packages/ui` have an old and a new look, about 30 app files wrap screens in `RedesignScope`, and 24 spec files assert old classes. About 100 files change.
-
-Steps:
-
-1. Record the decisions in [ui-redesign-runs.md](ui-redesign-runs.md), with rows for runs 12 and 13.
-2. `packages/ui`: every component draws only the new look; the toasts too.
-3. Specs of `packages/ui`: drop the cases of the old look, keep the behavior cases, fix the flaky toast tests.
-4. `apps/web`: remove the unused shell row and the old ground and padding of `app-shell.tsx`; new placeholders for the session wait of `require-session.tsx`; one look for `GoalsSectionSwitch`; remove `SelectField` and `AmountField` of `goals/fields.tsx`, the two unused add strings of `budget/copy.ts`, and a stale comment in `pages/transactions-page.tsx`.
-5. The gallery shows one look, in the theme of its switch. Keep the ids `foundations-light` and `foundations-dark`.
-6. Delete the six files; move the two toast cases over a sheet to `BottomSheet`.
-7. `theme.css`, `styles.css`, and `cn.ts` lose the legacy tokens, `shadow-nav` and `shadow-fab` included; `html` takes `bg` and `text`. A test in `tokens.spec.ts` fails on a legacy name or a default Tailwind radius.
-8. Web unit tests.
-9. `docs/DESIGN.md` loses what describes screens not yet redesigned; ADR-057; the status lines of ADR-043 and ADR-044; `AGENTS.md`.
-
-`chart-1` to `chart-7` and `chart-other` stay, as series colors the same in both themes: redesigned bars use them and no board gives a Dark value.
+Done. [ADR-057](../decisions/ADR-057-one-look.md) records what it removed and what stays.
 
 ## Run 12: deferred issues
 

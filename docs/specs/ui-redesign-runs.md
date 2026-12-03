@@ -2,11 +2,11 @@
 
 Status: draft
 
-The user approved these runs on 2026-12-02. This file records them and the decisions taken in them. It grants no approval of its own.
+The user approved runs 1 to 10 on 2026-12-02 and runs 11 to 13 on 2026-12-03. This file records them and the decisions taken in them. It grants no approval of its own.
 
 ## Goal
 
-Build parts 3 to 12 of the [UI redesign](ui-redesign.md), one run per part, then remove the old looks and turn on the theme choice, answering later questions with the recommended option.
+Build parts 3 to 12 of the [UI redesign](ui-redesign.md), one run per part, then remove the old looks, fix the deferred issues, and open the theme choice, answering later questions with the recommended option.
 
 ## Runs
 
@@ -22,15 +22,19 @@ Build parts 3 to 12 of the [UI redesign](ui-redesign.md), one run per part, then
 | 8 | `redesign-ai` | AI quick add and the AI provider settings | 10 |
 | 9 | `redesign-notifications` | The notification dialog and sheet, and notification settings | 11 |
 | 10 | `redesign-auth` | Sign-in, sign-up, and email verification | 12 |
-| 11 | `redesign-dark-cleanup` | Old looks and legacy tokens removed, then the theme choice turned on | AC-6 |
+| 11 | `redesign-dark-cleanup` | Old looks and legacy tokens removed | AC-6 |
+| 12 | `redesign-followups` | The issues that the runs deferred | AC-6 |
+| 13 | `redesign-theme-choice` | The theme choice opened, with browser tests in Dark | AC-6 |
 
 Part 13 is planned after these runs, and part 14 keeps its own spec and approval.
 
 ## Standing approval
 
+Given on 2026-12-02, and again on 2026-12-03 for runs 11 to 13.
+
 - **Commits:** on `main`, after the checks, the review, and the acceptance of each run. Nothing is pushed.
-- **Paths a later run may change:** `apps/web/src/**`, `apps/web/index.html`, `packages/ui/src/**`, `apps/e2e/tests/**`, `apps/e2e/src/**`, `docs/DESIGN.md`, `docs/decisions/**`, `docs/specs/ui-redesign.md`, `docs/specs/ui-redesign-runs.md`, `AGENTS.md`.
-- **A run stops and asks before:** a push or pull request; deleting a file; a new dependency; a change of the API, the shared schemas, or the database; a path outside the list; a run outside the table, or one that has to be split; a change to approved behavior or to the behavior of an earlier run; a question without one recommended answer; a tree with changes, or `main` behind `origin`.
+- **Paths a later run may change:** `apps/web/src/**`, `apps/web/index.html`, `packages/ui/src/**`, `apps/e2e/tests/**`, `apps/e2e/src/**`, `docs/DESIGN.md`, `docs/decisions/**`, `docs/specs/ui-redesign.md`, `docs/specs/ui-redesign-runs.md`, `docs/specs/ui-redesign-remaining-runs.md`, `docs/specs/phase-2-first-deployment.md`, `AGENTS.md`.
+- **A run stops and asks before:** a push or pull request; deleting a file other than the six that run 11 may delete; a new dependency; a change of the API, the shared schemas, or the database; a path outside the list; a run outside the table, or one that has to be split; a change to approved behavior or to the behavior of an earlier run beyond the user's answers below; a question without one recommended answer; a tree with changes, or `main` behind `origin`.
 - **Time:** each run passes its first 45-minute stop and asks at the second.
 - **Criteria:** the acceptance criteria of later runs are approved without being read first.
 - **Screenshots:** one standing script may start the app on the local ports 3100 and 5273 with the local test database, sign up a throwaway account, add sample records, set `data-theme` to view Dark, read the gallery on port 5180, and save pictures to the scratchpad. Ports 3000 and 5173 are left alone.
@@ -248,3 +252,20 @@ Part 13 is planned after these runs, and part 14 keeps its own spec and approval
 | 10 | clarify | How do the screens load, and what of the session wait before the shell? | The verification wait keeps its title and line over redesign placeholders of callout and button; sign-in and sign-up show the form as now; buttons spin while sending; RequireSession's wait has no board, left to the cleanup run | redesign RequireSession now | Recommended by b-planner |
 | 10 | clarify | Which sizes do the screens use? | h1 28/36 700 from 1024px, text-h1 below; panel title 36/44 700; line 16/26 500; name 20/29 and 18/26 700; copyright 12/17; panel radius-sheet; each new value enters the DESIGN.md lists first | text-h1 at every width | Recommended by b-planner |
 | 10 | clarify | How wide is the run's scope, and which steps go to a b-worker? | apps/web/src/** as in runs 2 to 9, mostly apps/web/src/auth, plus packages/ui/src/theme.css for the two tokens; a new e2e spec, the helper sign-up.ts unchanged; no worker steps, as the steps share layout and copy | a file list | Recommended by b-planner |
+| 11 | clarify | How is the cleanup run split? | Three runs, 11 to 13, with the theme last, so that its Dark checks cover the fixed screens | one run | User |
+| 11 | clarify | Which files may run 11 delete? | `pages/coming-soon-page.tsx`, `settings/settings-nav.tsx`, `debts/debt-overlay.tsx` of the web app, and `sheet.tsx`, `sheet.spec.tsx`, `redesign-scope.tsx` of the shared components; any other deletion asks | none; ask for each | User |
+| 11 | clarify | How do runs 11 to 13 go? | All three automatically, each committed on `main` | run 11 alone | User |
+| 11 | clarify | Run 12: what do "Ngân sách còn lại" and "Nợ còn lại" do when the overview read fails? | Both keep showing from their own reads; Thu and Chi show the overview's error with Thử lại | only those two, as a row; keep them hidden | User |
+| 11 | clarify | Run 12: what does a turn between Góp thêm and Rút ra do to the picked wallet? | Every turn shows the default wallet of that direction, as errors already reset | clear it only when refused; keep it with an error; as it is | User |
+| 11 | clarify | Run 12: does a recurring rule with a title say its category again? | Yes: its line becomes schedule, category, wallet, a departure from the drawn line | the accessible name only; as drawn | User |
+| 11 | clarify | Run 13: may the draft deployment spec change for the hash of the inline theme script? | Yes: [phase-2-first-deployment.md](phase-2-first-deployment.md) joins the paths, and run 13 writes the hash into its headers section | record it in an ADR alone | User |
+| 11 | clarify | Run 13: what if the theme row inside the account menu fails the keyboard and screen reader check? | Keep it if it passes; else keep the look and move the row outside the menu element, reached by Tab | radio menu items; stop and ask | User |
+| 11 | clarify | Run 11: what becomes of the props that only the old look drew? | Dropped: the card tones hero and income, the tabs tone, and the currency tone of amounts; the button variants `dark` and `soft` stay as the aliases they are | keep them without effect | Recommended by b-planner |
+| 11 | clarify | Run 11: what becomes of the gallery files whose samples were old? | Redrawn in the new look inside the same files, so no further deletion arises | delete emptied files | Recommended by b-planner |
+| 11 | clarify | Run 11: what does the session wait show? | Its two placeholders, in `surface-3` and the card radius on `bg` | a drawn splash | Recommended by b-planner |
+| 11 | clarify | Run 11: what becomes of the codes F01 to F07 in `DESIGN.md`? | The headings stay, as many files cite them, and their text points to the redesigned components | remove or renumber them | Recommended by b-planner |
+| 11 | implement | Which hover does the link to the recurring rules take, now that an old class no longer covers the shared one? | The hover of a secondary button ([ADR-057](../decisions/ADR-057-one-look.md)) | keep the old gray as a new class | One look for every shared button |
+| 12 | clarify | Holding the add button on the transactions from 768 to 1023px | The shared add button of the other headers, below 1024px | another control | Recommended by b-planner |
+| 12 | clarify | Which leftovers of runs 1 and 2 are fixed? | The filter field that keeps unreadable text after an outside clear, a test of the tab arrow keys, a check of a segmented control turned uncontrolled and of the 44px touch areas; the plus icon and the select popover only if the foundation boards can be read | reject them all | Recommended by b-planner |
+| 13 | clarify | Which theme does a device take that has chosen none? | Light, as ADR-047 says; the wording of the run 10 record is corrected | follow the device | Recommended by b-planner |
+| 13 | clarify | How do the browser tests view Dark? | They store the choice through an init script in `apps/e2e/tests` | a change of the test configuration | Recommended by b-planner |
