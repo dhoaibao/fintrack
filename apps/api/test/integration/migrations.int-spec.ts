@@ -201,6 +201,20 @@ describe('migrations', () => {
       await target.query(
         `update wallets set type = 'savings' where type = 'bank'`,
       );
+      await target.query(
+        `insert into wallets (workspace_id, type, name, opening_balance, color, last4, sort_order, created_at)
+         values ($1, 'bank', 'E', 7, 'pink', '0931', 2, now() + interval '5 seconds')`,
+        [workspace.rows[0]!.id],
+      );
+      const full = `${earlier}, color, last4, include_in_net_worth, sort_order`;
+      const beforeArchive = await read(full);
+
+      await apply(files[files.indexOf('0019_wallet_archive.sql')]!);
+
+      expect(await read(full)).toEqual(beforeArchive);
+      expect(await read('archived_at')).toEqual(
+        Array.from({ length: 5 }, () => ({ archived_at: null })),
+      );
     } finally {
       await target.end();
       await client.query(`drop database ${quoted} with (force)`);

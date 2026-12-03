@@ -503,7 +503,7 @@ export class AiProviderService {
     const timezone = await this.workspaceAccess.getTimezone(workspaceId);
     const [today, wallets, categories] = await Promise.all([
       this.today(timezone),
-      this.walletService.listWithBalances(workspaceId),
+      this.walletService.listActive(workspaceId),
       this.categoryService.listOrdered(workspaceId),
     ]);
     const answer = await callProvider(

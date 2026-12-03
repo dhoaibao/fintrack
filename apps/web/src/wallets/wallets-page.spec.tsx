@@ -47,6 +47,7 @@ const wallet = (n: number, fields: Partial<WalletWire>): WalletWire => ({
   color: null,
   last4: null,
   includeInNetWorth: true,
+  archivedAt: null,
   ...fields,
 });
 
@@ -81,10 +82,48 @@ function walletServer(start: WalletWire[] = MINE()) {
   const rest = overviewFetch();
   const writes: { call: string; body: unknown }[] = [];
   const refused = new Set<string>();
+  const archive = {
+    preview: { refusal: null as string | null, rules: 1, goals: 2 },
+    /** The paths that the next posts of an archive are refused with. */
+    conflicts: [] as string[],
+  };
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? 'GET';
     if (!url.startsWith(base)) return rest(input);
+    const [, named, action] =
+      /^\/([^/]+)\/(archive|restore)$/.exec(url.slice(base.length)) ?? [];
+    if (action) {
+      if (method === 'GET') return json(archive.preview);
+      writes.push({
+        call: `${method} /${named}/${action}`,
+        body: init?.body ? JSON.parse(String(init.body)) : null,
+      });
+      const conflict = archive.conflicts.shift();
+      if (conflict) {
+        return json(
+          {
+            code: 'CONFLICT',
+            message: 'refused',
+            details: [{ path: [conflict], message: 'refused' }],
+          },
+          409,
+        );
+      }
+      wallets = wallets.map((each) =>
+        each.id === named
+          ? {
+              ...each,
+              archivedAt:
+                action === 'archive' ? '2026-12-04T03:00:00.000Z' : null,
+            }
+          : each,
+      );
+      const saved = wallets.find((each) => each.id === named)!;
+      return action === 'restore'
+        ? json(saved)
+        : json({ wallet: saved, rules: 1, goals: 2 });
+    }
     if (method === 'GET') return json({ wallets });
     const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
     const call = `${method} ${url.slice(base.length) || '/'}`;
@@ -111,7 +150,14 @@ function walletServer(start: WalletWire[] = MINE()) {
     );
     return json(wallets.find((each) => each.id === id));
   });
-  return { fetch, writes, refused };
+  return {
+    fetch,
+    writes,
+    refused,
+    archive,
+    /** Adds a wallet as another member would, behind the screen's back. */
+    join: (added: WalletWire) => (wallets = [...wallets, added]),
+  };
 }
 
 let server: ReturnType<typeof walletServer>;
@@ -441,5 +487,213 @@ describe('the order of the wallets', () => {
     await user.click(screen.getByRole('button', { name: 'Thử lại' }));
 
     await waitFor(() => expect(rows()[0]).toContain('Techcombank'));
+  });
+
+  it('retries the move in the list as it is by then', async () => {
+    server.refused.add('PUT');
+    const { user } = open();
+    await loaded();
+    await moveUp('Techcombank', 1);
+    await screen.findByText('Không đổi được thứ tự ví');
+    server.join(wallet(6, { name: 'MoMo' }));
+    server.refused.clear();
+
+    await user.click(screen.getByRole('button', { name: 'Thử lại' }));
+
+    await waitFor(() => expect(server.writes).toHaveLength(2));
+    expect(server.writes[1]!.body).toEqual({
+      ids: [2, 1, 3, 4, 5, 6].map(walletId),
+    });
+  });
+});
+
+describe('the archive of a wallet', () => {
+  const WITH_ARCHIVED = () => [
+    ...MINE(),
+    wallet(7, {
+      type: 'ewallet',
+      name: 'ZaloPay',
+      archivedAt: '2026-10-31T18:00:00.000Z',
+    }),
+  ];
+
+  const confirmation = () => screen.findByRole('alertdialog');
+
+  async function askFromMenu(
+    user: ReturnType<typeof userEvent.setup>,
+    name: string,
+  ) {
+    await loaded();
+    await user.click(
+      screen.getByRole('button', { name: `Thao tác khác với ví ${name}` }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Lưu trữ ví' }),
+    );
+    return confirmation();
+  }
+
+  const confirmButton = (box: HTMLElement) =>
+    within(box).findByRole('button', { name: 'Lưu trữ ví' });
+
+  it('says what it changes, archives, and lists the wallet apart', async () => {
+    const { user } = open();
+    const box = await askFromMenu(user, 'Techcombank');
+
+    const confirm = await confirmButton(box);
+    await waitFor(() => expect(confirm).toHaveProperty('disabled', false));
+    expect(box.textContent).toContain('Lưu trữ ví “Techcombank”?');
+    expect(box.textContent).toContain(
+      '1 lịch định kỳ dùng ví này sẽ tạm dừng cho tới khi bạn đổi ví.',
+    );
+    expect(box.textContent).toContain(
+      '2 mục tiêu lấy tiền từ ví này sẽ tắt góp tự động.',
+    );
+    await user.click(confirm);
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(server.writes).toEqual([
+      { call: `POST /${walletId(2)}/archive`, body: { rules: 1, goals: 2 } },
+    ]);
+    const archived = within(
+      await screen.findByRole('list', { name: 'Đã lưu trữ' }),
+    );
+    expect(archived.getByRole('listitem').textContent).toContain(
+      'TechcombankLưu trữ 12/2026',
+    );
+    expect(rows().join()).not.toContain('Techcombank');
+    expect(screen.getByText('4 ví đang dùng · 1 ví đã lưu trữ')).toBeTruthy();
+    expect(screen.getByText('Đã lưu trữ ví Techcombank')).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toBe('Đã lưu trữ'),
+    );
+  });
+
+  it('says why a wallet cannot be archived, and offers only the way out', async () => {
+    server.archive.preview = { refusal: 'balance', rules: 0, goals: 0 };
+    const { user } = open();
+    const box = await askFromMenu(user, 'Techcombank');
+
+    expect(
+      await within(box).findByText(
+        'Số dư của ví đang khác 0. Đưa số dư về 0 rồi lưu trữ.',
+      ),
+    ).toBeTruthy();
+    expect(box.textContent).toContain('Chưa lưu trữ được ví “Techcombank”');
+    expect(
+      within(box).queryByRole('button', { name: 'Lưu trữ ví' }),
+    ).toBeNull();
+    await user.click(within(box).getByRole('button', { name: 'Đóng' }));
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(server.writes).toEqual([]);
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('aria-label')).toBe(
+        'Thao tác khác với ví Techcombank',
+      ),
+    );
+  });
+
+  it('shows new counts when they changed, and confirms those', async () => {
+    server.archive.conflicts.push('counts');
+    const { user } = open();
+    const box = await askFromMenu(user, 'Techcombank');
+    const confirm = await confirmButton(box);
+    await waitFor(() => expect(confirm).toHaveProperty('disabled', false));
+    server.archive.preview = { refusal: null, rules: 0, goals: 0 };
+
+    await user.click(confirm);
+    // The first post took the counts of before.
+    expect(await within(box).findByText(/vừa thay đổi/)).toBeTruthy();
+    await waitFor(() =>
+      expect(box.textContent).not.toContain('lịch định kỳ dùng'),
+    );
+    const again = await confirmButton(box);
+    await waitFor(() => expect(again).toHaveProperty('disabled', false));
+    await user.click(again);
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(server.writes.at(-1)!.body).toEqual({ rules: 0, goals: 0 });
+  });
+
+  it('restores an archived wallet', async () => {
+    server = walletServer(WITH_ARCHIVED());
+    vi.stubGlobal('fetch', server.fetch);
+    const { user } = open();
+    await loaded();
+    const archived = screen.getByRole('list', { name: 'Đã lưu trữ' });
+    // 01/11 on the workspace's clock.
+    expect(archived.textContent).toContain('ZaloPayLưu trữ 11/2026');
+
+    await user.click(
+      within(archived).getByRole('button', { name: 'Khôi phục ví ZaloPay' }),
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByRole('list', { name: 'Đã lưu trữ' })).toBeNull(),
+    );
+    expect(server.writes[0]!.call).toBe(`POST /${walletId(7)}/restore`);
+    expect(rows().join()).toContain('ZaloPay');
+  });
+
+  it('gives a member the archived list without an action', async () => {
+    server = walletServer(WITH_ARCHIVED());
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input) !== '/api/workspaces') {
+          return server.fetch(input, init);
+        }
+        const answer = (await (await server.fetch(input)).json()) as {
+          workspaces: object[];
+        };
+        return json({
+          workspaces: [{ ...answer.workspaces[0], role: 'member' }],
+        });
+      }),
+    );
+    open();
+    await loaded();
+
+    expect(screen.getByRole('list', { name: 'Đã lưu trữ' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Khôi phục/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Thao tác khác/ })).toBeNull();
+  });
+
+  it('is offered by the form of a wallet on a phone', async () => {
+    vi.stubGlobal('matchMedia', phoneMedia());
+    const { user } = open();
+    await loaded();
+    expect(screen.queryByRole('button', { name: /^Thao tác khác/ })).toBeNull();
+    await user.click(
+      screen.getByRole('button', { name: 'Sửa ví Techcombank' }),
+    );
+    await user.click(
+      within(await dialog('Sửa ví')).getByRole('button', {
+        name: 'Lưu trữ ví',
+      }),
+    );
+
+    const box = await confirmation();
+    expect(box.textContent).toContain('Lưu trữ ví “Techcombank”?');
+    await user.click(within(box).getByRole('button', { name: 'Hủy' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('keeps an archived wallet out of the pickers of a new entry', async () => {
+    server = walletServer(WITH_ARCHIVED());
+    vi.stubGlobal('fetch', server.fetch);
+    const { user } = open();
+    await loaded();
+    await user.click(screen.getByRole('button', { name: 'Chuyển ví' }));
+    const transfer = within(await dialog('Thêm giao dịch'));
+
+    await user.click(transfer.getByRole('button', { name: /^Từ ví/ }));
+
+    const offered = (await screen.findAllByRole('option')).map(
+      (option) => option.textContent,
+    );
+    expect(offered.join('|')).toContain('Techcombank');
+    expect(offered.join('|')).not.toContain('ZaloPay');
   });
 });

@@ -5,6 +5,7 @@ import {
   createWalletInputSchema,
   reorderWalletsInputSchema,
   updateWalletInputSchema,
+  walletArchiveInputSchema,
   walletSchema,
 } from './wallet.js';
 
@@ -90,6 +91,7 @@ describe('walletSchema', () => {
     color: 'sky',
     last4: '0931',
     includeInNetWorth: false,
+    archivedAt: '2026-12-04T03:00:00.000Z',
   };
 
   it('round-trips a wallet with a negative balance', () => {
@@ -179,6 +181,26 @@ describe('wallet fields of a user’s own', () => {
       { type: 'cash', last4: '0931' },
     ]) {
       expect(updateWalletInputSchema.safeParse(body).success).toBe(false);
+    }
+  });
+
+  it('reads a wallet without an archive date as active', () => {
+    expect(walletSchema.parse({ ...stored }).archivedAt).toBeNull();
+  });
+
+  it('takes the two counts of an archive, and no other field', () => {
+    expect(walletArchiveInputSchema.parse({ rules: 0, goals: 2 })).toEqual({
+      rules: 0,
+      goals: 2,
+    });
+    for (const body of [
+      {},
+      { rules: 1 },
+      { rules: -1, goals: 0 },
+      { rules: 1.5, goals: 0 },
+      { rules: 0, goals: 0, wallet: stored.id },
+    ]) {
+      expect(walletArchiveInputSchema.safeParse(body).success).toBe(false);
     }
   });
 

@@ -22,6 +22,7 @@ import {
 } from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { RotateCcw } from 'lucide-react';
+import { pickableWallets } from '../lib/wallets.js';
 import { WALLETS_COPY } from '../wallets/copy.js';
 import { WalletForm } from '../wallets/wallet-form.js';
 import { CATEGORY_FORM_COPY, CategoryForm } from './category-form.js';
@@ -251,8 +252,17 @@ function TransactionFormBody({
     replaceMutation.isPending || replaceMutation.isSuccess,
   );
 
-  const defaultWallet = wallets[0]?.id ?? '';
-  const secondWallet = wallets.find((w) => w.id !== defaultWallet)?.id ?? '';
+  // An edit keeps the wallets that it holds, also once they are archived.
+  const pickable = pickableWallets(
+    wallets,
+    editingTransaction?.walletId,
+    editingTransaction?.toWalletId,
+  );
+  /** A wallet of a draft that no picker offers is left to choose again. */
+  const offered = (id: string | null | undefined) =>
+    id && pickable.some((w) => w.id === id) ? id : id ? '' : undefined;
+  const defaultWallet = pickable[0]?.id ?? '';
+  const secondWallet = pickable.find((w) => w.id !== defaultWallet)?.id ?? '';
   const defaultCategory =
     categories.find((c) => c.kind === initialKind)?.id ?? '';
   const editParts = editingTransaction
@@ -272,9 +282,11 @@ function TransactionFormBody({
   const [categoryId, setCategoryId] = useState(
     start?.categoryId ?? defaultCategory,
   );
-  const [walletId, setWalletId] = useState(start?.walletId ?? defaultWallet);
+  const [walletId, setWalletId] = useState(
+    offered(start?.walletId) ?? defaultWallet,
+  );
   const [toWalletId, setToWalletId] = useState(
-    start?.toWalletId ?? secondWallet,
+    offered(start?.toWalletId) ?? secondWallet,
   );
   const [dateStr, setDateStr] = useState(
     editParts?.date ?? getTodayIsoDate(timezone),
@@ -324,7 +336,7 @@ function TransactionFormBody({
     setFormError(null);
     if (nextKind === 'transfer') {
       if (!toWalletId || toWalletId === walletId) {
-        const other = wallets.find((w) => w.id !== walletId)?.id ?? '';
+        const other = pickable.find((w) => w.id !== walletId)?.id ?? '';
         setToWalletId(other);
       }
     } else {
@@ -546,7 +558,7 @@ function TransactionFormBody({
     }
   }
 
-  const walletOptions = wallets.map(walletOption);
+  const walletOptions = pickable.map(walletOption);
 
   // The category form stands beside this one: a submit in it must not bubble
   // into this form, as it would through a child.
@@ -698,7 +710,7 @@ function TransactionFormBody({
             ) : null}
           </div>
 
-          {kind === 'transfer' && wallets.length < 2 ? (
+          {kind === 'transfer' && pickable.length < 2 ? (
             <p className={cn(NOTICE, 'bg-warning-soft text-warning')}>
               Bạn mới có 1 ví nên chưa thể chuyển sang ví khác.
             </p>

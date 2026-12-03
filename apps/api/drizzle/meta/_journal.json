@@ -134,6 +134,13 @@
       "when": 1796329165570,
       "tag": "0018_wallet_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796332260934,
+      "tag": "0019_wallet_archive",
+      "breakpoints": true
     }
   ]
 }

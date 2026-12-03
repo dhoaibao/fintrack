@@ -47,6 +47,7 @@ import {
   useUndoTransactionMutation,
   useWalletsQuery,
 } from '../lib/workspace.js';
+import { pickableWallets } from '../lib/wallets.js';
 import { BellButton } from '../notifications/bell.js';
 import { walletLook } from '../overview/visuals.js';
 import { RECURRING_COPY } from '../recurring/copy.js';
@@ -962,7 +963,7 @@ export function TransactionsPage() {
         today={todayIso}
         counts={
           ready
-            ? `${summary.totalCount} giao dịch trên ${wallets.length} ví`
+            ? `${summary.totalCount} giao dịch trên ${pickableWallets(wallets).length} ví`
             : null
         }
         listed={isLoading || ready}
@@ -979,7 +980,7 @@ export function TransactionsPage() {
         <PendingItems
           workspaceId={workspaceId}
           timezone={timezone}
-          wallets={walletsQuery.data}
+          wallets={pickableWallets(walletsQuery.data)}
           categories={categoriesQuery.data}
         />
       ) : null}

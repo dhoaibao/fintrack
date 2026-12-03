@@ -110,6 +110,7 @@ function createServer() {
     parseAnswers: [] as Answer[],
     saveAnswers: [] as Answer[],
     walletAnswers: [] as Answer[],
+    wallets: wallets as readonly object[],
     ruleAnswers: [] as Answer[],
     providerAnswers: [] as Answer[],
     /** The provider profiles, in chain order. */
@@ -173,7 +174,9 @@ function createServer() {
       if (server.holdReads && read) return new Promise<Response>(() => {});
       if (url === `${base}/wallets`) {
         const answer = server.walletAnswers.shift();
-        return answer ? answer(init?.signal) : json({ wallets });
+        return answer
+          ? answer(init?.signal)
+          : json({ wallets: server.wallets });
       }
       if (url === `${base}/merchant-rules`) {
         const answer = server.ruleAnswers.shift();
@@ -1263,6 +1266,25 @@ async function leaveSaveUnsettled(user: UserEvent) {
 }
 
 describe('command palette: preview and screens (AC-2, AC-7)', () => {
+  it('gives an item no archived wallet, as default or by name', async () => {
+    const [cash, momo] = wallets;
+    server.wallets = [
+      { ...cash, archivedAt: '2026-11-01T00:00:00.000Z' },
+      momo!,
+    ];
+    const user = userEvent.setup();
+    renderApp();
+    await openPalette(user);
+
+    await user.type(searchField(), 'cf 35k tiền mặt');
+
+    await waitFor(() =>
+      expect(within(dialog()).getAllByRole('option')[0]!.textContent).toContain(
+        'VíMoMo',
+      ),
+    );
+  });
+
   it('previews what the rules read, and sends nothing while typing', async () => {
     const user = userEvent.setup();
     renderApp();

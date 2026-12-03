@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   idSchema,
+  isoDateTimeSchema,
   vndAmountSchema,
   vndNonNegativeSchema,
   vndSignedTotalSchema,
@@ -52,6 +53,8 @@ export const walletSchema = z.object({
   last4: walletLast4Schema.nullable().default(null),
   /** Whether the total assets count the wallet. */
   includeInNetWorth: z.boolean().default(true),
+  /** Set while the wallet is archived: no picker offers it (ADR-066). */
+  archivedAt: isoDateTimeSchema.nullable().default(null),
 });
 
 const CASH_HAS_NO_DIGITS = {
@@ -108,6 +111,37 @@ export const reorderWalletsInputSchema = z.strictObject({
     .refine((ids) => new Set(ids).size === ids.length, 'must not repeat an id'),
 });
 
+/** What refuses an archive; each is the path of the API's refusal. */
+export const walletArchiveRefusalSchema = z.enum(['balance', 'goal', 'debt']);
+
+const archiveCount = z.number().int().min(0);
+
+/** How many rules and goals an archive changes. */
+const walletArchiveCounts = {
+  /** The running recurring rules that use the wallet, which it pauses. */
+  rules: archiveCount,
+  /** The goals whose automatic contribution takes from it, which it turns off. */
+  goals: archiveCount,
+};
+
+/** What the dialog reads before an archive. */
+export const walletArchivePreviewSchema = z.object({
+  refusal: walletArchiveRefusalSchema.nullable(),
+  ...walletArchiveCounts,
+});
+
+/** The counts that the dialog showed: an archive that would differ is refused. */
+export const walletArchiveInputSchema = z.strictObject(walletArchiveCounts);
+
+export const walletArchiveResultSchema = z.object({
+  wallet: walletSchema,
+  ...walletArchiveCounts,
+});
+
+export type WalletArchiveRefusal = z.output<typeof walletArchiveRefusalSchema>;
+export type WalletArchivePreview = z.output<typeof walletArchivePreviewSchema>;
+export type WalletArchiveInput = z.output<typeof walletArchiveInputSchema>;
+export type WalletArchiveResult = z.output<typeof walletArchiveResultSchema>;
 export type WalletType = z.output<typeof walletTypeSchema>;
 export type EditableWalletType = z.output<typeof editableWalletTypeSchema>;
 export type WalletColor = z.output<typeof walletColorSchema>;

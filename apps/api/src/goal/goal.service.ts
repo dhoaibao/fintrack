@@ -43,7 +43,7 @@ import { DB } from '../database/tokens.js';
 import type { Db, Tx } from '../database/types.js';
 import { runInWorkspace } from '../database/workspace-scope.js';
 import { TransactionService } from '../transaction/transaction.service.js';
-import { WalletService } from '../wallet/wallet.service.js';
+import { WALLET_ARCHIVED, WalletService } from '../wallet/wallet.service.js';
 import { WorkspaceAccessService } from '../workspace/workspace-access.service.js';
 import { goalContributions, goals } from './goal.schema.js';
 
@@ -65,6 +65,15 @@ export interface ContributionResult {
 /** A goal that still owes a contribution date. */
 function isContributing() {
   return and(isNotNull(goals.nextContributionOn), isNull(goals.deletedAt));
+}
+
+/** The goals that contribute from one wallet by themselves. */
+function contributesFrom(workspaceId: string, walletId: string) {
+  return and(
+    eq(goals.workspaceId, idSchema.parse(workspaceId)),
+    eq(goals.autoWalletId, idSchema.parse(walletId)),
+    isContributing(),
+  );
 }
 
 /**
@@ -260,17 +269,22 @@ export class GoalService {
     auto: GoalAutoInput,
     goalWalletId: string | null,
     nextOn: () => string | Promise<string>,
+    /** The source that the goal already holds, which may stay while off. */
+    keptWalletId: string | null = null,
   ) {
-    const types = await this.walletService.findTypesInWorkspace(
+    const named = await this.walletService.findForWrite(
       workspaceId,
       [auto.walletId],
       tx,
     );
-    const type = types.get(auto.walletId);
-    if (!type) {
+    const wallet = named.get(auto.walletId);
+    if (!wallet) {
       throw invalid(['auto', 'walletId'], 'Wallet does not exist in workspace');
     }
-    if (type === 'credit') {
+    if (wallet.archived && (auto.enabled || auto.walletId !== keptWalletId)) {
+      throw invalid(['auto', 'walletId'], WALLET_ARCHIVED);
+    }
+    if (wallet.type === 'credit') {
       throw invalid(['auto', 'walletId'], 'A credit card cannot be the source');
     }
     if (auto.walletId === goalWalletId) {
@@ -454,16 +468,17 @@ export class GoalService {
       return this.walletService.createIn(tx, workspaceId, input.newWallet);
     }
     const walletId = input.walletId!;
-    const types = await this.walletService.findTypesInWorkspace(
+    const named = await this.walletService.findForWrite(
       workspaceId,
       [walletId],
       tx,
     );
-    const type = types.get(walletId);
-    if (!type) {
+    const wallet = named.get(walletId);
+    if (!wallet) {
       throw invalid(['walletId'], 'Wallet does not exist in workspace');
     }
-    if (type === 'credit') {
+    if (wallet.archived) throw invalid(['walletId'], WALLET_ARCHIVED);
+    if (wallet.type === 'credit') {
       throw invalid(['walletId'], 'A credit card cannot hold a goal');
     }
     const [taken] = await tx
@@ -535,6 +550,7 @@ export class GoalService {
                         today,
                         await this.lastDueOn(tx, row.workspaceId, row.id),
                       ),
+                row.autoWalletId,
               );
 
       await this.save(tx, row, {
@@ -567,6 +583,61 @@ export class GoalService {
     });
   }
 
+  /** Whether a live goal holds its money in the wallet. */
+  async holdsGoal(
+    reader: Db | Tx,
+    workspaceId: string,
+    walletId: string,
+  ): Promise<boolean> {
+    const [row] = await reader
+      .select({ id: goals.id })
+      .from(goals)
+      .where(
+        and(
+          eq(goals.workspaceId, idSchema.parse(workspaceId)),
+          eq(goals.walletId, idSchema.parse(walletId)),
+          isNull(goals.deletedAt),
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
+  }
+
+  /**
+   * How many goals contribute from the wallet by themselves. With `lock`, their
+   * rows are held FOR UPDATE until `reader` ends.
+   */
+  async countAutoFrom(
+    reader: Db | Tx,
+    workspaceId: string,
+    walletId: string,
+    lock = false,
+  ): Promise<number> {
+    const query = reader
+      .select({ id: goals.id })
+      .from(goals)
+      .where(contributesFrom(workspaceId, walletId))
+      .orderBy(asc(goals.id));
+    return (await (lock ? query.for('update') : query)).length;
+  }
+
+  /**
+   * Turns off the automatic contribution of every goal that takes from the
+   * wallet, keeping its amount, day, and source, and returns how many.
+   */
+  async stopAutoFrom(
+    tx: Tx,
+    workspaceId: string,
+    walletId: string,
+  ): Promise<number> {
+    const stopped = await tx
+      .update(goals)
+      .set({ nextContributionOn: null })
+      .where(contributesFrom(workspaceId, walletId))
+      .returning({ id: goals.id });
+    return stopped.length;
+  }
+
   /** Adds to a goal or takes from it, as one transfer dated now. */
   async contribute(
     workspaceId: string,
@@ -579,20 +650,21 @@ export class GoalService {
 
     await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
       const row = await this.lockGoal(tx, validWorkspaceId, goalId);
-      const types = await this.walletService.findTypesInWorkspace(
+      const named = await this.walletService.findForWrite(
         row.workspaceId,
         [input.walletId],
         tx,
       );
-      const type = types.get(input.walletId);
-      if (!type) {
+      const wallet = named.get(input.walletId);
+      if (!wallet) {
         throw invalid(['walletId'], 'Wallet does not exist in workspace');
       }
+      if (wallet.archived) throw invalid(['walletId'], WALLET_ARCHIVED);
       if (input.walletId === row.walletId) {
         throw invalid(['walletId'], 'Pick a wallet other than the goal wallet');
       }
       const adds = input.direction === 'in';
-      if (adds && type === 'credit') {
+      if (adds && wallet.type === 'credit') {
         throw invalid(['walletId'], 'A credit card cannot be the source');
       }
       if (!adds) {

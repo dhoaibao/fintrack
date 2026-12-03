@@ -29,7 +29,7 @@ import { DB } from '../database/tokens.js';
 import type { Db, Tx } from '../database/types.js';
 import { runInWorkspace } from '../database/workspace-scope.js';
 import { TransactionService } from '../transaction/transaction.service.js';
-import { WalletService } from '../wallet/wallet.service.js';
+import { WALLET_ARCHIVED, WalletService } from '../wallet/wallet.service.js';
 import { WorkspaceAccessService } from '../workspace/workspace-access.service.js';
 import { debtPayments, debts, debtSettings } from './debt.schema.js';
 
@@ -484,14 +484,16 @@ export class DebtService {
       });
     }
     const walletId = input.walletId!;
-    const types = await this.walletService.findTypesInWorkspace(
+    const named = await this.walletService.findForWrite(
       workspaceId,
       [walletId],
       tx,
     );
-    const type = types.get(walletId);
-    if (!type) throw invalid('walletId', 'Wallet does not exist in workspace');
-    if (type !== 'credit') {
+    const wallet = named.get(walletId);
+    if (!wallet)
+      throw invalid('walletId', 'Wallet does not exist in workspace');
+    if (wallet.archived) throw invalid('walletId', WALLET_ARCHIVED);
+    if (wallet.type !== 'credit') {
       throw invalid('walletId', 'A card needs a credit wallet');
     }
     const [taken] = await tx
@@ -571,6 +573,31 @@ export class DebtService {
     });
   }
 
+  /** Whether something is owed on a live card debt of the wallet. */
+  async owesOn(
+    tx: Tx,
+    workspaceId: string,
+    walletId: string,
+  ): Promise<boolean> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const rows = await tx
+      .select()
+      .from(debts)
+      .where(
+        and(
+          eq(debts.workspaceId, validWorkspaceId),
+          eq(debts.walletId, idSchema.parse(walletId)),
+          isNull(debts.deletedAt),
+        ),
+      );
+    if (rows.length === 0) return false;
+    const timezone = await this.workspaceAccess.getTimezone(validWorkspaceId);
+    for (const row of rows) {
+      if ((await this.owedOf(tx, row, timezone)) > 0n) return true;
+    }
+    return false;
+  }
+
   /** Records one payment as one transaction, at most what is owed. */
   async pay(
     workspaceId: string,
@@ -584,17 +611,23 @@ export class DebtService {
 
     await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
       const row = await this.lockDebt(tx, validWorkspaceId, debtId);
-      const types = await this.walletService.findTypesInWorkspace(
+      const named = await this.walletService.findForWrite(
         row.workspaceId,
-        [input.walletId],
+        [input.walletId, ...(row.walletId ? [row.walletId] : [])],
         tx,
       );
-      const type = types.get(input.walletId);
-      if (!type) {
+      const wallet = named.get(input.walletId);
+      if (!wallet) {
         throw invalid('walletId', 'Wallet does not exist in workspace');
       }
+      if (wallet.archived) throw invalid('walletId', WALLET_ARCHIVED);
+      // A payment of a card goes into its wallet, which may be archived once
+      // nothing was owed on it.
+      if (row.walletId && named.get(row.walletId)?.archived) {
+        throw invalid('walletId', 'The card wallet is archived');
+      }
       // Paying a debt from a card only moves it.
-      if (type === 'credit') {
+      if (wallet.type === 'credit') {
         throw invalid('walletId', 'A credit card cannot pay a debt');
       }
       if (row.walletId && input.categoryId !== undefined) {

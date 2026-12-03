@@ -15,6 +15,7 @@ import {
 } from '@fintrack/ui';
 import { useState, type FormEvent } from 'react';
 import { contributeToGoal } from '../lib/api.js';
+import { pickableWallets } from '../lib/wallets.js';
 import { FORM_ACTIONS, NOTICE, walletOption } from '../shell/form-overlay.js';
 import { errorMessage, serverErrors, without } from './fields.js';
 import {
@@ -50,7 +51,7 @@ export function ContributionForm({
   const writes = useGoalWrite(userId, workspaceId);
   const adds = direction === 'in';
   // Money for a goal never comes from a card; it may go to one.
-  const choices = wallets.filter(
+  const choices = pickableWallets(wallets).filter(
     (wallet) =>
       wallet.id !== goal.walletId && !(adds && wallet.type === 'credit'),
   );

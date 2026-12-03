@@ -377,6 +377,36 @@ describe('the recurring rule screen', () => {
     expect(within(await list()).getByText('Tiền nhà')).toBeTruthy();
   });
 
+  it('offers an archived wallet only to the rule that holds it', async () => {
+    const server = createServer([rule(1, { walletId: id(2) })]);
+    server.wallets = [
+      wallets[0]!,
+      { ...wallets[1]!, archivedAt: '2026-11-01T00:00:00.000Z' } as never,
+    ];
+    const user = userEvent.setup();
+    open(server);
+    const options = async (form: ReturnType<typeof within>) => {
+      await user.click(form.getByRole('button', { name: /^Ví/ }));
+      const found = (await screen.findAllByRole('option')).map(
+        (option) => option.textContent,
+      );
+      await user.keyboard('{Escape}');
+      return found.join('|');
+    };
+
+    const edit = within(await openRule(user, 'Quy tắc 1'));
+    expect(fieldText(edit, 'Ví')).toContain('MoMo');
+    expect(await options(edit)).toContain('MoMo');
+    await user.click(edit.getByRole('button', { name: 'Hủy' }));
+    await user.click(
+      screen.getAllByRole('button', { name: 'Thêm lịch định kỳ' })[0]!,
+    );
+    const added = within(
+      await screen.findByRole('dialog', { name: 'Thêm lịch định kỳ' }),
+    );
+    expect(await options(added)).not.toContain('MoMo');
+  });
+
   it('adds a wallet from the picker of the form and picks it', async () => {
     const server = createServer();
     const user = userEvent.setup();

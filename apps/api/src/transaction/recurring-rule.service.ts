@@ -14,7 +14,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, eq, isNull, lte, min, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, lte, min, sql } from 'drizzle-orm';
 import { AppError } from '../common/errors/app-error.js';
 import { DB } from '../database/tokens.js';
 import type { Db, Tx } from '../database/types.js';
@@ -41,6 +41,16 @@ export interface CreationResult {
 /** A rule that runs: neither paused nor deleted. */
 function isRunning() {
   return and(isNull(recurringRules.pausedAt), isNull(recurringRules.deletedAt));
+}
+
+/** The running rules of one wallet that still have a date to come. */
+function runsOn(workspaceId: string, walletId: string) {
+  return and(
+    eq(recurringRules.workspaceId, idSchema.parse(workspaceId)),
+    eq(recurringRules.walletId, idSchema.parse(walletId)),
+    isNotNull(recurringRules.nextRunOn),
+    isRunning(),
+  );
 }
 
 /**
@@ -250,10 +260,13 @@ export class RecurringRuleService {
         categoryId: input.categoryId ?? row.categoryId,
       };
       if (input.kind || input.walletId || input.categoryId) {
+        // An edit may keep an archived wallet that the rule already holds.
         await this.transactionService.validateReferences(
           row.workspaceId,
           template,
           tx,
+          [],
+          [row.walletId],
         );
       }
 
@@ -288,6 +301,41 @@ export class RecurringRuleService {
         note: input.note === undefined ? row.note : input.note,
       });
     });
+  }
+
+  /**
+   * How many rules an archive of the wallet would pause. With `lock`, their rows
+   * are held FOR UPDATE until `reader` ends.
+   */
+  async countRunningOn(
+    reader: Db | Tx,
+    workspaceId: string,
+    walletId: string,
+    lock = false,
+  ): Promise<number> {
+    const query = reader
+      .select({ id: recurringRules.id })
+      .from(recurringRules)
+      .where(runsOn(workspaceId, walletId))
+      .orderBy(asc(recurringRules.id));
+    return (await (lock ? query.for('update') : query)).length;
+  }
+
+  /**
+   * Pauses the running rules of a wallet that is being archived, as the job
+   * pauses a rule whose wallet it cannot use, and returns how many.
+   */
+  async pauseRunningOn(
+    tx: Tx,
+    workspaceId: string,
+    walletId: string,
+  ): Promise<number> {
+    const paused = await tx
+      .update(recurringRules)
+      .set({ pausedAt: new Date(), pauseReason: 'wallet_invalid' })
+      .where(runsOn(workspaceId, walletId))
+      .returning({ id: recurringRules.id });
+    return paused.length;
   }
 
   /** Pausing a paused rule keeps the reason that it already has. */

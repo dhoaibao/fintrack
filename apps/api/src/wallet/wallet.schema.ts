@@ -12,6 +12,7 @@ import {
   integer,
   pgTable,
   text,
+  timestamp,
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -38,6 +39,8 @@ export const wallets = pgTable(
      * 0 and list by age.
      */
     sortOrder: integer('sort_order').notNull().default(0),
+    /** Set while the wallet is archived (ADR-066). */
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
     ...timestamps(),
   },
   (table) => [

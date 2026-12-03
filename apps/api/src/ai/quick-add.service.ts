@@ -30,7 +30,7 @@ import { DB } from '../database/tokens.js';
 import type { Db, Tx } from '../database/types.js';
 import { runInWorkspace } from '../database/workspace-scope.js';
 import { TransactionService } from '../transaction/transaction.service.js';
-import { WalletService } from '../wallet/wallet.service.js';
+import { WALLET_ARCHIVED, WalletService } from '../wallet/wallet.service.js';
 import { WorkspaceAccessService } from '../workspace/workspace-access.service.js';
 import { AiProviderService } from './ai-provider.service.js';
 import { aiParses, aiProviders, correctionExamples } from './ai.schema.js';
@@ -122,7 +122,8 @@ export class QuickAddService {
     const [today, wallets, categories, merchantRules] = await Promise.all([
       this.today(timezone),
       // In the order of the workspace, whose first is the default (ADR-065).
-      this.walletService.listWithBalances(validWorkspaceId),
+      // An archived wallet is not offered, so no learned rule fills it.
+      this.walletService.listActive(validWorkspaceId),
       this.categoryService.listOrdered(validWorkspaceId),
       this.categoryService.listMerchantRules(validWorkspaceId),
     ]);
@@ -305,17 +306,17 @@ export class QuickAddService {
         if (!source) fail('index', 'The parse has no such item');
         if (item.option !== null && !baselineOf(source!.parsed, item.option))
           fail('option', 'Invalid option');
-        if (
-          item.walletId &&
-          !(
-            await this.walletService.findIdsInWorkspace(
+        if (item.walletId) {
+          const named = (
+            await this.walletService.findForWrite(
               validWorkspaceId,
               [item.walletId],
               tx,
             )
-          ).has(item.walletId)
-        )
-          fail('walletId', 'Wallet does not exist in workspace');
+          ).get(item.walletId);
+          if (!named) fail('walletId', 'Wallet does not exist in workspace');
+          else if (named.archived) fail('walletId', WALLET_ARCHIVED);
+        }
         if (item.categoryId) {
           const category = await this.categoryService.findInWorkspace(
             validWorkspaceId,

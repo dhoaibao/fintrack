@@ -28,6 +28,7 @@ import { Trash2 } from 'lucide-react';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { readAmount, useAmountText, without } from '../goals/fields.js';
 import { createDebt, deleteDebt, updateDebt } from '../lib/api.js';
+import { pickableWallets } from '../lib/wallets.js';
 import { walletOption } from '../shell/form-overlay.js';
 import { aprText } from './copy.js';
 import { FormError, FormButtons, type Save } from './form-parts.js';
@@ -185,7 +186,7 @@ export function DebtForm({
   const hintId = useId();
 
   const taken = new Set(debts.map((each) => each.walletId));
-  const free = (wallets ?? []).filter(
+  const free = pickableWallets(wallets ?? []).filter(
     (wallet) => wallet.type === 'credit' && !taken.has(wallet.id),
   );
   // A choice that another debt has taken since falls back to a new wallet.

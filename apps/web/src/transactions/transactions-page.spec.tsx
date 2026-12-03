@@ -39,6 +39,8 @@ function setupApiMock(
   daysOverride?: unknown[],
   /** Answers the read of the month in place of the days. */
   month?: () => Response | Promise<Response>,
+  /** Wallets listed after the two of every test. */
+  more: readonly object[] = [],
 ) {
   const defaultDays = daysOverride ?? [
     {
@@ -135,6 +137,7 @@ function setupApiMock(
             creditLimit: null,
             balance: '28000000',
           },
+          ...more,
         ],
       });
     }
@@ -486,6 +489,32 @@ describe('S03 filters, widths, and states', () => {
     await user.click(button('Xóa lọc Cà phê'));
     expect(screen.getByText('Lẩu Manwah')).toBeTruthy();
     expect(button('Lọc')).toBeTruthy();
+  });
+
+  it('neither counts nor offers an archived wallet', async () => {
+    setupApiMock(undefined, undefined, [
+      {
+        id: 'abcdef00-0000-4000-8000-0000000000ff',
+        type: 'ewallet',
+        name: 'Ví đóng',
+        openingBalance: '0',
+        creditLimit: null,
+        balance: '0',
+        archivedAt: '2026-11-01T00:00:00.000Z',
+      },
+    ]);
+    const user = open();
+    await screen.findByText('Lẩu Manwah');
+
+    expect(
+      screen.getByText('Tháng 11/2026 · 3 giao dịch trên 2 ví'),
+    ).toBeTruthy();
+    await user.click(button('Lọc'));
+    const layer = await filterLayer();
+    expect(
+      within(layer).getByRole('button', { name: 'Tiền mặt' }),
+    ).toBeTruthy();
+    expect(within(layer).queryByRole('button', { name: 'Ví đóng' })).toBeNull();
   });
 
   it('narrows by wallet and amount, and "Xem tất cả" clears them with the kind', async () => {

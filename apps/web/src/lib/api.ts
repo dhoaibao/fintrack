@@ -37,6 +37,8 @@ import {
   updateGoalInputSchema,
   updateRecurringRuleInputSchema,
   updateTransactionInputSchema,
+  walletArchivePreviewSchema,
+  walletArchiveResultSchema,
   walletSchema,
   type AiProvider,
   type AiProviderTest,
@@ -89,6 +91,9 @@ import {
   type UpdateTransactionInput,
   type UpdateWalletInput,
   type Wallet,
+  type WalletArchiveInput,
+  type WalletArchivePreview,
+  type WalletArchiveResult,
 } from '@fintrack/shared';
 import { z } from 'zod';
 
@@ -262,6 +267,39 @@ export async function updateWallet(
   return requestJson(`${walletsPath(workspaceId)}/${walletId}`, {
     method: 'PATCH',
     body: input,
+    schema: walletSchema,
+  });
+}
+
+export async function fetchWalletArchivePreview(
+  workspaceId: string,
+  walletId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<WalletArchivePreview> {
+  return requestJson(`${walletsPath(workspaceId)}/${walletId}/archive`, {
+    schema: walletArchivePreviewSchema,
+    signal: options.signal,
+  });
+}
+
+export async function archiveWallet(
+  workspaceId: string,
+  walletId: string,
+  shown: WalletArchiveInput,
+): Promise<WalletArchiveResult> {
+  return requestJson(`${walletsPath(workspaceId)}/${walletId}/archive`, {
+    method: 'POST',
+    body: shown,
+    schema: walletArchiveResultSchema,
+  });
+}
+
+export async function restoreWallet(
+  workspaceId: string,
+  walletId: string,
+): Promise<Wallet> {
+  return requestJson(`${walletsPath(workspaceId)}/${walletId}/restore`, {
+    method: 'POST',
     schema: walletSchema,
   });
 }

@@ -18,13 +18,20 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { Wallet } from '@fintrack/shared';
-import { AmountText, Button, Card, cn } from '@fintrack/ui';
-import { GripVertical, Pencil } from 'lucide-react';
+import { AmountText, Button, Card, Menu, cn } from '@fintrack/ui';
+import { Archive, Ellipsis, GripVertical, Pencil } from 'lucide-react';
 import { useId } from 'react';
-import { moveId } from '../ai-providers/order.js';
 import { Badge } from '../overview/block-parts.js';
 import { WALLET_TYPE_LABELS } from '../overview/copy.js';
-import { editLabel, gripLabel, lastDigits, WALLETS_COPY } from './copy.js';
+import {
+  ARCHIVE_COPY,
+  editLabel,
+  gripLabel,
+  lastDigits,
+  menuLabel,
+  moreLabel,
+  WALLETS_COPY,
+} from './copy.js';
 import { WalletTile } from './wallet-tile.js';
 
 /** What a screen reader hears, with names and places instead of ids. */
@@ -47,6 +54,9 @@ function announcements(wallets: readonly Wallet[]): Announcements {
     onDragCancel: ({ active }) => `Đã hủy, ${nameOf(active.id)} về chỗ cũ.`,
   };
 }
+
+/** The control of a row that an archive starts from, for the focus after it. */
+export const openerId = (walletId: string) => `wallet-opener-${walletId}`;
 
 // The widths that the headings share with the rows, from 1024px.
 const TYPE_CELL = 'w-30 flex-none max-lg:hidden';
@@ -95,11 +105,14 @@ function WalletRow({
   phone,
   disabled,
   onEdit,
+  onArchive,
 }: {
   wallet: Wallet;
   phone: boolean;
   disabled: boolean;
   onEdit: (wallet: Wallet) => void;
+  /** Left out where the row offers no archive. */
+  onArchive?: (wallet: Wallet) => void;
 }) {
   const {
     attributes,
@@ -144,6 +157,7 @@ function WalletRow({
       {phone ? (
         <button
           type="button"
+          id={openerId(wallet.id)}
           aria-label={editLabel(wallet.name)}
           // The name says what a press does; the rest of the row describes it.
           aria-describedby={detailsId}
@@ -185,6 +199,31 @@ function WalletRow({
           >
             <Pencil aria-hidden="true" strokeWidth={2} />
           </Button>
+          {onArchive ? (
+            <Menu
+              label={menuLabel(wallet.name)}
+              align="end"
+              trigger={
+                <Button
+                  id={openerId(wallet.id)}
+                  variant="secondary"
+                  size="icon-sm"
+                  aria-label={moreLabel(wallet.name)}
+                  className="-ml-1 lg:-ml-2"
+                >
+                  <Ellipsis aria-hidden="true" strokeWidth={2} />
+                </Button>
+              }
+              items={[
+                {
+                  key: 'archive',
+                  label: ARCHIVE_COPY.action,
+                  icon: <Archive />,
+                  onSelect: () => onArchive(wallet),
+                },
+              ]}
+            />
+          ) : null}
         </>
       )}
     </li>
@@ -195,15 +234,18 @@ export function WalletList({
   wallets,
   phone,
   disabled,
-  onReorder,
+  onMove,
   onEdit,
+  onArchive,
 }: {
   wallets: readonly Wallet[];
   phone: boolean;
   /** While a new order is on its way. */
   disabled: boolean;
-  onReorder: (ids: string[]) => void;
+  /** The wallet `id` was put where the wallet `over` stood. */
+  onMove: (id: string, over: string) => void;
   onEdit: (wallet: Wallet) => void;
+  onArchive?: (wallet: Wallet) => void;
 }) {
   const sensors = useSensors(
     // The distance lets a click, and the delay a swipe, not start a drag.
@@ -237,6 +279,7 @@ export function WalletList({
             <span className={DIGITS_CELL}>{WALLETS_COPY.digits}</span>
             <span className={BALANCE_CELL}>{WALLETS_COPY.balance}</span>
             <span className="w-8 flex-none" />
+            {onArchive ? <span className="-ml-2 w-8 flex-none" /> : null}
           </div>
         </>
       )}
@@ -248,8 +291,9 @@ export function WalletList({
           announcements: announcements(wallets),
         }}
         onDragEnd={({ active, over }) => {
-          const next = moveId(ids, String(active.id), over && String(over.id));
-          if (next) onReorder(next);
+          if (over && over.id !== active.id) {
+            onMove(String(active.id), String(over.id));
+          }
         }}
       >
         <SortableContext items={ids} strategy={verticalListSortingStrategy}>
@@ -261,6 +305,7 @@ export function WalletList({
                 phone={phone}
                 disabled={disabled}
                 onEdit={onEdit}
+                onArchive={onArchive}
               />
             ))}
           </ul>

@@ -37,6 +37,7 @@ import { Trash2 } from 'lucide-react';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { createGoal, deleteGoal, updateGoal } from '../lib/api.js';
 import { getTodayIsoDate } from '../lib/date.js';
+import { pickableWallets } from '../lib/wallets.js';
 import { FORM_ACTIONS, NOTICE, walletOption } from '../shell/form-overlay.js';
 import { monthText } from './copy.js';
 import {
@@ -91,7 +92,7 @@ function freeWallets(wallets: readonly Wallet[], view: GoalsView) {
   const taken = new Set(
     [view.emergency, ...view.goals].map((goal) => goal?.walletId),
   );
-  return wallets.filter(
+  return pickableWallets(wallets).filter(
     (wallet) => wallet.type !== 'credit' && !taken.has(wallet.id),
   );
 }
@@ -137,7 +138,8 @@ export function GoalForm({
   );
   const [autoDay, setAutoDay] = useState(stored?.day ?? 5);
   const goalWallet = goal?.walletId ?? walletChoice;
-  const sources = wallets.filter(
+  // The source that the goal holds stays listed, also once it is archived.
+  const sources = pickableWallets(wallets, stored?.walletId).filter(
     (wallet) => wallet.type !== 'credit' && wallet.id !== goalWallet,
   );
   const [autoWallet, setAutoWallet] = useState(stored?.walletId ?? '');

@@ -10,6 +10,7 @@ import type {
   UpdateTransactionInput,
   UpdateWalletInput,
   Wallet,
+  WalletArchiveInput,
 } from '@fintrack/shared';
 import {
   useMutation,
@@ -20,6 +21,7 @@ import {
 import { useSyncExternalStore } from 'react';
 import { useRefreshAiFigures } from '../ai-providers/queries.js';
 import {
+  archiveWallet,
   confirmPendingItem,
   createCategory,
   createTransaction,
@@ -31,10 +33,12 @@ import {
   fetchOverviewInsights,
   fetchPendingItems,
   fetchTransactions,
+  fetchWalletArchivePreview,
   fetchWallets,
   fetchWorkspaces,
   reorderWallets,
   replaceTransaction,
+  restoreWallet,
   saveQuickAdd,
   softDeleteTransaction,
   undoQuickAdd,
@@ -543,10 +547,59 @@ export function useUpdateWalletMutation(workspaceId: string) {
       walletId: string;
       input: UpdateWalletInput;
     }) => updateWallet(workspaceId, walletId, input),
-    onSuccess: (saved) =>
-      sync((cached) =>
-        cached.map((wallet) => (wallet.id === saved.id ? saved : wallet)),
-      ),
+    onSuccess: (saved) => sync(replacing(saved)),
+  });
+}
+
+/** The cached list with `saved` in the place of the wallet that it is. */
+const replacing = (saved: Wallet) => (cached: Wallet[]) =>
+  cached.map((wallet) => (wallet.id === saved.id ? saved : wallet));
+
+/**
+ * What an archive of the wallet would do, read afresh for each opening of the
+ * dialog that asks.
+ */
+export function useWalletArchivePreviewQuery(
+  workspaceId: string,
+  walletId: string | null,
+) {
+  const userId = useSessionUserId();
+  return useQuery({
+    queryKey: [
+      'user',
+      userId,
+      'workspaces',
+      workspaceId,
+      'wallet-archive',
+      walletId,
+    ],
+    queryFn: ({ signal }) =>
+      fetchWalletArchivePreview(workspaceId, walletId!, { signal }),
+    enabled: userId !== null && walletId !== null,
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+export function useArchiveWalletMutation(workspaceId: string) {
+  const sync = useWalletWriteSync(workspaceId);
+  return useMutation({
+    mutationFn: ({
+      walletId,
+      shown,
+    }: {
+      walletId: string;
+      shown: WalletArchiveInput;
+    }) => archiveWallet(workspaceId, walletId, shown),
+    onSuccess: ({ wallet }) => sync(replacing(wallet)),
+  });
+}
+
+export function useRestoreWalletMutation(workspaceId: string) {
+  const sync = useWalletWriteSync(workspaceId);
+  return useMutation({
+    mutationFn: (walletId: string) => restoreWallet(workspaceId, walletId),
+    onSuccess: (wallet) => sync(replacing(wallet)),
   });
 }
 

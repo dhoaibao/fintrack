@@ -28,7 +28,27 @@ const WALLET_COLUMNS = {
   color: wallets.color,
   last4: wallets.last4,
   includeInNetWorth: wallets.includeInNetWorth,
+  archivedAt: wallets.archivedAt,
 };
+
+type WalletRow = Pick<typeof wallets.$inferSelect, keyof typeof WALLET_COLUMNS>;
+
+function toWallet(row: WalletRow, balance: bigint): Wallet {
+  return {
+    ...row,
+    archivedAt: row.archivedAt?.toISOString() ?? null,
+    balance,
+  };
+}
+
+/** What a write may know of a wallet that it names. */
+export interface NamedWallet {
+  type: WalletType;
+  archived: boolean;
+}
+
+/** What refuses a write that would put an archived wallet to a new use. */
+export const WALLET_ARCHIVED = 'The wallet is archived';
 
 function invalid(path: string, message: string): AppError {
   return new AppError(
@@ -75,10 +95,15 @@ export class WalletService {
       this.ledger.getWalletNetFlows(validWorkspaceId),
     ]);
 
-    return rows.map((row) => ({
-      ...row,
-      balance: row.openingBalance + (flows.get(row.id) ?? 0n),
-    }));
+    return rows.map((row) =>
+      toWallet(row, row.openingBalance + (flows.get(row.id) ?? 0n)),
+    );
+  }
+
+  /** The wallets that pickers and quick add may offer, in their order. */
+  async listActive(workspaceId: string): Promise<Wallet[]> {
+    const all = await this.listWithBalances(workspaceId);
+    return all.filter((wallet) => wallet.archivedAt === null);
   }
 
   /**
@@ -123,10 +148,7 @@ export class WalletService {
       this.insert(tx, validWorkspaceId, input),
     );
 
-    return {
-      ...row,
-      balance: row.openingBalance,
-    };
+    return toWallet(row, row.openingBalance);
   }
 
   /** Creates a wallet inside the caller's transaction, and returns its id. */
@@ -182,11 +204,53 @@ export class WalletService {
         })
         .where(ofWallet)
         .returning(WALLET_COLUMNS);
-      return {
-        ...saved!,
-        balance: await this.balanceOf(validWorkspaceId, id.data, tx),
-      };
+      return toWallet(
+        saved!,
+        await this.balanceOf(validWorkspaceId, id.data, tx),
+      );
     });
+  }
+
+  /**
+   * One wallet of the workspace with its balance. With `lock`, it is held FOR
+   * UPDATE until `tx` ends, so that no write puts it to a use while it is
+   * archived or restored.
+   */
+  async findOne(
+    tx: Tx,
+    workspaceId: string,
+    walletId: string,
+    lock = false,
+  ): Promise<Wallet> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const id = idSchema.safeParse(walletId);
+    if (!id.success) throw new NotFoundException();
+    const query = tx
+      .select(WALLET_COLUMNS)
+      .from(wallets)
+      .where(
+        and(eq(wallets.workspaceId, validWorkspaceId), eq(wallets.id, id.data)),
+      );
+    const [row] = await (lock ? query.for('update') : query);
+    if (!row) throw new NotFoundException();
+    return toWallet(row, await this.balanceOf(validWorkspaceId, id.data, tx));
+  }
+
+  /** Sets or clears the date of the archive of a wallet that `tx` holds. */
+  async setArchived(
+    tx: Tx,
+    workspaceId: string,
+    walletId: string,
+    archivedAt: Date | null,
+  ): Promise<Wallet> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const id = idSchema.parse(walletId);
+    const [row] = await tx
+      .update(wallets)
+      .set({ archivedAt })
+      .where(and(eq(wallets.workspaceId, validWorkspaceId), eq(wallets.id, id)))
+      .returning(WALLET_COLUMNS);
+    return toWallet(row!, await this.balanceOf(validWorkspaceId, id, tx));
   }
 
   /** Puts the wallets in the order of `ids`, which names each of them once. */
@@ -194,10 +258,13 @@ export class WalletService {
     const validWorkspaceId = idSchema.parse(workspaceId).toLowerCase();
     await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
       await this.lockOrder(tx, validWorkspaceId);
+      // By id, as `findForWrite` locks them, so that the two cannot deadlock.
       const rows = await tx
         .select({ id: wallets.id })
         .from(wallets)
-        .where(eq(wallets.workspaceId, validWorkspaceId));
+        .where(eq(wallets.workspaceId, validWorkspaceId))
+        .orderBy(asc(wallets.id))
+        .for('no key update');
       const named = new Set(ids);
       if (
         named.size !== rows.length ||
@@ -217,24 +284,40 @@ export class WalletService {
     });
   }
 
-  /** The type of each wallet of `walletIds` that the workspace has. */
-  async findTypesInWorkspace(
+  /**
+   * The wallets of `walletIds` that the workspace has, for a write that names
+   * them. Each is held FOR SHARE until `tx` ends, so that no archive passes
+   * between this read and the write; the caller refuses an archived one that it
+   * would put to a new use (ADR-066).
+   */
+  async findForWrite(
     workspaceId: string,
     walletIds: readonly string[],
-    reader: Db | Tx = this.db,
-  ): Promise<Map<string, WalletType>> {
+    tx: Tx,
+  ): Promise<Map<string, NamedWallet>> {
     const uniqueIds = Array.from(new Set(walletIds));
     if (uniqueIds.length === 0) return new Map();
-    const rows = await reader
-      .select({ id: wallets.id, type: wallets.type })
+    const rows = await tx
+      .select({
+        id: wallets.id,
+        type: wallets.type,
+        archivedAt: wallets.archivedAt,
+      })
       .from(wallets)
       .where(
         and(
           eq(wallets.workspaceId, idSchema.parse(workspaceId)),
           inArray(wallets.id, uniqueIds),
         ),
-      );
-    return new Map(rows.map((row) => [row.id, row.type]));
+      )
+      .orderBy(asc(wallets.id))
+      .for('share');
+    return new Map(
+      rows.map((row) => [
+        row.id,
+        { type: row.type, archived: row.archivedAt !== null },
+      ]),
+    );
   }
 
   /** The balance of one wallet of the workspace, as the wallet list counts it. */
@@ -258,27 +341,5 @@ export class WalletService {
       row.openingBalance +
       (await this.ledger.getNetFlowOf(validWorkspaceId, walletId, reader))
     );
-  }
-
-  async findIdsInWorkspace(
-    workspaceId: string,
-    walletIds: readonly string[],
-    reader: Db | Tx = this.db,
-  ): Promise<Set<string>> {
-    const validWorkspaceId = idSchema.parse(workspaceId);
-    const uniqueIds = Array.from(new Set(walletIds));
-    if (uniqueIds.length === 0) {
-      return new Set();
-    }
-    const rows = await reader
-      .select({ id: wallets.id })
-      .from(wallets)
-      .where(
-        and(
-          eq(wallets.workspaceId, validWorkspaceId),
-          inArray(wallets.id, uniqueIds),
-        ),
-      );
-    return new Set(rows.map((row) => row.id));
   }
 }

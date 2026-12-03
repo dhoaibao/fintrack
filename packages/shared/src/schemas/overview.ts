@@ -82,7 +82,10 @@ export const overviewSuggestionSchema = z.discriminatedUnion('type', [
 export const overviewInsightsSchema = z.object({
   /** The workspace's current month. */
   month: goalMonthSchema,
-  /** Total assets at the end of each month, oldest first; the last is now. */
+  /**
+   * Total assets at the end of each month, oldest first; the last is now. Only
+   * the wallets counted today are in them (ADR-065).
+   */
   assets: z
     .array(z.object({ month: goalMonthSchema, total: vndSignedTotalSchema }))
     .min(1)

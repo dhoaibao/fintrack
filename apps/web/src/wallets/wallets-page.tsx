@@ -1,24 +1,37 @@
-/** Screen S10, the wallets of the workspace (ADR-065). */
+/** Screen S10, the wallets of the workspace (ADR-065, ADR-066). */
 import type { Wallet } from '@fintrack/shared';
 import { AmountText, Button, Card, Skeleton, useToast } from '@fintrack/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ArrowLeftRight, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState, type Ref } from 'react';
+import { moveId } from '../ai-providers/order.js';
 import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
+import { isActive } from '../lib/wallets.js';
 import {
   useActiveWorkspace,
   useReorderWalletsMutation,
+  useRestoreWalletMutation,
   useWalletsQuery,
 } from '../lib/workspace.js';
 import { totalLabel } from '../overview/figures.js';
 import { useTransactionModal } from '../transactions/add-transaction-context.js';
-import { activeCount, typeNames, WALLETS_COPY } from './copy.js';
+import { ArchiveDialog } from './archive-dialog.js';
+import { ArchivedList } from './archived-list.js';
+import {
+  ARCHIVE_COPY,
+  archivedToast,
+  restoredToast,
+  typeNames,
+  walletCounts,
+  WALLETS_COPY,
+} from './copy.js';
 import { WalletForm } from './wallet-form.js';
-import { WalletList } from './wallet-list.js';
+import { openerId, WalletList } from './wallet-list.js';
 
 export function WalletsPage() {
   const workspace = useActiveWorkspace();
-  const { workspaceId } = workspace;
+  const { workspaceId, timezone } = workspace;
+  const owner = workspace.workspace?.role === 'owner';
   const phone = useMediaQuery(PHONE_QUERY);
   const query = useWalletsQuery(workspaceId);
   const wallets = query.data;
@@ -27,14 +40,28 @@ export function WalletsPage() {
   const [form, setForm] = useState<{ open: boolean; wallet?: Wallet }>({
     open: false,
   });
+  const [asked, setAsked] = useState<{ open: boolean; wallet?: Wallet }>({
+    open: false,
+  });
+  const archivedHeading = useRef<HTMLHeadingElement>(null);
+  // The row of an archived wallet is gone, so the focus goes to where it went.
+  const archived = useRef(false);
+  const { toast } = useToast();
   const ready = Boolean(workspaceId && wallets);
   const failed = !wallets && (query.isError || workspace.isError);
+  const active = wallets?.filter(isActive);
+  const gone = wallets?.filter((wallet) => !isActive(wallet));
+
+  function ask(wallet: Wallet) {
+    archived.current = false;
+    setAsked({ open: true, wallet });
+  }
 
   return (
     <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-4 md:gap-6">
       <PageHeader
         phone={phone}
-        count={wallets?.length}
+        counts={active && walletCounts(active.length, gone!.length)}
         onAdd={ready ? () => setForm({ open: true }) : undefined}
         onTransfer={ready ? () => openAddTransaction('transfer') : undefined}
       />
@@ -44,15 +71,48 @@ export function WalletsPage() {
           <Ordered
             workspaceId={workspaceId}
             wallets={wallets}
+            reread={async () => (await query.refetch()).data}
             phone={phone}
             onEdit={(wallet) => setForm({ open: true, wallet })}
+            onArchive={owner && !phone ? ask : undefined}
           />
+          {gone!.length > 0 ? (
+            <Archived
+              ref={archivedHeading}
+              workspaceId={workspaceId}
+              wallets={gone!}
+              timezone={timezone}
+              phone={phone}
+              owner={owner}
+            />
+          ) : null}
           <WalletForm
             open={form.open}
             onOpenChange={(open) => setForm((last) => ({ ...last, open }))}
             workspaceId={workspaceId}
             wallet={form.wallet}
+            onArchive={owner && phone ? ask : undefined}
           />
+          {asked.wallet ? (
+            <ArchiveDialog
+              open={asked.open}
+              wallet={asked.wallet}
+              workspaceId={workspaceId}
+              onClose={() => setAsked((last) => ({ ...last, open: false }))}
+              onArchived={(wallet) => {
+                archived.current = true;
+                setAsked((last) => ({ ...last, open: false }));
+                toast({ tone: 'compact', title: archivedToast(wallet.name) });
+              }}
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                if (archived.current) archivedHeading.current?.focus();
+                else {
+                  document.getElementById(openerId(asked.wallet!.id))?.focus();
+                }
+              }}
+            />
+          ) : null}
         </>
       ) : failed ? (
         <LoadError
@@ -73,12 +133,12 @@ export function WalletsPage() {
  */
 function PageHeader({
   phone,
-  count,
+  counts,
   onAdd,
   onTransfer,
 }: {
   phone: boolean;
-  count: number | undefined;
+  counts: string | undefined;
   /** Left out while it cannot act. */
   onAdd?: () => void;
   onTransfer?: () => void;
@@ -132,9 +192,7 @@ function PageHeader({
           </span>
         </nav>
         <h1 className="text-h1 text-text">{WALLETS_COPY.title}</h1>
-        <p className="min-h-5 text-body text-text-muted">
-          {count === undefined ? null : activeCount(count)}
-        </p>
+        <p className="min-h-5 text-body text-text-muted">{counts}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="secondary" disabled={!onTransfer} onClick={onTransfer}>
@@ -186,7 +244,11 @@ function Figure({
   );
 }
 
-/** The counted wallets: all of them, those for daily use, and the savings. */
+/**
+ * The counted wallets: all of them, those for daily use, and the savings. An
+ * archive changes no figure, so an archived one that is counted stays in the
+ * sums; only the counts and the type names leave it out (ADR-066).
+ */
 function Summary({
   wallets,
   phone,
@@ -197,7 +259,10 @@ function Summary({
   const counted = wallets.filter((wallet) => wallet.includeInNetWorth);
   const daily = counted.filter((wallet) => wallet.type !== 'savings');
   const total = (
-    <Figure label={totalLabel(counted.length)} amount={sum(counted)} />
+    <Figure
+      label={totalLabel(counted.filter(isActive).length)}
+      amount={sum(counted)}
+    />
   );
   if (phone) return total;
   return (
@@ -206,7 +271,7 @@ function Summary({
       <Figure
         label={WALLETS_COPY.daily}
         amount={sum(daily)}
-        note={typeNames(daily)}
+        note={typeNames(daily.filter(isActive))}
       />
       <Figure
         label={WALLETS_COPY.savings}
@@ -216,38 +281,107 @@ function Summary({
   );
 }
 
+/** Where one wallet was put: in the place of another. */
+interface Move {
+  id: string;
+  over: string;
+}
+
 function Ordered({
   workspaceId,
   wallets,
+  reread,
   phone,
   onEdit,
+  onArchive,
 }: {
   workspaceId: string;
+  /** Every wallet, the archived ones too: an order names them all. */
   wallets: readonly Wallet[];
+  /** The list read again, or what was read before if that fails. */
+  reread: () => Promise<Wallet[] | undefined>;
   phone: boolean;
   onEdit: (wallet: Wallet) => void;
+  onArchive?: (wallet: Wallet) => void;
 }) {
   const reorder = useReorderWalletsMutation(workspaceId);
   const { toast } = useToast();
 
-  function put(ids: string[]) {
-    reorder.mutate(ids, {
+  function put(move: Move, latest: readonly Wallet[]) {
+    const ids = latest.filter(isActive).map((wallet) => wallet.id);
+    const next = moveId(ids, move.id, move.over);
+    // A wallet of the move is gone: there is nothing left to put.
+    if (!next) return;
+    const rest = latest.filter((wallet) => !isActive(wallet));
+    reorder.mutate([...next, ...rest.map((wallet) => wallet.id)], {
       onError: () =>
         toast({
           tone: 'error',
           title: WALLETS_COPY.orderFailed,
-          action: { label: WALLETS_COPY.retry, onClick: () => put(ids) },
+          action: {
+            label: WALLETS_COPY.retry,
+            // The list may have changed since: the move is made in what is
+            // there now.
+            onClick: () =>
+              void reread().then((now) => {
+                if (now) put(move, now);
+              }),
+          },
         }),
     });
   }
 
   return (
     <WalletList
-      wallets={wallets}
+      wallets={wallets.filter(isActive)}
       phone={phone}
       disabled={reorder.isPending}
-      onReorder={put}
+      onMove={(id, over) => put({ id, over }, wallets)}
       onEdit={onEdit}
+      onArchive={onArchive}
+    />
+  );
+}
+
+function Archived({
+  ref,
+  workspaceId,
+  wallets,
+  timezone,
+  phone,
+  owner,
+}: {
+  ref: Ref<HTMLHeadingElement>;
+  workspaceId: string;
+  wallets: readonly Wallet[];
+  timezone: string;
+  phone: boolean;
+  owner: boolean;
+}) {
+  const restore = useRestoreWalletMutation(workspaceId);
+  const { toast } = useToast();
+
+  function put(wallet: Wallet) {
+    restore.mutate(wallet.id, {
+      onSuccess: () =>
+        toast({ tone: 'compact', title: restoredToast(wallet.name) }),
+      onError: () =>
+        toast({
+          tone: 'error',
+          title: ARCHIVE_COPY.restoreFailed,
+          action: { label: ARCHIVE_COPY.retry, onClick: () => put(wallet) },
+        }),
+    });
+  }
+
+  return (
+    <ArchivedList
+      ref={ref}
+      wallets={wallets}
+      timezone={timezone}
+      phone={phone}
+      onRestore={owner ? put : undefined}
+      restoring={restore.isPending}
     />
   );
 }

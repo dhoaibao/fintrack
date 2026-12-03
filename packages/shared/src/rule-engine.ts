@@ -7,7 +7,7 @@ import { applySplitRules, type ParsedTx } from './schemas/parsed-tx.js';
 export interface RuleContext {
   /** Today in the workspace timezone, as YYYY-MM-DD. */
   today: string;
-  /** Oldest first: the first one is the default wallet. */
+  /** The active wallets in the workspace's order: the first is the default. */
   wallets: readonly { id: string; name: string }[];
   categories: readonly { id: string; kind: CategoryKind }[];
   merchantRules: readonly {

@@ -28,6 +28,7 @@ import {
 import {
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -42,6 +43,7 @@ import {
   useSaveQuickAddMutation,
   useWalletsQuery,
 } from '../lib/workspace.js';
+import { pickableWallets } from '../lib/wallets.js';
 import {
   confidenceBadge,
   toDraft,
@@ -276,7 +278,9 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     hasUnknownQuickSave,
   } = useTransactionModal();
   const { workspaceId, timezone } = useActiveWorkspace();
-  const wallets = useWalletsQuery(workspaceId).data;
+  const listed = useWalletsQuery(workspaceId).data;
+  // The rules of the palette read what quick add of the server reads.
+  const wallets = useMemo(() => listed && pickableWallets(listed), [listed]);
   const categories = useCategoriesQuery(workspaceId).data;
   const merchantRules = useMerchantRulesQuery(workspaceId).data;
   const { parse, cancel } = useParse(workspaceId);

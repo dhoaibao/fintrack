@@ -33,7 +33,7 @@ import { AppError } from '../common/errors/app-error.js';
 import { DB } from '../database/tokens.js';
 import type { Db, Tx } from '../database/types.js';
 import { runInWorkspace } from '../database/workspace-scope.js';
-import { WalletService } from '../wallet/wallet.service.js';
+import { WALLET_ARCHIVED, WalletService } from '../wallet/wallet.service.js';
 import { WorkspaceAccessService } from '../workspace/workspace-access.service.js';
 import { transactionSplits, transactions } from './transaction.schema.js';
 
@@ -115,22 +115,26 @@ export class TransactionService {
 
   /**
    * What is wrong with the wallets or the category that `input` names, or null.
-   * `field` is the field of `input` at fault.
+   * `field` is the field of `input` at fault. An archived wallet is at fault
+   * unless it is among `kept`, the wallets that the row to write already holds.
    */
   async findInvalidReference(
     workspaceId: string,
     input: ReferenceInput,
     tx: Tx,
+    kept: readonly (string | null)[] = [],
   ): Promise<InvalidReference | null> {
     const walletIdsToCheck =
       input.kind === 'transfer'
         ? [input.walletId, input.toWalletId]
         : [input.walletId];
-    const foundWallets = await this.walletService.findIdsInWorkspace(
+    const foundWallets = await this.walletService.findForWrite(
       workspaceId,
       walletIdsToCheck,
       tx,
     );
+    const closed = (walletId: string) =>
+      foundWallets.get(walletId)!.archived && !kept.includes(walletId);
 
     if (!foundWallets.has(input.walletId)) {
       return {
@@ -138,13 +142,19 @@ export class TransactionService {
         message: 'Wallet does not exist in workspace',
       };
     }
+    if (input.kind === 'transfer' && !foundWallets.has(input.toWalletId)) {
+      return {
+        field: 'toWalletId',
+        message: 'Target wallet does not exist in workspace',
+      };
+    }
+    if (closed(input.walletId)) {
+      return { field: 'walletId', message: WALLET_ARCHIVED };
+    }
     if (input.kind === 'transfer') {
-      return foundWallets.has(input.toWalletId)
-        ? null
-        : {
-            field: 'toWalletId',
-            message: 'Target wallet does not exist in workspace',
-          };
+      return closed(input.toWalletId)
+        ? { field: 'toWalletId', message: WALLET_ARCHIVED }
+        : null;
     }
 
     const category = await this.categoryService.findInWorkspace(
@@ -173,8 +183,14 @@ export class TransactionService {
     tx: Tx,
     /** Where `input` is in the request, for the path of an error. */
     at: ErrorPath = [],
+    kept: readonly (string | null)[] = [],
   ): Promise<void> {
-    const invalid = await this.findInvalidReference(workspaceId, input, tx);
+    const invalid = await this.findInvalidReference(
+      workspaceId,
+      input,
+      tx,
+      kept,
+    );
     if (invalid) {
       throw validationError([...at, invalid.field], invalid.message);
     }
@@ -642,7 +658,10 @@ export class TransactionService {
 
     return runInWorkspace(this.db, validWorkspaceId, async (tx) => {
       const [existing] = await tx
-        .select({ id: transactions.id })
+        .select({
+          walletId: transactions.walletId,
+          toWalletId: transactions.toWalletId,
+        })
         .from(transactions)
         .where(
           and(
@@ -657,7 +676,14 @@ export class TransactionService {
         throw new NotFoundException();
       }
 
-      await this.validateReferences(validWorkspaceId, input, tx);
+      // An edit may keep an archived wallet that the transaction already holds.
+      await this.validateReferences(
+        validWorkspaceId,
+        input,
+        tx,
+        [],
+        [existing.walletId, existing.toWalletId],
+      );
 
       const [updated] = await tx
         .update(transactions)

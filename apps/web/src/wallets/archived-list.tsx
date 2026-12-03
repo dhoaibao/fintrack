@@ -1,0 +1,113 @@
+/** "Đã lưu trữ" of S10 (ADR-066). */
+import type { Wallet } from '@fintrack/shared';
+import { AmountText, Button, Card, cn } from '@fintrack/ui';
+import { forwardRef } from 'react';
+import { toFormDateTimeParts } from '../lib/date.js';
+import { Badge } from '../overview/block-parts.js';
+import { WALLET_TYPE_LABELS } from '../overview/copy.js';
+import { ARCHIVE_COPY, archivedIn, lastDigits, restoreLabel } from './copy.js';
+import { WalletTile } from './wallet-tile.js';
+
+export const ArchivedList = forwardRef<
+  HTMLHeadingElement,
+  {
+    wallets: readonly Wallet[];
+    timezone: string;
+    phone: boolean;
+    /** Left out for a member, who cannot restore. */
+    onRestore?: (wallet: Wallet) => void;
+    /** While a restore is on its way. */
+    restoring: boolean;
+  }
+>(function ArchivedList(
+  { wallets, timezone, phone, onRestore, restoring },
+  heading,
+) {
+  const rows = wallets.map((wallet) => (
+    <li
+      key={wallet.id}
+      className="flex min-h-16 items-center gap-3 border-t border-border py-2 first:border-t-0 lg:gap-4"
+    >
+      {/* Where the grip of an active row stands. */}
+      {phone ? null : <span aria-hidden="true" className="w-8 flex-none" />}
+      <span className="flex min-w-0 flex-1 items-center gap-3">
+        <span className="flex-none opacity-60">
+          <WalletTile wallet={wallet} />
+        </span>
+        <span className="flex min-w-0 flex-col gap-px">
+          <span className="truncate text-body font-semibold text-text">
+            {wallet.name}
+          </span>
+          <span className="text-caption font-medium text-text-muted">
+            {archivedIn(toFormDateTimeParts(wallet.archivedAt!, timezone).date)}{' '}
+            {/* The type moves to the next line whole. */}
+            <span className={cn('whitespace-nowrap', !phone && 'lg:hidden')}>
+              {`· ${WALLET_TYPE_LABELS[wallet.type]}`}
+            </span>
+          </span>
+        </span>
+      </span>
+      {phone ? null : (
+        <>
+          <span className="w-30 flex-none max-lg:hidden">
+            <Badge tone="plain">{WALLET_TYPE_LABELS[wallet.type]}</Badge>
+          </span>
+          <span className="w-28 flex-none text-small tracking-[0.04em] text-text-2 tabular-nums max-lg:hidden">
+            {wallet.last4 ? lastDigits(wallet.last4) : '—'}
+          </span>
+        </>
+      )}
+      <span className={cn('flex-none text-right', !phone && 'lg:w-40')}>
+        <AmountText amount={wallet.balance} className="text-body font-bold" />
+      </span>
+      {onRestore ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-label={restoreLabel(wallet.name)}
+          disabled={restoring}
+          onClick={() => onRestore(wallet)}
+          className="flex-none max-md:h-11"
+        >
+          {ARCHIVE_COPY.restore}
+        </Button>
+      ) : null}
+    </li>
+  ));
+
+  const title = (
+    <h2
+      ref={heading}
+      tabIndex={-1}
+      className={cn(
+        'rounded-badge outline-hidden focus-visible:shadow-halo-button',
+        phone
+          ? 'px-1 pt-1 text-small font-semibold text-text-muted'
+          : 'text-card-title text-text',
+      )}
+    >
+      {ARCHIVE_COPY.section}
+    </h2>
+  );
+  const list = <ul aria-label={ARCHIVE_COPY.section}>{rows}</ul>;
+
+  if (phone) {
+    return (
+      <>
+        {title}
+        <Card padding="none" className="px-4 py-0.5">
+          {list}
+        </Card>
+      </>
+    );
+  }
+  return (
+    <Card padding="none" className="px-5 pt-5 pb-2">
+      <div className="flex flex-col gap-0.5 pb-2">
+        {title}
+        <p className="text-small text-text-muted">{ARCHIVE_COPY.sectionNote}</p>
+      </div>
+      {list}
+    </Card>
+  );
+});

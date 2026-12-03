@@ -19,6 +19,7 @@ import {
   type AppliedFilter,
 } from '@fintrack/ui';
 import { useMemo, useState } from 'react';
+import { pickableWallets } from '../lib/wallets.js';
 import { getCategoryIcon, getCategoryTint } from './category-visuals.js';
 import {
   NO_FILTER,
@@ -140,7 +141,12 @@ export function RowFilterButton({
       <FilterSection heading="Ví">
         <FilterChips
           allLabel="Tất cả"
-          options={wallets.map((wallet) => ({
+          // An archived wallet is listed only while it is chosen.
+          options={pickableWallets(
+            wallets,
+            ...value.wallets,
+            ...draft.wallets,
+          ).map((wallet) => ({
             value: wallet.id,
             label: wallet.name,
           }))}

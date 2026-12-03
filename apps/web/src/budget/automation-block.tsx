@@ -5,6 +5,7 @@ import { Link } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { moveBudgetLeftover, updateBudgetAutomation } from '../lib/api.js';
+import { pickableWallets } from '../lib/wallets.js';
 import { useActiveWorkspace, useWalletsQuery } from '../lib/workspace.js';
 import { NOTIFICATION_SETTINGS_PATH } from '../notifications/path.js';
 import { useAutomationQuery, useAutomationWrite } from './automation.js';
@@ -62,7 +63,7 @@ export function AutomationBlock({
   if (moving && automation && !automation.leftover) setMoving(false);
   const sheetOpen = moving && Boolean(automation?.leftover);
   const ratio = method === 'jars' || method === 'fifty_thirty_twenty';
-  const wallets = (walletsQuery.data ?? []).filter(
+  const wallets = pickableWallets(walletsQuery.data ?? []).filter(
     (wallet) => wallet.type !== 'credit',
   );
 

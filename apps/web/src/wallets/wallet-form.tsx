@@ -19,6 +19,7 @@ import {
   SegmentedControl,
   Switch,
 } from '@fintrack/ui';
+import { Archive } from 'lucide-react';
 import {
   useEffect,
   useLayoutEffect,
@@ -34,7 +35,12 @@ import {
 import { WALLET_TYPE_LABELS } from '../overview/copy.js';
 import { TYPE_COLORS, walletLook } from '../overview/visuals.js';
 import { FORM_ACTIONS, FormOverlay, NOTICE } from '../shell/form-overlay.js';
-import { COLOR_LABELS, lastDigits, WALLET_FORM_COPY } from './copy.js';
+import {
+  ARCHIVE_COPY,
+  COLOR_LABELS,
+  lastDigits,
+  WALLET_FORM_COPY,
+} from './copy.js';
 import { WalletTile } from './wallet-tile.js';
 
 const groupLabel = 'text-small leading-[19px] font-semibold text-text-2';
@@ -50,6 +56,7 @@ export function WalletForm({
   wallet,
   onCreated,
   returnFocusTo,
+  onArchive,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -59,6 +66,8 @@ export function WalletForm({
   onCreated?: (wallet: Wallet) => void;
   /** The id of the field of the picker that asked, which gets the focus back. */
   returnFocusTo?: string;
+  /** An edit on a phone offers the archive of its wallet (ADR-066). */
+  onArchive?: (wallet: Wallet) => void;
 }) {
   // Without a field to name, the focus goes back to what opened the form.
   const opener = useRef<Element | null>(null);
@@ -90,6 +99,7 @@ export function WalletForm({
           wallet={wallet}
           onClose={() => onOpenChange(false)}
           onCreated={onCreated}
+          onArchive={onArchive}
         />
       ) : null}
     </FormOverlay>
@@ -101,11 +111,13 @@ function WalletFields({
   wallet,
   onClose,
   onCreated,
+  onArchive,
 }: {
   workspaceId: string;
   wallet?: Wallet;
   onClose: () => void;
   onCreated?: (wallet: Wallet) => void;
+  onArchive?: (wallet: Wallet) => void;
 }) {
   // What the form opened on: a read in between must not count as an edit.
   const [stored] = useState(wallet);
@@ -360,6 +372,21 @@ function WalletFields({
           <p role="alert" className={cn(NOTICE, 'bg-danger-soft text-danger')}>
             {formError}
           </p>
+        ) : null}
+
+        {stored && onArchive ? (
+          <Button
+            type="button"
+            variant="secondary"
+            className="w-full max-md:h-11"
+            onClick={() => {
+              onClose();
+              onArchive(stored);
+            }}
+          >
+            <Archive aria-hidden="true" className="size-4" strokeWidth={2.2} />
+            {ARCHIVE_COPY.action}
+          </Button>
         ) : null}
 
         <DialogActions className={FORM_ACTIONS}>

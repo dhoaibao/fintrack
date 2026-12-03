@@ -34,6 +34,7 @@ import {
   useRecentTransactionsQuery,
   useWalletsQuery,
 } from '../lib/workspace.js';
+import { pickableWallets } from '../lib/wallets.js';
 import { AssetsCard } from '../overview/assets-chart.js';
 import {
   BlockCard,
@@ -179,11 +180,11 @@ export function OverviewPage() {
   const categories = blockData(categoriesQuery);
   const goals = blockData(goalsQuery);
   const budget = blockData(budgetQuery);
+  // An archived wallet has no card, and no place in the count (ADR-066).
+  const active = walletsQuery.data && pickableWallets(walletsQuery.data);
   // The total counts only these, and so does its label (ADR-065).
-  const counted = walletsQuery.data?.filter(
-    (wallet) => wallet.includeInNetWorth,
-  ).length;
-  const walletBlock = blockData(walletsQuery);
+  const counted = active?.filter((wallet) => wallet.includeInNetWorth).length;
+  const walletBlock = { ...blockData(walletsQuery), data: active };
 
   const walletById = useMemo(
     () => new Map((walletsQuery.data ?? []).map((w) => [w.id, w])),

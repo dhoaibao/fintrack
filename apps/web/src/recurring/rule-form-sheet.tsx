@@ -42,6 +42,7 @@ import {
   CategoryForm,
 } from '../transactions/category-form.js';
 import type { RuleDraft } from '../transactions/drafts.js';
+import { pickableWallets } from '../lib/wallets.js';
 import { WALLETS_COPY } from '../wallets/copy.js';
 import { WalletForm } from '../wallets/wallet-form.js';
 import {
@@ -206,8 +207,11 @@ function RuleForm({
   const [amount, setAmount] = useState<bigint | null>(start?.amount ?? null);
   const [title, setTitle] = useState(start?.title ?? '');
   const [categoryId, setCategoryId] = useState(start?.categoryId ?? '');
+  // An edit keeps the wallet of the rule, also once it is archived. A draft of
+  // one that no picker offers is left to choose again.
+  const pickable = pickableWallets(wallets, rule?.walletId);
   const [walletId, setWalletId] = useState(
-    start?.walletId ?? wallets[0]?.id ?? '',
+    start?.walletId ?? pickable[0]?.id ?? '',
   );
   const [note, setNote] = useState(start?.note ?? '');
   const [typed, setTyped] = useState(
@@ -242,7 +246,7 @@ function RuleForm({
   const chosenCategory = options.some(({ id }) => id === categoryId)
     ? categoryId
     : '';
-  const chosenWallet = wallets.some(({ id }) => id === walletId)
+  const chosenWallet = pickable.some(({ id }) => id === walletId)
     ? walletId
     : '';
 
@@ -450,7 +454,7 @@ function RuleForm({
               id={walletFieldId}
               label={FORM_COPY.wallet}
               placeholder={FORM_COPY.walletEmpty}
-              options={wallets.map(walletOption)}
+              options={pickable.map(walletOption)}
               value={chosenWallet || null}
               disabled={writes.pending}
               error={errors.walletId}

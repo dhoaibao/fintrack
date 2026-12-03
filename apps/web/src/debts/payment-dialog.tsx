@@ -10,6 +10,7 @@ import { Info } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { without } from '../goals/fields.js';
 import { payDebt } from '../lib/api.js';
+import { pickableWallets } from '../lib/wallets.js';
 import { NOTICE, categoryOption, walletOption } from '../shell/form-overlay.js';
 import { NOTICES, PAYMENT_COPY } from './form-copy.js';
 import { FormButtons, FormError, type Save } from './form-parts.js';
@@ -49,7 +50,9 @@ export function PaymentForm({
 }: PaymentFormProps) {
   const isCard = debt.kind === 'credit_card';
   // Paying a debt from a card only moves it.
-  const choices = wallets.filter((wallet) => wallet.type !== 'credit');
+  const choices = pickableWallets(wallets).filter(
+    (wallet) => wallet.type !== 'credit',
+  );
   const expenses = categories.filter((category) => category.kind === 'expense');
 
   const [amount, setAmount] = useState(() => usualAmount(debt));

@@ -5,6 +5,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -18,6 +19,7 @@ import {
   useCategoriesQuery,
   useWalletsQuery,
 } from '../lib/workspace.js';
+import { pickableWallets } from '../lib/wallets.js';
 import {
   useQuickAddHost,
   type QuickAddHandover,
@@ -58,6 +60,11 @@ export function AddTransactionProvider({ children }: { children: ReactNode }) {
   const workspaceQuery = useActiveWorkspace();
   const { workspaceId, timezone } = workspaceQuery;
   const walletsQuery = useWalletsQuery(workspaceId);
+  // Quick add offers the active wallets; the form also keeps a transaction's.
+  const quickAddWallets = useMemo(
+    () => pickableWallets(walletsQuery.data ?? []),
+    [walletsQuery.data],
+  );
   const categoriesQuery = useCategoriesQuery(workspaceId);
 
   const [open, setOpen] = useState(false);
@@ -160,7 +167,7 @@ export function AddTransactionProvider({ children }: { children: ReactNode }) {
   } = useQuickAddHost({
     workspaceId,
     timezone,
-    wallets: walletsQuery.data ?? [],
+    wallets: quickAddWallets,
     categories: categoriesQuery.data ?? [],
     preparing: isPreparing,
     prepareError: prepErrorMessage,
