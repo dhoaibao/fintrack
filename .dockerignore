@@ -1,0 +1,20 @@
+# Env files stay out of every image, at any depth.
+**/.env
+**/.env.*
+!**/.env.example
+
+**/node_modules
+**/dist
+**/.turbo
+**/coverage
+**/*.tsbuildinfo
+**/test-results
+**/playwright-report
+
+.git
+.github
+.b-agentic
+.claude
+.firecrawl
+.playwright-mcp
+docs

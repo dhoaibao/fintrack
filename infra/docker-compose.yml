@@ -1,0 +1,129 @@
+# Production. The deploy job uploads this file and writes .env beside it
+# (docs/runbooks/deploy-production.md). Each service gets only what it reads.
+name: fintrack
+
+# The host is shared, and container logs grow without limit by default.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
+x-database-url: &database-url postgres://fintrack:${POSTGRES_PASSWORD:?}@postgres:5432/fintrack
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_USER: fintrack
+      # Read only when the volume is empty, and part of a URL: use hex.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: fintrack
+    volumes:
+      # PostgreSQL 18 images keep versioned data directories under this path.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # -h forces TCP so the temporary server used during initialization does
+      # not count as ready.
+      test:
+        [
+          'CMD',
+          'pg_isready',
+          '-h',
+          '127.0.0.1',
+          '-U',
+          'fintrack',
+          '-d',
+          'fintrack',
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: ${IMAGE_PREFIX:?}-api:${IMAGE_TAG:?}
+    profiles: [tools]
+    command: ['node', 'dist/database/migrate.js']
+    restart: 'no'
+    logging: *logging
+    environment:
+      DATABASE_URL: *database-url
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    image: ${IMAGE_PREFIX:?}-api:${IMAGE_TAG:?}
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      DATABASE_URL: *database-url
+      HOST: 0.0.0.0
+      PORT: '3000'
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?}
+      BREVO_API_KEY: ${BREVO_API_KEY:?}
+      EMAIL_FROM: ${EMAIL_FROM:?}
+      AI_MASTER_KEY: ${AI_MASTER_KEY:-}
+      AI_ALLOWED_ORIGINS: ${AI_ALLOWED_ORIGINS:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+      start_interval: 2s
+
+  worker:
+    image: ${IMAGE_PREFIX:?}-api:${IMAGE_TAG:?}
+    command: ['node', 'dist/worker.js']
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      DATABASE_URL: *database-url
+      BREVO_API_KEY: ${BREVO_API_KEY:?}
+      EMAIL_FROM: ${EMAIL_FROM:?}
+      WORKER_READY_FILE: /tmp/worker-ready
+    # Emptied at every start, so a restart cannot inherit the ready file.
+    tmpfs:
+      - /tmp
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'test', '-f', '/tmp/worker-ready']
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 20s
+      start_interval: 2s
+
+  web:
+    image: ${IMAGE_PREFIX:?}-web:${IMAGE_TAG:?}
+    restart: unless-stopped
+    logging: *logging
+    ports:
+      # Loopback only: Docker publishes ports around the host firewall.
+      - '127.0.0.1:${WEB_PORT:-8080}:8080'
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:8080/']
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+      start_interval: 2s
+
+volumes:
+  postgres-data:
