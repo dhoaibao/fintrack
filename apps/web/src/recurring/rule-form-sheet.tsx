@@ -62,6 +62,7 @@ import {
   buildSchedule,
   dayAndMonth,
   defaultMonthDay,
+  draftSchedule,
   effectiveStartsOn,
   newSchedule,
   scheduleChanged,
@@ -209,10 +210,8 @@ function RuleForm({
   const [note, setNote] = useState(start?.note ?? '');
   const [typed, setTyped] = useState(
     () =>
-      initial ?? {
-        ...newSchedule(today),
-        ...(draft && { monthDay: draft.monthDay }),
-      },
+      initial ??
+      (draft ? draftSchedule(today, draft.monthDay) : newSchedule(today)),
   );
   // A draft names the day of its transaction, so the start date does not.
   const [monthDayChosen, setMonthDayChosen] = useState(draft !== null);

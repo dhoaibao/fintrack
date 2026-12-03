@@ -79,6 +79,14 @@ export function newSchedule(today: string): ScheduleValues {
   };
 }
 
+/**
+ * The schedule of a rule made from a transaction: monthly on its day, from
+ * tomorrow. A start today would record a transaction of today a second time.
+ */
+export function draftSchedule(today: string, monthDay: string): ScheduleValues {
+  return { ...newSchedule(addDaysToIsoDate(today, 1)), monthDay };
+}
+
 export function scheduleFromRule(rule: {
   rrule: string;
   startsOn: string;

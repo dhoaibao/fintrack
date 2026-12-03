@@ -407,4 +407,26 @@ describe('recurring creation job', () => {
     await planningRun.run();
     expect(await snapshotsOf(m.workspaceId)).toHaveLength(1);
   });
+
+  // What a rule made from a transaction asks for (ADR-064).
+  it('creates nothing today for a monthly rule on today that starts tomorrow', async () => {
+    const m = await member('Mai');
+    const today = localToday();
+    // Not every month has a day after the 28th.
+    const day = Math.min(Number(today.slice(8)), 28);
+    const rule = await m.createRule({
+      rrule: `FREQ=MONTHLY;BYMONTHDAY=${day}`,
+      startsOn: addDays(today, 1),
+    });
+
+    expect((await rules.createDue(m.workspaceId)).created).toBe(0);
+
+    expect(await rowsOf(m.workspaceId)).toEqual([]);
+    const [year, month] = today.split('-').map(Number) as [number, number];
+    // Month `month + 1`, counted from zero, is the next one.
+    const next = new Date(Date.UTC(year, month, day))
+      .toISOString()
+      .slice(0, 10);
+    expect((await ruleRow(rule.id)).nextRunOn).toBe(next);
+  });
 });

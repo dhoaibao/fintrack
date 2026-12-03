@@ -98,6 +98,13 @@ test('a new category, a copy, and a rule from a transaction', async ({
       await day.click();
       await page.getByRole('option', { name: 'Ngày 28', exact: true }).click();
     }
+    // From tomorrow, so that the transaction of today is not recorded again.
+    const tomorrow = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+    }).format(Date.now() + 86_400_000);
+    await expect(
+      form.getByRole('button', { name: /^Bắt đầu từ/ }),
+    ).toContainText(tomorrow);
     await form.getByRole('button', { name: 'Lưu lịch' }).click();
     await expect(form).toBeHidden();
     await page.goto('/transactions/recurring');

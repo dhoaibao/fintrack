@@ -4,7 +4,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent, type UserEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../app.js';
-import { getTodayIsoDate } from '../lib/date.js';
+import { addDaysToIsoDate, getTodayIsoDate } from '../lib/date.js';
 import { createAppRouter } from '../routes.js';
 
 vi.mock('../lib/auth-client.js', () => ({
@@ -26,6 +26,7 @@ const id = (n: number) =>
   `abcdef00-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const WS_ID = id(100);
 const TODAY = getTodayIsoDate('Asia/Ho_Chi_Minh');
+const TOMORROW = addDaysToIsoDate(TODAY, 1);
 
 function transaction(n: number, changes: Record<string, unknown>) {
   return {
@@ -395,12 +396,13 @@ describe('Tạo lịch định kỳ', () => {
         categoryId: id(12),
         title: 'Tiền thưởng',
         rrule: 'FREQ=MONTHLY;BYMONTHDAY=28',
-        startsOn: TODAY,
+        startsOn: TOMORROW,
       },
     });
   });
 
-  it('takes the day of the transaction, from today', async () => {
+  // A start today would record a transaction of today twice (ADR-064).
+  it('takes the day of the transaction, from tomorrow', async () => {
     const server = open();
     const user = userEvent.setup();
     await choose(user, 'Ăn tối', 'Tạo lịch định kỳ');
@@ -409,6 +411,9 @@ describe('Tạo lịch định kỳ', () => {
     });
 
     expect(fieldText(form, /^Ngày trong tháng/)).toBe('Ngày 15');
+    expect(fieldText(form, /^Bắt đầu từ/)).toContain(
+      TOMORROW.split('-').reverse().join('/'),
+    );
     await user.click(within(form).getByRole('button', { name: 'Lưu lịch' }));
 
     await waitFor(() => expect(server.writes).toHaveLength(1));
@@ -417,7 +422,7 @@ describe('Tạo lịch định kỳ', () => {
       amount: '100000',
       note: 'Cùng bạn',
       rrule: 'FREQ=MONTHLY;BYMONTHDAY=15',
-      startsOn: TODAY,
+      startsOn: TOMORROW,
     });
   });
 });

@@ -3,6 +3,7 @@ import {
   buildSchedule,
   defaultMonthDay,
   describeSchedule,
+  draftSchedule,
   effectiveStartsOn,
   newSchedule,
   scheduleChanged,
@@ -164,5 +165,24 @@ describe('recurring schedule helpers', () => {
     expect(
       effectiveStartsOn(stored, { ...stored, frequency: 'WEEKLY' }, TODAY),
     ).toBe(TODAY);
+  });
+});
+
+describe('the schedule of a rule made from a transaction', () => {
+  it.each([
+    ['2026-12-04', '2026-12-05'],
+    ['2026-12-31', '2027-01-01'],
+    ['2027-02-28', '2027-03-01'],
+    ['2028-02-28', '2028-02-29'],
+    ['2026-11-30', '2026-12-01'],
+  ])('starts the day after %s, on %s', (today, tomorrow) => {
+    expect(draftSchedule(today, '4')).toEqual({
+      ...newSchedule(tomorrow),
+      monthDay: '4',
+    });
+  });
+
+  it('leaves the day empty when the transaction names none', () => {
+    expect(draftSchedule('2026-12-04', '').monthDay).toBe('');
   });
 });
