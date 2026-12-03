@@ -1,10 +1,9 @@
 /** The bell of the shell (ADR-038, ADR-047). */
-import { cn } from '@fintrack/ui';
+import { cn, RedesignScope } from '@fintrack/ui';
 import { Bell } from 'lucide-react';
 import { useState } from 'react';
-import { DebtOverlay as Overlay } from '../debts/debt-overlay.js';
 import { useActiveWorkspace } from '../lib/workspace.js';
-import { useIsMobileViewport } from '../transactions/transaction-detail.js';
+import { FormOverlay } from '../transactions/transaction-form-sheet.js';
 import { NOTIFICATION_COPY } from './copy.js';
 import { NotificationList } from './notification-list.js';
 import { useNotificationsQuery } from './queries.js';
@@ -15,26 +14,27 @@ import { useNotificationsQuery } from './queries.js';
 export function useNotificationCenter() {
   const { userId, workspaceId, timezone } = useActiveWorkspace();
   const unread = useNotificationsQuery(userId, workspaceId).data?.unread ?? 0;
-  const phone = useIsMobileViewport();
   const [open, setOpen] = useState(false);
 
   const overlay = (
-    <Overlay
-      open={open}
-      phone={phone}
-      title={NOTIFICATION_COPY.title}
-      description={NOTIFICATION_COPY.description}
-      onClose={() => setOpen(false)}
-    >
-      {userId && workspaceId ? (
-        <NotificationList
-          userId={userId}
-          workspaceId={workspaceId}
-          timezone={timezone}
-          onLeave={() => setOpen(false)}
-        />
-      ) : null}
-    </Overlay>
+    <RedesignScope>
+      <FormOverlay
+        open={open}
+        onOpenChange={setOpen}
+        title={NOTIFICATION_COPY.title}
+        hint={NOTIFICATION_COPY.description}
+        description={NOTIFICATION_COPY.description}
+      >
+        {userId && workspaceId ? (
+          <NotificationList
+            userId={userId}
+            workspaceId={workspaceId}
+            timezone={timezone}
+            onLeave={() => setOpen(false)}
+          />
+        ) : null}
+      </FormOverlay>
+    </RedesignScope>
   );
 
   return { unread, open: () => setOpen(true), overlay };

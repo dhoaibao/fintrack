@@ -181,9 +181,8 @@ function open(
       removeEventListener: () => {},
     }));
   }
-  // From 768px only the notification settings keep the shell's bell; on a
-  // phone the debts draw a bell of their own.
-  const stand = options.phone ? '/debts' : '/settings/notifications';
+  // From 768px the overview draws the bell; on a phone the debts do.
+  const stand = options.phone ? '/debts' : '/';
   const router = createAppRouter(
     createMemoryHistory({ initialEntries: [options.path ?? stand] }),
   );
@@ -245,7 +244,7 @@ describe('the list (AC-2, AC-3)', () => {
 
       const rows = within(await list()).getAllByRole('listitem');
       expect(rows.map((row) => row.textContent)).toEqual([
-        'Thẻ VIB đến hạn 05/12Trả đủ 6.420.000 ₫ để không bị tính lãi.02/12 · 08:00Chưa đọc',
+        'Thẻ VIB đến hạn 05/12Trả đủ 6.420.000 ₫ để không bị tính lãi.Hôm nay · 08:00Chưa đọc',
         'Lọ Thiết yếu đã dùng 90%Đã chi 15.840.000 ₫ / 17.600.000 ₫ trong kỳ 01/11–30/11.28/11 · 17:30',
       ]);
       await waitFor(() =>
@@ -303,8 +302,13 @@ describe('the list (AC-2, AC-3)', () => {
     await user.click(await bell('Thông báo'));
 
     expect(
-      await within(await dialog()).findByText('Chưa có thông báo nào.'),
+      await within(await dialog()).findByText('Không có thông báo'),
     ).toBeTruthy();
+    const shown = within(await dialog());
+    expect(
+      shown.getByRole<HTMLButtonElement>('button', { name: /^Chưa đọc\s*0$/ })
+        .disabled,
+    ).toBe(true);
     expect(server.writes).toEqual([]);
   });
 
@@ -320,6 +324,42 @@ describe('the list (AC-2, AC-3)', () => {
     await user.click(within_.getByRole('button', { name: 'Thử lại' }));
 
     expect(await list()).toBeTruthy();
+  });
+
+  it.each([false, true])(
+    'counts and filters the unread rows of an opening (phone: %s)',
+    async (phone) => {
+      const { user } = open({ phone });
+      await user.click(await bell('Thông báo, 1 chưa đọc'));
+      await list();
+      const shown = within(await dialog());
+      const chip = (name: RegExp) => shown.getByRole('button', { name });
+      const titles = async () =>
+        within(await list())
+          .getAllByRole('listitem')
+          .map((row) => row.textContent!.slice(0, 6));
+      expect(chip(/^Tất cả\s*2$/).getAttribute('aria-pressed')).toBe('true');
+
+      await user.click(chip(/^Chưa đọc\s*1$/));
+      expect(await titles()).toEqual(['Thẻ VI']);
+
+      await user.click(chip(/^Tất cả\s*2$/));
+      expect(await titles()).toEqual(['Thẻ VI', 'Lọ Thi']);
+    },
+  );
+
+  it('tints a row by whether it was unread, and says the dialog line from 768px', async () => {
+    const { user } = open();
+    await user.click(await bell('Thông báo, 1 chưa đọc'));
+    const rows = within(await list()).getAllByRole('listitem');
+    const tile = (row: HTMLElement) =>
+      row.querySelector('a > span')!.className.split(' ');
+
+    expect(tile(rows[0]!)).toContain('bg-warning-soft');
+    expect(tile(rows[1]!)).toContain('bg-surface-2');
+    expect((await dialog()).textContent).toContain(
+      'Cảnh báo ngân sách và nhắc hạn trả nợ',
+    );
   });
 
   it.each([
@@ -346,7 +386,7 @@ describe('the notification settings (AC-4)', () => {
   const checked = (element: HTMLElement) =>
     element.getAttribute('aria-checked');
 
-  it('shows the saved switches, and lists itself in the settings', async () => {
+  it('shows the saved switches under a header of its own', async () => {
     open({ path });
 
     expect(checked(await toggle('Lọ dùng quá 85%: Email'))).toBe('true');
@@ -354,14 +394,37 @@ describe('the notification settings (AC-4)', () => {
     expect(checked(await toggle('Nhắc hạn trả nợ: Trong ứng dụng'))).toBe(
       'true',
     );
-    const nav = screen.getByRole('navigation', { name: 'Cài đặt' });
-    expect(nav.querySelector('[aria-current="page"]')!.textContent).toBe(
-      'Thông báo',
-    );
+    const main = within(screen.getByRole('main'));
     expect(
-      within(nav).getByRole('link', { name: 'Nhà cung cấp AI' }),
+      main.getByRole('heading', { level: 1, name: 'Thông báo' }),
     ).toBeTruthy();
+    expect(main.getByRole('button', { name: /^Tìm kiếm/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Thông báo/ })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Cài đặt' })).toBeNull();
     expect(screen.queryByText(/chưa được xác thực/)).toBeNull();
+  });
+
+  it('adds a transaction from its header below 1024px', async () => {
+    vi.stubGlobal('innerWidth', 900);
+    open({ path });
+    await toggle('Lọ dùng quá 85%: Email');
+
+    expect(
+      within(screen.getByRole('main')).getByRole('button', {
+        name: 'Thêm giao dịch',
+      }),
+    ).toBeTruthy();
+  });
+
+  it('keeps its header while the switches load', async () => {
+    const { server } = open({ path, holdRead: true });
+    await screen.findByRole('status', { name: 'Đang tải cài đặt thông báo' });
+    const title = screen.getByRole('heading', { level: 1 });
+
+    server.heldRead!(json({ settings: allOn }));
+    await toggle('Lọ dùng quá 85%: Email');
+
+    expect(title.isConnected).toBe(true);
   });
 
   it('sends a change at once, with both switches of its type', async () => {
@@ -401,6 +464,13 @@ describe('the notification settings (AC-4)', () => {
     open({ path });
 
     expect(await screen.findByText(/chưa được xác thực/)).toBeTruthy();
+    expect(
+      screen.getByText('FinTrack chưa gửi email được tới a@example.com.'),
+    ).toBeTruthy();
+    // The email switch stays usable until part 13 gives the lock.
+    expect(
+      ((await toggle('Lọ dùng quá 85%: Email')) as HTMLButtonElement).disabled,
+    ).toBe(false);
   });
 
   it('reads the switches again on focus, before a change (R1-1)', async () => {

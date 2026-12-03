@@ -97,9 +97,8 @@ test('toasts keep off the buttons of a sheet, and the keys are named for the dev
       search,
       page.getByRole('navigation', { name: 'Điều hướng', exact: true }),
     );
-    // The redesigned screens have no bell from 768px; a screen with the
-    // shell's row holds both.
-    await page.goto('/settings/notifications');
+    // From 768px only the overview draws the bell beside its search.
+    await page.goto('/');
     await expect(search.locator('kbd')).toHaveText(PALETTE_KEYS);
     await expectApart(search, page.getByRole('button', { name: /^Thông báo/ }));
   });

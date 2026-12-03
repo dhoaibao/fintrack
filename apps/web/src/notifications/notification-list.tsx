@@ -1,13 +1,14 @@
-/** The list behind the bell. No artboard draws it (ADR-038). */
+/** The list behind the bell (ADR-038), as its boards draw it (ADR-055). */
 import type { Notification, NotificationList as List } from '@fintrack/shared';
-import { Button, cn, Skeleton } from '@fintrack/ui';
+import { Button, Chip, cn, Skeleton } from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { CreditCard, PieChart, Settings } from 'lucide-react';
+import { Bell, CreditCard, PieChart, SlidersHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEBT_DETAIL_PATH } from '../debts/path.js';
 import { markNotificationsRead } from '../lib/api.js';
-import { toFormDateTimeParts } from '../lib/date.js';
+import { getTodayIsoDate, toFormDateTimeParts } from '../lib/date.js';
+import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { NOTIFICATION_COPY, rowWords, whenText } from './copy.js';
 import { NOTIFICATION_SETTINGS_PATH } from './path.js';
 import { notificationsQueryKey, useNotificationsQuery } from './queries.js';
@@ -32,6 +33,8 @@ export function NotificationList({
 }) {
   const queryClient = useQueryClient();
   const query = useNotificationsQuery(userId, workspaceId);
+  const phone = useMediaQuery(PHONE_QUERY);
+  const [onlyUnread, setOnlyUnread] = useState(false);
   const { refetch } = query;
   // What was unread when the list opened keeps its mark until it closes. The
   // rows already read from the server carry theirs from the first moment.
@@ -64,72 +67,147 @@ export function NotificationList({
   }, [openRead]);
 
   const rows = query.data?.notifications;
+  // The marks of this opening; the chips count and filter the loaded rows.
+  const markedRows = rows?.filter((row) => marked.has(row.id)) ?? [];
+  const shown = onlyUnread ? markedRows : rows;
+  const today = getTodayIsoDate(timezone);
 
   return (
-    <div className="flex min-h-0 flex-col gap-3">
-      {!rows ? (
+    <div className="flex min-h-0 flex-col gap-4">
+      <div
+        role="group"
+        aria-label={NOTIFICATION_COPY.filters}
+        // Room for the 44px touch areas of a phone, which a sheet would cut.
+        className="flex shrink-0 items-center gap-1.5 max-md:pt-1.25"
+      >
+        <Chip
+          selected={!onlyUnread}
+          count={rows?.length}
+          disabled={!rows}
+          onClick={() => setOnlyUnread(false)}
+        >
+          {NOTIFICATION_COPY.all}
+        </Chip>
+        <Chip
+          selected={onlyUnread}
+          count={rows ? markedRows.length : undefined}
+          disabled={markedRows.length === 0}
+          onClick={() => setOnlyUnread(true)}
+        >
+          {NOTIFICATION_COPY.unread}
+        </Chip>
+      </div>
+      {!shown ? (
         query.isError && !query.isFetching ? (
-          <div className="flex flex-col items-start gap-3">
-            <p role="alert" className="text-body-sm font-semibold">
+          <div className="flex flex-col items-center gap-3 py-6 text-center">
+            <p role="alert" className="text-body font-semibold text-text">
               {NOTIFICATION_COPY.loadError}
             </p>
             <Button
               variant="secondary"
               onClick={() => void openRead()}
-              className="h-11"
+              className="max-md:h-11"
             >
               {NOTIFICATION_COPY.retry}
             </Button>
           </div>
         ) : (
-          <div role="status" aria-label={NOTIFICATION_COPY.loading}>
-            <Skeleton className="h-40 w-full rounded-md" />
+          <div
+            role="status"
+            aria-label={NOTIFICATION_COPY.loading}
+            className="flex flex-col"
+          >
+            {[0, 1, 2].map((row) => (
+              <div
+                key={row}
+                aria-hidden="true"
+                className="flex gap-3 border-t border-border py-3.5 first:border-t-0"
+              >
+                <Skeleton className="size-9 shrink-0 rounded-icon" />
+                <div className="flex flex-1 flex-col gap-2">
+                  <Skeleton className="h-3.5 w-3/5 rounded-full" />
+                  <Skeleton className="h-3 w-4/5 rounded-full" />
+                  <Skeleton className="h-3 w-1/4 rounded-full" />
+                </div>
+              </div>
+            ))}
           </div>
         )
-      ) : rows.length === 0 ? (
-        <p className="py-4 text-center text-body-sm text-ink-500">
-          {NOTIFICATION_COPY.empty}
-        </p>
+      ) : shown.length === 0 ? (
+        <div className="flex flex-col items-center gap-2.5 px-4 py-8 text-center">
+          <span
+            aria-hidden="true"
+            className="flex size-13 items-center justify-center rounded-card bg-primary-soft text-primary"
+          >
+            <Bell className="size-6" strokeWidth={2} />
+          </span>
+          <h3 className="text-[16px] leading-[23px] font-semibold text-text">
+            {NOTIFICATION_COPY.empty}
+          </h3>
+          <p className="max-w-90 text-small leading-5 text-text-muted">
+            {NOTIFICATION_COPY.emptyLine}
+          </p>
+        </div>
       ) : (
         <ul
           aria-label={NOTIFICATION_COPY.title}
-          className="max-h-[60dvh] overflow-y-auto"
+          // A sheet scrolls itself; a dialog keeps its head and end in place.
+          className="md:max-h-[50dvh] md:overflow-y-auto"
         >
-          {rows.map((row) => (
+          {shown.map((row) => (
             <Row
               key={row.id}
               row={row}
               unread={marked.has(row.id)}
               timezone={timezone}
+              today={today}
               onLeave={onLeave}
             />
           ))}
         </ul>
       )}
-      <Link
-        to={NOTIFICATION_SETTINGS_PATH}
-        onClick={onLeave}
-        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-secondary px-4 text-body-sm font-bold text-secondary-foreground outline-hidden hover:bg-ink-300 focus-visible:shadow-button-ring"
+      <div
+        className={cn(
+          'flex shrink-0',
+          !phone && 'border-t border-border pt-4 dark:border-border-strong',
+        )}
       >
-        <Settings aria-hidden="true" className="size-4" strokeWidth={2.2} />
-        {NOTIFICATION_COPY.settings}
-      </Link>
+        <Link
+          to={NOTIFICATION_SETTINGS_PATH}
+          onClick={onLeave}
+          className={cn(
+            'inline-flex items-center justify-center gap-2 rounded-control border font-semibold outline-hidden focus-visible:shadow-halo-button',
+            phone
+              ? 'h-11 w-full border-border bg-surface px-4.5 text-body text-text'
+              : 'h-9.5 border-transparent px-3.5 text-small text-text-2 hover:bg-surface-2',
+          )}
+        >
+          {NOTIFICATION_COPY.settings}
+          <SlidersHorizontal
+            aria-hidden="true"
+            className="size-4"
+            strokeWidth={2.2}
+          />
+        </Link>
+      </div>
     </div>
   );
 }
 
 const ROW =
-  'flex items-start gap-3 rounded-md py-3 outline-hidden focus-visible:shadow-button-ring';
+  'flex items-start gap-3 rounded-icon-sm py-3.5 outline-hidden focus-visible:shadow-halo-button';
 
 function Row({
   row,
   unread,
   timezone,
+  today,
   onLeave,
 }: {
   row: Notification;
   unread: boolean;
   timezone: string;
+  today: string;
   onLeave: () => void;
 }) {
   const { payload } = row;
@@ -139,26 +217,32 @@ function Row({
   const content = (
     <>
       <span
+        aria-hidden="true"
         className={cn(
-          'flex size-10 shrink-0 items-center justify-center rounded-full',
-          payload.type === 'jar_alert'
-            ? 'bg-warning-bg text-warning-fg'
-            : 'bg-tint-peach-bg text-tint-peach-fg',
+          'flex size-9 shrink-0 items-center justify-center rounded-icon',
+          unread ? 'bg-warning-soft text-warning' : 'bg-surface-2 text-text-2',
         )}
       >
-        <Icon aria-hidden="true" className="size-4.5" strokeWidth={2} />
+        <Icon className="size-[17px]" strokeWidth={2} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-body-sm font-semibold break-words">
+        <span
+          className={cn(
+            'text-body [overflow-wrap:anywhere] text-text',
+            unread ? 'font-bold' : 'font-semibold',
+          )}
+        >
           {words.title}
         </span>
-        <span className="text-small text-ink-600">{words.text}</span>
-        <span className="text-caption font-medium text-ink-500">
-          {whenText(when.date, when.time)}
+        <span className="text-small leading-[19px] [overflow-wrap:anywhere] text-text-2">
+          {words.text}
+        </span>
+        <span className="text-caption font-medium text-text-muted">
+          {whenText(when.date, when.time, today)}
         </span>
       </span>
       {unread ? (
-        <span className="mt-1.5 size-[9px] shrink-0 rounded-full bg-brand-600">
+        <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary">
           <span className="sr-only">{NOTIFICATION_COPY.unread}</span>
         </span>
       ) : null}
@@ -166,7 +250,7 @@ function Row({
   );
 
   return (
-    <li className="border-b-2 border-ink-100 last:border-b-0">
+    <li className="border-t border-border first:border-t-0">
       {payload.type === 'jar_alert' ? (
         <Link to="/budget" onClick={onLeave} className={ROW}>
           {content}

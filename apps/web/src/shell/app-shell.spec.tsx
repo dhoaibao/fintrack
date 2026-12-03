@@ -458,7 +458,8 @@ describe('the page beside the shell', () => {
     [DEBT, true],
     ['/settings/ai-providers', true],
     ['/settings/ai-providers/', true],
-    ['/settings/notifications', false],
+    ['/settings/notifications', true],
+    ['/settings/notifications/', true],
   ])('leaves search to the screen on %s: %s', async (path, own) => {
     renderAt(path);
 
@@ -467,12 +468,14 @@ describe('the page beside the shell', () => {
     expect(screen.getByRole('main').contains(search)).toBe(own);
   });
 
-  it('keeps 16px of margin on a phone and 32px beside the sidebar', async () => {
+  it('keeps 32px beside the sidebar, and leaves a phone to the screen', async () => {
     renderAt('/settings/notifications');
     const main = await screen.findByRole('main');
+    const classes = main.className.split(' ');
 
-    expect(main.className.split(' ')).toEqual(
-      expect.arrayContaining(['px-4', 'md:px-8', 'max-w-[1200px]']),
+    expect(classes).toEqual(
+      expect.arrayContaining(['md:px-8', 'md:pt-7', 'max-w-[1200px]']),
     );
+    expect(classes).not.toContain('px-4');
   });
 });

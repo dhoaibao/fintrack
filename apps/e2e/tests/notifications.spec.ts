@@ -144,6 +144,17 @@ test('a member is told, reads it, and switches a type off', async ({
       dialog.getByRole('list', { name: 'Thông báo' }).getByRole('listitem'),
     ).toHaveCount(2);
     await expect(dialog).toContainText('Lọ Thiết yếu đã dùng 90%');
+    // Both rows are new to this opening, and the chip keeps them.
+    await activate(
+      dialog.getByRole('button', { name: /^Chưa đọc\s*2$/ }),
+      viewport,
+    );
+    await expect(
+      dialog.getByRole('list', { name: 'Thông báo' }).getByRole('listitem'),
+    ).toHaveCount(2);
+    await expect(
+      dialog.getByRole('link', { name: 'Cài đặt thông báo' }),
+    ).toBeVisible();
     await expectNoSidewaysScroll(page);
     await shot('list');
     // Opening it marked all read.
@@ -162,6 +173,9 @@ test('a member is told, reads it, and switches a type off', async ({
     await expect(dialog).toHaveCount(0);
 
     await page.goto('/settings/notifications');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Thông báo' }),
+    ).toBeVisible();
     for (const channel of ['Trong ứng dụng', 'Email']) {
       const toggle = page.getByRole('switch', {
         name: `Nhắc hạn trả nợ: ${channel}`,

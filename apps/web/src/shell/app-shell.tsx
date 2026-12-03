@@ -31,6 +31,7 @@ const REDESIGNED: readonly string[] = [
   GOALS_PATH,
   DEBTS_PATH,
   AI_PROVIDERS_PATH,
+  NOTIFICATION_SETTINGS_PATH,
 ];
 
 /** Where the phone bar gives way to the sidebar, and old screens to wide ones. */
@@ -232,7 +233,7 @@ function AppShellContent() {
   // (ADR-035, ADR-036, ADR-037).
   const subPage =
     path === AI_PROVIDERS_PATH ||
-    location.pathname === NOTIFICATION_SETTINGS_PATH ||
+    path === NOTIFICATION_SETTINGS_PATH ||
     location.pathname === RECURRING_RULES_PATH ||
     detailOf !== undefined;
   // The sidebar has its own entry for the rule screen; a detail is of its list.

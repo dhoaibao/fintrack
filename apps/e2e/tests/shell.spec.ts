@@ -79,20 +79,14 @@ test('every route sits in the shell at 1440, 1024, and 390px', async ({
           ).toHaveCount(width < 1280 && path.startsWith('/settings') ? 0 : 1);
         }
 
-        // The transactions, their rules, the budget, the goals, the debts, and
-        // the AI providers draw headers of their own (ADR-049 to ADR-054): no
-        // bell from 768px, and on a phone only the shell's row and the overview
-        // hold the account.
-        const bare = ['/transactions', '/budget', '/goals', '/debts'].includes(
-          path,
-        );
-        const ownHeader =
-          bare ||
-          ['/transactions/recurring', '/settings/ai-providers'].includes(path);
-        if (headed) await useSearchAndBell(page, phone || !ownHeader);
+        // Every screen draws a header of its own (ADR-048 to ADR-055): from
+        // 768px only the overview has the bell, and on a phone only the
+        // overview holds the account.
+        const overview = path === '/';
+        if (headed) await useSearchAndBell(page, phone || overview);
         await expect(
           page.getByRole('button', { name: 'Tài khoản' }),
-        ).toHaveCount(headed && !(phone && bare) ? 1 : 0);
+        ).toHaveCount(headed && (!phone || overview) ? 1 : 0);
         await expect.poll(() => overflow(page)).toBe(0);
       });
     }
@@ -132,6 +126,7 @@ test('every route sits in the shell at 1440, 1024, and 390px', async ({
       '/debts',
       '/goals',
       '/settings/ai-providers',
+      '/settings/notifications',
       '/budget',
     ]) {
       await page.goto(path);

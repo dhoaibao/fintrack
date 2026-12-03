@@ -4,10 +4,14 @@ import { money } from '../goals/copy.js';
 
 export const NOTIFICATION_COPY = {
   title: 'Thông báo',
-  description: 'Cảnh báo hũ ngân sách và nhắc hạn trả nợ',
+  description: 'Cảnh báo ngân sách và nhắc hạn trả nợ',
   bell: (unread: number) =>
     unread > 0 ? `Thông báo, ${unread} chưa đọc` : 'Thông báo',
-  empty: 'Chưa có thông báo nào.',
+  empty: 'Không có thông báo',
+  emptyLine: 'Cảnh báo ngân sách và nhắc hạn trả nợ sẽ hiện ở đây.',
+  filters: 'Lọc thông báo',
+  all: 'Tất cả',
+  today: 'Hôm nay',
   loading: 'Đang tải thông báo',
   loadError: 'Không tải được thông báo.',
   retry: 'Thử lại',
@@ -17,15 +21,15 @@ export const NOTIFICATION_COPY = {
 
 export const SETTINGS_COPY = {
   title: 'Thông báo',
-  heading: 'Cài đặt thông báo',
+  settings: 'Cài đặt',
   intro: 'Chọn điều FinTrack báo cho bạn trong ứng dụng và qua email.',
   inApp: 'Trong ứng dụng',
   email: 'Email',
   loading: 'Đang tải cài đặt thông báo',
   loadError: 'Không tải được cài đặt thông báo.',
   retry: 'Thử lại',
-  unverified:
-    'Địa chỉ email chưa được xác thực nên FinTrack chưa gửi email được.',
+  unverifiedTitle: 'Email chưa được xác thực',
+  unverified: (email: string) => `FinTrack chưa gửi email được tới ${email}.`,
   saveError: 'Không lưu được cài đặt. Vui lòng thử lại.',
   close: 'Đã hiểu',
   back: 'Quay lại',
@@ -72,7 +76,11 @@ export function rowWords(payload: NotificationPayload): {
   };
 }
 
-/** When it was made, on the workspace's clock: "05/12 · 08:00". */
-export function whenText(day: string, time: string): string {
-  return `${dayText(day)} · ${time}`;
+/**
+ * When it was made, on the workspace's clock: "05/12 · 08:00", and "Hôm nay"
+ * for the day it is now.
+ */
+export function whenText(day: string, time: string, today: string): string {
+  const name = day === today ? NOTIFICATION_COPY.today : dayText(day);
+  return `${name} · ${time}`;
 }
