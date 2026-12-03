@@ -23,7 +23,7 @@ Run 6 of the [backend parts of the redesign](../specs/ui-redesign-backend.md#bal
 
 | Counts it | Does not |
 | --- | --- |
-| The balance of the wallet, total assets, and each point of the chart of total assets, without the uncounted wallets | "Thu" and "Chi" of a month, the sums of a day, the budget, the category figures, and the suggestions |
+| The balance of the wallet, total assets, and each point of the chart of total assets (no longer drawn since [ADR-068](ADR-068-redesign-overview-cash-flow.md); the series stays in the API), without the uncounted wallets | "Thu" and "Chi" of a month, the sums of a day, the budget, the category figures, and the suggestions |
 
 Each sum names the kinds that it adds and takes away, so a later kind enters none by default. The change of a wallet, which run 8 builds, counts adjustments, as the spec says.
 

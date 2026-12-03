@@ -21,7 +21,7 @@ Part 4 of the [redesign](../specs/ui-redesign.md) rebuilds S01 and "Tùy chỉnh
 
 | Drawn | Built |
 | --- | --- |
-| Cash-flow chart | The chart of total assets in its place and card, "6T" or "1N" |
+| Cash-flow chart | The chart of total assets in its place and card, "6T" or "1N" (superseded by [ADR-068](ADR-068-redesign-overview-cash-flow.md), which builds cash flow) |
 | Percent and "so với 01/11" beside the total | The month's net with its arrow and "tháng này" |
 | Wallet card with a sub-label, card digits, and a change | Initial, name, type, and balance; the color follows the type: bank indigo, e-wallet magenta, cash teal, credit slate (the digits and the color by type are superseded by [ADR-065](ADR-065-redesign-wallets.md)) |
 | Month stepper | The current month alone: other months need reads the overview lacks |
@@ -29,7 +29,7 @@ Part 4 of the [redesign](../specs/ui-redesign.md) rebuilds S01 and "Tùy chỉnh
 | Suggestion actions that write or filter, "Nhắc tôi sau" | The product's button to the subject and "Để sau" |
 | "Góp mục tiêu" | Nothing: it needs a goal chosen first |
 
-Hidden until they have data or rules: "Quản lý ví", "Thêm ví", "Lịch", "Chi tiết", the drag handles of "Tùy chỉnh", the comparison of each category with the month before, and the card of a new account ("Quản lý ví" and "Thêm ví" are superseded by [ADR-065](ADR-065-redesign-wallets.md)).
+Hidden until they have data or rules: "Quản lý ví", "Thêm ví", "Lịch", "Chi tiết", the drag handles of "Tùy chỉnh", the comparison of each category with the month before, and the card of a new account ("Quản lý ví" and "Thêm ví" are superseded by [ADR-065](ADR-065-redesign-wallets.md), the comparison of each category by [ADR-068](ADR-068-redesign-overview-cash-flow.md#the-remark), which draws it as one remark).
 
 ### What changes in how the product shows things
 

@@ -44,7 +44,7 @@ S01 follows the `S-Overview-Desktop` artboard, the `S-Overview-Mobile` artboard,
 - Each block loads and fails by itself, with "Thử lại".
 - The header, the hero, and the two month cards always show. "Tùy chỉnh" on a wide screen, and "Chọn mục hiện trên Tổng quan" as the last row of a phone, open switches for six blocks: jars, transactions, categories, suggestion, goals, upcoming. The choice is kept in the browser for each user and workspace; a server table is rejected. When one card of a row is hidden, the other takes the row, and two cards of a row share its height.
 - On a phone, "Xem thêm" has rows for categories, goals, and upcoming that open in place. There is no screen of categories to link to.
-- The chart is inline SVG: "1N" (12 months) as drawn, or "6T" (6), month labels every 3 months and "Nay", and a dark pill with the month and the amount on hover, focus, or tap. With less history it has fewer points, and with one point a flat line.
+- The chart is inline SVG: "1N" (12 months) as drawn, or "6T" (6), month labels every 3 months and "Nay", and a dark pill with the month and the amount on hover, focus, or tap. With less history it has fewer points, and with one point a flat line. (Superseded by [ADR-068](ADR-068-redesign-overview-cash-flow.md#the-chart): the cash-flow chart takes its place.)
 - Chart month labels use `ink-500`, as the debt chart does. This answers the open question in [DESIGN.md](../DESIGN.md).
 - Category colors are bound by name as C-Charts draws them: Ăn uống, Di chuyển, Mua sắm, Hóa đơn, Giải trí, and Học tập take chart colors 1 to 6, Sức khỏe the 7th, other categories a free one in the order of the categories, and what is past the segments is "Khác" in its gray. Every segment has a text label. C-Charts gives the 7th color to "Thu nhập", which a bar of spending never shows.
 - The suggestion card shows the first suggestion that is not dismissed. "Để sau" hides its key in the browser. With none left, the block is not drawn.
@@ -64,7 +64,7 @@ Compared in a browser at 1440px, 1024px, and 390px, with figures from the real A
 
 - **Phone header:** the shell's header, which every screen shares, keeps "Xin chào" and the user's name. S01 adds no second greeting there, and its heading is for screen readers only. The artboard has "Chào buổi sáng" in that place.
 - **Hero:** no button that hides the total, and no "Quét HĐ", so three actions, which stand at the left on a phone. The pill of the month's change keeps its sign beside the arrow.
-- **Chart:** its tooltip takes the half of the chart that the point is not in. A label right before "Nay" is left out. Labels stand under their months.
+- **Chart:** its tooltip takes the half of the chart that the point is not in. A label right before "Nay" is left out. Labels stand under their months. (That chart is gone since [ADR-068](ADR-068-redesign-overview-cash-flow.md).)
 - **Month cards:** income names up to three sources, or two and "khác". The percent of income is rounded down, so the artboard's figures read 54% where it draws 55%. On the last day the card says "ngày cuối tháng".
 - **Jars:** the title names the method, and gives the period's days when it is not a calendar month. "Tự do tài chính" is not shortened. A jar over its limit shows the excess and "vượt kế hoạch", and a jar to set aside that is not full "để dành · chưa đủ". Below 1280px the amount of a tile is 15px.
 - **Rows:** each shows its time, also a recurring one.
