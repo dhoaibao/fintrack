@@ -142,3 +142,26 @@ Values that no question settled. The user approved them as part of the [spec](ui
 | 4 | clarify | Does the goal form's new wallet offer savings | No; the type can be changed on `/wallets` | Savings in the goal form | Recommended by b-planner |
 | 4 | clarify | How are the decisions recorded | ADR-065, with the screen as S10 in `docs/DESIGN.md` | One ADR per subject | Recommended by b-planner |
 | 4 | clarify | Which client addresses and worker steps | 198.51.100.211 and 212; no worker steps | A reused address; a worker for the API | Recommended by b-planner |
+| 4 | review | Follow-up R1-1: a comment of the rule engine still says that the default wallet is the oldest | Reworded in run 5; the phase 2 spec is outside the program's paths, and ADR-065 records that its line is superseded | Leave it | Main session: comment only |
+| 4 | review | Follow-up R1-2: "Thử lại" of a refused order sends the same ids, which fails again if another member added a wallet | Fixed in run 5 | Leave it | Main session: nothing wrong is written |
+| 4 | review | Follow-up R1-3: no unit test adds a wallet from the pickers of the transaction form | Rejected: `wallets-page.spec.tsx` adds from both wallet fields of a transfer | Add another test | Main session: the test exists |
+| 4 | review | Follow-up R1-4: the comment of the asset series does not say that only counted wallets are in it | Reworded in run 5 | Leave it | Main session: comment only |
+| 5 | clarify | How is the archived state stored | A nullable `archived_at` on `wallets`; one additive migration | A status column; a table of archived wallets | Recommended by b-planner |
+| 5 | clarify | Where does the archive write live | A `WalletArchiveModule` in the wallet folder that calls the exported services of wallets, transactions, goals, and debts in one transaction | Inside `WalletService` (an import cycle); events after commit | Recommended by b-planner |
+| 5 | clarify | What refuses an archive | A balance other than 0, a live goal whose wallet it is, or a card debt on it with something owed; 409 with path `balance`, `goal`, or `debt` | A goal only when it holds money | Recommended by b-planner |
+| 5 | clarify | Is the last active wallet protected | No; the spec's conditions are the only ones | Refusing it | Recommended by b-planner |
+| 5 | clarify | How does the dialog know the refusal and the counts | `GET wallets/:walletId/archive` gives them; the archive sends the counts shown and is refused if they changed | Counting on the client; no counts | Recommended by b-planner |
+| 5 | clarify | Which rules and goals does the archive change | Running rules of the wallet are paused with `wallet_invalid`; goals with auto on from it lose their next date and keep their values | A new reason; clearing the fields | Recommended by b-planner |
+| 5 | clarify | Who may archive and restore | The owner only; any member reads the preview and the archived list | Any member | Recommended by b-planner |
+| 5 | clarify | How are new uses of an archived wallet refused | One check of `WalletService`, read FOR SHARE in the write, gives 400 on the wallet field; archive and restore lock the row | No lock | Recommended by b-planner |
+| 5 | clarify | Which writes may keep an archived wallet | A transaction or rule edit that keeps it, an undo, and a goal edit whose auto stays off | Refusing every write that names it | Recommended by b-planner |
+| 5 | clarify | What does restore do | Brings the wallet back to its place at any balance; turns nothing back on | Turning rules and goals back on | Recommended by b-planner |
+| 5 | clarify | How does the API list archived wallets | `GET wallets` lists all with `archivedAt`; the order names all; quick add and the AI provider read active ones | Leaving them out of the list | Recommended by b-planner |
+| 5 | clarify | Do figures change when a wallet is archived | No; cards and wallet counts leave it out | Leaving it out of the total | Recommended by b-planner |
+| 5 | clarify | What do the pickers offer | Active wallets, plus the archived one that an edited item holds; no archived group | A disabled group "Đã lưu trữ" | Recommended by b-planner |
+| 5 | clarify | Where is "Lưu trữ ví" offered | From 768px a ⋯ after "Sửa"; on a phone in the form "Sửa ví"; owner only | A ⋯ on phone rows | Recommended by b-planner |
+| 5 | clarify | What does the archive dialog say | The words of M-WalletArchive; each count sentence only above 0; a refusal says why with "Đóng" | "Huỷ" as the board spells it | Recommended by b-planner |
+| 5 | clarify | What does the archived section show | "Đã lưu trữ" with its note; rows with the month, type, balance, and "Khôi phục"; the count in the header | The board's line of paused rules and header link | Recommended by b-planner |
+| 5 | clarify | How does "Thử lại" of a refused order work | The move is kept and the ids are built from the latest list, read again first | The same ids again | Recommended by b-planner |
+| 5 | clarify | How are the decisions and run 4's follow-ups recorded | ADR-066, with the lines of ADR-065 marked; R1-1, R1-2, and R1-4 fixed in this run | ADR-065 amended in place | Recommended by b-planner |
+| 5 | clarify | Which client addresses and worker steps | 198.51.100.213 and 214; no worker steps | A reused address; a worker for the API | Recommended by b-planner |

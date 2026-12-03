@@ -579,15 +579,19 @@ Remember me and the eye in a password field are drawn and not built.
 
 ### S10 Wallets
 
-`/wallets`, from "Quản lý ví" of the overview and the account menu. Rules: [ADR-065](decisions/ADR-065-redesign-wallets.md).
+`/wallets`, from "Quản lý ví" of the overview and the account menu. Rules: [ADR-065](decisions/ADR-065-redesign-wallets.md) and [ADR-066](decisions/ADR-066-redesign-wallet-archive.md).
 
 **From 768px**
-- Header: the way "Tổng quan" › "Quản lý ví", the title, "{n} ví đang dùng"; secondary "Chuyển ví" and primary "Thêm ví".
+- Header: the way "Tổng quan" › "Quản lý ví", the title, "{n} ví đang dùng", with " · {m} ví đã lưu trữ" while any is; secondary "Chuyển ví" and primary "Thêm ví".
 - Three figure cards in a row: "Tổng tài sản · N ví", "Tiền dùng hằng ngày" over the names of the types it sums, "Tiết kiệm"; figures in `text-amount`.
-- The card "Đang dùng" with "Kéo để đổi thứ tự hiển thị": rows of at least 68px over lines, each a grip, a 40px tile of the wallet's color with its initial ("₫" for cash) in `radius-icon`, the name, the type badge, "•••• {last4}" or "—", the balance, and a 32px "Sửa" button. From 1024px these stand in columns under `text-overline` heads; below, the type and the digits stand under the name. An uncounted wallet says "Không tính vào tổng tài sản" under its name.
+- The card "Đang dùng" with "Kéo để đổi thứ tự hiển thị": rows of at least 68px over lines, each a grip, a 40px tile of the wallet's color with its initial ("₫" for cash) in `radius-icon`, the name, the type badge, "•••• {last4}" or "—", the balance, and a 32px "Sửa" button. From 1024px these stand in columns under `text-overline` heads; below, the type and the digits stand under the name. An uncounted wallet says "Không tính vào tổng tài sản" under its name. For the owner, a row ends in a 32px "⋯" whose menu holds "Lưu trữ ví".
+- Under it, while any wallet is archived, the card "Đã lưu trữ" over "Không chọn được cho giao dịch mới. Giao dịch cũ giữ nguyên.": rows of at least 64px with no grip, the tile at 60% opacity, the name over "Lưu trữ MM/YYYY", the type badge and digits in their columns, the balance, and for the owner a 34px "Khôi phục".
 
 **Below 768px**
 - Sub-page header with back, title (17px), and a 44px add; the figure card of the total; one card of rows: a 44px grip, the tile, the name over "{type} · •••• {last4}" ("Tiền mặt · Không có số thẻ" for cash), and the balance. A press on a row edits. No bottom bar.
+- "Đã lưu trữ" is a `text-small` 600 `text-muted` label over its own card, with a 44px "Khôi phục". The form "Sửa ví" has a full-width secondary "Lưu trữ ví" over its actions, for the owner.
+
+**Archive.** A 440px alert dialog with a neutral icon box: "Lưu trữ ví “{name}”?" over "Ví sẽ ẩn khỏi lựa chọn khi thêm giao dịch. Giao dịch cũ giữ nguyên.", then "{n} lịch định kỳ dùng ví này sẽ tạm dừng cho tới khi bạn đổi ví." and "{m} mục tiêu lấy tiền từ ví này sẽ tắt góp tự động." for counts above 0; "Hủy" and primary "Lưu trữ ví". While it reads, a placeholder line, with the confirm off. A refusal is titled "Chưa lưu trữ được ví “{name}”", says why, and offers "Đóng". Counts that changed are said on `warning-soft` over the new text.
 
 **The order** changes by the grip: a drag, a hold on a touch screen, or Space, the arrows, and Space. The row in motion takes `shadow-overlay`. A refused order goes back, with an error toast and "Thử lại".
 

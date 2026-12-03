@@ -73,7 +73,7 @@ Modules call each other only through exported services and never access another 
 | --- | --- |
 | `workspaces` | name, currency, timezone, month_start_day |
 | `workspace_members` | workspace_id, user_id, role |
-| `wallets` | type (cash, bank, ewallet, savings, credit), name, opening_balance, credit_limit, color, last4, include_in_net_worth, sort_order |
+| `wallets` | type (cash, bank, ewallet, savings, credit), name, opening_balance, credit_limit, color, last4, include_in_net_worth, sort_order, archived_at |
 | `categories` | parent_id, name, kind, icon, color_token |
 | `transactions` | kind, amount, wallet_id, to_wallet_id, category_id, occurred_at, title, note, source, ai_parse_id, recurring_rule_id, recurring_on (date), deleted_at |
 | `transaction_splits` | transaction_id, total_amount, people_count, my_share |

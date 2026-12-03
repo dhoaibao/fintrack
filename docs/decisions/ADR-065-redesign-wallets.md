@@ -43,7 +43,7 @@ Total assets, and every point of the chart of total assets, leave it out; a tran
 | Drawn | Built |
 | --- | --- |
 | The percent, "so với 01/11", and a change on each row and card | Nothing until run 8 |
-| ⋯ on a row and "Đã lưu trữ" | Nothing until run 5 |
+| ⋯ on a row and "Đã lưu trữ" | Nothing until run 5 (superseded by [ADR-066](ADR-066-redesign-wallet-archive.md), which builds both) |
 | A balance that can be typed in an edit | Nothing until run 6; the preview shows the balance |
 | A sub-label of a wallet, such as "Tài khoản chính" | Not stored; an uncounted wallet says "Không tính vào tổng tài sản" there |
 | "Ngân hàng, ví điện tử, tiền mặt" under "Tiền dùng hằng ngày" | The types that the figure sums |
@@ -66,4 +66,4 @@ Total assets, and every point of the chart of total assets, leave it out; a tran
 
 - Quick add may name another default wallet after a reorder.
 - The chart of total assets of the past changes when a wallet is marked uncounted: it shows the counted wallets of today over all time.
-- Until run 5 a wallet cannot be removed.
+- Until run 5 a wallet cannot be removed (superseded by [ADR-066](ADR-066-redesign-wallet-archive.md): it can be archived).
