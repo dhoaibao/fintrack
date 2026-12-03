@@ -7,6 +7,7 @@ import {
   budgetViewSchema,
   categorySchema,
   confirmPendingItemInputSchema,
+  createCategoryInputSchema,
   createDebtInputSchema,
   createGoalInputSchema,
   createRecurringRuleInputSchema,
@@ -54,6 +55,7 @@ import {
   type Category,
   type ConfirmPendingItemInput,
   type CreateAiProviderInput,
+  type CreateCategoryInput,
   type CreateDebtInput,
   type CreateGoalInput,
   type CreateRecurringRuleInput,
@@ -255,6 +257,17 @@ export async function fetchCategories(
     signal: options.signal,
   });
   return data.categories;
+}
+
+export async function createCategory(
+  workspaceId: string,
+  input: CreateCategoryInput,
+): Promise<Category> {
+  return requestJson(`/api/workspaces/${workspaceId}/categories`, {
+    method: 'POST',
+    body: z.encode(createCategoryInputSchema, input),
+    schema: categorySchema,
+  });
 }
 
 export async function fetchTransactions(

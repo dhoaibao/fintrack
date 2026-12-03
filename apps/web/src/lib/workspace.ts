@@ -1,5 +1,7 @@
 import type {
+  Category,
   ConfirmPendingItemInput,
+  CreateCategoryInput,
   CreateTransactionInput,
   SaveQuickAddInput,
   Transaction,
@@ -16,6 +18,7 @@ import { useSyncExternalStore } from 'react';
 import { useRefreshAiFigures } from '../ai-providers/queries.js';
 import {
   confirmPendingItem,
+  createCategory,
   createTransaction,
   discardPendingItem,
   fetchCategories,
@@ -501,6 +504,30 @@ export function useCategoriesQuery(workspaceId: string | null) {
     queryFn: ({ signal }) => fetchCategories(workspaceId!, { signal }),
     enabled: userId !== null && workspaceId !== null,
     staleTime: 5 * 60_000,
+  });
+}
+
+/**
+ * The new category stands in the cached list at once, so that a form can pick
+ * it; the read that follows puts it in the server's order.
+ */
+export function useCreateCategoryMutation(workspaceId: string) {
+  const userId = useSessionUserId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateCategoryInput) =>
+      createCategory(workspaceId, input),
+    onSuccess: async (created) => {
+      if (!userId) return;
+      const queryKey = queryKeys.categories(userId, workspaceId);
+      // A read under way would put the list from before the write back.
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData<Category[]>(
+        queryKey,
+        (cached) => cached && [...cached, created],
+      );
+      void queryClient.invalidateQueries({ queryKey });
+    },
   });
 }
 

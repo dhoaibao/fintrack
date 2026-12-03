@@ -83,6 +83,7 @@ export {
 } from './components/segmented-control.js';
 export {
   Select,
+  type SelectAction,
   type SelectOption,
   type SelectProps,
 } from './components/select.js';

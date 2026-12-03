@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Search } from 'lucide-react';
+import { Check, ChevronDown, Plus, Search } from 'lucide-react';
 import {
   useId,
   useRef,
@@ -49,7 +49,18 @@ export type SelectProps = {
   id?: string;
   /** Of the field that opens the list. */
   className?: string;
+  /** The last row of the list, which does something and never is the value. */
+  action?: SelectAction;
 };
+
+export type SelectAction = {
+  label: string;
+  /** Called once the list has closed. */
+  onSelect: () => void;
+};
+
+/** What the keys point at when they are on the action row. */
+const ACTION_ROW = '\u0000action';
 
 // What Select and Combobox share of their lists (docs/DESIGN.md, ADR-044).
 
@@ -166,6 +177,7 @@ function SelectList({
   searchPlaceholder,
   emptyMessage,
   focusRef,
+  action,
 }: {
   label: string;
   options: readonly SelectOption[];
@@ -176,6 +188,7 @@ function SelectList({
   emptyMessage: string;
   /** Set to what takes the focus when the layer opens. */
   focusRef: RefObject<HTMLElement | null>;
+  action?: SelectAction;
 }) {
   const sheet = usePhoneViewport();
   const listId = useId();
@@ -189,47 +202,66 @@ function SelectList({
   );
   const shown = sections.flatMap((section) => section.options);
   const enabled = shown.filter((option) => !option.disabled);
-  const active =
-    enabled.find((option) => option.value === pointed) ?? enabled[0];
+  // What the keys can stand on: the enabled options, then the action row.
+  const stops = enabled.map((option) => option.value);
+  if (action) stops.push(ACTION_ROW);
+  const current =
+    pointed !== null && stops.includes(pointed) ? pointed : stops[0];
+  const active = enabled.find((option) => option.value === current);
   const idOf = (option: SelectOption) => `${listId}-${shown.indexOf(option)}`;
-  const activeId = active ? idOf(active) : undefined;
+  const actionId = `${listId}-action`;
+  const onAction = current === ACTION_ROW;
+  const activeId = onAction ? actionId : active ? idOf(active) : undefined;
   // On a phone a focused search field would raise the keyboard over the list.
   const focusSearch = searchable && !sheet;
 
   function onKeyDown(event: KeyboardEvent) {
     if (isComposing(event)) return;
 
-    const at = active ? enabled.indexOf(active) : -1;
+    const at = current === undefined ? -1 : stops.indexOf(current);
     const moves: Record<string, number> = {
-      ArrowDown: Math.min(at + 1, enabled.length - 1),
+      ArrowDown: Math.min(at + 1, stops.length - 1),
       ArrowUp: Math.max(at - 1, 0),
       Home: 0,
-      End: enabled.length - 1,
+      End: stops.length - 1,
     };
     const to = moves[event.key];
 
     if (to !== undefined) {
       event.preventDefault();
-      setPointed(enabled[to]?.value ?? null);
+      setPointed(stops[to] ?? null);
     } else if (
       event.key === 'Enter' ||
       // In the search field a space is text.
       (event.key === ' ' && event.target instanceof HTMLDivElement)
     ) {
       event.preventDefault();
-      if (active) onPick(active.value);
+      if (onAction) action?.onSelect();
+      else if (active) onPick(active.value);
     }
   }
 
+  /** The look of a row, with the mark of the keys when they are on it. */
+  const rowLook = (pointedAt: boolean) =>
+    sheet
+      ? [
+          bottomSheetRow,
+          'min-h-14 cursor-pointer gap-3 border-t border-border first:border-t-0',
+          // A tap needs no pointed row; the keys do.
+          pointedAt &&
+            'group-has-focus-visible/layer:bg-surface-2 dark:group-has-focus-visible/layer:bg-surface-3',
+        ]
+      : [listRow, pointedAt && listRowActive];
+
   const row = (option: SelectOption) => {
     const chosen = option.value === selected;
-    const current = option === active;
+    const pointedAt = option === active;
 
     return (
       <div
         key={option.value}
         id={idOf(option)}
-        ref={current ? keepInView : undefined}
+        ref={pointedAt ? keepInView : undefined}
         role="option"
         aria-selected={chosen}
         aria-disabled={option.disabled || undefined}
@@ -240,19 +272,8 @@ function SelectList({
         // The focus stays where the keys are read.
         onMouseDown={(event) => event.preventDefault()}
         className={cn(
-          sheet
-            ? [
-                bottomSheetRow,
-                'min-h-14 cursor-pointer gap-3 border-t border-border first:border-t-0',
-                // A tap needs no pointed row; the keys do.
-                current &&
-                  'group-has-focus-visible/layer:bg-surface-2 dark:group-has-focus-visible/layer:bg-surface-3',
-              ]
-            : [
-                listRow,
-                option.description && 'min-h-12',
-                current && listRowActive,
-              ],
+          rowLook(pointedAt),
+          !sheet && option.description && 'min-h-12',
           searchable && (sheet ? 'scroll-mt-14' : 'scroll-mt-12'),
           option.disabled && 'cursor-not-allowed text-text-muted opacity-55',
         )}
@@ -377,6 +398,31 @@ function SelectList({
             </div>
           );
         })}
+        {action ? (
+          <>
+            {!sheet && shown.length > 0 ? (
+              <div aria-hidden="true" className={listDivider} />
+            ) : null}
+            <div
+              id={actionId}
+              ref={onAction ? keepInView : undefined}
+              role="option"
+              aria-selected={false}
+              onClick={action.onSelect}
+              onPointerMove={() => setPointed(ACTION_ROW)}
+              onMouseDown={(event) => event.preventDefault()}
+              className={cn(rowLook(onAction))}
+            >
+              <span
+                aria-hidden="true"
+                className="flex size-7 flex-none items-center justify-center rounded-icon-sm bg-surface-2 text-primary dark:bg-surface-3"
+              >
+                <Plus className="size-[15px]" />
+              </span>
+              <OptionText label={action.label} />
+            </div>
+          </>
+        ) : null}
       </div>
       {shown.length === 0 ? (
         <p role="status" className="px-2.5 py-2.5 text-body text-text-muted">
@@ -405,6 +451,7 @@ export function Select({
   emptyMessage = 'Không có kết quả',
   id,
   className,
+  action,
 }: SelectProps) {
   const generatedId = useId();
   const fieldId = id ?? generatedId;
@@ -496,6 +543,15 @@ export function Select({
           searchPlaceholder={searchPlaceholder}
           emptyMessage={emptyMessage}
           focusRef={focusRef}
+          action={
+            action && {
+              label: action.label,
+              onSelect: () => {
+                setOpen(false);
+                action.onSelect();
+              },
+            }
+          }
         />
       </FloatingLayer>
       {invalid ? <FieldError id={errorId}>{error}</FieldError> : null}

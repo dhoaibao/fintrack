@@ -23,11 +23,14 @@ import {
   type QuickAddHandover,
   type QuickSave,
 } from '../quick-add/use-quick-add-host.js';
+import { duplicateDraftOf, type TransactionDraft } from './drafts.js';
 import { TransactionFormSheet } from './transaction-form-sheet.js';
 
 interface TransactionModalApi {
   openAddTransaction: (defaultKind?: TransactionKind) => void;
   openEditTransaction: (transaction: Transaction) => void;
+  /** Opens the add form filled from a transaction; nothing is saved yet. */
+  openDuplicateTransaction: (transaction: Transaction) => void;
   /** Opens S02, with `text` in its field when given. */
   openQuickAdd: (text?: string, handover?: QuickAddHandover) => void;
   /** For a quick-add save that was made without S02. */
@@ -63,18 +66,37 @@ export function AddTransactionProvider({ children }: { children: ReactNode }) {
   const [initialKind, setInitialKind] = useState<TransactionKind>('expense');
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [editBusy, setEditBusy] = useState(false);
+  const [draft, setDraft] = useState<TransactionDraft | null>(null);
 
-  const openAddTransaction = useCallback(
-    (defaultKind: TransactionKind = 'expense') => {
+  const openNew = useCallback(
+    (kind: TransactionKind, from: TransactionDraft | null) => {
       const nextId = openingIdRef.current + 1;
       openingIdRef.current = nextId;
       setOpeningId(nextId);
       setEditingTx(null);
       setEditBusy(false);
-      setInitialKind(defaultKind);
+      setDraft(from);
+      setInitialKind(kind);
       setOpen(true);
     },
     [],
+  );
+
+  const openAddTransaction = useCallback(
+    (defaultKind: TransactionKind = 'expense') => openNew(defaultKind, null),
+    [openNew],
+  );
+
+  const openDuplicateTransaction = useCallback(
+    (transaction: Transaction) => {
+      const source = resolveAuthoritativeTransaction(
+        queryClient,
+        workspaceId,
+        transaction,
+      );
+      openNew(source.kind, duplicateDraftOf(source));
+    },
+    [openNew, queryClient, workspaceId],
   );
 
   const openEditTransaction = useCallback(
@@ -91,6 +113,7 @@ export function AddTransactionProvider({ children }: { children: ReactNode }) {
         isRowBusy(queryClient, workspaceId, transaction.id) ||
         isRowDeleted(queryClient, workspaceId, transaction.id);
       setEditingTx(authoritativeTx);
+      setDraft(null);
       setEditBusy(busy);
       setInitialKind(authoritativeTx.kind);
       setOpen(true);
@@ -148,6 +171,7 @@ export function AddTransactionProvider({ children }: { children: ReactNode }) {
   const api = {
     openAddTransaction,
     openEditTransaction,
+    openDuplicateTransaction,
     openQuickAdd,
     announceQuickSave,
     hasUnknownQuickSave,
@@ -169,6 +193,7 @@ export function AddTransactionProvider({ children }: { children: ReactNode }) {
         categories={categoriesQuery.data ?? []}
         initialKind={initialKind}
         editingTransaction={editingTx}
+        draft={draft}
         editBusy={editBusy}
         isPreparing={isPreparing}
         prepareError={prepErrorMessage}

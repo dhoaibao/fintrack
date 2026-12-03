@@ -22,6 +22,8 @@ import {
 } from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { RotateCcw } from 'lucide-react';
+import { CATEGORY_FORM_COPY, CategoryForm } from './category-form.js';
+import type { TransactionDraft } from './drafts.js';
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { ApiRequestError } from '../lib/api.js';
 import {
@@ -98,6 +100,8 @@ export interface TransactionFormSheetProps {
   categories: readonly Category[];
   initialKind?: TransactionKind;
   editingTransaction?: Transaction | null;
+  /** What a new transaction starts with, when it copies another. */
+  draft?: TransactionDraft | null;
   editBusy?: boolean;
   isPreparing?: boolean;
   prepareError?: string | null;
@@ -116,6 +120,7 @@ export function TransactionFormSheet({
   categories,
   initialKind = 'expense',
   editingTransaction = null,
+  draft = null,
   editBusy = false,
   isPreparing = false,
   prepareError = null,
@@ -201,6 +206,7 @@ export function TransactionFormSheet({
             categories={categories}
             initialKind={initialKind}
             editingTransaction={editingTransaction}
+            draft={draft}
             onSuccess={onSuccess}
           />
         )
@@ -217,6 +223,7 @@ function TransactionFormBody({
   categories,
   initialKind,
   editingTransaction,
+  draft,
   onSuccess,
 }: {
   onClose: () => void;
@@ -226,10 +233,12 @@ function TransactionFormBody({
   categories: readonly Category[];
   initialKind: TransactionKind;
   editingTransaction: Transaction | null;
+  draft: TransactionDraft | null;
   onSuccess?: (message: string) => void;
 }) {
   const isEditing = Boolean(editingTransaction);
   const confirmDropSplitId = useId();
+  const categoryFieldId = useId();
 
   const queryClient = useQueryClient();
   const createMutation = useCreateTransactionMutation(workspaceId);
@@ -248,24 +257,22 @@ function TransactionFormBody({
     ? toFormDateTimeParts(editingTransaction.occurredAt, timezone)
     : null;
 
-  const [kind, setKind] = useState<TransactionKind>(
-    editingTransaction?.kind ?? initialKind,
-  );
-  const [amount, setAmount] = useState<bigint | null>(
-    editingTransaction?.amount ?? null,
-  );
+  // The fields start from the transaction that is edited, or from the draft.
+  // The date and the split come from the edited one alone.
+  const start = editingTransaction ?? draft;
+
+  const [kind, setKind] = useState<TransactionKind>(start?.kind ?? initialKind);
+  const [amount, setAmount] = useState<bigint | null>(start?.amount ?? null);
   const [amountStatus, setAmountStatus] = useState<
     'empty' | 'valid' | 'invalid'
-  >(editingTransaction ? 'valid' : 'empty');
-  const [title, setTitle] = useState(editingTransaction?.title ?? '');
+  >(start ? 'valid' : 'empty');
+  const [title, setTitle] = useState(start?.title ?? '');
   const [categoryId, setCategoryId] = useState(
-    editingTransaction?.categoryId ?? defaultCategory,
+    start?.categoryId ?? defaultCategory,
   );
-  const [walletId, setWalletId] = useState(
-    editingTransaction?.walletId ?? defaultWallet,
-  );
+  const [walletId, setWalletId] = useState(start?.walletId ?? defaultWallet);
   const [toWalletId, setToWalletId] = useState(
-    editingTransaction?.toWalletId ?? secondWallet,
+    start?.toWalletId ?? secondWallet,
   );
   const [dateStr, setDateStr] = useState(
     editParts?.date ?? getTodayIsoDate(timezone),
@@ -273,10 +280,11 @@ function TransactionFormBody({
   const [timeStr, setTimeStr] = useState(
     editParts?.time ?? getCurrentTimeHHmm(timezone),
   );
-  const [note, setNote] = useState(editingTransaction?.note ?? '');
+  const [note, setNote] = useState(start?.note ?? '');
   const [confirmDropSplit, setConfirmDropSplit] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [creatingCategory, setCreatingCategory] = useState(false);
 
   const existingSplit = editingTransaction?.split ?? null;
   const convertingSplitKind = Boolean(existingSplit && kind !== 'expense');
@@ -526,205 +534,234 @@ function TransactionFormBody({
 
   const walletOptions = wallets.map(walletOption);
 
+  // The category form stands beside this one: a submit in it must not bubble
+  // into this form, as it would through a child.
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-      <fieldset disabled={isPending} className="contents">
-        <SegmentedControl
-          label="Loại giao dịch"
-          size="md"
-          stretch
-          value={kind}
-          options={(['expense', 'income', 'transfer'] as const).map(
-            (option) => ({
-              value: option,
-              label: KIND_LABELS[option],
-              disabled: isPending,
-            }),
-          )}
-          onValueChange={(next) => handleKindChange(next as TransactionKind)}
-        />
+    <>
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+        <fieldset disabled={isPending} className="contents">
+          <SegmentedControl
+            label="Loại giao dịch"
+            size="md"
+            stretch
+            value={kind}
+            options={(['expense', 'income', 'transfer'] as const).map(
+              (option) => ({
+                value: option,
+                label: KIND_LABELS[option],
+                disabled: isPending,
+              }),
+            )}
+            onValueChange={(next) => handleKindChange(next as TransactionKind)}
+          />
 
-        <MoneyInput
-          // The board edges the panel, which the sheet in Dark needs.
-          className="border border-border"
-          label="Số tiền"
-          kind={kind}
-          value={amount}
-          disabled={isPending}
-          error={fieldErrors.amount}
-          onValueChange={(next, detail) => {
-            setAmount(next);
-            setAmountStatus(detail.status);
-            clearError('amount');
-          }}
-        />
+          <MoneyInput
+            // The board edges the panel, which the sheet in Dark needs.
+            className="border border-border"
+            label="Số tiền"
+            kind={kind}
+            value={amount}
+            disabled={isPending}
+            error={fieldErrors.amount}
+            onValueChange={(next, detail) => {
+              setAmount(next);
+              setAmountStatus(detail.status);
+              clearError('amount');
+            }}
+          />
 
-        {existingSplit ? (
-          convertingSplitKind ? (
-            <div
-              className={cn(
-                NOTICE,
-                'flex flex-col gap-2 bg-warning-soft text-warning',
-              )}
-            >
-              <span>
-                Giao dịch này đang chia {existingSplit.peopleCount} người. Đổi
-                sang {KIND_LABELS[kind]} sẽ xóa thông tin chia tiền.
-              </span>
-              <label
-                htmlFor={confirmDropSplitId}
-                className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold text-text"
+          {existingSplit ? (
+            convertingSplitKind ? (
+              <div
+                className={cn(
+                  NOTICE,
+                  'flex flex-col gap-2 bg-warning-soft text-warning',
+                )}
               >
-                <input
-                  id={confirmDropSplitId}
-                  type="checkbox"
-                  checked={confirmDropSplit}
-                  onChange={(event) => {
-                    setConfirmDropSplit(event.target.checked);
-                    if (event.target.checked) setFormError(null);
-                  }}
-                  className="size-4 accent-primary"
+                <span>
+                  Giao dịch này đang chia {existingSplit.peopleCount} người. Đổi
+                  sang {KIND_LABELS[kind]} sẽ xóa thông tin chia tiền.
+                </span>
+                <label
+                  htmlFor={confirmDropSplitId}
+                  className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold text-text"
+                >
+                  <input
+                    id={confirmDropSplitId}
+                    type="checkbox"
+                    checked={confirmDropSplit}
+                    onChange={(event) => {
+                      setConfirmDropSplit(event.target.checked);
+                      if (event.target.checked) setFormError(null);
+                    }}
+                    className="size-4 accent-primary"
+                  />
+                  <span>Xác nhận bỏ thông tin chia tiền</span>
+                </label>
+              </div>
+            ) : (
+              <p
+                className={cn(
+                  NOTICE,
+                  'flex flex-wrap items-baseline gap-1 bg-surface-2 text-text-2 dark:bg-surface-3',
+                )}
+              >
+                <span>
+                  Đang giữ thông tin chia {existingSplit.peopleCount} người ·
+                  tổng
+                </span>
+                <AmountText
+                  amount={existingSplit.totalAmount}
+                  className="text-small leading-[19px] font-semibold"
                 />
-                <span>Xác nhận bỏ thông tin chia tiền</span>
-              </label>
-            </div>
-          ) : (
-            <p
-              className={cn(
-                NOTICE,
-                'flex flex-wrap items-baseline gap-1 bg-surface-2 text-text-2 dark:bg-surface-3',
-              )}
-            >
-              <span>
-                Đang giữ thông tin chia {existingSplit.peopleCount} người · tổng
-              </span>
-              <AmountText
-                amount={existingSplit.totalAmount}
-                className="text-small leading-[19px] font-semibold"
+              </p>
+            )
+          ) : null}
+
+          <Input
+            label="Tên giao dịch"
+            placeholder="Ví dụ: Highlands Coffee"
+            value={title}
+            maxLength={100}
+            disabled={isPending}
+            error={fieldErrors.title}
+            onChange={(event) => {
+              setTitle(event.target.value);
+              clearError('title');
+            }}
+          />
+
+          <div className="grid grid-cols-2 items-start gap-3">
+            {kind !== 'transfer' ? (
+              <Select
+                key={kind}
+                id={categoryFieldId}
+                label="Danh mục"
+                placeholder="Chọn danh mục"
+                options={filteredCategories.map(categoryOption)}
+                value={categoryId || null}
+                disabled={isPending}
+                error={fieldErrors.categoryId}
+                onValueChange={(next) => {
+                  setCategoryId(next);
+                  clearError('categoryId');
+                }}
+                action={{
+                  label: CATEGORY_FORM_COPY.title,
+                  onSelect: () => setCreatingCategory(true),
+                }}
               />
-            </p>
-          )
-        ) : null}
-
-        <Input
-          label="Tên giao dịch"
-          placeholder="Ví dụ: Highlands Coffee"
-          value={title}
-          maxLength={100}
-          disabled={isPending}
-          error={fieldErrors.title}
-          onChange={(event) => {
-            setTitle(event.target.value);
-            clearError('title');
-          }}
-        />
-
-        <div className="grid grid-cols-2 items-start gap-3">
-          {kind !== 'transfer' ? (
+            ) : null}
             <Select
-              key={kind}
-              label="Danh mục"
-              placeholder="Chọn danh mục"
-              options={filteredCategories.map(categoryOption)}
-              value={categoryId || null}
-              disabled={isPending}
-              error={fieldErrors.categoryId}
-              onValueChange={(next) => {
-                setCategoryId(next);
-                clearError('categoryId');
-              }}
-            />
-          ) : null}
-          <Select
-            label={kind === 'transfer' ? 'Từ ví' : 'Ví'}
-            placeholder="Chọn ví"
-            options={walletOptions}
-            value={walletId || null}
-            disabled={isPending}
-            error={fieldErrors.walletId}
-            onValueChange={(next) => {
-              setWalletId(next);
-              clearError('walletId');
-            }}
-          />
-          {kind === 'transfer' ? (
-            <Select
-              label="Đến ví"
-              placeholder="Chọn ví đích"
+              label={kind === 'transfer' ? 'Từ ví' : 'Ví'}
+              placeholder="Chọn ví"
               options={walletOptions}
-              value={toWalletId || null}
+              value={walletId || null}
               disabled={isPending}
-              error={fieldErrors.toWalletId}
+              error={fieldErrors.walletId}
               onValueChange={(next) => {
-                setToWalletId(next);
-                clearError('toWalletId');
+                setWalletId(next);
+                clearError('walletId');
               }}
             />
+            {kind === 'transfer' ? (
+              <Select
+                label="Đến ví"
+                placeholder="Chọn ví đích"
+                options={walletOptions}
+                value={toWalletId || null}
+                disabled={isPending}
+                error={fieldErrors.toWalletId}
+                onValueChange={(next) => {
+                  setToWalletId(next);
+                  clearError('toWalletId');
+                }}
+              />
+            ) : null}
+          </div>
+
+          {kind === 'transfer' && wallets.length < 2 ? (
+            <p className={cn(NOTICE, 'bg-warning-soft text-warning')}>
+              Bạn mới có 1 ví nên chưa thể chuyển sang ví khác.
+            </p>
           ) : null}
-        </div>
 
-        {kind === 'transfer' && wallets.length < 2 ? (
-          <p className={cn(NOTICE, 'bg-warning-soft text-warning')}>
-            Bạn mới có 1 ví nên chưa thể chuyển sang ví khác.
-          </p>
-        ) : null}
+          <div className="grid grid-cols-2 items-start gap-3">
+            <DatePicker
+              label="Ngày"
+              today={getTodayIsoDate(timezone)}
+              value={dateStr || null}
+              disabled={isPending}
+              onValueChange={(next) => {
+                setDateStr(next);
+                clearError('occurredAt');
+              }}
+            />
+            <TimePicker
+              label="Giờ"
+              now={getCurrentTimeHHmm(timezone)}
+              value={timeStr || null}
+              disabled={isPending}
+              onValueChange={(next) => {
+                setTimeStr(next);
+                clearError('occurredAt');
+              }}
+            />
+          </div>
+          {fieldErrors.occurredAt ? (
+            <p
+              role="alert"
+              className="-mt-2 text-small font-medium text-danger"
+            >
+              {fieldErrors.occurredAt}
+            </p>
+          ) : null}
 
-        <div className="grid grid-cols-2 items-start gap-3">
-          <DatePicker
-            label="Ngày"
-            today={getTodayIsoDate(timezone)}
-            value={dateStr || null}
+          <Input
+            label="Ghi chú"
+            placeholder="Không bắt buộc"
+            value={note}
+            maxLength={500}
             disabled={isPending}
-            onValueChange={(next) => {
-              setDateStr(next);
-              clearError('occurredAt');
+            error={fieldErrors.note}
+            onChange={(event) => {
+              setNote(event.target.value);
+              clearError('note');
             }}
           />
-          <TimePicker
-            label="Giờ"
-            now={getCurrentTimeHHmm(timezone)}
-            value={timeStr || null}
-            disabled={isPending}
-            onValueChange={(next) => {
-              setTimeStr(next);
-              clearError('occurredAt');
-            }}
-          />
-        </div>
-        {fieldErrors.occurredAt ? (
-          <p role="alert" className="-mt-2 text-small font-medium text-danger">
-            {fieldErrors.occurredAt}
-          </p>
-        ) : null}
 
-        <Input
-          label="Ghi chú"
-          placeholder="Không bắt buộc"
-          value={note}
-          maxLength={500}
-          disabled={isPending}
-          error={fieldErrors.note}
-          onChange={(event) => {
-            setNote(event.target.value);
-            clearError('note');
+          {draftBlockedMessage || formError ? (
+            <p
+              role="alert"
+              className={cn(NOTICE, 'bg-danger-soft text-danger')}
+            >
+              {draftBlockedMessage ?? formError}
+            </p>
+          ) : null}
+        </fieldset>
+
+        <DialogActions divided className={FORM_ACTIONS}>
+          <Button variant="secondary" onClick={onClose}>
+            Hủy
+          </Button>
+          <Button type="submit" loading={isPending}>
+            {isEditing ? 'Lưu thay đổi' : 'Lưu giao dịch'}
+          </Button>
+        </DialogActions>
+      </form>
+      {kind !== 'transfer' ? (
+        <CategoryForm
+          open={creatingCategory}
+          onOpenChange={setCreatingCategory}
+          returnFocusTo={categoryFieldId}
+          workspaceId={workspaceId}
+          kind={kind}
+          onCreated={(created) => {
+            setCategoryId(created.id);
+            clearError('categoryId');
           }}
         />
-
-        {draftBlockedMessage || formError ? (
-          <p role="alert" className={cn(NOTICE, 'bg-danger-soft text-danger')}>
-            {draftBlockedMessage ?? formError}
-          </p>
-        ) : null}
-      </fieldset>
-
-      <DialogActions divided className={FORM_ACTIONS}>
-        <Button variant="secondary" onClick={onClose}>
-          Hủy
-        </Button>
-        <Button type="submit" loading={isPending}>
-          {isEditing ? 'Lưu thay đổi' : 'Lưu giao dịch'}
-        </Button>
-      </DialogActions>
-    </form>
+      ) : null}
+    </>
   );
 }

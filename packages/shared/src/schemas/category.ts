@@ -15,12 +15,38 @@ export const categoryColorTokenSchema = z.enum([
   'violet',
 ]);
 
+/** The icons the web app draws; a new category takes one of them. */
+export const categoryIconSchema = z.enum([
+  'utensils',
+  'coffee',
+  'car',
+  'zap',
+  'shopping-bag',
+  'clapperboard',
+  'heart-pulse',
+  'graduation-cap',
+  'briefcase',
+  'gift',
+  'coins',
+  'ellipsis',
+]);
+
 export const categorySchema = z.object({
   id: idSchema,
   parentId: idSchema.nullable(),
   name: z.string().trim().min(1).max(100),
   kind: categoryKindSchema,
+  // Wider than `categoryIconSchema`: one unknown icon must not hide the list.
   icon: z.string().regex(/^[a-z0-9-]{1,64}$/),
+  colorToken: categoryColorTokenSchema,
+});
+
+/** A category of the user's own: top level, so it takes no parent (item 7). */
+export const createCategoryInputSchema = z.strictObject({
+  // Composed, so that one spelling of a Vietnamese name is stored.
+  name: z.string().trim().normalize('NFC').min(1).max(100),
+  kind: categoryKindSchema,
+  icon: categoryIconSchema,
   colorToken: categoryColorTokenSchema,
 });
 
@@ -41,3 +67,6 @@ export type CategoryKind = z.output<typeof categoryKindSchema>;
 export type CategoryColorToken = z.output<typeof categoryColorTokenSchema>;
 export type Category = z.output<typeof categorySchema>;
 export type CategoryWire = z.input<typeof categorySchema>;
+export type CategoryIcon = z.output<typeof categoryIconSchema>;
+export type CreateCategoryInput = z.output<typeof createCategoryInputSchema>;
+export type CreateCategoryInputWire = z.input<typeof createCategoryInputSchema>;

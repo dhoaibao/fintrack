@@ -333,3 +333,61 @@ describe('Select below 768px', () => {
     expect(trigger().textContent).toBe('MoMo');
   });
 });
+
+describe('Select with an action row', () => {
+  const action = () => ({ label: 'Tạo ví mới', onSelect: vi.fn() });
+  const row = () => option(/Tạo ví mới/);
+
+  it('ends the list with it, and a press calls it without picking a value', async () => {
+    const own = action();
+    const onValueChange = vi.fn();
+    render(<Example action={own} onValueChange={onValueChange} />);
+    await userEvent.click(trigger());
+
+    expect(options().at(-1)).toBe(row());
+    expect(row().getAttribute('aria-selected')).toBe('false');
+    await userEvent.click(row());
+
+    expect(own.onSelect).toHaveBeenCalledTimes(1);
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(trigger().textContent).toBe('Tiền mặt');
+  });
+
+  it('is reached by the arrow keys after the last option, and by End', async () => {
+    const own = action();
+    render(<Example action={own} />);
+    await openByKey();
+
+    // "Vietcombank" is the last enabled option; the archived one is skipped.
+    await userEvent.keyboard('{ArrowDown}');
+    expect(active()).toBe('Vietcombank');
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+    expect(active()).toBe('Tạo ví mới');
+    await userEvent.keyboard('{ArrowUp}');
+    expect(active()).toBe('Vietcombank');
+    await userEvent.keyboard('{End}{Enter}');
+
+    expect(own.onSelect).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('is a 56px row of the sheet below 768px', async () => {
+    vi.stubGlobal('innerWidth', 390);
+    const own = action();
+    render(<Example action={own} />);
+    await userEvent.click(trigger());
+
+    expect(classes(row())).toContain('min-h-14');
+    await userEvent.click(row());
+
+    expect(own.onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it('stands in no list without one', async () => {
+    render(<Example />);
+    await userEvent.click(trigger());
+
+    expect(options()).toHaveLength(wallets.length);
+  });
+});

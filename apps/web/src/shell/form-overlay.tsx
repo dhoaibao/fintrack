@@ -92,6 +92,7 @@ export function FormOverlay({
   title,
   hint,
   description,
+  onCloseAutoFocus,
   children,
 }: {
   open: boolean;
@@ -101,6 +102,8 @@ export function FormOverlay({
   hint: string | null;
   /** Without a hint, what a screen reader alone hears of the dialog. */
   description: string;
+  /** For an overlay without a trigger, to say where the focus goes back to. */
+  onCloseAutoFocus?: (event: Event) => void;
   children: ReactNode;
 }) {
   const narrow = useMediaQuery(PHONE_QUERY);
@@ -109,14 +112,22 @@ export function FormOverlay({
 
   if (phone) {
     return (
-      <BottomSheet title={title} open={open} onOpenChange={onOpenChange}>
+      <BottomSheet
+        title={title}
+        open={open}
+        onOpenChange={onOpenChange}
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <SettledPhone value={phone}>{children}</SettledPhone>
       </BottomSheet>
     );
   }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[min(520px,calc(100%-3rem))]">
+      <DialogContent
+        className="w-[min(520px,calc(100%-3rem))]"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-0.5">
             <DialogTitle>{title}</DialogTitle>

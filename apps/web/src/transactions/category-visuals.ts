@@ -1,6 +1,7 @@
 import type {
   Category,
   CategoryColorToken,
+  CategoryIcon,
   Transaction,
   Wallet,
 } from '@fintrack/shared';
@@ -22,7 +23,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-const ICON_MAP: Record<string, LucideIcon> = {
+const ICON_MAP: Record<CategoryIcon, LucideIcon> = {
   utensils: Utensils,
   coffee: Coffee,
   car: Car,
@@ -106,13 +107,16 @@ export function getTransactionVisual(
     return { Icon: Tag, tint: FALLBACK_TINT };
   }
   return {
-    Icon: ICON_MAP[category.icon] ?? Tag,
+    Icon: getCategoryIcon(category.icon),
     tint: TINT_MAP[category.colorToken] ?? FALLBACK_TINT,
   };
 }
 
+/** The icon of a name; a tag for one that the app does not draw. */
 export function getCategoryIcon(iconName: string): LucideIcon {
-  return ICON_MAP[iconName] ?? Tag;
+  return Object.hasOwn(ICON_MAP, iconName)
+    ? ICON_MAP[iconName as CategoryIcon]
+    : Tag;
 }
 
 export function getCategoryTint(colorToken: CategoryColorToken): TintClasses {

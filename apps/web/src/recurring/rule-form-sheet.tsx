@@ -27,7 +27,7 @@ import {
   Select,
 } from '@fintrack/ui';
 import { Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import {
   ApiRequestError,
   createRecurringRule,
@@ -37,6 +37,11 @@ import {
   updateRecurringRule,
 } from '../lib/api.js';
 import { getTodayIsoDate } from '../lib/date.js';
+import {
+  CATEGORY_FORM_COPY,
+  CategoryForm,
+} from '../transactions/category-form.js';
+import type { RuleDraft } from '../transactions/drafts.js';
 import {
   categoryOption,
   FORM_ACTIONS,
@@ -135,6 +140,8 @@ export interface RuleFormSheetProps {
   categories: readonly Category[];
   /** The rule that is edited; null for a new one. */
   rule: RecurringRule | null;
+  /** What a new rule starts with, when it is made from a transaction. */
+  draft?: RuleDraft | null;
   /** The name the delete dialog uses for the rule. */
   ruleName: string;
   onSaved: (notice: string) => void;
@@ -178,29 +185,41 @@ function RuleForm({
   wallets,
   categories,
   rule,
+  draft = null,
   ruleName,
   onSaved,
 }: Omit<RuleFormSheetProps, 'open' | 'openingId' | 'onOpenChange'> & {
   onClose: () => void;
 }) {
   const removeRef = useRef<HTMLButtonElement>(null);
+  const categoryFieldId = useId();
   const writes = useRuleWrite(userId, workspaceId);
   const today = getTodayIsoDate(timezone);
   const [initial] = useState(() => (rule ? scheduleFromRule(rule) : null));
+  // The fields start from the rule that is edited, or from the draft.
+  const start = rule ?? draft;
 
-  const [kind, setKind] = useState<RecurringRuleKind>(rule?.kind ?? 'expense');
-  const [amount, setAmount] = useState<bigint | null>(rule?.amount ?? null);
-  const [title, setTitle] = useState(rule?.title ?? '');
-  const [categoryId, setCategoryId] = useState(rule?.categoryId ?? '');
+  const [kind, setKind] = useState<RecurringRuleKind>(start?.kind ?? 'expense');
+  const [amount, setAmount] = useState<bigint | null>(start?.amount ?? null);
+  const [title, setTitle] = useState(start?.title ?? '');
+  const [categoryId, setCategoryId] = useState(start?.categoryId ?? '');
   const [walletId, setWalletId] = useState(
-    rule?.walletId ?? wallets[0]?.id ?? '',
+    start?.walletId ?? wallets[0]?.id ?? '',
   );
-  const [note, setNote] = useState(rule?.note ?? '');
-  const [typed, setTyped] = useState(() => initial ?? newSchedule(today));
-  const [monthDayChosen, setMonthDayChosen] = useState(false);
+  const [note, setNote] = useState(start?.note ?? '');
+  const [typed, setTyped] = useState(
+    () =>
+      initial ?? {
+        ...newSchedule(today),
+        ...(draft && { monthDay: draft.monthDay }),
+      },
+  );
+  // A draft names the day of its transaction, so the start date does not.
+  const [monthDayChosen, setMonthDayChosen] = useState(draft !== null);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [creatingCategory, setCreatingCategory] = useState(false);
 
   // A stored monthly day stays; otherwise the day follows the start date until
   // the user picks one.
@@ -361,275 +380,306 @@ function RuleForm({
   const frequency = schedule.frequency;
   const monthly = frequency === 'MONTHLY';
 
+  // The category form stands beside this one: a submit in it must not bubble
+  // into this form, as it would through a child.
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <fieldset disabled={writes.pending} className="contents">
-        <SegmentedControl
-          label={FORM_COPY.kindLabel}
-          size="md"
-          stretch
-          value={kind}
-          options={(['expense', 'income'] as const).map((option) => ({
-            value: option,
-            label: KIND_LABELS[option],
-            disabled: writes.pending,
-          }))}
-          onValueChange={(next) => chooseKind(next as RecurringRuleKind)}
-        />
-
-        <MoneyInput
-          className="border border-border"
-          label={FORM_COPY.amount}
-          kind={kind}
-          value={amount}
-          disabled={writes.pending}
-          error={errors.amount}
-          onValueChange={(next) => {
-            setAmount(next);
-            clearError('amount');
-          }}
-        />
-
-        <Input
-          label={FORM_COPY.name}
-          placeholder={FORM_COPY.namePlaceholder}
-          value={title}
-          maxLength={100}
-          error={errors.title}
-          onChange={(event) => {
-            setTitle(event.target.value);
-            clearError('title');
-          }}
-        />
-
-        <div className="grid grid-cols-2 items-start gap-3">
-          <Select
-            key={kind}
-            label={FORM_COPY.category}
-            placeholder={FORM_COPY.categoryEmpty}
-            options={options.map(categoryOption)}
-            value={chosenCategory || null}
-            disabled={writes.pending}
-            error={errors.categoryId}
-            onValueChange={(value) => {
-              setCategoryId(value);
-              clearError('categoryId');
-            }}
-          />
-          <Select
-            label={FORM_COPY.wallet}
-            placeholder={FORM_COPY.walletEmpty}
-            options={wallets.map(walletOption)}
-            value={chosenWallet || null}
-            disabled={writes.pending}
-            error={errors.walletId}
-            onValueChange={(value) => {
-              setWalletId(value);
-              clearError('walletId');
-            }}
-          />
-          <Select
-            label={FORM_COPY.frequency}
-            options={recurrenceFrequencies.map((option) => ({
+    <>
+      <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+        <fieldset disabled={writes.pending} className="contents">
+          <SegmentedControl
+            label={FORM_COPY.kindLabel}
+            size="md"
+            stretch
+            value={kind}
+            options={(['expense', 'income'] as const).map((option) => ({
               value: option,
-              label: FREQUENCY_LABELS[option],
+              label: KIND_LABELS[option],
+              disabled: writes.pending,
             }))}
-            value={frequency}
+            onValueChange={(next) => chooseKind(next as RecurringRuleKind)}
+          />
+
+          <MoneyInput
+            className="border border-border"
+            label={FORM_COPY.amount}
+            kind={kind}
+            value={amount}
             disabled={writes.pending}
-            onValueChange={(value) =>
-              patchSchedule({ frequency: value as RecurrenceFrequency })
-            }
+            error={errors.amount}
+            onValueChange={(next) => {
+              setAmount(next);
+              clearError('amount');
+            }}
           />
+
           <Input
-            label={FORM_COPY.interval}
-            suffix={FREQUENCY_UNITS[frequency]}
-            inputMode="numeric"
-            maxLength={3}
-            value={schedule.interval}
-            error={errors.interval}
-            onChange={(event) =>
-              patchSchedule({ interval: event.target.value })
-            }
-            className="tabular-nums"
+            label={FORM_COPY.name}
+            placeholder={FORM_COPY.namePlaceholder}
+            value={title}
+            maxLength={100}
+            error={errors.title}
+            onChange={(event) => {
+              setTitle(event.target.value);
+              clearError('title');
+            }}
           />
-          {monthly ? (
+
+          <div className="grid grid-cols-2 items-start gap-3">
             <Select
-              label={FORM_COPY.monthDay}
-              placeholder={FORM_COPY.monthDayEmpty}
-              options={MONTH_DAYS}
-              value={schedule.monthDay || null}
+              key={kind}
+              id={categoryFieldId}
+              label={FORM_COPY.category}
+              placeholder={FORM_COPY.categoryEmpty}
+              options={options.map(categoryOption)}
+              value={chosenCategory || null}
               disabled={writes.pending}
-              error={errors.monthDay}
+              error={errors.categoryId}
               onValueChange={(value) => {
-                setMonthDayChosen(true);
-                patchSchedule({ monthDay: value });
+                setCategoryId(value);
+                clearError('categoryId');
+              }}
+              action={{
+                label: CATEGORY_FORM_COPY.title,
+                onSelect: () => setCreatingCategory(true),
               }}
             />
-          ) : null}
-          <div className={cn(!monthly && 'col-span-2')}>
-            <DatePicker
-              label={FORM_COPY.startsOn}
-              today={today}
-              value={schedule.startsOn || null}
-              disabled={writes.pending}
-              error={errors.startsOn}
-              onValueChange={(value) => patchSchedule({ startsOn: value })}
-            />
-          </div>
-        </div>
-
-        {schedule.startsOn &&
-        (frequency === 'WEEKLY' || frequency === 'YEARLY') ? (
-          <p className="-mt-2 text-small text-text-muted">
-            {frequency === 'WEEKLY'
-              ? FORM_COPY.weeklyHint(weekdayName(schedule.startsOn))
-              : FORM_COPY.yearlyHint(dayAndMonth(schedule.startsOn))}
-          </p>
-        ) : null}
-
-        <div className="grid grid-cols-2 items-start gap-3">
-          <div className={cn(schedule.endMode !== 'onDate' && 'col-span-2')}>
             <Select
-              label={FORM_COPY.end}
-              options={END_OPTIONS}
-              value={schedule.endMode}
+              label={FORM_COPY.wallet}
+              placeholder={FORM_COPY.walletEmpty}
+              options={wallets.map(walletOption)}
+              value={chosenWallet || null}
+              disabled={writes.pending}
+              error={errors.walletId}
+              onValueChange={(value) => {
+                setWalletId(value);
+                clearError('walletId');
+              }}
+            />
+            <Select
+              label={FORM_COPY.frequency}
+              options={recurrenceFrequencies.map((option) => ({
+                value: option,
+                label: FREQUENCY_LABELS[option],
+              }))}
+              value={frequency}
               disabled={writes.pending}
               onValueChange={(value) =>
-                patchSchedule({ endMode: value as ScheduleValues['endMode'] })
+                patchSchedule({ frequency: value as RecurrenceFrequency })
               }
             />
-          </div>
-          {schedule.endMode === 'onDate' ? (
-            <DatePicker
-              label={FORM_COPY.until}
-              today={today}
-              value={schedule.until || null}
-              disabled={writes.pending}
-              error={errors.until}
-              onValueChange={(value) => patchSchedule({ until: value })}
+            <Input
+              label={FORM_COPY.interval}
+              suffix={FREQUENCY_UNITS[frequency]}
+              inputMode="numeric"
+              maxLength={3}
+              value={schedule.interval}
+              error={errors.interval}
+              onChange={(event) =>
+                patchSchedule({ interval: event.target.value })
+              }
+              className="tabular-nums"
             />
-          ) : null}
-        </div>
-
-        <Input
-          label={FORM_COPY.note}
-          placeholder={FORM_COPY.notePlaceholder}
-          value={note}
-          maxLength={500}
-          error={errors.note}
-          onChange={(event) => {
-            setNote(event.target.value);
-            clearError('note');
-          }}
-        />
-
-        {rule && changedSchedule ? (
-          <p className={cn(NOTICE, 'bg-warning-soft text-warning')}>
-            {FORM_COPY.scheduleWarning}
-          </p>
-        ) : null}
-
-        {formError ? (
-          <p role="alert" className={cn(NOTICE, 'bg-danger-soft text-danger')}>
-            {formError}
-          </p>
-        ) : null}
-      </fieldset>
-
-      {rule ? (
-        <div className="flex flex-col gap-2.5 border-t border-border pt-3 dark:border-border-strong">
-          {rule.status === 'paused' ? (
-            <p className="text-small text-text-muted">{FORM_COPY.resumeHint}</p>
-          ) : null}
-          {rule.status !== 'ended' && dirty ? (
-            // Pausing or resuming would close the form over unsaved changes.
-            <p className="text-small text-text-muted">{FORM_COPY.saveFirst}</p>
-          ) : null}
-          <div className="flex gap-2 *:flex-1 max-md:*:h-11">
-            {rule.status === 'active' ? (
-              <Button
-                variant="secondary"
-                disabled={writes.pending || dirty}
-                onClick={() =>
-                  void act(
-                    () => pauseRecurringRule(workspaceId, rule.id),
-                    NOTICES.paused,
-                  )
-                }
-              >
-                {FORM_COPY.pause}
-              </Button>
+            {monthly ? (
+              <Select
+                label={FORM_COPY.monthDay}
+                placeholder={FORM_COPY.monthDayEmpty}
+                options={MONTH_DAYS}
+                value={schedule.monthDay || null}
+                disabled={writes.pending}
+                error={errors.monthDay}
+                onValueChange={(value) => {
+                  setMonthDayChosen(true);
+                  patchSchedule({ monthDay: value });
+                }}
+              />
             ) : null}
-            {rule.status === 'paused' ? (
-              <Button
-                variant="secondary"
-                disabled={writes.pending || dirty}
-                onClick={() =>
-                  void act(
-                    () => resumeRecurringRule(workspaceId, rule.id),
-                    NOTICES.resumed,
-                  )
-                }
-              >
-                {FORM_COPY.resume}
-              </Button>
-            ) : null}
-            <Button
-              ref={removeRef}
-              variant="danger"
-              disabled={writes.pending}
-              onClick={() => setConfirming(true)}
-            >
-              {FORM_COPY.remove}
-            </Button>
+            <div className={cn(!monthly && 'col-span-2')}>
+              <DatePicker
+                label={FORM_COPY.startsOn}
+                today={today}
+                value={schedule.startsOn || null}
+                disabled={writes.pending}
+                error={errors.startsOn}
+                onValueChange={(value) => patchSchedule({ startsOn: value })}
+              />
+            </div>
           </div>
-          <Dialog open={confirming} onOpenChange={setConfirming}>
-            <DialogContent
-              alert
-              onCloseAutoFocus={(event) => {
-                // The dialog has no trigger of its own to give the focus back.
-                event.preventDefault();
-                removeRef.current?.focus();
-              }}
-            >
-              <DialogIcon>
-                <Trash2 />
-              </DialogIcon>
-              <DialogTitle className="break-words">
-                {FORM_COPY.removeTitle(ruleName)}
-              </DialogTitle>
-              <DialogDescription>{FORM_COPY.removeText}</DialogDescription>
-              <DialogActions className="max-md:*:h-11">
-                <DialogCancel asChild>
-                  <Button variant="secondary">{FORM_COPY.cancel}</Button>
-                </DialogCancel>
-                <Button
-                  variant="danger-solid"
-                  onClick={() => {
-                    setConfirming(false);
-                    void act(
-                      () => deleteRecurringRule(workspaceId, rule.id),
-                      NOTICES.removed,
-                    );
-                  }}
-                >
-                  {FORM_COPY.removeConfirm}
-                </Button>
-              </DialogActions>
-            </DialogContent>
-          </Dialog>
-        </div>
-      ) : null}
 
-      <DialogActions divided={!rule} className={FORM_ACTIONS}>
-        <Button variant="secondary" disabled={writes.pending} onClick={onClose}>
-          {FORM_COPY.cancel}
-        </Button>
-        <Button type="submit" loading={writes.pending}>
-          {rule ? FORM_COPY.editSubmit : FORM_COPY.createSubmit}
-        </Button>
-      </DialogActions>
-    </form>
+          {schedule.startsOn &&
+          (frequency === 'WEEKLY' || frequency === 'YEARLY') ? (
+            <p className="-mt-2 text-small text-text-muted">
+              {frequency === 'WEEKLY'
+                ? FORM_COPY.weeklyHint(weekdayName(schedule.startsOn))
+                : FORM_COPY.yearlyHint(dayAndMonth(schedule.startsOn))}
+            </p>
+          ) : null}
+
+          <div className="grid grid-cols-2 items-start gap-3">
+            <div className={cn(schedule.endMode !== 'onDate' && 'col-span-2')}>
+              <Select
+                label={FORM_COPY.end}
+                options={END_OPTIONS}
+                value={schedule.endMode}
+                disabled={writes.pending}
+                onValueChange={(value) =>
+                  patchSchedule({ endMode: value as ScheduleValues['endMode'] })
+                }
+              />
+            </div>
+            {schedule.endMode === 'onDate' ? (
+              <DatePicker
+                label={FORM_COPY.until}
+                today={today}
+                value={schedule.until || null}
+                disabled={writes.pending}
+                error={errors.until}
+                onValueChange={(value) => patchSchedule({ until: value })}
+              />
+            ) : null}
+          </div>
+
+          <Input
+            label={FORM_COPY.note}
+            placeholder={FORM_COPY.notePlaceholder}
+            value={note}
+            maxLength={500}
+            error={errors.note}
+            onChange={(event) => {
+              setNote(event.target.value);
+              clearError('note');
+            }}
+          />
+
+          {rule && changedSchedule ? (
+            <p className={cn(NOTICE, 'bg-warning-soft text-warning')}>
+              {FORM_COPY.scheduleWarning}
+            </p>
+          ) : null}
+
+          {formError ? (
+            <p
+              role="alert"
+              className={cn(NOTICE, 'bg-danger-soft text-danger')}
+            >
+              {formError}
+            </p>
+          ) : null}
+        </fieldset>
+
+        {rule ? (
+          <div className="flex flex-col gap-2.5 border-t border-border pt-3 dark:border-border-strong">
+            {rule.status === 'paused' ? (
+              <p className="text-small text-text-muted">
+                {FORM_COPY.resumeHint}
+              </p>
+            ) : null}
+            {rule.status !== 'ended' && dirty ? (
+              // Pausing or resuming would close the form over unsaved changes.
+              <p className="text-small text-text-muted">
+                {FORM_COPY.saveFirst}
+              </p>
+            ) : null}
+            <div className="flex gap-2 *:flex-1 max-md:*:h-11">
+              {rule.status === 'active' ? (
+                <Button
+                  variant="secondary"
+                  disabled={writes.pending || dirty}
+                  onClick={() =>
+                    void act(
+                      () => pauseRecurringRule(workspaceId, rule.id),
+                      NOTICES.paused,
+                    )
+                  }
+                >
+                  {FORM_COPY.pause}
+                </Button>
+              ) : null}
+              {rule.status === 'paused' ? (
+                <Button
+                  variant="secondary"
+                  disabled={writes.pending || dirty}
+                  onClick={() =>
+                    void act(
+                      () => resumeRecurringRule(workspaceId, rule.id),
+                      NOTICES.resumed,
+                    )
+                  }
+                >
+                  {FORM_COPY.resume}
+                </Button>
+              ) : null}
+              <Button
+                ref={removeRef}
+                variant="danger"
+                disabled={writes.pending}
+                onClick={() => setConfirming(true)}
+              >
+                {FORM_COPY.remove}
+              </Button>
+            </div>
+            <Dialog open={confirming} onOpenChange={setConfirming}>
+              <DialogContent
+                alert
+                onCloseAutoFocus={(event) => {
+                  // The dialog has no trigger of its own to give the focus back.
+                  event.preventDefault();
+                  removeRef.current?.focus();
+                }}
+              >
+                <DialogIcon>
+                  <Trash2 />
+                </DialogIcon>
+                <DialogTitle className="break-words">
+                  {FORM_COPY.removeTitle(ruleName)}
+                </DialogTitle>
+                <DialogDescription>{FORM_COPY.removeText}</DialogDescription>
+                <DialogActions className="max-md:*:h-11">
+                  <DialogCancel asChild>
+                    <Button variant="secondary">{FORM_COPY.cancel}</Button>
+                  </DialogCancel>
+                  <Button
+                    variant="danger-solid"
+                    onClick={() => {
+                      setConfirming(false);
+                      void act(
+                        () => deleteRecurringRule(workspaceId, rule.id),
+                        NOTICES.removed,
+                      );
+                    }}
+                  >
+                    {FORM_COPY.removeConfirm}
+                  </Button>
+                </DialogActions>
+              </DialogContent>
+            </Dialog>
+          </div>
+        ) : null}
+
+        <DialogActions divided={!rule} className={FORM_ACTIONS}>
+          <Button
+            variant="secondary"
+            disabled={writes.pending}
+            onClick={onClose}
+          >
+            {FORM_COPY.cancel}
+          </Button>
+          <Button type="submit" loading={writes.pending}>
+            {rule ? FORM_COPY.editSubmit : FORM_COPY.createSubmit}
+          </Button>
+        </DialogActions>
+      </form>
+      <CategoryForm
+        open={creatingCategory}
+        onOpenChange={setCreatingCategory}
+        returnFocusTo={categoryFieldId}
+        workspaceId={workspaceId}
+        kind={kind}
+        onCreated={(created) => {
+          setCategoryId(created.id);
+          clearError('categoryId');
+        }}
+      />
+    </>
   );
 }
 

@@ -18,6 +18,7 @@ import {
   getTransactionVisual,
   getTransactionWalletLabel,
 } from './category-visuals.js';
+import { DetailMenu } from './transaction-menu.js';
 
 interface TransactionDetailBodyProps {
   transaction: Transaction;
@@ -141,9 +142,26 @@ export interface TransactionDetailProps {
   onClose: () => void;
   onEdit?: (transaction: Transaction) => void;
   onDelete?: (transaction: Transaction) => void;
+  onDuplicate?: (transaction: Transaction) => void;
+  /** Left out for whoever may not make a rule from this transaction. */
+  onMakeRule?: (transaction: Transaction) => void;
   isDeleting?: boolean;
   isEditingPending?: boolean;
   isUndoing?: boolean;
+}
+
+/** What the ⋯ of the detail offers beside its own buttons. */
+function extraActions(
+  transaction: Transaction,
+  {
+    onDuplicate,
+    onMakeRule,
+  }: Pick<TransactionDetailProps, 'onDuplicate' | 'onMakeRule'>,
+) {
+  return {
+    onDuplicate: onDuplicate && (() => onDuplicate(transaction)),
+    onMakeRule: onMakeRule && (() => onMakeRule(transaction)),
+  };
 }
 
 /** The card beside the table from 1024px. */
@@ -155,6 +173,8 @@ export function DesktopTransactionDetailPanel({
   onClose,
   onEdit,
   onDelete,
+  onDuplicate,
+  onMakeRule,
   isDeleting = false,
   isEditingPending = false,
   isUndoing = false,
@@ -168,14 +188,20 @@ export function DesktopTransactionDetailPanel({
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-card-title text-text">Chi tiết giao dịch</h2>
-        <Button
-          variant="secondary"
-          size="icon-sm"
-          aria-label="Đóng chi tiết"
-          onClick={onClose}
-        >
-          <X aria-hidden="true" strokeWidth={2} />
-        </Button>
+        <div className="flex gap-2">
+          <DetailMenu
+            disabled={rowLocked}
+            {...extraActions(transaction, { onDuplicate, onMakeRule })}
+          />
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            aria-label="Đóng chi tiết"
+            onClick={onClose}
+          >
+            <X aria-hidden="true" strokeWidth={2} />
+          </Button>
+        </div>
       </div>
 
       <TransactionDetailBody
@@ -222,6 +248,8 @@ export function MobileTransactionDetailDialog({
   onClose,
   onEdit,
   onDelete,
+  onDuplicate,
+  onMakeRule,
   isDeleting = false,
   isEditingPending = false,
   isUndoing = false,
@@ -263,6 +291,11 @@ export function MobileTransactionDetailDialog({
           >
             <Pencil aria-hidden="true" strokeWidth={2} />
           </Button>
+          <DetailMenu
+            large
+            disabled={rowLocked}
+            {...extraActions(transaction, { onDuplicate, onMakeRule })}
+          />
         </header>
 
         <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 pt-2 pb-8">

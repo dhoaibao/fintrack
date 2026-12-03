@@ -1,10 +1,31 @@
-import { idSchema, type Category, type CategoryKind } from '@fintrack/shared';
-import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq } from 'drizzle-orm';
+import {
+  idSchema,
+  type Category,
+  type CategoryKind,
+  type CreateCategoryInput,
+} from '@fintrack/shared';
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { and, asc, eq, sql } from 'drizzle-orm';
+import { AppError } from '../common/errors/app-error.js';
 import { DB } from '../database/tokens.js';
 import type { Db, Tx } from '../database/types.js';
+import { runInWorkspace } from '../database/workspace-scope.js';
 import { categories, merchantRules } from './category.schema.js';
 import { DEFAULT_CATEGORIES } from './default-categories.js';
+
+const CATEGORY_COLUMNS = {
+  id: categories.id,
+  parentId: categories.parentId,
+  name: categories.name,
+  kind: categories.kind,
+  icon: categories.icon,
+  colorToken: categories.colorToken,
+};
+
+/** One form of a name, so that case and Unicode composition do not differ. */
+function nameKey(name: string): string {
+  return name.normalize('NFC').trim().toLowerCase();
+}
 
 @Injectable()
 export class CategoryService {
@@ -59,17 +80,53 @@ export class CategoryService {
   async listOrdered(workspaceId: string): Promise<Category[]> {
     const validWorkspaceId = idSchema.parse(workspaceId);
     return this.db
-      .select({
-        id: categories.id,
-        parentId: categories.parentId,
-        name: categories.name,
-        kind: categories.kind,
-        icon: categories.icon,
-        colorToken: categories.colorToken,
-      })
+      .select(CATEGORY_COLUMNS)
       .from(categories)
       .where(eq(categories.workspaceId, validWorkspaceId))
       .orderBy(asc(categories.kind), asc(categories.name), asc(categories.id));
+  }
+
+  /**
+   * A top-level category whose name no other category of its kind has, ignoring
+   * case. No index holds that rule, so the creates of a workspace take turns.
+   */
+  async create(
+    workspaceId: string,
+    input: CreateCategoryInput,
+  ): Promise<Category> {
+    // Canonical, so that two spellings of one workspace take the same lock.
+    const id = idSchema.parse(workspaceId).toLowerCase();
+    return runInWorkspace(this.db, id, async (tx) => {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtext(${'category:' + id})::bigint)`,
+      );
+      const taken = await tx
+        .select({ name: categories.name })
+        .from(categories)
+        .where(
+          and(eq(categories.workspaceId, id), eq(categories.kind, input.kind)),
+        );
+      const key = nameKey(input.name);
+      if (taken.some((row) => nameKey(row.name) === key)) {
+        throw new AppError(
+          'CONFLICT',
+          HttpStatus.CONFLICT,
+          'A category of this kind already has the name',
+        );
+      }
+      const [created] = await tx
+        .insert(categories)
+        .values({
+          workspaceId: id,
+          parentId: null,
+          name: input.name,
+          kind: input.kind,
+          icon: input.icon,
+          colorToken: input.colorToken,
+        })
+        .returning(CATEGORY_COLUMNS);
+      return created!;
+    });
   }
 
   /** The rules that quick add matches the words of an item against. */

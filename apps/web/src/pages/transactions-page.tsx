@@ -51,6 +51,7 @@ import { BellButton } from '../notifications/bell.js';
 import { walletLook } from '../overview/visuals.js';
 import { RECURRING_COPY } from '../recurring/copy.js';
 import { RECURRING_RULES_PATH } from '../recurring/path.js';
+import { RuleFormSheet } from '../recurring/rule-form-sheet.js';
 import type { TransactionsSearch } from '../routes.js';
 import { AddTransactionButton } from '../shell/add-transaction-button.js';
 import { SearchField } from '../shell/search-field.js';
@@ -62,6 +63,7 @@ import {
   getTransactionVisual,
   getTransactionWalletLabel,
 } from '../transactions/category-visuals.js';
+import { ruleDraftOf, type RuleDraft } from '../transactions/drafts.js';
 import { EmptyTransactions } from '../transactions/empty-transactions.js';
 import { PendingItems } from '../transactions/pending-items.js';
 import { RowFilterButton, RowFilterChips } from '../transactions/row-filter.js';
@@ -69,6 +71,10 @@ import {
   DesktopTransactionDetailPanel,
   MobileTransactionDetailDialog,
 } from '../transactions/transaction-detail.js';
+import {
+  RowMenu,
+  type TransactionActions,
+} from '../transactions/transaction-menu.js';
 import {
   NO_FILTER,
   filterDays,
@@ -379,6 +385,7 @@ function TransactionRow({
   selected,
   isNew,
   onSelect,
+  menu,
 }: {
   tx: Transaction;
   names: RowNames;
@@ -386,6 +393,8 @@ function TransactionRow({
   selected: boolean;
   isNew: boolean;
   onSelect: () => void;
+  /** The ⋯ of the row from 768px, over the end that the row leaves free. */
+  menu: ReactNode;
 }) {
   const { categoryById, walletById, timezone } = names;
   const { Icon, tint } = getTransactionVisual(tx, categoryById);
@@ -408,7 +417,7 @@ function TransactionRow({
   );
 
   return (
-    <li className="border-t border-border first:border-t-0">
+    <li className="relative border-t border-border first:border-t-0">
       <button
         type="button"
         aria-current={selected ? 'true' : undefined}
@@ -417,7 +426,9 @@ function TransactionRow({
         className={cn(
           'w-full cursor-pointer items-center rounded-icon text-left',
           FOCUS,
-          phone ? 'flex min-h-14 gap-3 py-1' : cn(COLUMNS, 'min-h-14.5 px-3'),
+          phone
+            ? 'flex min-h-14 gap-3 py-1'
+            : cn(COLUMNS, 'min-h-14.5 pr-13 pl-3'),
           selected || isNew
             ? cn('bg-primary-soft', phone && 'px-2')
             : 'hover:bg-surface-2',
@@ -475,7 +486,28 @@ function TransactionRow({
           </>
         )}
       </button>
+      {menu}
     </li>
+  );
+}
+
+/** Off while a write of its row is on its way. */
+function TransactionRowMenu({
+  workspaceId,
+  transactionId,
+  ...actions
+}: TransactionActions & { workspaceId: string; transactionId: string }) {
+  const pending = useRowMutationPending(workspaceId, transactionId);
+  return (
+    <RowMenu
+      {...actions}
+      disabled={
+        pending.isDeletePending ||
+        pending.isEditPending ||
+        pending.isUndoPending
+      }
+      className="absolute top-1/2 right-2.5 size-7 -translate-y-1/2 after:absolute after:-inset-2"
+    />
   );
 }
 
@@ -534,7 +566,8 @@ function DayGroup({
 export function TransactionsPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { openEditTransaction, lastQuickSave } = useTransactionModal();
+  const { openEditTransaction, openDuplicateTransaction, lastQuickSave } =
+    useTransactionModal();
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as TransactionsSearch;
   const isMobile = useMediaQuery(NARROW_QUERY);
@@ -572,6 +605,14 @@ export function TransactionsPage() {
   );
   const deleteMutation = useSoftDeleteTransactionMutation(workspaceId ?? '');
   const undoMutation = useUndoTransactionMutation(workspaceId ?? '', timezone);
+
+  // Only the owner writes recurring rules (ADR-034).
+  const isOwner = workspaceQuery.workspace?.role === 'owner';
+  const [ruleOpen, setRuleOpen] = useState(false);
+  const [ruleOpening, setRuleOpening] = useState<{
+    id: number;
+    draft: RuleDraft | null;
+  }>({ id: 0, draft: null });
 
   const mountedRef = useRef(true);
   const selectedTxIdRef = useRef<string | undefined>(search.tx);
@@ -784,6 +825,39 @@ export function TransactionsPage() {
     }
   }
 
+  function openRuleFrom(tx: Transaction) {
+    const source = resolveAuthoritativeTransaction(
+      queryClient,
+      workspaceId,
+      tx,
+    );
+    const draft = ruleDraftOf(source, timezone);
+    if (!draft) return;
+    setRuleOpening((previous) => ({ id: previous.id + 1, draft }));
+    setRuleOpen(true);
+  }
+
+  /** No rule holds a transfer. */
+  const ruleActionFor = (tx: Transaction) =>
+    isOwner && tx.kind !== 'transfer' ? openRuleFrom : undefined;
+
+  function rowMenu(tx: Transaction) {
+    if (phone || !workspaceId) return null;
+    const makeRule = ruleActionFor(tx);
+    return (
+      <TransactionRowMenu
+        workspaceId={workspaceId}
+        transactionId={tx.id}
+        onEdit={() => openEditTransaction(tx)}
+        onDuplicate={() => openDuplicateTransaction(tx)}
+        onMakeRule={makeRule && (() => makeRule(tx))}
+        onDelete={() => {
+          void handleDeleteTransaction(tx);
+        }}
+      />
+    );
+  }
+
   const isLoading =
     workspaceQuery.isLoading ||
     (workspaceId !== null &&
@@ -872,6 +946,7 @@ export function TransactionsPage() {
                 selected={selectedTx?.id === tx.id}
                 isNew={lastQuickSave?.ids.has(tx.id) ?? false}
                 onSelect={() => setSelectedTx(tx.id)}
+                menu={rowMenu(tx)}
               />
             ))}
           </DayGroup>
@@ -980,7 +1055,7 @@ export function TransactionsPage() {
                           aria-hidden="true"
                           className={cn(
                             COLUMNS,
-                            'px-3 pt-1 text-overline tracking-[0.04em] text-text-muted uppercase',
+                            'pr-13 pl-3 pt-1 text-overline tracking-[0.04em] text-text-muted uppercase',
                           )}
                         >
                           <span>Giao dịch</span>
@@ -1008,6 +1083,8 @@ export function TransactionsPage() {
               onDelete={(tx) => {
                 void handleDeleteTransaction(tx);
               }}
+              onDuplicate={openDuplicateTransaction}
+              onMakeRule={ruleActionFor(selectedTx)}
               isDeleting={selectedRowPending.isDeletePending}
               isEditingPending={selectedRowPending.isEditPending}
               isUndoing={selectedRowPending.isUndoPending}
@@ -1027,9 +1104,27 @@ export function TransactionsPage() {
           onDelete={(tx) => {
             void handleDeleteTransaction(tx);
           }}
+          onDuplicate={openDuplicateTransaction}
+          onMakeRule={ruleActionFor(selectedTx)}
           isDeleting={selectedRowPending.isDeletePending}
           isEditingPending={selectedRowPending.isEditPending}
           isUndoing={selectedRowPending.isUndoPending}
+        />
+      ) : null}
+      {isOwner && workspaceQuery.userId && workspaceId ? (
+        <RuleFormSheet
+          open={ruleOpen}
+          openingId={ruleOpening.id}
+          onOpenChange={setRuleOpen}
+          userId={workspaceQuery.userId}
+          workspaceId={workspaceId}
+          timezone={timezone}
+          wallets={wallets}
+          categories={categories}
+          rule={null}
+          draft={ruleOpening.draft}
+          ruleName=""
+          onSaved={(title) => toast({ tone: 'compact', title })}
         />
       ) : null}
     </section>
