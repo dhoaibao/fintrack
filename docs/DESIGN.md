@@ -90,7 +90,8 @@ Dark values apply under `[data-theme='dark']`, on any element, and the `dark:` v
 | `knob` | Knob of the switch, white in both themes |
 | `wallet-indigo`, `wallet-magenta`, `wallet-teal`, `wallet-slate` | Solid fill of a wallet card, the same in both themes |
 | `on-wallet`, `wallet-text`, `wallet-shade`, `wallet-glow`, `wallet-glow-soft` | Text, ₫, boxes, and circles on a wallet card |
-| `on-band`, `band-label`, `band-muted`, `band-action`, `band-fill`, `band-good`, `band-good-soft`, `band-avatar`, `on-band-avatar` | Text, buttons, badge, and avatar on the header band |
+| `on-band`, `band-label`, `band-muted`, `band-action`, `band-fill`, `band-good`, `band-good-soft`, `band-avatar`, `on-band-avatar` | Text, buttons, badge, and avatar on the header band; the first three also on the panel of the auth screens |
+| `band-glow`, `band-glow-soft` | The two circles of the panel of the auth screens, the same in both themes |
 
 The utilities carry the token name: `bg-surface`, `text-text-muted`, `border-border-strong`.
 
@@ -179,16 +180,16 @@ Sizes outside the token scale:
 | Size / line (px) | Where |
 | --- | --- |
 | 13 / 16 | Day and month in a picker |
-| 13 / 19 | Count and short help of the recurring rules on a phone, unit at the end of a field, way over the title, line under the title of a form, amount at the end of a floating list row, month in the stepper, link under a filter section, ₫ of a filter amount, label of a switch or a tab, text of an empty region, text of the pace note, of the leftover offer, and of a budget setting on a phone, labels, lines, and headings of the goal and debt screens, of quick add, and of the provider screen, text of a notification and of its settings |
+| 13 / 19 | Count and short help of the recurring rules on a phone, unit at the end of a field, way over the title, line under the title of a form, amount at the end of a floating list row, month in the stepper, link under a filter section, ₫ of a filter amount, label of a switch or a tab, text of an empty region, text of the pace note, of the leftover offer, and of a budget setting on a phone, labels, lines, and headings of the goal and debt screens, of quick add, and of the provider screen, text of a notification and of its settings, lines and the resend link of the auth screens |
 | 14 / 18 | Hour and minute in a time column |
 | 14 / 19 | Row of a floating list, menu, or filter |
 | 16 / 23, 700 | Colon between the time columns |
-| 12 / 17 | Chart tooltip, count in a filter row, notes of the goal figures, lines of the debt screens, of quick add, and of the provider screen |
+| 12 / 17 | Chart tooltip, count in a filter row, notes of the goal figures, lines of the debt screens, of quick add, and of the provider screen, copyright line of the auth panel |
 | 12 / 28 | "Xóa tất cả" beside the applied filters |
 | 15 / 21 | Row of a bottom sheet |
 | 17 / 24, 700 | Title of a bottom sheet, of the full-screen transaction detail, and of the sub-page of the recurring rules, title of a goal, of a debt, of the AI providers, and of the notification settings on a phone |
-| 14 / 21 | Text of a dialog |
-| 18 / 26, 700 | Title of a dialog and of the quick add sheet |
+| 14 / 21 | Text of a dialog, line under the title of an auth screen |
+| 18 / 26, 700 | Title of a dialog and of the quick add sheet, name beside the logo of an auth screen below 1024px (tracking -0.02em) |
 | 15 / 21, 600 | Title of an empty region, name of a provider in its list |
 | 15 / 21, 700 | Amount of a debt tile and of a debt table row, month in the form of the extra amount, count of the items of quick add |
 | 12 / 18 | Note under the chain of providers |
@@ -205,7 +206,7 @@ Sizes outside the token scale:
 | 18 / 26, 700 | Figure of a month card on a phone, on S01 and S03; figure of the budget summary, and of a provider figure on a phone (tracking -0.02em) |
 | 24 / 30, 700, tracking -0.025em | Page title of S03 and of the budget on a phone, and of the goals and debts |
 | 30 / 44, 700, tracking -0.03em | Amount of the transaction detail; what is left of the budget period; total of the debts |
-| 20 / 29, 700, tracking -0.02em | Amount spent of a jar |
+| 20 / 29, 700, tracking -0.02em | Amount spent of a jar, name beside the logo in the auth panel |
 | 14 / 20, 700 | Figure of the budget summary on a phone |
 | 15 / 18, 700 and 11 / 13, 600 | Day and month in the date tile of a payment |
 | 11 / 14, 600, tracking 0.04em, uppercase | Column heads of the latest rows and of the debt table |
@@ -217,6 +218,9 @@ Sizes outside the token scale:
 | 13 / 20 | Text of an empty screen, lines of "Cách hoạt động", description of a budget method |
 | 12 / 17, 600 | Next date of a recurring rule, auto line of a goal card |
 | 22 and 36 / 44 | ₫ and amount of the money field |
+| 16 / 26, 500 | Line of the auth panel |
+| 28 / 36, 700, tracking -0.025em | Title of an auth screen from 1024px |
+| 36 / 44, 700, tracking -0.03em | Title of the auth panel |
 | 28 / 40, 700 | Amount of the fund on a phone, and of one debt |
 | 16 / 23, 700 | Title of the offer of a fund, amount saved on a goal card (tracking -0.02em), month and interest of a debt strategy, amount of an item of quick add, initial in a 40px provider tile |
 | 12, 15, 17, 23, and 34, 700 | Percent inside a goal ring of 52, 64, 72, 96, and 140px |
@@ -268,7 +272,7 @@ Money amounts use `AmountText` (`packages/ui`). On screens not yet redesigned it
 | `radius-notice` | 14px | Warning card; floating layer of a picker |
 | `radius-card` | 16px | Card, wallet card |
 | `radius-fab` | 20px | Add button of the phone bar |
-| `radius-sheet` | 24px | Top corners of a bottom sheet |
+| `radius-sheet` | 24px | Top corners of a bottom sheet; the panel of the auth screens |
 | `radius-band` | 28px | Header band on a phone |
 
 Chips and switches are fully round. Outside the scale: 2px on the color square of a chart tooltip and of a debt tile; 12px on the icon box of a dialog, the user block of the sidebar, the preview of the command palette, the buttons of the phone band, the panel of the budget card, the leftover offer of the budget, the icon tiles and the auto panel of the goals, the icon tiles and the debt tiles of the debts, the head tile, field, and total bar of quick add, the tiles of the provider chain, and the quick-add field of an empty month; 20px on the quick add dialog; 3px on the bar of the current sidebar entry, the color square of a wallet, and the parts and color squares of a budget strip; 1px on the mark of an even pace.
@@ -410,6 +414,7 @@ The app icon is two stacked wallet cards with a rising balance line that ends in
 | S06 | Debts | `S-Debts-*` | 3 |
 | S07 | Settings · AI providers | `S-AI-*` | 2 |
 | S08 | First run | `S-Empty-*` | 1 |
+| S09 | Sign-in, sign-up, and email verification | none | 1 |
 
 ## Component patterns
 
@@ -507,7 +512,7 @@ The table, chips, and rows are in the product; multi-select, swipe, the filter s
 
 ## Screens
 
-S01 to S08 describe the screens as they are before the redesign.
+S01 to S09 describe the screens; each says what of it is redesigned.
 
 ### S01 Overview
 
@@ -687,6 +692,25 @@ Each empty screen has one main next step and a short plain explanation. Neutral 
 **No transactions** (redesigned, [ADR-049](decisions/ADR-049-redesign-transactions.md); also on the overview): one card, centered: a 52px `primary-soft` icon box, "Chưa có giao dịch nào", one explanation, primary "Thêm giao dịch", a quick-add field of at most 420 by 48px "Gõ thử: cf 35k momo" with a `primary` stroke and halo, sample chips, and the line "Nhập sao kê ngân hàng" with "Sắp có".
 
 **No debts** (redesigned, [ADR-053](decisions/ADR-053-redesign-debts.md); rules in [ADR-037](decisions/ADR-037-debts.md)): one card, centered: a 52px `primary-soft` icon box, "Không có khoản nợ nào", one explanation, primary "Thêm khoản nợ", and from 768px the chips "Thẻ tín dụng", "Vay trả góp", "Vay cá nhân", which open the form of that kind. A member reads words only. Recurring rules use an empty state too ([ADR-035](decisions/ADR-035-recurring-rules-screen.md)); the goals offer their fund instead (S05).
+
+### S09 Sign-in, sign-up, and email verification
+
+Redesigned ([ADR-056](decisions/ADR-056-redesign-auth.md)). `/sign-in`, `/sign-up`, and `/verify-email` stand outside the shell, on `bg`; a session leads to the overview.
+
+**From 1024px.** Two columns at least the height of the window. The panel, on `band` with `radius-sheet`, 16px from the edges, padding 48: the app icon at 40px beside "FinTrack"; "Gõ như nhắn tin, sổ chi tiêu tự cập nhật." over a line, up to 440px wide; "© {year} FinTrack" at the foot; two circles of 420 and 360px in `band-glow` and `band-glow-soft`. Beside it, a 560px column with the screen in the middle, up to 400px wide.
+
+**Below 1024px.** One column, up to 400px wide and centered, padding 32 above and below and 20 at the sides, from the top: the app icon at 36px beside "FinTrack", then the screen. No panel.
+
+**A screen.** The title (`text-h1`; 28px from 1024px) over a line, and 28px under them the form, 16px between its parts: fields, a 44px full-width main button, and a line with the way to the other screen, whose link is at least 44px high. Below 768px fields are 44px high.
+
+**Callout.** `radius-notice`, padding 14 and 16, a stroke at 30% of its tone, a tile on `surface`, a title in 14px 600, and what follows in 13px.
+- Danger (`danger-soft`, a 30px tile): a failed sign-in, sign-up, or resend, with the product's message; after an unverified sign-in it holds the underlined "Gửi lại email xác thực". On `/verify-email` with an error, the message of the link's error code over "Nhập email để nhận liên kết mới.".
+- Primary (`primary-soft`, a 32px tile): "Đã gửi tới {email}" on "Kiểm tra hộp thư của bạn", over "Mở liên kết trong email để xác thực rồi đăng nhập.", then a secondary resend button and "Quay lại đăng nhập".
+- Success (`success-soft`, a 32px tile): "Xác thực thành công" on "Email đã được xác thực", over its line, then "Đăng nhập" in the look of the primary button.
+
+**States.** While the session is read, `/verify-email` says "Đang kiểm tra xác thực" over placeholders of a callout and a button. A sending button spins. Long addresses wrap.
+
+Remember me, "Quên mật khẩu?", the forgot and new password screens, and the eye in a password field are drawn and not built.
 
 ## Verification checklist
 
