@@ -21,6 +21,7 @@ import {
   NO_GOALS,
   NO_PLAN,
   OVERVIEW,
+  WALLETS,
   WS_ID,
   json,
   overviewFetch,
@@ -164,6 +165,40 @@ describe('S01 on a desktop', () => {
     }
   });
 
+  it('gives a card the color and digits of its wallet, and counts the counted', async () => {
+    const [cash, bank] = WALLETS.wallets;
+    open({
+      wallets: {
+        wallets: [
+          { ...cash!, includeInNetWorth: false },
+          { ...bank!, color: 'pink', last4: '2048' },
+        ],
+      },
+    });
+    await loaded();
+
+    expect(screen.getByText('Tổng tài sản · 1 ví')).toBeTruthy();
+    const cards = within(screen.getByRole('list', { name: 'Ví' })).getAllByRole(
+      'listitem',
+    );
+    expect(cards[1]!.textContent).toBe(
+      'VVietcombankNgân hàng185.400.000₫•••• 2048',
+    );
+    expect(cards[1]!.className.split(' ')).toContain('bg-wallet-pink');
+  });
+
+  it('leads to the wallets beside the total, and adds one there', async () => {
+    open();
+    await loaded();
+
+    expect(
+      screen.getByRole('link', { name: 'Quản lý ví' }).getAttribute('href'),
+    ).toBe('/wallets');
+    await user().click(screen.getByRole('button', { name: 'Thêm ví' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Thêm ví' })).toBeTruthy();
+  });
+
   it('shows the chart, the latest rows, and the goals in the main column', async () => {
     open();
     await loaded();
@@ -291,14 +326,7 @@ describe('S01 on a desktop', () => {
     open();
     await loaded();
 
-    for (const text of [
-      'Dòng tiền',
-      'Quản lý ví',
-      'Thêm ví',
-      'Lịch',
-      'Chi tiết',
-      'Góp mục tiêu',
-    ]) {
+    for (const text of ['Dòng tiền', 'Lịch', 'Chi tiết', 'Góp mục tiêu']) {
       expect(screen.queryByText(text)).toBeNull();
     }
   });

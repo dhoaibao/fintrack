@@ -32,6 +32,8 @@ import { TransactionsPage } from './pages/transactions-page.js';
 import { RECURRING_RULES_PATH } from './recurring/path.js';
 import { RecurringRulesPage } from './recurring/recurring-rules-page.js';
 import { AppShell } from './shell/app-shell.js';
+import { WALLETS_PATH } from './wallets/path.js';
+import { WalletsPage } from './wallets/wallets-page.js';
 
 const rootRoute = createRootRoute({
   component: Outlet,
@@ -132,6 +134,12 @@ const budgetRoute = createRoute({
   component: BudgetPage,
 });
 
+const walletsRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: WALLETS_PATH,
+  component: WalletsPage,
+});
+
 const goalsRoute = createRoute({
   getParentRoute: () => appShellRoute,
   path: GOALS_PATH,
@@ -167,6 +175,7 @@ const routeTree = rootRoute.addChildren([
       overviewRoute,
       transactionsRoute,
       recurringRulesRoute,
+      walletsRoute,
       budgetRoute,
       goalsRoute,
       goalDetailRoute,

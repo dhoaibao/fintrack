@@ -10,6 +10,7 @@ import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { useNotificationCenter } from '../notifications/bell.js';
 import { NOTIFICATION_SETTINGS_PATH } from '../notifications/path.js';
 import { RECURRING_RULES_PATH } from '../recurring/path.js';
+import { WALLETS_PATH } from '../wallets/path.js';
 import {
   AddTransactionProvider,
   useTransactionModal,
@@ -114,15 +115,17 @@ function AppShellContent() {
     path.startsWith(`${list}/`),
   );
   // On a phone, a settings screen has a header of its own and no bottom bar
-  // (S-AI-Mobile.dc.html). The rule screen, a goal, and a debt do the same
-  // (ADR-035, ADR-036, ADR-037).
+  // (S-AI-Mobile.dc.html). The rule screen, a goal, a debt, and the wallets do
+  // the same (ADR-035, ADR-036, ADR-037, ADR-065).
   const subPage =
     path === AI_PROVIDERS_PATH ||
     path === NOTIFICATION_SETTINGS_PATH ||
     path === RECURRING_RULES_PATH ||
+    path === WALLETS_PATH ||
     detailOf !== undefined;
-  // The sidebar has its own entry for the rule screen; a detail is of its list.
-  const current = detailOf ?? path;
+  // The sidebar has its own entry for the rule screen; a detail is of its list,
+  // and the wallets are of the overview.
+  const current = path === WALLETS_PATH ? '/' : (detailOf ?? path);
   const section = path === RECURRING_RULES_PATH ? '/transactions' : current;
   const actions = useMemo(
     () => ({

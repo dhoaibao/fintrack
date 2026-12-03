@@ -42,6 +42,8 @@ import {
   CategoryForm,
 } from '../transactions/category-form.js';
 import type { RuleDraft } from '../transactions/drafts.js';
+import { WALLETS_COPY } from '../wallets/copy.js';
+import { WalletForm } from '../wallets/wallet-form.js';
 import {
   categoryOption,
   FORM_ACTIONS,
@@ -219,6 +221,8 @@ function RuleForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [creatingCategory, setCreatingCategory] = useState(false);
+  const [addingWallet, setAddingWallet] = useState(false);
+  const walletFieldId = useId();
 
   // A stored monthly day stays; otherwise the day follows the start date until
   // the user picks one.
@@ -443,6 +447,7 @@ function RuleForm({
               }}
             />
             <Select
+              id={walletFieldId}
               label={FORM_COPY.wallet}
               placeholder={FORM_COPY.walletEmpty}
               options={wallets.map(walletOption)}
@@ -452,6 +457,10 @@ function RuleForm({
               onValueChange={(value) => {
                 setWalletId(value);
                 clearError('walletId');
+              }}
+              action={{
+                label: WALLETS_COPY.add,
+                onSelect: () => setAddingWallet(true),
               }}
             />
             <Select
@@ -667,6 +676,16 @@ function RuleForm({
           </Button>
         </DialogActions>
       </form>
+      <WalletForm
+        open={addingWallet}
+        onOpenChange={setAddingWallet}
+        workspaceId={workspaceId}
+        returnFocusTo={walletFieldId}
+        onCreated={(created) => {
+          setWalletId(created.id);
+          clearError('walletId');
+        }}
+      />
       <CategoryForm
         open={creatingCategory}
         onOpenChange={setCreatingCategory}

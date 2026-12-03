@@ -140,6 +140,21 @@ describe('table constraints', () => {
       { type: 'credit', creditLimit: MAX_VND_AMOUNT + 1n },
       'wallets_credit_limit_max_check',
     ],
+    [
+      'a color outside the swatches',
+      { color: 'red' as Wallet['color'] },
+      'wallets_color_check',
+    ],
+    [
+      'last digits that are not four',
+      { type: 'bank', last4: '931' },
+      'wallets_last4_check',
+    ],
+    [
+      'last digits on a cash wallet',
+      { last4: '0931' },
+      'wallets_cash_last4_check',
+    ],
   ])('rejects %s', async (_case, values, constraint) => {
     await expectViolation(
       db.insert(wallets).values(wallet(values)),

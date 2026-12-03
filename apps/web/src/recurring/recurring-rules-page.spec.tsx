@@ -78,6 +78,7 @@ interface Sent {
 function createServer(initial: ReturnType<typeof rule>[] = [], role = 'owner') {
   const server = {
     rules: initial,
+    wallets,
     sent: [] as Sent[],
     /** An answer that replaces the usual one, once, by call. */
     answers: new Map<string, () => Response | Promise<Response>>(),
@@ -108,7 +109,12 @@ function createServer(initial: ReturnType<typeof rule>[] = [], role = 'owner') {
         server.answers.delete(call);
         return replaced();
       }
-      if (call === 'GET /wallets') return json({ wallets });
+      if (call === 'GET /wallets') return json({ wallets: server.wallets });
+      if (call === 'POST /wallets') {
+        const created = { ...wallets[0]!, id: id(9), ...body, balance: '0' };
+        server.wallets = [...server.wallets, created];
+        return json(created, 201);
+      }
       if (call === 'GET /categories') return json({ categories });
       if (path.startsWith('/transactions')) return json({ days: [] });
       if (call === 'GET /recurring-rules') {
@@ -369,6 +375,38 @@ describe('the recurring rule screen', () => {
       },
     ]);
     expect(within(await list()).getByText('Tiền nhà')).toBeTruthy();
+  });
+
+  it('adds a wallet from the picker of the form and picks it', async () => {
+    const server = createServer();
+    const user = userEvent.setup();
+    open(server);
+    await screen.findByText('Chưa có lịch định kỳ');
+    await user.click(
+      screen.getAllByRole('button', { name: 'Thêm lịch định kỳ' })[0]!,
+    );
+    const form = within(
+      await screen.findByRole('dialog', { name: 'Thêm lịch định kỳ' }),
+    );
+    await user.type(form.getByLabelText('Tên giao dịch'), 'Tiền nhà');
+
+    await pick(user, form, 'Ví', 'Thêm ví');
+    const added = within(
+      await screen.findByRole('dialog', { name: 'Thêm ví' }),
+    );
+    await user.type(added.getByLabelText('Tên ví'), 'Techcombank');
+    await user.click(added.getByRole('button', { name: 'Thêm ví' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Thêm ví' })).toBeNull(),
+    );
+    await waitFor(() => expect(fieldText(form, 'Ví')).toContain('Techcombank'));
+    // What was typed stays, and no rule was saved.
+    expect(form.getByLabelText('Tên giao dịch')).toHaveProperty(
+      'value',
+      'Tiền nhà',
+    );
+    expect(server.writes().map(({ call }) => call)).toEqual(['POST /wallets']);
   });
 
   it('says what is wrong and sends nothing', async () => {

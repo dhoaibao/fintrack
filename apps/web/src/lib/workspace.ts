@@ -3,10 +3,13 @@ import type {
   ConfirmPendingItemInput,
   CreateCategoryInput,
   CreateTransactionInput,
+  CreateWalletInput,
   SaveQuickAddInput,
   Transaction,
   TransactionList,
   UpdateTransactionInput,
+  UpdateWalletInput,
+  Wallet,
 } from '@fintrack/shared';
 import {
   useMutation,
@@ -20,6 +23,7 @@ import {
   confirmPendingItem,
   createCategory,
   createTransaction,
+  createWallet,
   discardPendingItem,
   fetchCategories,
   fetchMerchantRules,
@@ -29,11 +33,13 @@ import {
   fetchTransactions,
   fetchWallets,
   fetchWorkspaces,
+  reorderWallets,
   replaceTransaction,
   saveQuickAdd,
   softDeleteTransaction,
   undoQuickAdd,
   undoTransaction,
+  updateWallet,
 } from './api.js';
 import { authClient } from './auth-client.js';
 import {
@@ -491,6 +497,93 @@ export function useWalletsQuery(workspaceId: string | null) {
         : ['wallets', 'idle'],
     queryFn: ({ signal }) => fetchWallets(workspaceId!, { signal }),
     enabled: userId !== null && workspaceId !== null,
+  });
+}
+
+/**
+ * What a write of one wallet changes: the list, and every figure of the
+ * workspace that names or counts a wallet.
+ */
+function useWalletWriteSync(workspaceId: string) {
+  const userId = useSessionUserId();
+  const queryClient = useQueryClient();
+  return async (change: (cached: Wallet[]) => Wallet[]) => {
+    if (!userId) return;
+    const queryKey = queryKeys.wallets(userId, workspaceId);
+    // A read under way would put the list from before the write back.
+    await queryClient.cancelQueries({ queryKey });
+    queryClient.setQueryData<Wallet[]>(
+      queryKey,
+      (cached) => cached && change(cached),
+    );
+    void queryClient.invalidateQueries({
+      queryKey: ['user', userId, 'workspaces', workspaceId],
+    });
+  };
+}
+
+/**
+ * The new wallet stands in the cached list at once, so that a form can pick it.
+ */
+export function useCreateWalletMutation(workspaceId: string) {
+  const sync = useWalletWriteSync(workspaceId);
+  return useMutation({
+    mutationFn: (input: CreateWalletInput) => createWallet(workspaceId, input),
+    onSuccess: (created) => sync((cached) => [...cached, created]),
+  });
+}
+
+export function useUpdateWalletMutation(workspaceId: string) {
+  const sync = useWalletWriteSync(workspaceId);
+  return useMutation({
+    mutationFn: ({
+      walletId,
+      input,
+    }: {
+      walletId: string;
+      input: UpdateWalletInput;
+    }) => updateWallet(workspaceId, walletId, input),
+    onSuccess: (saved) =>
+      sync((cached) =>
+        cached.map((wallet) => (wallet.id === saved.id ? saved : wallet)),
+      ),
+  });
+}
+
+/** The wallets stand in the new order at once, and go back if it is refused. */
+export function useReorderWalletsMutation(workspaceId: string) {
+  const userId = useSessionUserId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) => reorderWallets(workspaceId, ids),
+    onMutate: async (ids) => {
+      if (!userId) return { before: undefined };
+      const queryKey = queryKeys.wallets(userId, workspaceId);
+      await queryClient.cancelQueries({ queryKey });
+      const before = queryClient.getQueryData<Wallet[]>(queryKey);
+      if (before) {
+        const byId = new Map(before.map((wallet) => [wallet.id, wallet]));
+        queryClient.setQueryData<Wallet[]>(
+          queryKey,
+          ids.flatMap((id) => byId.get(id) ?? []),
+        );
+      }
+      return { before };
+    },
+    onError: (_cause, _ids, context) => {
+      if (userId && context?.before) {
+        queryClient.setQueryData(
+          queryKeys.wallets(userId, workspaceId),
+          context.before,
+        );
+      }
+    },
+    onSettled: () =>
+      userId
+        ? queryClient.invalidateQueries({
+            queryKey: queryKeys.wallets(userId, workspaceId),
+          })
+        : undefined,
   });
 }
 

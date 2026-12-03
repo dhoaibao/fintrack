@@ -49,7 +49,7 @@ export function walletOption(wallet: Wallet): SelectOption {
         aria-hidden="true"
         className={cn(
           'size-2 flex-none rounded-[3px]',
-          walletLook(wallet.type).fill,
+          walletLook(wallet).fill,
         )}
       />
     ),

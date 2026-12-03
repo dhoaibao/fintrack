@@ -1,13 +1,17 @@
-/** The total and one card for each wallet, as Main draws them (ADR-048). */
+/** The wallet cards and their actions, as Main draws them (ADR-048, ADR-065). */
 import { formatVnd, type Wallet } from '@fintrack/shared';
-import { cn, Skeleton } from '@fintrack/ui';
+import { Button, cn, Skeleton } from '@fintrack/ui';
+import { Link } from '@tanstack/react-router';
+import { ChevronRight, Plus } from 'lucide-react';
 import { useState } from 'react';
+import { lastDigits } from '../wallets/copy.js';
+import { WALLETS_PATH } from '../wallets/path.js';
 import { BlockCard, BlockError, type BlockData } from './block-parts.js';
 import { OVERVIEW_COPY, WALLET_TYPE_LABELS } from './copy.js';
 import { walletLook } from './visuals.js';
 
 function WalletCard({ wallet, swiped }: { wallet: Wallet; swiped: boolean }) {
-  const look = walletLook(wallet.type);
+  const look = walletLook(wallet);
   const negative = wallet.balance < 0n;
   return (
     <li
@@ -42,17 +46,48 @@ function WalletCard({ wallet, swiped }: { wallet: Wallet; swiped: boolean }) {
           {WALLET_TYPE_LABELS[wallet.type]}
         </span>
       </span>
-      <span
-        data-money=""
-        className="relative truncate text-[20px] leading-[26px] font-bold tracking-[-0.02em] tabular-nums"
-      >
-        {negative ? '−' : ''}
-        {formatVnd(negative ? -wallet.balance : wallet.balance)}
-        <span className="ml-[3px] text-[length:max(11px,0.62em)] font-semibold tracking-normal text-wallet-text">
-          ₫
+      <span className="relative flex min-w-0 flex-col gap-0.5">
+        <span
+          data-money=""
+          className="truncate text-[20px] leading-[26px] font-bold tracking-[-0.02em] tabular-nums"
+        >
+          {negative ? '−' : ''}
+          {formatVnd(negative ? -wallet.balance : wallet.balance)}
+          <span className="ml-[3px] text-[length:max(11px,0.62em)] font-semibold tracking-normal text-wallet-text">
+            ₫
+          </span>
         </span>
+        {wallet.last4 ? (
+          <span className="text-overline font-medium tracking-[0.14em] text-wallet-text tabular-nums">
+            {lastDigits(wallet.last4)}
+          </span>
+        ) : null}
       </span>
     </li>
+  );
+}
+
+/** From 768px, beside the total: the way to S10 and a new wallet (ADR-065). */
+export function WalletActions({ onAdd }: { onAdd: () => void }) {
+  return (
+    <div className="flex items-center gap-1">
+      <Link
+        to={WALLETS_PATH}
+        className="inline-flex min-h-8 items-center gap-0.5 rounded-badge text-small font-semibold whitespace-nowrap text-primary outline-hidden hover:underline focus-visible:shadow-halo-button"
+      >
+        {OVERVIEW_COPY.manageWallets}
+        <ChevronRight
+          aria-hidden="true"
+          className="size-3.5"
+          strokeWidth={2.4}
+        />
+      </Link>
+      <span aria-hidden="true" className="mx-1.5 h-4 w-px bg-border" />
+      <Button variant="secondary" size="sm" onClick={onAdd}>
+        <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
+        {OVERVIEW_COPY.newWallet}
+      </Button>
+    </div>
   );
 }
 

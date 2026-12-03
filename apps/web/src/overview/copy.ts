@@ -32,6 +32,8 @@ export const OVERVIEW_COPY = {
   customizeDone: 'Xong',
   addTransaction: 'Thêm giao dịch',
   totalAssets: 'Tổng tài sản',
+  manageWallets: 'Quản lý ví',
+  newWallet: 'Thêm ví',
   thisMonth: 'tháng này',
   add: 'Thêm',
   transfer: 'Chuyển',
@@ -121,6 +123,7 @@ export const WALLET_TYPE_LABELS = {
   cash: 'Tiền mặt',
   bank: 'Ngân hàng',
   ewallet: 'Ví điện tử',
+  savings: 'Tiết kiệm',
   credit: 'Thẻ tín dụng',
 } as const;
 

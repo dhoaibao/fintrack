@@ -12,6 +12,7 @@ import {
   createGoalInputSchema,
   createRecurringRuleInputSchema,
   createTransactionInputSchema,
+  createWalletInputSchema,
   debtPaymentInputSchema,
   debtPlanInputSchema,
   debtsViewSchema,
@@ -60,6 +61,7 @@ import {
   type CreateGoalInput,
   type CreateRecurringRuleInput,
   type CreateTransactionInput,
+  type CreateWalletInput,
   type DebtPaymentInput,
   type DebtPlanInput,
   type DebtsView,
@@ -85,6 +87,7 @@ import {
   type UpdateNotificationSettingInput,
   type UpdateRecurringRuleInput,
   type UpdateTransactionInput,
+  type UpdateWalletInput,
   type Wallet,
 } from '@fintrack/shared';
 import { z } from 'zod';
@@ -233,6 +236,44 @@ export async function fetchWallets(
   const data = await requestJson(`/api/workspaces/${workspaceId}/wallets`, {
     schema: walletsResponseSchema,
     signal: options.signal,
+  });
+  return data.wallets;
+}
+
+const walletsPath = (workspaceId: string) =>
+  `/api/workspaces/${workspaceId}/wallets`;
+
+export async function createWallet(
+  workspaceId: string,
+  input: CreateWalletInput,
+): Promise<Wallet> {
+  return requestJson(walletsPath(workspaceId), {
+    method: 'POST',
+    body: z.encode(createWalletInputSchema, input),
+    schema: walletSchema,
+  });
+}
+
+export async function updateWallet(
+  workspaceId: string,
+  walletId: string,
+  input: UpdateWalletInput,
+): Promise<Wallet> {
+  return requestJson(`${walletsPath(workspaceId)}/${walletId}`, {
+    method: 'PATCH',
+    body: input,
+    schema: walletSchema,
+  });
+}
+
+export async function reorderWallets(
+  workspaceId: string,
+  ids: string[],
+): Promise<Wallet[]> {
+  const data = await requestJson(`${walletsPath(workspaceId)}/order`, {
+    method: 'PUT',
+    body: { ids },
+    schema: walletsResponseSchema,
   });
   return data.wallets;
 }

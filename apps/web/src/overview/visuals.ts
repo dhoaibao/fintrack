@@ -5,6 +5,8 @@ import type {
   CategoryColorToken,
   OverviewCategory,
   Wallet,
+  WalletColor,
+  WalletType,
 } from '@fintrack/shared';
 import {
   BookOpen,
@@ -82,32 +84,60 @@ export function jarLook(bucket: BudgetBucketView, place: number): JarLook {
   return TILES[byKey ?? place % TILES.length]!;
 }
 
-/** A wallet keeps one color, that of its type (ADR-048). */
-const WALLET_LOOKS = {
-  bank: {
+/** The fills of a wallet; each is a swatch of the wallet form (ADR-065). */
+const WALLET_LOOKS: Record<WalletColor, { fill: string; shadow: string }> = {
+  indigo: {
     fill: 'bg-wallet-indigo',
     shadow:
       'shadow-[0_12px_24px_-16px_var(--color-wallet-indigo)] dark:shadow-[inset_0_0_0_1px_var(--color-wallet-glow)]',
   },
-  ewallet: {
+  magenta: {
     fill: 'bg-wallet-magenta',
     shadow:
       'shadow-[0_12px_24px_-16px_var(--color-wallet-magenta)] dark:shadow-[inset_0_0_0_1px_var(--color-wallet-glow)]',
   },
-  cash: {
+  teal: {
     fill: 'bg-wallet-teal',
     shadow:
       'shadow-[0_12px_24px_-16px_var(--color-wallet-teal)] dark:shadow-[inset_0_0_0_1px_var(--color-wallet-glow)]',
   },
-  credit: {
+  slate: {
     fill: 'bg-wallet-slate',
     shadow:
       'shadow-[0_12px_24px_-16px_var(--color-wallet-slate)] dark:shadow-[inset_0_0_0_1px_var(--color-wallet-glow)]',
   },
-} as const;
+  orange: {
+    fill: 'bg-wallet-orange',
+    shadow:
+      'shadow-[0_12px_24px_-16px_var(--color-wallet-orange)] dark:shadow-[inset_0_0_0_1px_var(--color-wallet-glow)]',
+  },
+  sky: {
+    fill: 'bg-wallet-sky',
+    shadow:
+      'shadow-[0_12px_24px_-16px_var(--color-wallet-sky)] dark:shadow-[inset_0_0_0_1px_var(--color-wallet-glow)]',
+  },
+  pink: {
+    fill: 'bg-wallet-pink',
+    shadow:
+      'shadow-[0_12px_24px_-16px_var(--color-wallet-pink)] dark:shadow-[inset_0_0_0_1px_var(--color-wallet-glow)]',
+  },
+};
 
-export function walletLook(type: Wallet['type']) {
-  return WALLET_LOOKS[type];
+/** The color a wallet takes while none is chosen for it. */
+export const TYPE_COLORS: Record<WalletType, WalletColor> = {
+  bank: 'indigo',
+  ewallet: 'magenta',
+  cash: 'teal',
+  credit: 'slate',
+  savings: 'sky',
+};
+
+export function walletColor(wallet: Pick<Wallet, 'type' | 'color'>) {
+  return wallet.color ?? TYPE_COLORS[wallet.type];
+}
+
+export function walletLook(wallet: Pick<Wallet, 'type' | 'color'>) {
+  return WALLET_LOOKS[walletColor(wallet)];
 }
 
 /** The solid color of each category tint, for its part of a bar. */

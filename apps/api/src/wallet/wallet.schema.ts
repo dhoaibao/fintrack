@@ -1,8 +1,15 @@
-import { walletTypeSchema, type WalletType } from '@fintrack/shared';
+import {
+  walletColorSchema,
+  walletTypeSchema,
+  type WalletColor,
+  type WalletType,
+} from '@fintrack/shared';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   check,
+  integer,
   pgTable,
   text,
   unique,
@@ -22,6 +29,15 @@ export const wallets = pgTable(
     name: text('name').notNull(),
     openingBalance: bigint('opening_balance', { mode: 'bigint' }).notNull(),
     creditLimit: bigint('credit_limit', { mode: 'bigint' }),
+    /** Null takes the color of the type. */
+    color: text('color').$type<WalletColor>(),
+    last4: text('last4'),
+    includeInNetWorth: boolean('include_in_net_worth').notNull().default(true),
+    /**
+     * The place among the wallets of the workspace. Wallets never ordered keep
+     * 0 and list by age.
+     */
+    sortOrder: integer('sort_order').notNull().default(0),
     ...timestamps(),
   },
   (table) => [
@@ -41,6 +57,15 @@ export const wallets = pgTable(
     check(
       'wallets_credit_limit_max_check',
       isWithinMaxAmount(table.creditLimit),
+    ),
+    check(
+      'wallets_color_check',
+      isOneOf(table.color, walletColorSchema.options),
+    ),
+    check('wallets_last4_check', sql`${table.last4} ~ '^[0-9]{4}$'`),
+    check(
+      'wallets_cash_last4_check',
+      sql`${table.type} <> 'cash' or ${table.last4} is null`,
     ),
   ],
 );

@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { MAX_VND_AMOUNT } from '../money.js';
-import { createWalletInputSchema, walletSchema } from './wallet.js';
+import {
+  createWalletInputSchema,
+  reorderWalletsInputSchema,
+  updateWalletInputSchema,
+  walletSchema,
+} from './wallet.js';
 
 const input = { type: 'cash', name: 'Tiền mặt', openingBalance: '0' };
 
@@ -82,6 +87,9 @@ describe('walletSchema', () => {
     openingBalance: '0',
     creditLimit: '20000000',
     balance: '-105000',
+    color: 'sky',
+    last4: '0931',
+    includeInNetWorth: false,
   };
 
   it('round-trips a wallet with a negative balance', () => {
@@ -113,5 +121,74 @@ describe('walletSchema', () => {
     expect(
       walletSchema.parse({ ...wire, workspaceId: wire.id }),
     ).not.toHaveProperty('workspaceId');
+  });
+});
+
+describe('wallet fields of a user’s own', () => {
+  const stored = {
+    id: '3f0c8a52-6b1e-4d2a-9c77-0a1b2c3d4e5f',
+    type: 'bank',
+    name: 'Techcombank',
+    openingBalance: '0',
+    creditLimit: null,
+    balance: '0',
+  };
+
+  it('reads a wallet without them as uncolored, without digits, and counted', () => {
+    expect(walletSchema.parse(stored)).toMatchObject({
+      color: null,
+      last4: null,
+      includeInNetWorth: true,
+    });
+  });
+
+  it('takes a savings wallet with a color and digits', () => {
+    expect(
+      createWalletInputSchema.parse({
+        ...input,
+        type: 'savings',
+        color: 'sky',
+        last4: '0931',
+        includeInNetWorth: false,
+      }),
+    ).toMatchObject({ color: 'sky', last4: '0931', includeInNetWorth: false });
+  });
+
+  it.each([
+    { color: 'red' },
+    { type: 'bank', last4: '931' },
+    { type: 'bank', last4: '09311' },
+    { type: 'bank', last4: '09a1' },
+    { type: 'cash', last4: '0931' },
+  ])('refuses to create with %j', (override) => {
+    expect(
+      createWalletInputSchema.safeParse({ ...input, ...override }).success,
+    ).toBe(false);
+  });
+
+  it('edits only what is sent, and never the balances or a credit type', () => {
+    expect(updateWalletInputSchema.parse({ name: ' Ví ' })).toEqual({
+      name: 'Ví',
+    });
+    for (const body of [
+      {},
+      { openingBalance: '1' },
+      { creditLimit: '1' },
+      { type: 'credit' },
+      { name: 'a,b' },
+      { type: 'cash', last4: '0931' },
+    ]) {
+      expect(updateWalletInputSchema.safeParse(body).success).toBe(false);
+    }
+  });
+
+  it('refuses an order that repeats a wallet', () => {
+    const id = stored.id;
+    expect(reorderWalletsInputSchema.safeParse({ ids: [id] }).success).toBe(
+      true,
+    );
+    for (const ids of [[], [id, id.toUpperCase()]]) {
+      expect(reorderWalletsInputSchema.safeParse({ ids }).success).toBe(false);
+    }
   });
 });

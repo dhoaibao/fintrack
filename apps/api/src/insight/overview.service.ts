@@ -65,8 +65,9 @@ export class OverviewService {
       ),
     ]);
 
+    // A wallet that is not counted is in no total of assets (ADR-065).
     const totalAssets = wallets.reduce(
-      (sum, wallet) => sum + wallet.balance,
+      (sum, wallet) => (wallet.includeInNetWorth ? sum + wallet.balance : sum),
       0n,
     );
 

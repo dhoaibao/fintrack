@@ -6,7 +6,30 @@ import {
   vndSignedTotalSchema,
 } from './common.js';
 
-export const walletTypeSchema = z.enum(['cash', 'bank', 'ewallet', 'credit']);
+export const walletTypeSchema = z.enum([
+  'cash',
+  'bank',
+  'ewallet',
+  'savings',
+  'credit',
+]);
+
+/** The types a wallet can change among: a credit wallet is made by its debt. */
+export const editableWalletTypeSchema = walletTypeSchema.exclude(['credit']);
+
+// The swatches of the wallet form; theme.css holds a fill for each.
+export const walletColorSchema = z.enum([
+  'indigo',
+  'magenta',
+  'teal',
+  'slate',
+  'orange',
+  'sky',
+  'pink',
+]);
+
+/** The last digits of a card or an account, as the user types them. */
+export const walletLast4Schema = z.string().regex(/^[0-9]{4}$/);
 
 const walletNameSchema = z.string().trim().min(1).max(100);
 
@@ -24,7 +47,17 @@ export const walletSchema = z.object({
   openingBalance: vndNonNegativeSchema,
   creditLimit: vndAmountSchema.nullable(),
   balance: vndSignedTotalSchema,
+  /** Null takes the color of the type. */
+  color: walletColorSchema.nullable().default(null),
+  last4: walletLast4Schema.nullable().default(null),
+  /** Whether the total assets count the wallet. */
+  includeInNetWorth: z.boolean().default(true),
 });
+
+const CASH_HAS_NO_DIGITS = {
+  path: ['last4'],
+  message: 'a cash wallet has no last digits',
+};
 
 export const createWalletInputSchema = z
   .strictObject({
@@ -32,6 +65,9 @@ export const createWalletInputSchema = z
     name: newWalletNameSchema,
     openingBalance: vndNonNegativeSchema,
     creditLimit: vndAmountSchema.optional(),
+    color: walletColorSchema.nullable().optional(),
+    last4: walletLast4Schema.nullable().optional(),
+    includeInNetWorth: z.boolean().optional(),
   })
   .refine(
     (wallet) => wallet.creditLimit === undefined || wallet.type === 'credit',
@@ -39,10 +75,45 @@ export const createWalletInputSchema = z
       path: ['creditLimit'],
       message: 'creditLimit is only allowed on a credit wallet',
     },
+  )
+  .refine(
+    (wallet) => wallet.type !== 'cash' || !wallet.last4,
+    CASH_HAS_NO_DIGITS,
   );
 
+/**
+ * Only what is sent changes. The opening balance and the credit limit are not
+ * edited. A name is checked as a new one only when it is sent.
+ */
+export const updateWalletInputSchema = z
+  .strictObject({
+    name: newWalletNameSchema.optional(),
+    type: editableWalletTypeSchema.optional(),
+    color: walletColorSchema.nullable().optional(),
+    last4: walletLast4Schema.nullable().optional(),
+    includeInNetWorth: z.boolean().optional(),
+  })
+  .refine((input) => Object.keys(input).length > 0, {
+    message: 'Send at least one field to change',
+  })
+  .refine((input) => input.type !== 'cash' || !input.last4, CASH_HAS_NO_DIGITS);
+
+/** Every wallet of the workspace, in its new order. */
+export const reorderWalletsInputSchema = z.strictObject({
+  ids: z
+    // Lowercase, as the database returns them, so that ids compare as text.
+    .array(idSchema.overwrite((id) => id.toLowerCase()))
+    .min(1)
+    .max(1000)
+    .refine((ids) => new Set(ids).size === ids.length, 'must not repeat an id'),
+});
+
 export type WalletType = z.output<typeof walletTypeSchema>;
+export type EditableWalletType = z.output<typeof editableWalletTypeSchema>;
+export type WalletColor = z.output<typeof walletColorSchema>;
 export type Wallet = z.output<typeof walletSchema>;
 export type WalletWire = z.input<typeof walletSchema>;
 export type CreateWalletInput = z.output<typeof createWalletInputSchema>;
 export type CreateWalletInputWire = z.input<typeof createWalletInputSchema>;
+export type UpdateWalletInput = z.output<typeof updateWalletInputSchema>;
+export type ReorderWalletsInput = z.output<typeof reorderWalletsInputSchema>;

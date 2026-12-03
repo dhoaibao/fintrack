@@ -121,7 +121,7 @@ export class QuickAddService {
     const timezone = await this.workspaceAccess.getTimezone(validWorkspaceId);
     const [today, wallets, categories, merchantRules] = await Promise.all([
       this.today(timezone),
-      // Oldest first, which makes the first one the default wallet.
+      // In the order of the workspace, whose first is the default (ADR-065).
       this.walletService.listWithBalances(validWorkspaceId),
       this.categoryService.listOrdered(validWorkspaceId),
       this.categoryService.listMerchantRules(validWorkspaceId),

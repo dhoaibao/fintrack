@@ -80,7 +80,8 @@ import {
 } from '../overview/transactions-block.js';
 import { UpcomingBody } from '../overview/upcoming-block.js';
 import { categoryColors, categorySegments } from '../overview/visuals.js';
-import { WalletBlock } from '../overview/wallets.js';
+import { WalletActions, WalletBlock } from '../overview/wallets.js';
+import { WalletForm } from '../wallets/wallet-form.js';
 import { EmptyTransactions } from '../transactions/empty-transactions.js';
 
 function FigureSkeletons() {
@@ -148,6 +149,7 @@ export function OverviewPage() {
   const displayName = session?.user?.name?.trim() || 'bạn';
   const phone = useMediaQuery(PHONE_QUERY);
   const [customizing, setCustomizing] = useState(false);
+  const [addingWallet, setAddingWallet] = useState(false);
 
   const workspace = useActiveWorkspace();
   const { userId, workspaceId, timezone } = workspace;
@@ -177,7 +179,10 @@ export function OverviewPage() {
   const categories = blockData(categoriesQuery);
   const goals = blockData(goalsQuery);
   const budget = blockData(budgetQuery);
-  const wallets = walletsQuery.data;
+  // The total counts only these, and so does its label (ADR-065).
+  const counted = walletsQuery.data?.filter(
+    (wallet) => wallet.includeInNetWorth,
+  ).length;
   const walletBlock = blockData(walletsQuery);
 
   const walletById = useMemo(
@@ -489,15 +494,20 @@ export function OverviewPage() {
     return (
       <>
         <div className="flex flex-col gap-3.5">
-          {overviewLoading ? (
-            <div aria-label={OVERVIEW_COPY.loading}>
-              <Skeleton className="h-20 rounded-card" />
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              {overviewLoading ? (
+                <div aria-label={OVERVIEW_COPY.loading}>
+                  <Skeleton className="h-20 rounded-card" />
+                </div>
+              ) : overview ? (
+                <TotalAssets overview={overview} wallets={counted} />
+              ) : (
+                readFailed
+              )}
             </div>
-          ) : overview ? (
-            <TotalAssets overview={overview} wallets={wallets?.length} />
-          ) : (
-            readFailed
-          )}
+            <WalletActions onAdd={() => setAddingWallet(true)} />
+          </div>
           <WalletBlock wallets={walletBlock} phone={false} />
         </div>
         {overviewLoading ? (
@@ -555,7 +565,7 @@ export function OverviewPage() {
         name={displayName}
         overview={shownOverview}
         loading={waiting || overviewLoading}
-        totalLabel={totalLabel(wallets?.length)}
+        totalLabel={totalLabel(counted)}
       />
       {waiting ? (
         <>
@@ -584,6 +594,13 @@ export function OverviewPage() {
         (workspaceFailed ?? (workspaceId ? wideContent() : null))
       )}
       <CustomizeOverlay {...customize} phone={false} />
+      {workspaceId ? (
+        <WalletForm
+          open={addingWallet}
+          onOpenChange={setAddingWallet}
+          workspaceId={workspaceId}
+        />
+      ) : null}
     </div>
   );
 }

@@ -22,6 +22,8 @@ import {
 } from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { RotateCcw } from 'lucide-react';
+import { WALLETS_COPY } from '../wallets/copy.js';
+import { WalletForm } from '../wallets/wallet-form.js';
 import { CATEGORY_FORM_COPY, CategoryForm } from './category-form.js';
 import type { TransactionDraft } from './drafts.js';
 import { useId, useMemo, useState, type FormEvent } from 'react';
@@ -285,6 +287,18 @@ function TransactionFormBody({
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [creatingCategory, setCreatingCategory] = useState(false);
+  // Which of the two wallet fields asked for a new wallet.
+  const [addingWallet, setAddingWallet] = useState(false);
+  const [askedByTarget, setAskedByTarget] = useState(false);
+  const walletFieldId = useId();
+  const toWalletFieldId = useId();
+  const addWalletTo = (target: boolean) => ({
+    label: WALLETS_COPY.add,
+    onSelect: () => {
+      setAskedByTarget(target);
+      setAddingWallet(true);
+    },
+  });
 
   const existingSplit = editingTransaction?.split ?? null;
   const convertingSplitKind = Boolean(existingSplit && kind !== 'expense');
@@ -653,6 +667,7 @@ function TransactionFormBody({
               />
             ) : null}
             <Select
+              id={walletFieldId}
               label={kind === 'transfer' ? 'Từ ví' : 'Ví'}
               placeholder="Chọn ví"
               options={walletOptions}
@@ -663,9 +678,11 @@ function TransactionFormBody({
                 setWalletId(next);
                 clearError('walletId');
               }}
+              action={addWalletTo(false)}
             />
             {kind === 'transfer' ? (
               <Select
+                id={toWalletFieldId}
                 label="Đến ví"
                 placeholder="Chọn ví đích"
                 options={walletOptions}
@@ -676,6 +693,7 @@ function TransactionFormBody({
                   setToWalletId(next);
                   clearError('toWalletId');
                 }}
+                action={addWalletTo(true)}
               />
             ) : null}
           </div>
@@ -749,6 +767,21 @@ function TransactionFormBody({
           </Button>
         </DialogActions>
       </form>
+      <WalletForm
+        open={addingWallet}
+        onOpenChange={setAddingWallet}
+        workspaceId={workspaceId}
+        returnFocusTo={askedByTarget ? toWalletFieldId : walletFieldId}
+        onCreated={(created) => {
+          if (askedByTarget) {
+            setToWalletId(created.id);
+            clearError('toWalletId');
+          } else {
+            setWalletId(created.id);
+            clearError('walletId');
+          }
+        }}
+      />
       {kind !== 'transfer' ? (
         <CategoryForm
           open={creatingCategory}

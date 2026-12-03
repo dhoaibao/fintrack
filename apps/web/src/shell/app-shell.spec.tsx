@@ -46,6 +46,7 @@ const SUB_PAGES = [
   '/settings/notifications',
   '/transactions/recurring',
   '/transactions/recurring/',
+  '/wallets',
   GOAL,
   `${GOAL}/`,
   DEBT,
@@ -434,14 +435,18 @@ describe('the parts behind flags', () => {
     },
   );
 
-  it('shows "Quản lý ví" as off once its flag is on', async () => {
+  it('leads to the wallets from "Quản lý ví"', async () => {
     flags.walletManagement = true;
-    const { user } = renderAt('/');
+    const { router, user } = renderAt('/');
     await user.click(await account());
 
-    const item = await screen.findByRole('menuitem', { name: 'Quản lý ví' });
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Quản lý ví' }),
+    );
 
-    expect(item.getAttribute('aria-disabled')).toBe('true');
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/wallets'),
+    );
   });
 });
 

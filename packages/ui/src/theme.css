@@ -132,6 +132,9 @@
   --color-wallet-magenta: #a21caf;
   --color-wallet-teal: #0f766e;
   --color-wallet-slate: #334155;
+  --color-wallet-orange: #c2410c;
+  --color-wallet-sky: #0369a1;
+  --color-wallet-pink: #be185d;
 
   /* On a wallet card, whose fill is the same in both themes */
   --color-on-wallet: #ffffff;

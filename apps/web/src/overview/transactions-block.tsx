@@ -76,7 +76,7 @@ function TransactionRow({
   const { Icon, tint } = getTransactionVisual(tx, categoryById);
   const category = getTransactionCategoryLabel(tx, categoryById);
   const wallet = getTransactionWalletLabel(tx, walletById);
-  const walletType = walletById.get(tx.walletId)?.type;
+  const from = walletById.get(tx.walletId);
   const time = formatTimeInZone(tx.occurredAt, timezone);
   const amount = (
     <AmountText
@@ -124,12 +124,12 @@ function TransactionRow({
         {phone ? null : (
           <>
             <span className="flex min-w-0 items-center gap-2 text-small text-text-2">
-              {walletType ? (
+              {from ? (
                 <span
                   aria-hidden="true"
                   className={cn(
                     'size-2 flex-none rounded-[3px]',
-                    walletLook(walletType).fill,
+                    walletLook(from).fill,
                   )}
                 />
               ) : null}

@@ -1,0 +1,271 @@
+/** The wallets of S10 in their order, which the grip of a row changes. */
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  MouseSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  type Announcements,
+  type UniqueIdentifier,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import type { Wallet } from '@fintrack/shared';
+import { AmountText, Button, Card, cn } from '@fintrack/ui';
+import { GripVertical, Pencil } from 'lucide-react';
+import { useId } from 'react';
+import { moveId } from '../ai-providers/order.js';
+import { Badge } from '../overview/block-parts.js';
+import { WALLET_TYPE_LABELS } from '../overview/copy.js';
+import { editLabel, gripLabel, lastDigits, WALLETS_COPY } from './copy.js';
+import { WalletTile } from './wallet-tile.js';
+
+/** What a screen reader hears, with names and places instead of ids. */
+function announcements(wallets: readonly Wallet[]): Announcements {
+  const nameOf = (id: UniqueIdentifier) =>
+    wallets.find((wallet) => wallet.id === id)?.name ?? WALLETS_COPY.name;
+  const placeOf = (id: UniqueIdentifier) =>
+    `vị trí ${wallets.findIndex((wallet) => wallet.id === id) + 1} trên ${wallets.length}`;
+  return {
+    onDragStart: ({ active }) =>
+      `Đã nhấc ${nameOf(active.id)}, ${placeOf(active.id)}.`,
+    onDragOver: ({ active, over }) =>
+      over
+        ? `${nameOf(active.id)} đang ở ${placeOf(over.id)}.`
+        : `${nameOf(active.id)} đang ở ngoài danh sách.`,
+    onDragEnd: ({ active, over }) =>
+      over
+        ? `Đã đặt ${nameOf(active.id)} ở ${placeOf(over.id)}.`
+        : `Đã đặt ${nameOf(active.id)} về chỗ cũ.`,
+    onDragCancel: ({ active }) => `Đã hủy, ${nameOf(active.id)} về chỗ cũ.`,
+  };
+}
+
+// The widths that the headings share with the rows, from 1024px.
+const TYPE_CELL = 'w-30 flex-none max-lg:hidden';
+const DIGITS_CELL = 'w-28 flex-none max-lg:hidden';
+const BALANCE_CELL = 'w-40 flex-none text-right';
+
+function Names({ wallet, phone }: { wallet: Wallet; phone: boolean }) {
+  const type = WALLET_TYPE_LABELS[wallet.type];
+  const digits = wallet.last4
+    ? lastDigits(wallet.last4)
+    : wallet.type === 'cash'
+      ? WALLETS_COPY.noDigits
+      : null;
+  return (
+    <span className="flex min-w-0 flex-1 flex-col gap-px">
+      <span className="truncate text-body font-semibold text-text">
+        {wallet.name}
+      </span>
+      {/* From 1024px the type and the digits have columns of their own. A long
+          balance makes this line wrap: the digits must not be cut off. */}
+      <span
+        className={cn(
+          'text-caption font-medium text-text-muted',
+          !phone && 'lg:hidden',
+        )}
+      >
+        {type}
+        {digits ? (
+          <>
+            {' · '}
+            <span className="whitespace-nowrap">{digits}</span>
+          </>
+        ) : null}
+      </span>
+      {wallet.includeInNetWorth ? null : (
+        <span className="text-caption font-medium text-text-muted">
+          {WALLETS_COPY.uncounted}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function WalletRow({
+  wallet,
+  phone,
+  disabled,
+  onEdit,
+}: {
+  wallet: Wallet;
+  phone: boolean;
+  disabled: boolean;
+  onEdit: (wallet: Wallet) => void;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
+    id: wallet.id,
+    disabled,
+    attributes: { roleDescription: WALLETS_COPY.dragRole },
+  });
+  const detailsId = useId();
+  const balance = (
+    <AmountText amount={wallet.balance} className="text-body font-bold" />
+  );
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={cn(
+        'flex min-h-17 items-center gap-3 border-t border-border bg-surface py-2 first:border-t-0 max-md:gap-2 lg:gap-4',
+        isDragging && 'relative z-10 rounded-icon-sm shadow-overlay',
+      )}
+    >
+      <button
+        type="button"
+        ref={setActivatorNodeRef}
+        {...attributes}
+        {...listeners}
+        aria-label={gripLabel(wallet.name)}
+        className={cn(
+          // A press and hold starts a drag, so it must not select text.
+          'flex size-8 flex-none cursor-grab touch-manipulation items-center justify-center rounded-icon-sm text-text-muted outline-hidden select-none [-webkit-touch-callout:none] focus-visible:shadow-halo-button aria-disabled:cursor-default max-md:-mr-2 max-md:-ml-3 max-md:size-11',
+          isDragging && 'cursor-grabbing',
+        )}
+      >
+        <GripVertical aria-hidden="true" className="size-4" strokeWidth={2} />
+      </button>
+      {phone ? (
+        <button
+          type="button"
+          aria-label={editLabel(wallet.name)}
+          // The name says what a press does; the rest of the row describes it.
+          aria-describedby={detailsId}
+          onClick={() => onEdit(wallet)}
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 self-stretch rounded-icon-sm text-left outline-hidden focus-visible:shadow-halo-button"
+        >
+          <WalletTile wallet={wallet} />
+          <span
+            id={detailsId}
+            className="flex min-w-0 flex-1 items-center gap-2.5"
+          >
+            <Names wallet={wallet} phone />
+            {balance}
+          </span>
+        </button>
+      ) : (
+        <>
+          <span className="flex min-w-0 flex-1 items-center gap-3">
+            <WalletTile wallet={wallet} />
+            <Names wallet={wallet} phone={false} />
+          </span>
+          <span className={TYPE_CELL}>
+            <Badge tone="plain">{WALLET_TYPE_LABELS[wallet.type]}</Badge>
+          </span>
+          <span
+            className={cn(
+              DIGITS_CELL,
+              'text-small tracking-[0.04em] text-text-2 tabular-nums',
+            )}
+          >
+            {wallet.last4 ? lastDigits(wallet.last4) : '—'}
+          </span>
+          <span className={BALANCE_CELL}>{balance}</span>
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            aria-label={editLabel(wallet.name)}
+            onClick={() => onEdit(wallet)}
+          >
+            <Pencil aria-hidden="true" strokeWidth={2} />
+          </Button>
+        </>
+      )}
+    </li>
+  );
+}
+
+export function WalletList({
+  wallets,
+  phone,
+  disabled,
+  onReorder,
+  onEdit,
+}: {
+  wallets: readonly Wallet[];
+  phone: boolean;
+  /** While a new order is on its way. */
+  disabled: boolean;
+  onReorder: (ids: string[]) => void;
+  onEdit: (wallet: Wallet) => void;
+}) {
+  const sensors = useSensors(
+    // The distance lets a click, and the delay a swipe, not start a drag.
+    useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 250, tolerance: 5 },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
+  const ids = wallets.map(({ id }) => id);
+
+  return (
+    <Card padding="none" className="px-4 py-0.5 md:px-5 md:pt-5 md:pb-2">
+      {phone ? null : (
+        <>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h2 className="text-card-title text-text">{WALLETS_COPY.active}</h2>
+            <span className="text-caption font-medium text-text-muted">
+              {WALLETS_COPY.orderHint}
+            </span>
+          </div>
+          <div
+            aria-hidden="true"
+            className="flex items-center gap-4 pt-3 pb-1 text-overline text-text-muted uppercase max-lg:hidden"
+          >
+            <span className="w-8 flex-none" />
+            <span className="flex-1">{WALLETS_COPY.name}</span>
+            <span className={TYPE_CELL}>{WALLETS_COPY.type}</span>
+            <span className={DIGITS_CELL}>{WALLETS_COPY.digits}</span>
+            <span className={BALANCE_CELL}>{WALLETS_COPY.balance}</span>
+            <span className="w-8 flex-none" />
+          </div>
+        </>
+      )}
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        accessibility={{
+          screenReaderInstructions: { draggable: WALLETS_COPY.dragHelp },
+          announcements: announcements(wallets),
+        }}
+        onDragEnd={({ active, over }) => {
+          const next = moveId(ids, String(active.id), over && String(over.id));
+          if (next) onReorder(next);
+        }}
+      >
+        <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+          <ul aria-label={WALLETS_COPY.active}>
+            {wallets.map((wallet) => (
+              <WalletRow
+                key={wallet.id}
+                wallet={wallet}
+                phone={phone}
+                disabled={disabled}
+                onEdit={onEdit}
+              />
+            ))}
+          </ul>
+        </SortableContext>
+      </DndContext>
+    </Card>
+  );
+}

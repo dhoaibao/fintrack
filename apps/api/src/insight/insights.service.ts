@@ -89,9 +89,14 @@ export class InsightsService {
     const created = await this.workspaceAccess.getCreatedDay(id);
     const first = firstAssetMonth(monthOf(created), month);
     const thisMonth = { start: `${month}-01`, end: lastDayOf(month) };
+    // Read first: the monthly changes need to know which wallets are counted.
+    const wallets = await this.walletService.listWithBalances(id);
+    const counted = wallets.filter((wallet) => wallet.includeInNetWorth);
+    const uncounted = wallets
+      .filter((wallet) => !wallet.includeInNetWorth)
+      .map((wallet) => wallet.id);
 
     const [
-      wallets,
       net,
       income,
       spent,
@@ -103,8 +108,7 @@ export class InsightsService {
       rules,
       periods,
     ] = await Promise.all([
-      this.walletService.listWithBalances(id),
-      this.ledger.getMonthlyNet(id, first, timezone),
+      this.ledger.getMonthlyNet(id, first, timezone, uncounted),
       this.ledger.sumIncomeByCategory(id, thisMonth, timezone),
       this.transactionService.sumExpensesByCategory(id, thisMonth, timezone),
       this.transactionService.sumExpensesByCategory(
@@ -166,9 +170,9 @@ export class InsightsService {
         month,
         // An opening balance was held before tracking began.
         base:
-          total(wallets.map((wallet) => wallet.openingBalance)) + net.before,
+          total(counted.map((wallet) => wallet.openingBalance)) + net.before,
         netByMonth: net.byMonth,
-        now: total(wallets.map((wallet) => wallet.balance)),
+        now: total(counted.map((wallet) => wallet.balance)),
       }),
       income: {
         total: total(income.values()),

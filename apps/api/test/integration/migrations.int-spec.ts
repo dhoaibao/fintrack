@@ -1,5 +1,7 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import pg from 'pg';
@@ -140,6 +142,69 @@ describe('migrations', () => {
     expect(new Set(money.map((column) => column.udt_name))).toEqual(
       new Set(['int8']),
     );
+  });
+
+  it('gives earlier wallets the new fields and rewrites none of them', async () => {
+    const name = `wallet_fields_${randomBytes(8).toString('hex')}`;
+    const url = new URL(inject('testDatabaseUrl'));
+    url.pathname = `/${name}`;
+    const quoted = pg.escapeIdentifier(name);
+    await client.query(`create database ${quoted}`);
+    const target = new pg.Client({ connectionString: url.href });
+    try {
+      await target.connect();
+      const files = (await readdir(join(apiRoot, 'drizzle')))
+        .filter((file) => file.endsWith('.sql'))
+        .sort();
+      const apply = async (file: string) => {
+        const text = await readFile(join(apiRoot, 'drizzle', file), 'utf8');
+        for (const statement of text.split('--> statement-breakpoint')) {
+          await target.query(statement);
+        }
+      };
+      const added = files.indexOf('0018_wallet_fields.sql');
+      for (const file of files.slice(0, added)) await apply(file);
+      const workspace = await target.query<{ id: string }>(
+        `insert into workspaces (name) values ('Cá nhân') returning id`,
+      );
+      await target.query(
+        `insert into wallets (workspace_id, type, name, opening_balance, credit_limit, created_at)
+         select $1, type, name, 5, credit_limit, now() + age * interval '1 second'
+         from (values ('cash', 'A, cũ', null::bigint, 1), ('bank', 'B', null, 2),
+                      ('ewallet', 'C', null, 3), ('credit', 'D', 9, 4))
+           as old(type, name, credit_limit, age)`,
+        [workspace.rows[0]!.id],
+      );
+      const read = async (columns: string) =>
+        (
+          await target.query(
+            `select ${columns} from wallets order by created_at`,
+          )
+        ).rows;
+      const earlier =
+        'id, type, name, opening_balance, credit_limit, created_at, updated_at';
+      const before = await read(earlier);
+
+      await apply(files[added]!);
+
+      expect(await read(earlier)).toEqual(before);
+      expect(
+        await read('color, last4, include_in_net_worth, sort_order'),
+      ).toEqual(
+        Array.from({ length: 4 }, () => ({
+          color: null,
+          last4: null,
+          include_in_net_worth: true,
+          sort_order: 0,
+        })),
+      );
+      await target.query(
+        `update wallets set type = 'savings' where type = 'bank'`,
+      );
+    } finally {
+      await target.end();
+      await client.query(`drop database ${quoted} with (force)`);
+    }
   });
 
   // PostgreSQL cuts a longer name off, which lands in another database.

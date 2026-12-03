@@ -1,6 +1,6 @@
 import { idSchema } from '@fintrack/shared';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, gte, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { DB } from '../database/tokens.js';
 import type { Db, Tx } from '../database/types.js';
 import { transactions } from './transaction.schema.js';
@@ -113,32 +113,49 @@ export class TransactionLedgerService {
   }
 
   /**
-   * Income minus expense of every month of the workspace's clock from
-   * `firstMonth` (`YYYY-MM`) on, and of all that came before it in one sum.
-   * A transfer changes no total, so it is left out.
+   * What every month of the workspace's clock from `firstMonth` (`YYYY-MM`) on
+   * changed the total of the counted wallets by, and all that came before it in
+   * one sum. `uncounted` names the wallets outside that total: what they take in
+   * and pay out is left out, and a transfer between them and the others moves
+   * it. With none, that is income minus expense, as a transfer changes nothing.
    */
   async getMonthlyNet(
     workspaceId: string,
     firstMonth: string,
     timezone: string,
+    uncounted: readonly string[] = [],
   ): Promise<{ before: bigint; byMonth: Map<string, bigint> }> {
     const validWorkspaceId = idSchema.parse(workspaceId);
     // Null stands for everything before the first month.
     const month = sql<
       string | null
     >`case when ${transactions.occurredAt} < ((${firstMonth} || '-01')::date::timestamp at time zone ${timezone}) then null else to_char(${transactions.occurredAt} at time zone ${timezone}, 'YYYY-MM') end`;
+    const amount = sql`case when ${transactions.kind} = 'income' then ${transactions.amount} else -${transactions.amount} end`;
+    let net = amount;
+    if (uncounted.length > 0) {
+      const ids = [...uncounted];
+      const fromOutside = inArray(transactions.walletId, ids);
+      const toOutside = inArray(transactions.toWalletId, ids);
+      net = sql`case when ${transactions.kind} = 'transfer' then (case when ${toOutside} then 0 else ${transactions.amount} end) - (case when ${fromOutside} then 0 else ${transactions.amount} end) when ${fromOutside} then 0 else ${amount} end`;
+    }
 
     const rows = await this.db
       .select({
         month: month.as('month'),
-        net: sql<string>`sum(case when ${transactions.kind} = 'income' then ${transactions.amount} else -${transactions.amount} end)`,
+        net: sql<string>`sum(${net})`,
       })
       .from(transactions)
       .where(
         and(
           eq(transactions.workspaceId, validWorkspaceId),
           isNull(transactions.deletedAt),
-          or(eq(transactions.kind, 'income'), eq(transactions.kind, 'expense')),
+          or(
+            eq(transactions.kind, 'income'),
+            eq(transactions.kind, 'expense'),
+            uncounted.length > 0
+              ? eq(transactions.kind, 'transfer')
+              : undefined,
+          ),
         ),
       )
       // By position: the expression carries parameters, which would not match.

@@ -7,6 +7,7 @@ import { AI_PROVIDERS_PATH } from '../ai-providers/path.js';
 import { authClient } from '../lib/auth-client.js';
 import { FEATURES } from '../lib/features.js';
 import { useTheme, type ThemeChoice } from '../lib/theme.js';
+import { WALLETS_PATH } from '../wallets/path.js';
 
 const THEMES = [
   { value: 'light', label: 'Sáng' },
@@ -94,9 +95,7 @@ export function AccountMenu({ trigger }: { trigger: ReactElement }) {
           key: 'wallets',
           label: 'Quản lý ví',
           icon: <Wallet />,
-          // Its screen is part 13 of the redesign.
-          disabled: true,
-          onSelect: () => {},
+          onSelect: () => void navigate({ to: WALLETS_PATH }),
         },
       ]
     : [];
