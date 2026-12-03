@@ -34,37 +34,44 @@ Done. [ADR-057](../decisions/ADR-057-one-look.md) records what it removed and wh
 
 ## Run 12: deferred issues
 
-Line numbers are those of `714bf9d`.
+Done. [ADR-058](../decisions/ADR-058-redesign-followups.md) records what changed. Line numbers are those of `714bf9d`.
 
-| From | Issue |
-| --- | --- |
-| Overview | The wide cards "Ngân sách còn lại" and "Nợ còn lại" hide when the overview read fails. **Ask first:** it changes a recorded decision |
-| Overview | On a phone the placeholder of the total is out of the loaded order; no wallet placeholders while the workspace is read |
-| Transactions | Holding the add button no longer opens quick add on `/transactions` from 768 to 1023px |
-| Transactions | The "Lọc" popover touches the window edge at 1440px |
-| Recurring | A rule with a title no longer says its category; ADR-050 overstates the empty monthly day and a form case is missing |
-| Recurring, debts | The shared overlay helpers live in a feature file; the notice style is defined twice |
-| Goals | The switch of a goal card lost its 44px touch area from 768 to 1023px |
-| Goals, AI | A trailing slash is handled differently between sub-pages (`app-shell.tsx:237`) |
-| Goals | Turning the contribution segment can swap the picked wallet. **Ask first:** it changes the form of that run |
-| Debts | Typing 0 as the extra amount shows the unreadable-amount error; the money field needs a zero option |
-| Debts | "Hết nợ Chưa tính được" for a plan that never ends |
-| Debts | The money field of "add limit" shows a minus sign (older than the redesign) |
-| AI | The quick add sheet on a phone lost its accessible description |
-| Notifications | A resize across 768px with the list open mixes two looks of its end link |
-| Auth | `useIsMobileViewport` lives in the transactions module; the record of run 10 names another hook |
-| Auth | The alert role of the sign-in callout also holds the resend button |
+| From | Issue | Outcome |
+| --- | --- | --- |
+| Overview | The wide cards "Ngân sách còn lại" and "Nợ còn lại" hide when the overview read fails. **Ask first:** it changes a recorded decision | Fixed as the user chose |
+| Overview | On a phone the placeholder of the total is out of the loaded order; no wallet placeholders while the workspace is read | Fixed |
+| Transactions | Holding the add button no longer opens quick add on `/transactions` from 768 to 1023px | Fixed |
+| Transactions | The "Lọc" popover touches the window edge at 1440px | Fixed, for every floating layer |
+| Recurring | A rule with a title no longer says its category; ADR-050 overstates the empty monthly day and a form case is missing | Fixed; the category as the user chose |
+| Recurring, debts | The shared overlay helpers live in a feature file; the notice style is defined twice | Fixed |
+| Goals | The switch of a goal card lost its 44px touch area from 768 to 1023px | Fixed |
+| Goals, AI | A trailing slash is handled differently between sub-pages (`app-shell.tsx:237`) | Fixed |
+| Goals | Turning the contribution segment can swap the picked wallet. **Ask first:** it changes the form of that run | Fixed as the user chose |
+| Debts | Typing 0 as the extra amount shows the unreadable-amount error; the money field needs a zero option | Fixed |
+| Debts | "Hết nợ Chưa tính được" for a plan that never ends | Fixed in the form of the extra amount |
+| Debts | The money field of "add limit" shows a minus sign (older than the redesign) | Fixed, also where a limit is edited |
+| AI | The quick add sheet on a phone lost its accessible description | Fixed |
+| Notifications | A resize across 768px with the list open mixes two looks of its end link | Fixed |
+| Auth | `useIsMobileViewport` lives in the transactions module; the record of run 10 names another hook | Fixed: the screens read `NARROW_QUERY` through `useMediaQuery`, as the record of run 10 says |
+| Auth | The alert role of the sign-in callout also holds the resend button | Fixed |
 
 Deferred further, or rejected, at planning: `budget-figures.ts` repeats shared helpers; the budget page keeps its state across a workspace change (part 13, which adds switching); each tooltip has its own provider; breakpoints between 767 and 768px; a text variant of `Button`.
 
-Left by the runs of parts 1 and 2 and **not classified yet**; check each against the code, as run 11 may remove some:
+Left by the runs of parts 1 and 2:
 
-- `AGENTS.md` and `DESIGN.md` may still say "non-negotiable rules" after the headings changed.
-- The theme test finds CSS blocks by exact text; `tokens.spec` misses `rgb(` after an underscore.
-- The gallery links no icon (a 404 for `/favicon.ico`), and `DESIGN.md` gives its command without the build it needs.
-- The unreadable-amount message repeats the string of the money field; clearing an open filter from outside keeps unreadable amount text.
-- A phone touch area measured 42px against the 44px claimed; the 15px plus icon and the 280px select popover were not checked against the boards.
-- No unit test moves the tabs by arrow keys; a segmented control turned uncontrolled shows the last pressed segment; the margin of a sign comes from the first class of the old amount sizes.
+| Issue | Outcome |
+| --- | --- |
+| `AGENTS.md` and `DESIGN.md` may still say "non-negotiable rules" after the headings changed | Already gone |
+| The theme test finds CSS blocks by exact text | Not fixed |
+| `tokens.spec` misses `rgb(` after an underscore | Already gone |
+| The gallery links no icon, and `DESIGN.md` gives its command without the build it needs | Already gone |
+| The unreadable-amount message repeats the string of the money field | Already gone |
+| Clearing an open filter from outside keeps unreadable amount text | Fixed |
+| A phone touch area measured 42px against the 44px claimed | Measured again: "Xóa tất cả" cut the remove button before it to about 42px, and the month stepper cut its previous arrow to about 39px. Both fixed |
+| The 15px plus icon and the 280px select popover were not checked against the boards | Checked against the pickers board (FND-09), which draws both; the code matches. FND-04 and FND-06 draw neither |
+| No unit test moves the tabs by arrow keys | Already gone |
+| A segmented control turned uncontrolled shows the last pressed segment | Fixed |
+| The margin of a sign comes from the first class of the old amount sizes | Already gone |
 
 ## Run 13: open the theme choice
 

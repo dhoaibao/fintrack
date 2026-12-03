@@ -1,6 +1,6 @@
 # ADR-007: Overlay components
 
-- Status: Accepted
+- Status: Accepted; [ADR-057](ADR-057-one-look.md) supersedes the look of the toast and removes the `Sheet` component.
 - Date: 2026-11-26
 - Supersedes: —
 

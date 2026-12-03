@@ -1,6 +1,6 @@
 # ADR-050: Redesign of the recurring rules
 
-- Status: Accepted
+- Status: Accepted; [ADR-058](ADR-058-redesign-followups.md) gives a titled rule its category back.
 - Date: 2026-12-03
 - Supersedes: the layout and the form of [ADR-035](ADR-035-recurring-rules-screen.md) on `/transactions/recurring`; the shell row of [ADR-047](ADR-047-redesign-app-shell.md#search-and-the-bell-until-a-screen-draws-them) there.
 
@@ -27,7 +27,7 @@ Part 6 of the [redesign](../specs/ui-redesign.md) rebuilds the recurring rules w
 
 - The form is a 520px dialog from 768px and a bottom sheet below, the overlay of the transaction form. Its fields are those of the redesign; the unit stands at the end of "Sau mỗi".
 - In an edit, "Tạm dừng" or "Tiếp tục" and "Xóa lịch" stand in a row above "Hủy" and the save button.
-- A monthly day can no longer be emptied: the field offers the days and "Ngày cuối tháng".
+- The monthly day offers the days and "Ngày cuối tháng", and a picked day cannot be emptied. A new rule that starts on the 29th to the 31st has no day until one is picked, and saving asks for it.
 - The removal asks in the alert dialog with "Hủy" and "Xóa lịch", and gives the focus back to the button that asked.
 
 ### Shared parts

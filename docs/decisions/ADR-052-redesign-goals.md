@@ -1,6 +1,6 @@
 # ADR-052: Redesign of the goals
 
-- Status: Accepted
+- Status: Accepted; [ADR-058](ADR-058-redesign-followups.md) gives each turn of the segment its default wallet, and the card switch its touch area back.
 - Date: 2026-12-03
 - Supersedes: the layout and the forms of S05 in [ADR-036](ADR-036-goals-and-funds.md); the shell row of [ADR-047](ADR-047-redesign-app-shell.md#search-and-the-bell-until-a-screen-draws-them) on the goals and one goal. The rules of ADR-036 stand.
 

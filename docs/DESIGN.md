@@ -258,7 +258,7 @@ The values are in `theme.css`; their roles, type, radius, and elevation are in t
 
 #### Money
 
-- **Money field** (`MoneyInput`): a `surface-2` panel with `radius-notice`, padding 16, gap 8; the label, the sign and a typeable amount of 36px 700, and a 22px ₫ in `text-muted`; 30px quick chips "+10k", "+50k", "+100k", "+500k" on `surface` with a `border` stroke, 44px to touch on a phone; a hint or an error line under them. Money in is `success`, a transfer `text-muted`. Text is read with the VND parser, so "500" is an error. The panel takes `shadow-halo-field` while the amount has focus.
+- **Money field** (`MoneyInput`): a `surface-2` panel with `radius-notice`, padding 16, gap 8; the label, the sign and a typeable amount of 36px 700, and a 22px ₫ in `text-muted`; 30px quick chips "+10k", "+50k", "+100k", "+500k" on `surface` with a `border` stroke, 44px to touch on a phone; a hint or an error line under them. Money in is `success`, a transfer `text-muted`; an amount that moves no money, such as a target or a limit, is drawn as a transfer, without a sign. Text is read with the VND parser, so "500" is an error; a field may take a typed 0, as the extra amount of the debt plan does. The panel takes `shadow-halo-field` while the amount has focus.
 - **Amounts:** `tabular-nums`, the ₫ at 62% of the number and never under 11px, in `text-muted`.
 
 #### Checkboxes and chips
@@ -312,9 +312,9 @@ Values are `YYYY-MM-DD`, `YYYY-MM`, and `HH:mm`; the caller gives today and now 
 
 #### Floating layers and bottom sheets
 
-- From 768px, what a field opens floats 8px under it: `surface` with a `border` stroke (Dark: `surface-2`, `border-strong`), `radius-notice`, `shadow-popover`, padding 6.
+- From 768px, what a field opens floats 8px under it: `surface` with a `border` stroke (Dark: `surface-2`, `border-strong`), `radius-notice`, `shadow-popover`, padding 6. It keeps 8px from the edge of the window.
 - Below 768px it is a bottom sheet on `backdrop`: `radius-sheet` top corners, padding 10 above, 16 at the sides, and 24 below, gap 12, a 36 by 4px handle, the title with a 36px close button, and the main action at the bottom. Its top stays at least 64px down.
-- A sheet may draw a head in place of its title: an icon, the title (18px) over a line, and a 32px close button; and it may stand on `bg`, as quick add does.
+- A sheet may draw a head in place of its title: an icon, the title (18px) over a line, and a 32px close button; and it may stand on `bg`, as quick add does. That line describes the dialog.
 - **Select:** rows 40px (48px with a second line, 56px in a sheet), `radius-control`; the pointed row is `surface-2` (Dark: `surface-3`); the chosen one has a `primary` check, or in a sheet a filled radio circle. Groups have a `text-overline` heading. A disabled row is at 55% opacity. A searchable list has a search field that stays at its top; on a phone the list, not that field, takes the focus.
 - **Combobox:** a field that takes any text, with suggestions under it on every width (52px rows, the typed part bold) and a last row `Dùng “…”` with "Tên mới".
 - **Menu:** at least 230px, rows 36px with a 16px icon and, at the end, a key hint 22px high; a destructive action is `danger`, apart under a line. In a sheet: 52px rows with 18px icons and no key hints. Over its rows it may have a header about its subject, and among them one setting, a label with a control that leaves it open; with a header it is 280px. It lines up with the end of its trigger, or its start, and keeps 8px from the edge of the window.
@@ -358,7 +358,7 @@ Values are `YYYY-MM-DD`, `YYYY-MM`, and `HH:mm`; the caller gives today and now 
 
 **Bell.** Each screen has a header of its own ([ADR-048](decisions/ADR-048-redesign-overview.md) to [ADR-055](decisions/ADR-055-redesign-notifications.md)), and only the overview has the bell from 768px. It is a stroked square with a 7px `warning` dot while anything is unread.
 
-**The list behind the bell** ([ADR-055](decisions/ADR-055-redesign-notifications.md); rules in [ADR-038](decisions/ADR-038-notifications.md)). From 768px a 520px dialog with "Cảnh báo ngân sách và nhắc hạn trả nợ" under "Thông báo"; below, a bottom sheet. Chips "Tất cả" and "Chưa đọc" with counts ("Chưa đọc" off at 0). Rows over lines: a 36px tile (a card for a debt, a pie for a jar), `warning-soft` while unread and `surface-2` once read; title 14px, 700 unread and 600 read; text 13px; time 12px, "Hôm nay · HH:mm" today; an 8px `primary` dot while unread. At the end "Cài đặt thông báo": a ghost button over a line from 768px, a full-width button below. Empty: a 52px `primary-soft` bell tile, "Không có thông báo", and its line; loading: row placeholders; a failed read says so with "Thử lại".
+**The list behind the bell** ([ADR-055](decisions/ADR-055-redesign-notifications.md); rules in [ADR-038](decisions/ADR-038-notifications.md)). From 768px a 520px dialog with "Cảnh báo ngân sách và nhắc hạn trả nợ" under "Thông báo"; below, a bottom sheet. Chips "Tất cả" and "Chưa đọc" with counts ("Chưa đọc" off at 0). Rows over lines: a 36px tile (a card for a debt, a pie for a jar), `warning-soft` while unread and `surface-2` once read; title 14px, 700 unread and 600 read; text 13px; time 12px, "Hôm nay · HH:mm" today; an 8px `primary` dot while unread. At the end "Cài đặt thông báo": a ghost button over a line from 768px, a full-width button below. Empty: a 52px `primary-soft` bell tile, "Không có thông báo", and its line; loading: row placeholders; a failed read says so with "Thử lại". An open list keeps the look of the overlay it opened in when the window crosses 768px.
 
 **Phone bar (below 768px).** `surface` with a line above, padding 8 and 28 below: "Tổng quan", "Giao dịch", a 56px `primary` add button in a 4px ring of the ground with `radius-fab` and `shadow-add`, raised 30px, "Ngân sách", "Mục tiêu" (also for "Nợ"). Tabs have a 22px icon over an 11px name; the current one `primary`, the others `text-muted`. A tap on add opens the transaction form, a hold quick add. Sub-pages (S07, notification settings, recurring rules, one goal, one debt) have neither the bar nor the row, but their own header.
 
@@ -375,12 +375,13 @@ Rules: [ADR-048](decisions/ADR-048-redesign-overview.md). Each block loads and f
 **From 768px**
 - Header: the date over the greeting (`text-h1`); the current month, "Tùy chỉnh", the search field, the bell, "Nhập AI", primary "Thêm giao dịch".
 - "Tổng tài sản · N ví", the total (`text-display`), and the month's net in a badge. A card for each wallet, 148px, two to a row or four from 1280px, with placeholders of the same size while they load: a solid fill by type, two faint circles, the initial in a 26px box, name, type badge, balance.
-- Four figure cards, two to a row or four from 1280px: label and a 28px icon box, the figure (`text-amount`), a badge or a note. "Thu", "Chi", "Ngân sách còn lại", "Nợ còn lại".
+- Four figure cards, two to a row or four from 1280px: label and a 28px icon box, the figure (`text-amount`), a badge or a note. "Thu", "Chi", "Ngân sách còn lại", "Nợ còn lại". When the overview cannot be read, "Thu" and "Chi" keep their labels and show its error with "Thử lại", and the other two keep showing from their own reads.
+- Loading placeholders stand in the loaded order at both widths, also while the workspace is read.
 - Main column: the chart of total assets with "6T" or "1N" and a floating label on a month; "Giao dịch gần đây" with "Xem tất cả", the chips "Tất cả", "Chi", "Thu", "Chuyển ví", column heads, and up to six rows under a gray bar for each day; "Mục tiêu & quỹ", up to three rows with a 30px icon box, a status badge, amounts, and a 6px bar.
 - Side column, 352px from 1280px and under the main one below: one suggestion on `warning-soft`; "Sắp đến hạn" with a date tile for each payment and their total; the budget card (what is spent on a gray panel, a row for each jar with a bar, the even-pace mark, and the pace in words, and the legend of the mark), or the offer of a plan; "Chi theo danh mục" with a 10px bar of parts and a row for each in its category's tint.
 
 **Below 768px**
-- The band on `band` with 28px lower corners: the avatar (account menu), greeting over name, 44px search and bell; the total and the month's net; "Nhập AI", "Chuyển ví", "Định kỳ" on 52px tiles.
+- The band on `band` with 28px lower corners: the avatar (account menu), greeting over name, 44px search and bell; the total and the month's net (placeholders on `band-fill` while they load); "Nhập AI", "Chuyển ví", "Định kỳ" on 52px tiles.
 - Wallet cards of 248 by 136px, swiped, with dots, overlapping the band by 44px.
 - "Tháng này" with the month, the two month cards; the suggestion; the budget card ("Cả 6 lọ"); today's rows; "Xem thêm" rows for categories (with the bar), goals, and upcoming that open in place; "Chọn mục hiện trên Tổng quan".
 
@@ -420,6 +421,7 @@ Rules: [ADR-049](decisions/ADR-049-redesign-transactions.md).
 **Below 768px**
 - The month over "Giao dịch" (24px), 44px search and bell; the month picker and "Định kỳ".
 - The cards "Thu" and "Chi" (18px figures); "Cần xác nhận" in one column; the chips with "Lọc"; one card of rows under day lines: title over category and wallet, amount over time.
+- Below 1024px, holding "Thêm giao dịch" in the header opens quick add.
 - Below 1024px the detail covers the screen: 44px "Quay lại" and edit around "Chi tiết giao dịch", the same block on a card, 44px "Sửa" and "Xóa giao dịch".
 
 **Form.** A 520px dialog from 768px, a bottom sheet below: the kind as a segmented control, the money field in a stroked panel, "Tên giao dịch", "Danh mục" and "Ví" (or "Từ ví" and "Đến ví") as selects with an icon or a color square and each wallet's balance, "Ngày" and "Giờ" as pickers, "Ghi chú", "Hủy" before the save button.
@@ -429,7 +431,7 @@ Rules: [ADR-049](decisions/ADR-049-redesign-transactions.md).
 Selecting several rows is drawn and not built.
 
 **Recurring rules** (`/transactions/recurring`; rules in [ADR-050](decisions/ADR-050-redesign-recurring.md) and [ADR-035](decisions/ADR-035-recurring-rules-screen.md)).
-- From 768px: the way "Giao dịch" › "Giao dịch định kỳ", title and line; the search field and primary "Thêm lịch định kỳ". A card with "N lịch định kỳ", the chips "Tất cả", "Đang chạy", "Tạm dừng" (with its count), and rows: 36px icon box, name over schedule and wallet, why it is paused on `warning`, the amount over "Lần tới dd/mm/yyyy" or a 20px badge. "Cách hoạt động" is a 340px card beside it from 1024px and under it below.
+- From 768px: the way "Giao dịch" › "Giao dịch định kỳ", title and line; the search field and primary "Thêm lịch định kỳ". A card with "N lịch định kỳ", the chips "Tất cả", "Đang chạy", "Tạm dừng" (with its count), and rows: 36px icon box, name over schedule, category, and wallet (a rule without a title is named by its category, so its line leaves the category out), why it is paused on `warning`, the amount over "Lần tới dd/mm/yyyy" or a 20px badge. "Cách hoạt động" is a 340px card beside it from 1024px and under it below.
 - Below 768px, a sub-page: back, title (17px), primary add; the count, the chips, one card of rows, and "Cách hoạt động" as a `primary-soft` callout with a faint `primary` stroke, `radius-notice`, and a 30px icon box.
 - Form: a 520px dialog or a bottom sheet: kind, money field, name, "Danh mục" and "Ví", "Lặp lại" and "Sau mỗi" with its unit, "Ngày trong tháng" and "Bắt đầu từ", "Kết thúc" with "Ngày kết thúc", "Ghi chú"; in an edit a row "Tạm dừng" or "Tiếp tục" and a soft danger "Xóa lịch"; "Hủy" before the save button. Removal asks in the alert dialog.
 - States: placeholders of the count, chips, and rows; a failed read replaces the list with its words and "Thử lại"; an empty list uses the empty state; a member reads a note and rows that do not open.
@@ -464,7 +466,7 @@ Rules: [ADR-052](decisions/ADR-052-redesign-goals.md), [ADR-036](decisions/ADR-0
 - Header: "Mục tiêu & quỹ" over a line on the auto-contribution day; the search field; below 1024px "Thêm giao dịch", whose hold opens quick add; "Tạo mục tiêu". There is no bell.
 - The fund card, padding 22: "Quỹ khẩn cấp · đủ sống x / n tháng" (a link to the fund), the amount (`text-display`), the target and the average; a 96px ring; an 8px `success` bar on `surface-3`; "Góp thêm", "Rút ra", "Sửa mục tiêu", and the projected month in a `success-soft` badge.
 - "Tổng đang để dành" and "Tự góp mỗi tháng" (24px) with a count, in a 300px column from 1024px and side by side under the fund below it.
-- Goal cards, two in a row and four from 1280px, padding 18: a 36px tile in the goal's tint, a 20px badge ("Cần góp thêm" on `warning-soft`, else `success-soft`); a 64px ring beside name (a link over the card), amount, "/ target"; rows "Hạn" and "Cần mỗi tháng"; "Tự góp 800k · ngày N" or "Chưa đặt tự góp" with the switch.
+- Goal cards, two in a row and four from 1280px, padding 18: a 36px tile in the goal's tint, a 20px badge ("Cần góp thêm" on `warning-soft`, else `success-soft`); a 64px ring beside name (a link over the card), amount, "/ target"; rows "Hạn" and "Cần mỗi tháng"; "Tự góp 800k · ngày N" or "Chưa đặt tự góp" with the switch, which takes 44px to touch below 1024px.
 - "Góp gần đây": rows with a 34px tile (`success-soft` in, `surface-2` out), "Góp vào …" or "Rút từ …", kind, wallet, day, and the signed amount. Beside it from 1024px, in 380px, the suggestion on `warning-soft` with "Tăng tự góp" and "Lùi hạn".
 
 **Below 768px**
@@ -477,7 +479,7 @@ Rules: [ADR-052](decisions/ADR-052-redesign-goals.md), [ADR-036](decisions/ADR-0
 
 **Forms.** A 520px dialog from 768px, a bottom sheet below.
 - Goal: name; five looks as 44px tiles, the chosen one ringed in `primary`; the money field; "Tháng hạn" and "Năm hạn" (the fund: "Số tháng chi tiêu"); "Giữ tiền ở" with "Ví mới", and for it "Số đã có", "Tên ví mới", "Loại ví"; a `surface-2` panel with the switch "Tự góp" and, on, "Mỗi tháng" (with "Đủ để kịp hạn mm/yyyy"), "Ngày", "Lấy từ ví". An edit has a soft danger "Xóa mục tiêu", which asks in the alert dialog.
-- "Góp thêm" and "Rút ra": a segment between the two, the money field, "Từ ví" and "Về ví" with the goal's own side fixed, "Hủy" and "Góp" or "Rút".
+- "Góp thêm" and "Rút ra": a segment between the two, the money field, "Từ ví" and "Về ví" with the goal's own side fixed, "Hủy" and "Góp" or "Rút". A turn of the segment keeps the amount and shows the default wallet of that direction.
 
 **States.** The header and the phone's segment stand while loading, with writing buttons off, over placeholders in the loaded order. A failed read says so with "Thử lại". Wallets that fail to read are said inside a form and under the rows that name them. An empty screen offers the fund with six months of the average spending, and on a phone "Tạo mục tiêu khác".
 
@@ -504,7 +506,7 @@ Rules: [ADR-053](decisions/ADR-053-redesign-debts.md), [ADR-037](decisions/ADR-0
 **Forms.** A 520px dialog from 768px, a bottom sheet below. Looks: card peach, vehicle mint, book violet, gift pink.
 - Debt: for a new one a segment of the three kinds; name; the four looks as 44px tiles, the chosen one ringed in `primary`; the fields of the kind, money with a "₫" suffix; "Dư nợ hiện tại"; "Lãi suất (%/năm)" and "Trả tối thiểu"; "Ngày sao kê" and "Ngày đến hạn" ("Linh hoạt" for a personal loan). An edit has a soft danger "Xóa khoản nợ", which asks in the alert dialog.
 - "Ghi nhận đã trả · {tên}": the money field with "Tối đa … ₫", "Trả từ ví", for a loan "Danh mục chi", a note on `primary-soft` about what the payment writes, "Hủy" and "Ghi nhận".
-- "Trả thêm mỗi tháng": the money field, then "Hiện tại" and "Nếu trả thêm", each "Hết nợ mm/yyyy".
+- "Trả thêm mỗi tháng": the money field, then "Hiện tại" and "Nếu trả thêm", each "Hết nợ mm/yyyy", or "Chưa tính được" alone for a month that cannot be counted. A typed 0 is no extra amount.
 
 **States.** The header and the phone's segment stand while loading, with writing buttons off, over placeholders in the loaded order. A failed read says so with "Thử lại". Wallets and categories that fail to read are said inside a form, with "Thử lại".
 
@@ -558,7 +560,7 @@ Rules: [ADR-056](decisions/ADR-056-redesign-auth.md). `/sign-in`, `/sign-up`, an
 **A screen.** The title (`text-h1`; 28px from 1024px) over a line, and 28px under them the form, 16px between its parts: fields, a 44px full-width main button, and a line with the way to the other screen, whose link is at least 44px high. Below 768px fields are 44px high.
 
 **Callout.** `radius-notice`, padding 14 and 16, a stroke at 30% of its tone, a tile on `surface`, a title in 14px 600, and what follows in 13px.
-- Danger (`danger-soft`, a 30px tile): a failed sign-in, sign-up, or resend, with the product's message; after an unverified sign-in it holds the underlined "Gửi lại email xác thực". On `/verify-email` with an error, the message of the link's error code over "Nhập email để nhận liên kết mới.".
+- Danger (`danger-soft`, a 30px tile): a failed sign-in, sign-up, or resend, with the product's message; after an unverified sign-in the underlined "Gửi lại email xác thực" stands under the message, outside the alert. On `/verify-email` with an error, the message of the link's error code over "Nhập email để nhận liên kết mới.".
 - Primary (`primary-soft`, a 32px tile): "Đã gửi tới {email}" on "Kiểm tra hộp thư của bạn", over "Mở liên kết trong email để xác thực rồi đăng nhập.", then a secondary resend button and "Quay lại đăng nhập".
 - Success (`success-soft`, a 32px tile): "Xác thực thành công" on "Email đã được xác thực", over its line, then "Đăng nhập" in the look of the primary button.
 

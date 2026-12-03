@@ -1,6 +1,6 @@
 # ADR-048: Redesign of the overview
 
-- Status: Accepted
+- Status: Accepted; [ADR-058](ADR-058-redesign-followups.md) keeps the four figure cards under a failed read and orders the placeholders.
 - Date: 2026-12-03
 - Supersedes: the layout of S01 and the colors and the picked label of its category bar in [ADR-039](ADR-039-overview.md); the shell row of [ADR-047](ADR-047-redesign-app-shell.md#search-and-the-bell-until-a-screen-draws-them) on `/`.
 
