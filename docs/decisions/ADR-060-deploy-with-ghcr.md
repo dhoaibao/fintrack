@@ -12,7 +12,7 @@ The draft [deployment spec](../specs/phase-2-first-deployment.md) had grown larg
 
 1. **The guide is followed, not the deployment spec.** The spec stays a draft and describes work that is not built.
 2. **Images:** two private GHCR images: `api`, which also runs the worker and the migrator, and `web`. There is no `backup` image.
-3. **Delivery:** a push to `main` builds, publishes, and deploys over SSH. A manual run with `sha-<7 hex>` redeploys an earlier image. No test or lint job, no deploy switch, no release verification, and no digest pinning. Actions are pinned to major version tags, not to commits.
+3. **Delivery:** a push to `main` builds and publishes, and deploys over SSH while the repository variable `DEPLOY_ENABLED` is `true`; otherwise the `deploy` job is skipped. The user asked for this switch on 2026-12-03, to keep the deploy off until the server is configured. A manual run with `sha-<7 hex>` redeploys an earlier image. No test or lint job, no release verification, and no digest pinning. Actions are pinned to major version tags, not to commits.
 4. **Server:** one Compose project, `fintrack`, with `postgres`, `api`, `worker`, `web`, and the one-off `migrate`. One `.env`, written from the `ENV_FILE` secret; Compose hands each service only the variables it reads.
 5. **Database:** PostgreSQL in Docker with a named volume and no published port. The API, the worker, and the migrator all connect as the superuser that the image creates.
 6. **No backup and no tested restore.**

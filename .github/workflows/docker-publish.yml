@@ -1,6 +1,7 @@
 name: docker-publish
 
-# A push to main builds both images, publishes them to GHCR, and deploys them.
+# A push to main builds both images and publishes them to GHCR. It deploys them
+# only while the repository variable DEPLOY_ENABLED is true.
 # A manual run with image_tag redeploys an earlier release without building.
 # Setup: docs/runbooks/deploy-production.md.
 on:
@@ -104,10 +105,13 @@ jobs:
 
   deploy:
     needs: plan
+    # Off until the server is set up: DEPLOY_ENABLED is a repository variable,
+    # since a job condition cannot read one of the environment.
     # Only main may reach the server: another branch could change the Compose
     # file that gets the production secrets.
     if: >-
-      !cancelled() && needs.plan.result == 'success' &&
+      !cancelled() && vars.DEPLOY_ENABLED == 'true' &&
+      needs.plan.result == 'success' &&
       needs.plan.outputs.stale == 'false' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # This job's token goes to the server for docker login, so it cannot push.

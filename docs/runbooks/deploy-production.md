@@ -6,7 +6,7 @@ Run FinTrack on a VPS that other services share, with images from the GitHub Con
 
 Request path: browser → Cloudflare proxy → host nginx → `web` on `127.0.0.1:WEB_PORT` → `api` → `postgres`.
 
-[`.github/workflows/docker-publish.yml`](../../.github/workflows/docker-publish.yml) builds `ghcr.io/<owner>/<repo>-api` and `-web` on every push to `main`, then deploys them over SSH. It runs no tests first.
+[`.github/workflows/docker-publish.yml`](../../.github/workflows/docker-publish.yml) builds `ghcr.io/<owner>/<repo>-api` and `-web` on every push to `main`. It runs no tests first. It deploys them over SSH only while the repository variable `DEPLOY_ENABLED` is `true`; until step 10 sets it, the `deploy` job is skipped.
 
 **There is no database backup.** The data lives only in the Docker volume `fintrack_postgres-data`. Never run `docker compose down -v` or `docker volume prune` on the server.
 
@@ -20,7 +20,7 @@ Request path: browser → Cloudflare proxy → host nginx → `web` on `127.0.0.
 
 ## Steps
 
-Replace `<DOMAIN>`, `<HOST>`, and `<PORT>` (the SSH port) with your own values. Do every step before the first push to `main` that holds the workflow; otherwise its `deploy` job fails.
+Replace `<DOMAIN>`, `<HOST>`, and `<PORT>` (the SSH port) with your own values. Pushing to `main` before the setup is done publishes the images and deploys nothing. Finish steps 1–9 before step 10 turns the deploy on.
 
 1. **Deploy user**, on the server with sudo. Membership of the `docker` group gives root access to the whole host.
 
@@ -119,17 +119,21 @@ Replace `<DOMAIN>`, `<HOST>`, and `<PORT>` (the SSH port) with your own values. 
 
    Then delete the local copies of the private key.
 
-10. **First deploy.** Push, or merge, to `main`. The run builds both images, uploads the Compose file and `.env`, migrates, and starts the services. In GitHub, check that both packages are private; a public package cannot be made private again.
+10. **Turn the deploy on, and deploy.** In the repository settings, under Secrets and variables > Actions > Variables, add the **repository** variable `DEPLOY_ENABLED` with the value `true`; a variable of the environment does not work. Then push to `main`. If the head of `main` is pushed already, open Actions > docker-publish > Run workflow on `main` instead, with `image_tag` as `sha-` and the first 7 characters of that commit; its push run must have built the images. The run uploads the Compose file and `.env`, migrates, and starts the services. In GitHub, check that both packages are private; a public package cannot be made private again.
 
 11. **Your account.** Sign up on `https://<DOMAIN>` and verify the email. Sign-up is open to anyone.
 
 ### Deploy again
 
-Push to `main`. A run whose commit is no longer the head of `main` deploys nothing.
+With the deploy on, push to `main`. A run whose commit is no longer the head of `main` deploys nothing.
+
+### Turn the deploy off
+
+Delete the variable `DEPLOY_ENABLED`, or give it another value. Later runs still publish the images and skip the `deploy` job, manual runs included. What runs on the server stays as it is. A `deploy` job that already started is not stopped; cancel it in GitHub.
 
 ### Roll back
 
-In GitHub, open Actions > docker-publish > Run workflow on `main`, and give `image_tag` as `sha-<7 hex>` of an earlier release. It builds nothing.
+With the deploy on, in GitHub, open Actions > docker-publish > Run workflow on `main`, and give `image_tag` as `sha-<7 hex>` of an earlier release. It builds nothing.
 
 - The Compose file comes from the head of `main`, not from the earlier release.
 - Migrations are never reverted. An earlier release must be able to work with the newer schema.
@@ -172,6 +176,7 @@ In GitHub, open Actions > docker-publish > Run workflow on `main`, and give `ima
 
 ## Troubleshooting
 
+- **The `deploy` job is skipped:** the repository variable `DEPLOY_ENABLED` is not `true`, the run is not on `main`, or `main` has a newer commit.
 - **`docker compose pull` is denied:** link both packages to the repository (package settings > Manage Actions access). If a server pull is still denied, log in on the server with a classic token that has only `read:packages`.
 - **`up --wait` times out:** the job prints the states and the last log lines. On the server, `docker compose logs --tail 100 api worker web` shows more. A variable missing from `ENV_FILE` stops Compose before anything starts and names it.
 - **`migrate` fails:** the new containers are not started. Fix the migration in a new commit; do not edit one that already ran.

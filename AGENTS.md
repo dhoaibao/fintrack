@@ -44,7 +44,7 @@ Run from the repository root after `pnpm install --frozen-lockfile`:
 - `docker compose -f infra/docker-compose.dev.yml up -d --wait && DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm test:e2e` for the browser flow from sign-up to undo; it needs Google Chrome; it uses ports 3100 and 5273, so `pnpm dev` can stay up ([ADR-022](docs/decisions/ADR-022-e2e-beside-dev.md))
 - `bash infra/smoke-test.sh` for the production images and `infra/docker-compose.yml`; it needs Docker and port 18080, and removes the containers and the volume it creates
 
-To run the app, follow [`docs/runbooks/run-local-dev.md`](docs/runbooks/run-local-dev.md). To deploy, follow [`docs/runbooks/deploy-production.md`](docs/runbooks/deploy-production.md). The only workflow, `.github/workflows/docker-publish.yml`, publishes and deploys a push to `main` and runs none of these checks.
+To run the app, follow [`docs/runbooks/run-local-dev.md`](docs/runbooks/run-local-dev.md). To deploy, follow [`docs/runbooks/deploy-production.md`](docs/runbooks/deploy-production.md). The only workflow, `.github/workflows/docker-publish.yml`, publishes the images of a push to `main`, deploys them only while the repository variable `DEPLOY_ENABLED` is `true`, and runs none of these checks.
 <!-- b-init-managed:end -->
 
 ## Project Rules
