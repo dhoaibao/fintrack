@@ -425,7 +425,7 @@ Rules: [ADR-049](decisions/ADR-049-redesign-transactions.md).
 - Below 1024px, holding "Thêm giao dịch" in the header opens quick add.
 - Below 1024px the detail covers the screen: 44px "Quay lại", then "Chi tiết giao dịch", edit, and the 44px ⋯ "Thao tác khác"; the same block on a card; 44px "Sửa" and "Xóa giao dịch". A phone row has no ⋯.
 
-**Form.** A 520px dialog from 768px, a bottom sheet below: the kind as a segmented control, the money field in a stroked panel, "Tên giao dịch", "Danh mục" and "Ví" (or "Từ ví" and "Đến ví") as selects with an icon or a color square and each wallet's balance, "Ngày" and "Giờ" as pickers, "Ghi chú", "Hủy" before the save button. "Nhân bản" opens it filled, dated now, without a split.
+**Form.** A 520px dialog from 768px, a bottom sheet below: the kind as a segmented control, the money field in a stroked panel, "Tên giao dịch", "Danh mục" and "Ví" (or "Từ ví" and "Đến ví") as selects with an icon or a color square and each wallet's balance, "Ngày" and "Giờ" as pickers, "Ghi chú", "Hủy" before the save button. "Nhân bản" opens it filled, dated now, without a split. "Tạo lịch định kỳ" opens the rule form filled, starting tomorrow ([ADR-064](decisions/ADR-064-rule-from-transaction-starts-tomorrow.md)).
 
 **Category form.** "Danh mục" here and in the rule form ends in "Tạo danh mục mới", which opens a 520px dialog or a bottom sheet over the form: "Tên danh mục"; "Biểu tượng", 44px tiles with a 12px radius, the chosen one in the chosen tint; "Màu", 32px swatches in `radius-icon`; a 2px `primary` ring on each choice; "Hủy" before "Tạo danh mục". A name that is taken is said under its field ([ADR-062](decisions/ADR-062-redesign-tx-menu-categories.md)).
 
@@ -534,7 +534,7 @@ The AI providers ([ADR-054](decisions/ADR-054-redesign-ai.md)) and the notificat
 **Notification settings** (`/settings/notifications`; rules in [ADR-038](decisions/ADR-038-notifications.md))
 - From 768px: the way "Cài đặt" › "Thông báo", the title, "Chọn điều FinTrack báo cho bạn trong ứng dụng và qua email.", the search field, below 1024px "Thêm giao dịch". There is no bell and no settings card.
 - Below 768px, a sub-page: back, "Thông báo" (17px), the line. No bottom bar.
-- A column of at most 720px: while the address is unverified, a `warning-soft` note "Email chưa được xác thực" naming the address; a card for each type: title, description, and rows of at least 52px with a 16px icon, "Trong ứng dụng" or "Email", and the switch.
+- A column of at most 720px: while the address is unverified, a `warning-soft` note "Email chưa được xác thực" naming the address, "Xác thực để bật thông báo qua email.", and a primary "Gửi lại email xác thực" (44px below 768px), and each email switch off, disabled, over "Cần xác thực email" ([ADR-063](decisions/ADR-063-redesign-password-reset.md)); a card for each type: title, description, and rows of at least 52px with a 16px icon, "Trong ứng dụng" or "Email", and the switch.
 - Placeholders of the two cards while loading; a failed read says so with "Thử lại". Switches are off while a change is sent.
 
 ### S08 First run
@@ -569,7 +569,12 @@ Rules: [ADR-056](decisions/ADR-056-redesign-auth.md). `/sign-in`, `/sign-up`, an
 
 **States.** While the session is read, `/verify-email` says "Đang kiểm tra xác thực" over placeholders of a callout and a button. A sending button spins. Long addresses wrap.
 
-Remember me, "Quên mật khẩu?", the forgot and new password screens, and the eye in a password field are drawn and not built.
+**Forgot and new password** ([ADR-063](decisions/ADR-063-redesign-password-reset.md)).
+- On sign-in, "Quên mật khẩu?" is a `primary` link on its own line under the password field, at its end, 44px to touch.
+- `/forgot-password`: "Quên mật khẩu", its line, "Email", "Gửi liên kết đặt lại", and "Nhớ ra rồi? Đăng nhập". Sent: "Kiểm tra hộp thư của bạn", a primary callout "Nếu {email} có tài khoản FinTrack" over the 30 minutes and the spam folder, a secondary button "Gửi lại sau {n} giây" (off, 45 seconds) then "Gửi lại liên kết", and "Quay lại đăng nhập".
+- `/reset-password`: "Đặt mật khẩu mới" over "Sau khi đổi, mọi phiên đăng nhập sẽ kết thúc.", "Mật khẩu mới" with the caption "Ít nhất 8 ký tự.", "Nhập lại mật khẩu", "Đặt lại mật khẩu". Done: a success callout "Đã đặt mật khẩu mới", then "Đăng nhập" in the look of the primary button. An unusable link: "Không đặt lại được mật khẩu", a danger callout, "Gửi liên kết mới" in the primary look, and "Quay lại đăng nhập".
+
+Remember me and the eye in a password field are drawn and not built.
 
 ## Verification checklist
 
