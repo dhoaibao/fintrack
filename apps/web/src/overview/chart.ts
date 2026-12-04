@@ -2,7 +2,7 @@
  * The shape of the cash-flow chart of S01 (ADR-068). Heights are screen
  * measures only: no amount is ever made from them.
  */
-import type { CashFlowMonth } from '@fintrack/shared';
+import { lastDayOf, type CashFlowMonth } from '@fintrack/shared';
 
 /** The months of each range; a shorter history shows the months there are. */
 export const CASH_RANGES = [
@@ -37,6 +37,55 @@ export function monthTotals(months: readonly CashFlowMonth[]): {
     expense += each.expense;
   }
   return { income, expense };
+}
+
+/** The box of the line of a figure card, as the boards draw it (ADR-069). */
+export const LINE_WIDTH = 76;
+export const LINE_HEIGHT = 30;
+// The room above the highest point and below the lowest.
+const LINE_INSET = 4;
+
+export interface LinePoint {
+  x: number;
+  y: number;
+}
+
+/**
+ * The points of a line, evenly apart, scaled from the lowest value to the
+ * highest; equal values run through the middle.
+ */
+export function linePoints(values: readonly bigint[]): LinePoint[] {
+  let low = values[0] ?? 0n;
+  let high = low;
+  for (const value of values) {
+    if (value < low) low = value;
+    if (value > high) high = value;
+  }
+  return values.map((value, index) => {
+    const ratio =
+      high === low
+        ? 0.5
+        : Number(((value - low) * 10_000n) / (high - low)) / 10_000;
+    return {
+      x: (index * LINE_WIDTH) / Math.max(values.length - 1, 1),
+      y: LINE_HEIGHT - LINE_INSET - ratio * (LINE_HEIGHT - 2 * LINE_INSET),
+    };
+  });
+}
+
+export function linePath(points: readonly LinePoint[]): string {
+  return points
+    .map(
+      (point, index) =>
+        `${index === 0 ? 'M' : 'L'}${point.x.toFixed(1)} ${point.y.toFixed(1)}`,
+    )
+    .join(' ');
+}
+
+/** `day`, kept inside the month `YYYY-MM`: its first or its last day. */
+export function dayIn(month: string, day: string): string {
+  if (day < `${month}-01`) return `${month}-01`;
+  return day > lastDayOf(month) ? lastDayOf(month) : day;
 }
 
 /** `YYYY-MM` as "T8". */

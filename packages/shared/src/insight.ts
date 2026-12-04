@@ -16,6 +16,9 @@ import type { CashFlowMonth, OverviewSuggestion } from './schemas/overview.js';
 /** How many months the assets chart can show. */
 export const ASSET_MONTHS = 12;
 
+/** How many months or budget periods a line of a figure card takes. */
+export const TREND_POINTS = 6;
+
 /** The days that "upcoming payments" covers, today included. */
 export const UPCOMING_DAYS = 14;
 
@@ -58,6 +61,30 @@ export function assetSeries({
   return series;
 }
 
+/** The last day of a `YYYY-MM` month. */
+export function lastDayOf(month: string): string {
+  const [year, index] = month.split('-').map(Number) as [number, number];
+  // Day 0 of the next month is the last day of this one.
+  return `${month}-${new Date(Date.UTC(year, index, 0)).getUTCDate()}`;
+}
+
+/**
+ * The months of the lines of the figure cards: the last six up to `month`, none
+ * before `first`.
+ */
+export function trendMonths(first: string, month: string): string[] {
+  const earliest = addMonths(month, 1 - TREND_POINTS);
+  const months: string[] = [];
+  for (
+    let each = first > earliest ? first : earliest;
+    each <= month;
+    each = addMonths(each, 1)
+  ) {
+    months.push(each);
+  }
+  return months;
+}
+
 /**
  * What came in and was spent in each month from `first` to `month`, oldest
  * first, with 0 for a month that holds no entry.
@@ -86,9 +113,7 @@ export function cashFlowSeries({
 /** The month before `today`'s, from its first day over the same days. */
 export function previousSpan(today: string): { start: string; end: string } {
   const month = addMonths(monthOf(today), -1);
-  const [year, index] = month.split('-').map(Number) as [number, number];
-  // Day 0 of the next month is the last day of this one.
-  const lastDay = new Date(Date.UTC(year, index, 0)).getUTCDate();
+  const lastDay = Number(lastDayOf(month).slice(8));
   const day = Math.min(Number(today.slice(8)), lastDay);
   return {
     start: `${month}-01`,

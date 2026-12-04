@@ -174,8 +174,38 @@ export const INSIGHTS: OverviewInsights = {
     income: BigInt(millions) * 1_000_000n,
     expense,
   })),
+  changes: {
+    total: { day: '2026-10-26', previous: 180_250_000n, amount: 6_150_000n },
+    wallets: [
+      { walletId: CASH_ID, amount: -782_000n },
+      { walletId: BANK_ID, amount: 12_400_000n },
+    ],
+  },
+  trends: {
+    debt: (
+      [
+        ['2026-06', 40_000_000n],
+        ['2026-07', 38_500_000n],
+        ['2026-08', 37_000_000n],
+        ['2026-09', 35_500_000n],
+        ['2026-10', 34_000_000n],
+        ['2026-11', 29_200_000n],
+      ] as const
+    ).map(([month, owed]) => ({ month, owed })),
+    budget: (
+      [
+        ['2026-06-01', 3_000_000n],
+        ['2026-07-01', 1_200_000n],
+        ['2026-08-01', 4_100_000n],
+        ['2026-09-01', 2_000_000n],
+        ['2026-10-01', 2_600_000n],
+        ['2026-11-01', 2_560_000n],
+      ] as const
+    ).map(([start, left]) => ({ start, left })),
+  },
   income: {
     total: 32_000_000n,
+    previousTotal: 27_500_000n,
     categories: [
       spent(SALARY, 28_000_000n),
       { categoryId: id(120), name: 'Freelance', amount: 2_500_000n },

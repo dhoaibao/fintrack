@@ -1,14 +1,16 @@
 /** The total beside the wallets, and the figure cards of the month. */
-import type {
-  BudgetView,
-  DebtsView,
-  Overview,
-  OverviewInsights,
-} from '@fintrack/shared';
-import { AmountText, Card, cn } from '@fintrack/ui';
 import {
+  TREND_POINTS,
+  type BudgetView,
+  type DebtsView,
+  type Overview,
+  type OverviewInsights,
+} from '@fintrack/shared';
+import { AmountText, Card } from '@fintrack/ui';
+import {
+  ArrowDown,
   ArrowDownLeft,
-  ArrowDownRight,
+  ArrowUp,
   ArrowUpRight,
   ChartPie,
   CreditCard,
@@ -27,8 +29,13 @@ import {
   OVERVIEW_COPY,
   compactMoney,
   daysLeftText,
+  debtComparison,
   incomeBreakdown,
+  monthComparison,
+  type Comparison,
 } from './copy.js';
+import { TotalChange, type Change } from './total-change.js';
+import { TrendLine } from './trend-line.js';
 
 /** "Tổng tài sản · 4 ví", or without the count while the wallets load. */
 export function totalLabel(wallets: number | undefined): string {
@@ -40,12 +47,13 @@ export function totalLabel(wallets: number | undefined): string {
 export function TotalAssets({
   overview,
   wallets,
+  change,
 }: {
   overview: Overview;
   wallets: number | undefined;
+  /** Left out while it is read, or where there was no total to compare with. */
+  change?: Change | null;
 }) {
-  const net = overview.monthIncome - overview.monthExpense;
-  const Arrow = net >= 0n ? ArrowUpRight : ArrowDownRight;
   return (
     <div className="flex flex-col gap-1">
       <span className="text-small text-text-muted">{totalLabel(wallets)}</span>
@@ -54,24 +62,26 @@ export function TotalAssets({
           amount={overview.totalAssets}
           className="text-display leading-10 text-text"
         />
-        <span
-          className={cn(
-            'inline-flex h-6 items-center gap-1 rounded-badge px-2 text-caption font-semibold whitespace-nowrap',
-            net >= 0n
-              ? 'bg-success-soft text-success'
-              : 'bg-surface-2 text-text-2',
-          )}
-        >
-          <Arrow aria-hidden="true" className="size-3" strokeWidth={2.6} />
-          <AmountText
-            amount={net < 0n ? -net : net}
-            kind={net > 0n ? 'income' : net < 0n ? 'expense' : 'balance'}
-            className="text-caption leading-4 font-semibold text-current"
-          />
-          <span>{OVERVIEW_COPY.thisMonth}</span>
-        </span>
+        {change ? <TotalChange change={change} /> : null}
       </div>
     </div>
+  );
+}
+
+function ComparisonLine({ comparison }: { comparison: Comparison }) {
+  const { chip, words } = comparison;
+  const Arrow = chip?.up ? ArrowUp : ArrowDown;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      {chip ? (
+        <Badge tone={chip.good ? 'success' : 'plain'}>
+          <Arrow aria-hidden="true" className="size-3" strokeWidth={2.6} />
+          <span className="sr-only">{chip.up ? 'Tăng' : 'Giảm'} </span>
+          {chip.text}
+        </Badge>
+      ) : null}
+      <span>{words}</span>
+    </span>
   );
 }
 
@@ -79,12 +89,15 @@ function FigureCard({
   label,
   Icon,
   value,
+  line,
   children,
 }: {
   label: string;
   Icon: LucideIcon;
   /** Left out where there is no figure to give. */
   value?: bigint;
+  /** The line of a wide screen, at the right of the figure. */
+  line?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -101,10 +114,15 @@ function FigureCard({
         </div>
         <div className="flex flex-col gap-2">
           {value === undefined ? null : (
-            <AmountText
-              amount={value}
-              className="truncate text-amount leading-7 text-text max-md:text-[18px] max-md:leading-[26px]"
-            />
+            // Where the card is too narrow for both, the line goes under the
+            // figure, which is never cut for it.
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <AmountText
+                amount={value}
+                className="max-w-full truncate text-amount leading-7 text-text max-md:text-[18px] max-md:leading-[26px]"
+              />
+              {line}
+            </div>
           )}
           <div className="flex flex-wrap items-center gap-1.5 text-caption font-medium text-text-muted">
             {children}
@@ -120,45 +138,85 @@ export function MonthCards({
   insights,
   month,
   today,
+  lines = false,
 }: {
   overview: Overview;
   insights: OverviewInsights | undefined;
   /** `YYYY-MM` on the workspace's clock. */
   month: string;
   today: string;
+  /** A wide screen draws a line on each card; a phone none. */
+  lines?: boolean;
 }) {
   const label = formatMonthChipLabel(month).toLowerCase();
   const ratio =
     overview.monthIncome > 0n
       ? (overview.monthExpense * 100n) / overview.monthIncome
       : null;
-  // Only the month's own sources: an older read may still hold last month's.
-  const sources =
-    insights?.month === month
-      ? incomeBreakdown(insights.income.categories)
-      : '';
+  // Only the month's own figures: an older read may still hold last month's.
+  const read = insights?.month === month ? insights : undefined;
+  const income =
+    read &&
+    monthComparison(read.income.total, read.income.previousTotal, month, 'up');
+  const spending =
+    read &&
+    monthComparison(
+      read.spending.total,
+      read.spending.previousTotal,
+      month,
+      'down',
+    );
+  const flow = lines ? read?.cashFlow.slice(-TREND_POINTS) : undefined;
   return (
     <>
       <FigureCard
         label={`Thu ${label}`}
         Icon={ArrowUpRight}
         value={overview.monthIncome}
+        line={
+          flow ? (
+            <TrendLine
+              values={flow.map((each) => each.income)}
+              tone="success"
+              className="ml-auto"
+            />
+          ) : null
+        }
       >
-        {sources}
+        {income ? (
+          <ComparisonLine comparison={income} />
+        ) : read ? (
+          incomeBreakdown(read.income.categories)
+        ) : null}
       </FigureCard>
       <FigureCard
         label={`Chi ${label}`}
         Icon={ArrowDownLeft}
         value={overview.monthExpense}
+        line={
+          flow ? (
+            <TrendLine
+              values={flow.map((each) => each.expense)}
+              tone="primary"
+              className="ml-auto"
+            />
+          ) : null
+        }
       >
-        {ratio === null ? null : (
+        {spending ? (
+          <ComparisonLine comparison={spending} />
+        ) : (
           <>
-            <Badge tone="plain">{ratio.toString()}%</Badge>
-            <span>{OVERVIEW_COPY.incomeShare}</span>
-            <span aria-hidden="true">·</span>
+            {ratio === null ? null : (
+              <>
+                <Badge tone="plain">{ratio.toString()}%</Badge>
+                <span>{OVERVIEW_COPY.incomeShare}</span>
+                <span aria-hidden="true">·</span>
+              </>
+            )}
+            <span>{daysLeftText(today)}</span>
           </>
         )}
-        <span>{daysLeftText(today)}</span>
       </FigureCard>
     </>
   );
@@ -201,13 +259,28 @@ const PACE_BADGE = {
   over: { tone: 'warning', text: OVERVIEW_COPY.overPlan },
 } as const;
 
-function BudgetLeftCard({ budget }: { budget: BlockData<BudgetView> }) {
+function BudgetLeftCard({
+  budget,
+  points,
+}: {
+  budget: BlockData<BudgetView>;
+  points: OverviewInsights['trends']['budget'] | undefined;
+}) {
   const figure = budget.data ? budgetLeft(budget.data) : null;
   return (
     <FigureCard
       label={OVERVIEW_COPY.budgetLeft}
       Icon={ChartPie}
       value={figure?.left}
+      line={
+        points ? (
+          <TrendLine
+            values={points.map((each) => each.left)}
+            tone="primary"
+            className="ml-auto"
+          />
+        ) : null
+      }
     >
       {figure ? (
         <>
@@ -229,14 +302,37 @@ function BudgetLeftCard({ budget }: { budget: BlockData<BudgetView> }) {
   );
 }
 
-function DebtCard({ debts }: { debts: BlockData<DebtsView> }) {
+function DebtCard({
+  debts,
+  insights,
+}: {
+  debts: BlockData<DebtsView>;
+  /** Of this month only. */
+  insights: OverviewInsights | undefined;
+}) {
   const owing = debts.data?.debts.filter((each) => each.owed > 0n).length;
+  // Without a debt every point is 0, which says nothing.
+  const points =
+    debts.data && debts.data.debts.length > 0
+      ? insights?.trends.debt
+      : undefined;
+  const comparison = points && debtComparison(points, insights!.month);
   return (
     <FigureCard
       label={OVERVIEW_COPY.debtOwed}
       Icon={CreditCard}
       value={debts.data?.totals.owed}
+      line={
+        points ? (
+          <TrendLine
+            values={points.map((each) => each.owed)}
+            tone="primary"
+            className="ml-auto"
+          />
+        ) : null
+      }
     >
+      {comparison ? <ComparisonLine comparison={comparison} /> : null}
       {debts.data ? (
         <span>{owing ? `${owing} khoản nợ` : OVERVIEW_COPY.noDebts}</span>
       ) : debts.failed ? (
@@ -271,6 +367,7 @@ export function FigureCards({
   month: string;
   today: string;
 }) {
+  const read = insights?.month === month ? insights : undefined;
   return (
     <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
       {overview ? (
@@ -279,12 +376,13 @@ export function FigureCards({
           insights={insights}
           month={month}
           today={today}
+          lines
         />
       ) : (
         <UnreadMonthCards month={month} error={readError} />
       )}
-      <BudgetLeftCard budget={budget} />
-      <DebtCard debts={debts} />
+      <BudgetLeftCard budget={budget} points={read?.trends.budget} />
+      <DebtCard debts={debts} insights={read} />
     </div>
   );
 }

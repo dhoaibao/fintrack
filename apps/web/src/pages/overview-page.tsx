@@ -81,7 +81,7 @@ import {
 } from '../overview/transactions-block.js';
 import { UpcomingBody } from '../overview/upcoming-block.js';
 import { categoryColors, categorySegments } from '../overview/visuals.js';
-import { WalletActions, WalletBlock } from '../overview/wallets.js';
+import { movesOf, WalletActions, WalletBlock } from '../overview/wallets.js';
 import { WalletForm } from '../wallets/wallet-form.js';
 import { EmptyTransactions } from '../transactions/empty-transactions.js';
 
@@ -177,6 +177,10 @@ export function OverviewPage() {
   );
 
   const insights = blockData(insightsQuery);
+  // Only this month's: an older read may still hold last month's moves.
+  const changes =
+    insights.data?.month === currentMonth ? insights.data.changes : undefined;
+  const moves = changes && movesOf(changes);
   const categories = blockData(categoriesQuery);
   const goals = blockData(goalsQuery);
   const budget = blockData(budgetQuery);
@@ -397,7 +401,7 @@ export function OverviewPage() {
     const rows = phoneRows();
     return (
       <>
-        <WalletBlock wallets={walletBlock} phone />
+        <WalletBlock wallets={walletBlock} moves={moves} phone />
         <div className="flex flex-col gap-3 px-4">
           {overviewLoading ? (
             <MonthSkeleton />
@@ -502,14 +506,18 @@ export function OverviewPage() {
                   <Skeleton className="h-20 rounded-card" />
                 </div>
               ) : overview ? (
-                <TotalAssets overview={overview} wallets={counted} />
+                <TotalAssets
+                  overview={overview}
+                  wallets={counted}
+                  change={changes?.total}
+                />
               ) : (
                 readFailed
               )}
             </div>
             <WalletActions onAdd={() => setAddingWallet(true)} />
           </div>
-          <WalletBlock wallets={walletBlock} phone={false} />
+          <WalletBlock wallets={walletBlock} moves={moves} phone={false} />
         </div>
         {overviewLoading ? (
           <FigureSkeletons />
@@ -567,6 +575,7 @@ export function OverviewPage() {
         overview={shownOverview}
         loading={waiting || overviewLoading}
         totalLabel={totalLabel(counted)}
+        change={changes?.total}
       />
       {waiting ? (
         <>

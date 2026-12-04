@@ -4,9 +4,7 @@ import { formatVnd } from '@fintrack/shared';
 import { Button, Skeleton, cn } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
 import {
-  ArrowDownRight,
   ArrowLeftRight,
-  ArrowUpRight,
   Pencil,
   Plus,
   Repeat,
@@ -21,6 +19,7 @@ import { AccountMenu, Avatar, useAccount } from '../shell/account-menu.js';
 import { useShell } from '../shell/shell-context.js';
 import { useTransactionModal } from '../transactions/add-transaction-context.js';
 import { OVERVIEW_COPY } from './copy.js';
+import { TotalChange, type Change } from './total-change.js';
 
 const FOCUS = 'outline-hidden focus-visible:shadow-halo-button';
 
@@ -95,31 +94,13 @@ function QuickTile({ Icon }: { Icon: LucideIcon }) {
   );
 }
 
-/** What this month changed, in the pill under the total. */
-function BandNet({ net }: { net: bigint }) {
-  const Arrow = net >= 0n ? ArrowUpRight : ArrowDownRight;
-  return (
-    <span
-      className={cn(
-        'inline-flex h-5.5 items-center gap-1 self-start rounded-badge px-2 text-caption font-semibold whitespace-nowrap tabular-nums',
-        net >= 0n
-          ? 'bg-band-good-soft text-band-good'
-          : 'bg-band-fill text-on-band',
-      )}
-    >
-      <Arrow aria-hidden="true" className="size-3" strokeWidth={2.6} />
-      {net > 0n ? '+' : net < 0n ? '−' : ''}
-      {formatVnd(net < 0n ? -net : net)} ₫ {OVERVIEW_COPY.thisMonth}
-    </span>
-  );
-}
-
 export function PhoneBand({
   greeting,
   name,
   overview,
   loading,
   totalLabel,
+  change,
 }: {
   greeting: string;
   name: string;
@@ -128,6 +109,8 @@ export function PhoneBand({
   /** The total is still to come, and its placeholder holds its place. */
   loading: boolean;
   totalLabel: string;
+  /** Left out while it is read, or where there was no total to compare with. */
+  change?: Change | null;
 }) {
   const shell = useShell();
   const { initials } = useAccount();
@@ -204,7 +187,7 @@ export function PhoneBand({
               ₫
             </span>
           </span>
-          <BandNet net={overview.monthIncome - overview.monthExpense} />
+          {change ? <TotalChange change={change} band /> : null}
         </div>
       ) : loading ? (
         // The label, the total, and the pill of the month under it.

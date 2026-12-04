@@ -12,11 +12,14 @@ import {
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../app.js';
+import { getCurrentYearMonth } from '../lib/date.js';
 import {
+  INSIGHTS,
   json,
   overviewFetch,
   phoneMedia,
   WS_ID,
+  type Answers,
 } from '../overview/test-data.js';
 import { createAppRouter } from '../routes.js';
 
@@ -76,10 +79,10 @@ const MINE = (): WalletWire[] => [
 ];
 
 /** The wallet API over a list that its writes change. */
-function walletServer(start: WalletWire[] = MINE()) {
+function walletServer(start: WalletWire[] = MINE(), answers: Answers = {}) {
   let wallets = start;
   const base = `/api/workspaces/${WS_ID}/wallets`;
-  const rest = overviewFetch();
+  const rest = overviewFetch(answers);
   const writes: { call: string; body: unknown }[] = [];
   const refused = new Set<string>();
   const archive = {
@@ -296,6 +299,73 @@ describe('S10, the wallets', () => {
     await user.click(screen.getByRole('button', { name: 'Quay lại' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  });
+});
+
+describe('what moved, on S10', () => {
+  /** Figures of the month that the workspace is in, over these wallets. */
+  function moved() {
+    const month = getCurrentYearMonth('Asia/Ho_Chi_Minh');
+    server = walletServer(MINE(), {
+      insights: {
+        ...INSIGHTS,
+        month,
+        changes: {
+          total: { day: `${month}-05`, previous: 200n, amount: 5n },
+          wallets: [
+            { walletId: walletId(1), amount: -782_000n },
+            { walletId: walletId(2), amount: 12_400_000n },
+            { walletId: walletId(3), amount: 0n },
+          ],
+        },
+      },
+    });
+    vi.stubGlobal('fetch', server.fetch);
+    return `so với 05/${month.slice(5)}`;
+  }
+
+  it('shows the change of the total and a column for each wallet', async () => {
+    const since = moved();
+    open();
+    await loaded();
+
+    const total = await screen.findByTestId('total-change');
+    expect(total.textContent).toMatch(new RegExp(`^2,5%\\+5\\s₫ ${since}$`));
+    expect(screen.getByText('Thay đổi')).toBeTruthy();
+    // Under the balance below 1024px, and in the column from there.
+    const gain = screen.getAllByText('+12,4 tr tháng này');
+    expect(gain).toHaveLength(2);
+    expect(gain[0]!.className.split(' ')).toContain('text-success');
+    expect(gain[0]!.className.split(' ')).toContain('lg:hidden');
+    expect(
+      screen.getAllByText('−782k tháng này')[0]!.className.split(' '),
+    ).toContain('text-text-2');
+    expect(
+      screen.getAllByText(/^0\s₫ tháng này$/)[0]!.className.split(' '),
+    ).toContain('text-text-muted');
+    // A wallet without a figure says nothing.
+    expect(rows()[3]).not.toContain('tháng này');
+  });
+
+  it('leaves the amount of the total out on a phone', async () => {
+    const since = moved();
+    vi.stubGlobal('matchMedia', phoneMedia());
+    open();
+    await loaded();
+
+    expect((await screen.findByTestId('total-change')).textContent).toBe(
+      `2,5%${since}`,
+    );
+    const fallen = screen.getByText('−782k tháng này');
+    expect(fallen.className.split(' ')).toContain('text-text-muted');
+  });
+
+  it('shows nothing that was read for another month', async () => {
+    open();
+    await loaded();
+
+    expect(screen.queryByTestId('total-change')).toBeNull();
+    expect(screen.queryByText(/tháng này$/)).toBeNull();
   });
 });
 

@@ -5,8 +5,10 @@ import {
   categoryUp,
   firstAssetMonth,
   isUpcoming,
+  lastDayOf,
   previousSpan,
   suggestionsOf,
+  trendMonths,
   type SuggestionInput,
 } from './insight.js';
 import type { BudgetBucketView, BudgetView } from './schemas/budget.js';
@@ -87,6 +89,27 @@ describe('the cash flow', () => {
         byMonth: new Map(),
       }),
     ).toEqual([{ month: '2026-11', income: 0n, expense: 0n }]);
+  });
+});
+
+describe('the months of the figure lines', () => {
+  it('are the last six, none before the first', () => {
+    expect(trendMonths('2025-01', '2026-02')).toEqual([
+      '2025-09',
+      '2025-10',
+      '2025-11',
+      '2025-12',
+      '2026-01',
+      '2026-02',
+    ]);
+    expect(trendMonths('2026-01', '2026-02')).toEqual(['2026-01', '2026-02']);
+    expect(trendMonths('2026-02', '2026-02')).toEqual(['2026-02']);
+  });
+
+  it('end each on its last day', () => {
+    expect(lastDayOf('2026-02')).toBe('2026-02-28');
+    expect(lastDayOf('2028-02')).toBe('2028-02-29');
+    expect(lastDayOf('2026-12')).toBe('2026-12-31');
   });
 });
 

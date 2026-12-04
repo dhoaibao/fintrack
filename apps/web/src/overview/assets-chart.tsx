@@ -15,6 +15,7 @@ import {
   CASH_RANGES,
   axisMonth,
   barHeight,
+  dayIn,
   highestAmount,
   monthTotals,
   tooltipMonth,
@@ -77,7 +78,9 @@ function Summary({
       ) : null}
       <div className="ml-auto flex flex-col items-end gap-0.5">
         <span className={LABEL}>
-          Tháng {Number(current.month.slice(5))} · đến {shortDay(today)}
+          Tháng {Number(current.month.slice(5))} · đến{' '}
+          {/* The device may have passed into a month that the read has not. */}
+          {shortDay(dayIn(current.month, today))}
         </span>
         <span className={FIGURE}>
           {OVERVIEW_COPY.income} {compactMoney(current.income)} ·{' '}

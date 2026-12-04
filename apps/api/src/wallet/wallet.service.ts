@@ -101,6 +101,31 @@ export class WalletService {
     );
   }
 
+  /**
+   * What each wallet held when `day` began on the workspace's clock. An opening
+   * balance counts from the start, whenever its wallet was made.
+   */
+  async balancesBefore(
+    workspaceId: string,
+    day: string,
+    timezone: string,
+  ): Promise<Map<string, bigint>> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const [rows, flows] = await Promise.all([
+      this.db
+        .select({ id: wallets.id, openingBalance: wallets.openingBalance })
+        .from(wallets)
+        .where(eq(wallets.workspaceId, validWorkspaceId)),
+      this.ledger.getWalletNetFlows(validWorkspaceId, { day, timezone }),
+    ]);
+    return new Map(
+      rows.map((row) => [
+        row.id,
+        row.openingBalance + (flows.get(row.id) ?? 0n),
+      ]),
+    );
+  }
+
   /** The wallets that pickers and quick add may offer, in their order. */
   async listActive(workspaceId: string): Promise<Wallet[]> {
     const all = await this.listWithBalances(workspaceId);

@@ -11,12 +11,15 @@ import {
   type OverviewInsights,
 } from '@fintrack/shared';
 import type { INestApplication } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../../src/app.module.js';
 import { createApp } from '../../src/bootstrap.js';
+import { budgetStartDays } from '../../src/budget/budget.schema.js';
 import { DB } from '../../src/database/tokens.js';
 import type { Db } from '../../src/database/types.js';
+import { debts } from '../../src/debt/debt.schema.js';
+import { transactions } from '../../src/transaction/transaction.schema.js';
 import {
   workspaceMembers,
   workspaces,
@@ -437,5 +440,258 @@ describe('the overview insights', () => {
       { name: 'Mua sắm', amount: 60_000n, previous: 0n },
     ]);
     expect(spending.previousTotal).toBe(1_050_000n);
+  });
+
+  it('says what the total and each wallet moved (changes)', async () => {
+    const m = await member('Lan');
+    const last = addMonths(MONTH, -1);
+    await m.startedOn(`${addMonths(MONTH, -3)}-01`);
+    const wallet = async (name: string, openingBalance: string, more = {}) =>
+      (
+        await m.agent
+          .post(`${m.base}/wallets`)
+          .send({ type: 'bank', name, openingBalance, ...more })
+          .expect(201)
+      ).body.id as string;
+    const bank = await wallet('Ngân hàng', '10000000');
+    const held = await wallet('Giữ hộ', '5000000', {
+      includeInNetWorth: false,
+    });
+    const old = await wallet('Ví cũ', '0');
+    const fresh = await wallet('Ví mới', '900000');
+    const older = `${addMonths(MONTH, -2)}-15`;
+    /** The same day of last month, which the total is compared with. */
+    const then = previousSpan(TODAY).end;
+
+    await m.entry('income', '3000000', 'Lương', older, bank);
+    await m.entry('income', '100000', 'Lương', older, old);
+    await m.entry('expense', '200000', 'Ăn uống', `${last}-01`, bank);
+    // The last half hour of that day is still in it.
+    await m.agent
+      .post(`${m.base}/transactions`)
+      .send({
+        kind: 'expense',
+        amount: '7000',
+        walletId: bank,
+        categoryId: m.categoryId('Ăn uống'),
+        occurredAt: `${then}T23:30:00+07:00`,
+      })
+      .expect(201);
+    // Later last month, where such a day exists: in the total's change alone.
+    const after = addDays(then, 1);
+    const later = monthOf(after) === last;
+    if (later) await m.entry('expense', '400000', 'Ăn uống', after, bank);
+    await m.entry('income', '2000000', 'Lương', TODAY, bank);
+    await m.entry('expense', '300000', 'Ăn uống');
+    await m.entry('expense', '100000', 'Ăn uống', TODAY, old);
+    await m.entry('expense', '50000', 'Ăn uống', TODAY, fresh);
+    await m.agent
+      .post(`${m.base}/transactions`)
+      .send({
+        kind: 'transfer',
+        amount: '700000',
+        walletId: bank,
+        toWalletId: held,
+        occurredAt: noon(TODAY),
+      })
+      .expect(201);
+    // An adjustment up of 1.300.000, then the archive of the emptied wallet.
+    await m.agent
+      .patch(`${m.base}/wallets/${m.walletId}`)
+      .send({ balance: '1000000' })
+      .expect(200);
+    await m.agent
+      .post(`${m.base}/wallets/${old}/archive`)
+      .send({ rules: 0, goals: 0 })
+      .expect(200);
+
+    const found = await m.insights();
+
+    const overview = overviewSchema.parse(
+      (await m.agent.get(`${m.base}/overview`).expect(200)).body,
+    );
+    // 10.000.000 + 3.000.000 - 200.000 - 7.000, with 100.000 in the old
+    // wallet and the 900.000 that the new one opened with.
+    expect(found.changes.total).toEqual({
+      day: then,
+      previous: 13_793_000n,
+      amount: overview.totalAssets - 13_793_000n,
+    });
+    expect(found.changes.total!.amount).toBe(later ? 1_750_000n : 2_150_000n);
+    expect(
+      new Map(
+        found.changes.wallets.map((each) => [each.walletId, each.amount]),
+      ),
+    ).toEqual(
+      new Map([
+        [m.walletId, 1_000_000n],
+        [bank, 1_300_000n],
+        [held, 700_000n],
+        [old, -100_000n],
+        [fresh, -50_000n],
+      ]),
+    );
+
+    const begun = await member('Minh');
+    await begun.entry('expense', '45000', 'Ăn uống');
+    const { changes } = await begun.insights();
+    expect(changes.total).toBeNull();
+    expect(changes.wallets).toEqual([
+      { walletId: begun.walletId, amount: -45_000n },
+    ]);
+  });
+
+  it('computes what was owed at each month end (trends)', async () => {
+    const m = await member('Nga');
+    const dayIn = (monthsAgo: number, day: string) =>
+      `${addMonths(MONTH, -monthsAgo)}-${day}`;
+    await m.startedOn(dayIn(3, '01'));
+    const madeOn = (debtId: string, day: string) =>
+      db
+        .update(debts)
+        .set({ createdAt: new Date(noon(day)) })
+        .where(eq(debts.id, debtId));
+    /** Moves the entry of that amount, which the API dated today. */
+    const datedOn = (amount: bigint, day: string) =>
+      db
+        .update(transactions)
+        .set({ occurredAt: new Date(noon(day)) })
+        .where(
+          and(
+            eq(transactions.workspaceId, m.workspaceId),
+            eq(transactions.amount, amount),
+          ),
+        );
+    /** A payment of a loan, which has a category, or of a card. */
+    const pay = (debtId: string, amount: string, category?: string) =>
+      m.agent
+        .post(`${m.base}/debts/${debtId}/payments`)
+        .send({
+          amount,
+          walletId: m.walletId,
+          ...(category ? { categoryId: m.categoryId(category) } : {}),
+        })
+        .expect(201);
+
+    const loan = await m.debt('Vay xe', 5, { owed: '10000000' });
+    await madeOn(loan, dayIn(3, '02'));
+    const card = debtsViewSchema
+      .parse(
+        (
+          await m.agent
+            .post(`${m.base}/debts`)
+            .send({
+              kind: 'credit_card',
+              name: 'Thẻ VIB',
+              icon: 'card',
+              aprBps: 2800,
+              owed: '2000000',
+              minPayment: '100000',
+              statementDay: 20,
+              dueDay: 5,
+              newWallet: { name: 'VIB Visa', creditLimit: '20000000' },
+            })
+            .expect(201)
+        ).body,
+      )
+      .debts.find((each) => each.name === 'Thẻ VIB')!;
+    await madeOn(card.id, dayIn(3, '02'));
+    await pay(loan, '1000000', 'Hóa đơn');
+    await datedOn(1_000_000n, dayIn(2, '10'));
+    await pay(loan, '500000', 'Hóa đơn');
+    await m.entry(
+      'expense',
+      '300000',
+      'Ăn uống',
+      dayIn(2, '12'),
+      card.walletId!,
+    );
+    await pay(card.id, '800000');
+    await datedOn(800_000n, dayIn(1, '05'));
+    const late = await m.debt('Vay bạn', 6, { owed: '4000000' });
+    await madeOn(late, dayIn(1, '20'));
+
+    const owedAt = async () =>
+      (await m.insights()).trends.debt.map(({ month, owed }) => [month, owed]);
+    const months = [3, 2, 1, 0].map((ago) => addMonths(MONTH, -ago));
+    const expected = (owed: bigint[]) =>
+      months.map((month, index) => [month, owed[index]!]);
+
+    expect(await owedAt()).toEqual(
+      expected([12_000_000n, 11_300_000n, 14_500_000n, 14_000_000n]),
+    );
+    // An edit of what is owed moves the past of the line with it.
+    await m.agent
+      .patch(`${m.base}/debts/${loan}`)
+      .send({ owed: '7500000' })
+      .expect(200);
+    expect(await owedAt()).toEqual(
+      expected([11_000_000n, 10_300_000n, 13_500_000n, 13_000_000n]),
+    );
+  });
+
+  it('gives what each budget period had left, and last month of income', async () => {
+    const m = await member('Oanh');
+    const last = addMonths(MONTH, -1);
+    await m.startedOn(`${addMonths(MONTH, -4)}-01`);
+    // Opened the current period at least five days ago, so that the one before
+    // it is past its day of grace.
+    const startDay = Math.min(Number(addDays(TODAY, -5).slice(8)), 28);
+    await m.agent
+      .post(`${m.base}/budget`)
+      .send({ method: 'jars', income: '10000000', startDay })
+      .expect(201);
+    const open = budgetPeriod(TODAY, startDay);
+    const second = budgetPeriod(addDays(open.start, -1), startDay);
+    const first = budgetPeriod(addDays(second.start, -1), startDay);
+    await db
+      .update(budgetStartDays)
+      .set({ effectiveFrom: first.start })
+      .where(eq(budgetStartDays.workspaceId, m.workspaceId));
+    await m.entry('expense', '1000000', 'Ăn uống', first.start);
+    await m.agent
+      .post(`${m.base}/budget/close`)
+      .send({ periodStart: first.start })
+      .expect(200);
+    // After the close, so the snapshot does not hold it.
+    await m.entry('expense', '500000', 'Ăn uống', first.start);
+    await m.entry('expense', '4000000', 'Ăn uống', second.start);
+    await m.entry('expense', '12000000', 'Hóa đơn', TODAY);
+    await m.entry('income', '1200000', 'Lương', `${last}-01`);
+    await m.entry('income', '2000000', 'Lương', TODAY);
+    const after = addDays(previousSpan(TODAY).end, 1);
+    if (monthOf(after) === last) {
+      await m.entry('income', '9000000', 'Lương', after);
+    }
+
+    const { trends, income } = await m.insights();
+
+    const viewOf = async (periodStart: string) =>
+      budgetViewSchema.parse(
+        (
+          await m.agent
+            .get(`${m.base}/budget`)
+            .query({ periodStart })
+            .expect(200)
+        ).body,
+      );
+    expect(trends.budget.map((point) => point.start)).toEqual([
+      first.start,
+      second.start,
+      open.start,
+    ]);
+    expect(trends.budget[0]!.left).toBe(9_000_000n);
+    for (const point of trends.budget) {
+      const view = await viewOf(point.start);
+      const left = view.plan!.income - view.spentTotal;
+      expect(point.left).toBe(left > 0n ? left : 0n);
+    }
+    // More was spent than came in, which leaves nothing.
+    expect(trends.budget.at(-1)!.left).toBe(0n);
+    expect(income.previousTotal).toBe(1_200_000n);
+    expect((await (await member('Phú')).insights()).trends).toEqual({
+      debt: [{ month: MONTH, owed: 0n }],
+      budget: [],
+    });
   });
 });

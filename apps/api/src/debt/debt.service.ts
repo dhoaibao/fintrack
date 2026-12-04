@@ -1,7 +1,9 @@
 import {
+  addMonths,
   amountDue,
   debtPercent,
   idSchema,
+  lastDayOf,
   monthOf,
   nextDueOn,
   paidForCycle,
@@ -299,7 +301,57 @@ export class DebtService {
         today,
       ),
     );
-    return { today, read };
+    return { today, timezone, rows, read };
+  }
+
+  /**
+   * What was owed in all at the end of each of `months` but the last, whose
+   * point is what is owed now (ADR-069). An earlier one counts the live debts
+   * made by then, each worked out as today from the ledger up to its end.
+   */
+  async owedHistory(
+    workspaceId: string,
+    months: readonly string[],
+  ): Promise<{ month: string; owed: bigint }[]> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const { timezone, rows, read } = await this.readAll(validWorkspaceId);
+    const dayIn = new Intl.DateTimeFormat('en-CA', { timeZone: timezone });
+    // `read` holds the debts in the order of `rows`.
+    const made = rows.map((row, index) => ({
+      row,
+      madeOn: dayIn.format(row.createdAt),
+      ...read[index]!,
+    }));
+
+    const history: { month: string; owed: bigint }[] = [];
+    for (const month of months.slice(0, -1)) {
+      const end = lastDayOf(month);
+      const live = made.filter((each) => each.madeOn <= end);
+      const balances = live.some((each) => each.row.walletId !== null)
+        ? await this.walletService.balancesBefore(
+            validWorkspaceId,
+            `${addMonths(month, 1)}-01`,
+            timezone,
+          )
+        : new Map<string, bigint>();
+      let owed = 0n;
+      for (const { row, payments } of live) {
+        const part = row.walletId
+          ? (balances.get(row.walletId) ?? 0n)
+          : payments
+              .filter((payment) => payment.day <= end)
+              .reduce((sum, payment) => sum + payment.amount, 0n);
+        owed += atLeastZero(row.owedBase - part);
+      }
+      history.push({ month, owed });
+    }
+    return [
+      ...history,
+      {
+        month: months.at(-1)!,
+        owed: read.reduce((sum, { debt }) => sum + debt.owed, 0n),
+      },
+    ];
   }
 
   async view(workspaceId: string): Promise<DebtsView> {

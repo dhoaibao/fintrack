@@ -23,6 +23,7 @@ export const WALLETS_COPY = {
   type: 'Loại',
   digits: 'Số thẻ',
   balance: 'Số dư',
+  change: 'Thay đổi',
   uncounted: 'Không tính vào tổng tài sản',
   noDigits: 'Không có số thẻ',
   loading: 'Đang tải ví',

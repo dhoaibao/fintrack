@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { axisMonth, barHeight, highestAmount, monthTotals } from './chart.js';
+import {
+  axisMonth,
+  barHeight,
+  dayIn,
+  highestAmount,
+  linePath,
+  linePoints,
+  monthTotals,
+} from './chart.js';
 import {
   categoryRise,
   compactMoney,
+  debtComparison,
+  monthComparison,
   savingsRate,
+  totalChange,
+  walletChange,
   daysLeftText,
   greeting,
   incomeBreakdown,
@@ -155,6 +167,86 @@ describe('the shape of the cash flow', () => {
       saved: false,
     });
     expect(savingsRate(1n, 100n)).toEqual({ text: '−9.900,0%', saved: false });
+  });
+});
+
+describe('what moved since earlier days', () => {
+  it('writes the change of the total with its percent toward zero', () => {
+    const change = (previous: bigint, amount: bigint) =>
+      totalChange({ day: '2026-11-04', previous, amount });
+    expect(change(8_000_000n, 200_000n)).toMatchObject({
+      up: true,
+      percent: '2,5%',
+      since: 'so với 04/11',
+    });
+    expect(change(8_000_000n, 200_000n).amount).toMatch(/^\+200\.000\s₫$/);
+    expect(change(300n, -1n)).toMatchObject({ up: false, percent: '0,3%' });
+    expect(change(1n, 100n).percent).toBe('10.000,0%');
+    expect(change(0n, 5n).percent).toBeNull();
+    expect(change(-5n, 5n).percent).toBeNull();
+    expect(change(5n, 0n).amount).toMatch(/^0\s₫$/);
+  });
+
+  it('writes the change of a wallet short', () => {
+    expect(walletChange(12_400_000n)).toBe('+12,4 tr tháng này');
+    expect(walletChange(-782_000n)).toBe('−782k tháng này');
+    expect(walletChange(0n)).toMatch(/^0\s₫ tháng này$/);
+  });
+
+  it('compares a month with the same days of the one before', () => {
+    expect(monthComparison(116n, 100n, '2026-01', 'up')).toEqual({
+      chip: { up: true, text: '16%', good: true },
+      words: 'so với T12',
+    });
+    expect(monthComparison(116n, 100n, '2026-11', 'down')?.chip?.good).toBe(
+      false,
+    );
+    expect(monthComparison(0n, 100n, '2026-11', 'down')?.chip).toEqual({
+      up: false,
+      text: '100%',
+      good: true,
+    });
+    expect(monthComparison(1_009n, 1_000n, '2026-11', 'up')).toEqual({
+      chip: null,
+      words: 'Gần bằng T10',
+    });
+    expect(monthComparison(5n, 0n, '2026-11', 'up')).toBeNull();
+  });
+
+  it('compares what is owed with the end of last month', () => {
+    const owed = (...values: bigint[]) =>
+      values.map((value) => ({ owed: value }));
+    expect(debtComparison(owed(34_000_000n, 29_200_000n), '2026-11')).toEqual({
+      chip: { up: false, text: '4,8 tr', good: true },
+      words: 'so với T10',
+    });
+    expect(debtComparison(owed(0n, 5_000n), '2026-11')?.chip).toEqual({
+      up: true,
+      text: '5k',
+      good: false,
+    });
+    expect(debtComparison(owed(7n, 7n), '2026-11')).toEqual({
+      chip: null,
+      words: 'Không đổi so với T10',
+    });
+    expect(debtComparison(owed(7n), '2026-11')).toBeNull();
+  });
+
+  it('lays a line from the lowest value to the highest', () => {
+    expect(
+      linePoints([5n, 10n, 0n]).map((point) => [point.x, point.y]),
+    ).toEqual([
+      [0, 15],
+      [38, 4],
+      [76, 26],
+    ]);
+    expect(linePath(linePoints([7n, 7n]))).toBe('M0.0 15.0 L76.0 15.0');
+  });
+
+  it('keeps a day inside its month', () => {
+    expect(dayIn('2026-11', '2026-11-26')).toBe('2026-11-26');
+    expect(dayIn('2026-11', '2026-12-01')).toBe('2026-11-30');
+    expect(dayIn('2026-11', '2026-10-31')).toBe('2026-11-01');
   });
 });
 

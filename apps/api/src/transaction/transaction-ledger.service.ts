@@ -20,9 +20,19 @@ export class TransactionLedgerService {
    * for income, incoming transfers, and adjustments up, -amount for expense,
    * outgoing transfers, and adjustments down.
    */
-  async getWalletNetFlows(workspaceId: string): Promise<Map<string, bigint>> {
+  async getWalletNetFlows(
+    workspaceId: string,
+    /** Counts only what happened before `day` on the workspace's clock. */
+    before?: { day: string; timezone: string },
+  ): Promise<Map<string, bigint>> {
     const validWorkspaceId = idSchema.parse(workspaceId);
     const flows = new Map<string, bigint>();
+    const earlier =
+      before &&
+      lt(
+        transactions.occurredAt,
+        sql`(${before.day}::date::timestamp at time zone ${before.timezone})`,
+      );
 
     const primaryRows = await this.db
       .select({
@@ -34,6 +44,7 @@ export class TransactionLedgerService {
         and(
           eq(transactions.workspaceId, validWorkspaceId),
           isNull(transactions.deletedAt),
+          earlier,
         ),
       )
       .groupBy(transactions.walletId);
@@ -53,6 +64,7 @@ export class TransactionLedgerService {
           eq(transactions.workspaceId, validWorkspaceId),
           eq(transactions.kind, 'transfer'),
           isNull(transactions.deletedAt),
+          earlier,
         ),
       )
       .groupBy(transactions.toWalletId);

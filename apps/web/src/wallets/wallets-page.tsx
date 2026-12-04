@@ -3,17 +3,21 @@ import type { Wallet } from '@fintrack/shared';
 import { AmountText, Button, Card, Skeleton, useToast } from '@fintrack/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ArrowLeftRight, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import { useRef, useState, type Ref } from 'react';
+import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { moveId } from '../ai-providers/order.js';
 import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { isActive } from '../lib/wallets.js';
 import {
   useActiveWorkspace,
+  useOverviewInsightsQuery,
   useReorderWalletsMutation,
   useRestoreWalletMutation,
   useWalletsQuery,
 } from '../lib/workspace.js';
+import { getCurrentYearMonth } from '../lib/date.js';
 import { totalLabel } from '../overview/figures.js';
+import { TotalChange, type Change } from '../overview/total-change.js';
+import { movesOf, type Moves } from '../overview/wallets.js';
 import { useTransactionModal } from '../transactions/add-transaction-context.js';
 import { ArchiveDialog } from './archive-dialog.js';
 import { ArchivedList } from './archived-list.js';
@@ -35,6 +39,13 @@ export function WalletsPage() {
   const phone = useMediaQuery(PHONE_QUERY);
   const query = useWalletsQuery(workspaceId);
   const wallets = query.data;
+  // What moved comes with the figures of the overview, and only for this month:
+  // a list that was read before is drawn without it.
+  const insights = useOverviewInsightsQuery(workspaceId).data;
+  const changes =
+    insights?.month === getCurrentYearMonth(timezone)
+      ? insights.changes
+      : undefined;
   const { openAddTransaction } = useTransactionModal();
   // The wallet of the form that closes stays, so that the form keeps its words.
   const [form, setForm] = useState<{ open: boolean; wallet?: Wallet }>({
@@ -67,10 +78,11 @@ export function WalletsPage() {
       />
       {wallets && workspaceId ? (
         <>
-          <Summary wallets={wallets} phone={phone} />
+          <Summary wallets={wallets} phone={phone} change={changes?.total} />
           <Ordered
             workspaceId={workspaceId}
             wallets={wallets}
+            moves={changes && movesOf(changes)}
             reread={async () => (await query.refetch()).data}
             phone={phone}
             onEdit={(wallet) => setForm({ open: true, wallet })}
@@ -222,7 +234,7 @@ function Figure({
 }: {
   label: string;
   amount: bigint;
-  note?: string;
+  note?: ReactNode;
 }) {
   return (
     <section aria-label={label} className="flex min-w-0">
@@ -252,9 +264,12 @@ function Figure({
 function Summary({
   wallets,
   phone,
+  change,
 }: {
   wallets: readonly Wallet[];
   phone: boolean;
+  /** Left out while it is read, or where there was no total to compare with. */
+  change?: Change | null;
 }) {
   const counted = wallets.filter((wallet) => wallet.includeInNetWorth);
   const daily = counted.filter((wallet) => wallet.type !== 'savings');
@@ -262,6 +277,7 @@ function Summary({
     <Figure
       label={totalLabel(counted.filter(isActive).length)}
       amount={sum(counted)}
+      note={change ? <TotalChange change={change} short={phone} /> : null}
     />
   );
   if (phone) return total;
@@ -290,6 +306,7 @@ interface Move {
 function Ordered({
   workspaceId,
   wallets,
+  moves,
   reread,
   phone,
   onEdit,
@@ -298,6 +315,7 @@ function Ordered({
   workspaceId: string;
   /** Every wallet, the archived ones too: an order names them all. */
   wallets: readonly Wallet[];
+  moves?: Moves;
   /** The list read again, or what was read before if that fails. */
   reread: () => Promise<Wallet[] | undefined>;
   phone: boolean;
@@ -334,6 +352,7 @@ function Ordered({
   return (
     <WalletList
       wallets={wallets.filter(isActive)}
+      moves={moves}
       phone={phone}
       disabled={reorder.isPending}
       onMove={(id, over) => put({ id, over }, wallets)}

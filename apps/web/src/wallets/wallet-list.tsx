@@ -22,7 +22,8 @@ import { AmountText, Button, Card, Menu, cn } from '@fintrack/ui';
 import { Archive, Ellipsis, GripVertical, Pencil } from 'lucide-react';
 import { useId } from 'react';
 import { Badge } from '../overview/block-parts.js';
-import { WALLET_TYPE_LABELS } from '../overview/copy.js';
+import { WALLET_TYPE_LABELS, walletChange } from '../overview/copy.js';
+import type { Moves } from '../overview/wallets.js';
 import {
   ARCHIVE_COPY,
   editLabel,
@@ -58,10 +59,40 @@ function announcements(wallets: readonly Wallet[]): Announcements {
 /** The control of a row that an archive starts from, for the focus after it. */
 export const openerId = (walletId: string) => `wallet-opener-${walletId}`;
 
-// The widths that the headings share with the rows, from 1024px.
-const TYPE_CELL = 'w-30 flex-none max-lg:hidden';
-const DIGITS_CELL = 'w-28 flex-none max-lg:hidden';
-const BALANCE_CELL = 'w-40 flex-none text-right';
+// The widths that the headings share with the rows, from 1024px. Below 1280px
+// they are narrower, so that the name keeps its room.
+const TYPE_CELL = 'w-26 flex-none max-lg:hidden xl:w-30';
+const DIGITS_CELL = 'w-22 flex-none max-lg:hidden xl:w-28';
+const BALANCE_CELL = 'w-40 flex-none text-right lg:w-34 xl:w-40';
+const CHANGE_CELL = 'w-32 flex-none text-right max-lg:hidden';
+const COLUMN_GAP = 'lg:gap-3 xl:gap-4';
+
+/** What moved in a wallet since day 1: only a gain is colored (ADR-069). */
+function Moved({
+  amount,
+  phone,
+  className,
+}: {
+  amount: bigint;
+  phone: boolean;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        'text-caption font-semibold whitespace-nowrap tabular-nums',
+        amount > 0n
+          ? 'text-success'
+          : amount < 0n && !phone
+            ? 'text-text-2'
+            : 'text-text-muted',
+        className,
+      )}
+    >
+      {walletChange(amount)}
+    </span>
+  );
+}
 
 function Names({ wallet, phone }: { wallet: Wallet; phone: boolean }) {
   const type = WALLET_TYPE_LABELS[wallet.type];
@@ -102,12 +133,15 @@ function Names({ wallet, phone }: { wallet: Wallet; phone: boolean }) {
 
 function WalletRow({
   wallet,
+  moved,
   phone,
   disabled,
   onEdit,
   onArchive,
 }: {
   wallet: Wallet;
+  /** Left out while it is read. */
+  moved?: bigint;
   phone: boolean;
   disabled: boolean;
   onEdit: (wallet: Wallet) => void;
@@ -136,7 +170,8 @@ function WalletRow({
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
-        'flex min-h-17 items-center gap-3 border-t border-border bg-surface py-2 first:border-t-0 max-md:gap-2 lg:gap-4',
+        'flex min-h-17 items-center gap-3 border-t border-border bg-surface py-2 first:border-t-0 max-md:gap-2',
+        COLUMN_GAP,
         isDragging && 'relative z-10 rounded-icon-sm shadow-overlay',
       )}
     >
@@ -170,7 +205,10 @@ function WalletRow({
             className="flex min-w-0 flex-1 items-center gap-2.5"
           >
             <Names wallet={wallet} phone />
-            {balance}
+            <span className="flex flex-none flex-col items-end gap-px">
+              {balance}
+              {moved === undefined ? null : <Moved amount={moved} phone />}
+            </span>
           </span>
         </button>
       ) : (
@@ -190,7 +228,17 @@ function WalletRow({
           >
             {wallet.last4 ? lastDigits(wallet.last4) : '—'}
           </span>
-          <span className={BALANCE_CELL}>{balance}</span>
+          <span className={cn(BALANCE_CELL, 'flex flex-col items-end gap-px')}>
+            {balance}
+            {moved === undefined ? null : (
+              <Moved amount={moved} phone={false} className="lg:hidden" />
+            )}
+          </span>
+          <span className={CHANGE_CELL}>
+            {moved === undefined ? null : (
+              <Moved amount={moved} phone={false} />
+            )}
+          </span>
           <Button
             variant="secondary"
             size="icon-sm"
@@ -232,6 +280,7 @@ function WalletRow({
 
 export function WalletList({
   wallets,
+  moves,
   phone,
   disabled,
   onMove,
@@ -239,6 +288,7 @@ export function WalletList({
   onArchive,
 }: {
   wallets: readonly Wallet[];
+  moves?: Moves;
   phone: boolean;
   /** While a new order is on its way. */
   disabled: boolean;
@@ -271,13 +321,17 @@ export function WalletList({
           </div>
           <div
             aria-hidden="true"
-            className="flex items-center gap-4 pt-3 pb-1 text-overline text-text-muted uppercase max-lg:hidden"
+            className={cn(
+              'flex items-center pt-3 pb-1 text-overline text-text-muted uppercase max-lg:hidden',
+              COLUMN_GAP,
+            )}
           >
             <span className="w-8 flex-none" />
             <span className="flex-1">{WALLETS_COPY.name}</span>
             <span className={TYPE_CELL}>{WALLETS_COPY.type}</span>
             <span className={DIGITS_CELL}>{WALLETS_COPY.digits}</span>
             <span className={BALANCE_CELL}>{WALLETS_COPY.balance}</span>
+            <span className={CHANGE_CELL}>{WALLETS_COPY.change}</span>
             <span className="w-8 flex-none" />
             {onArchive ? <span className="-ml-2 w-8 flex-none" /> : null}
           </div>
@@ -302,6 +356,7 @@ export function WalletList({
               <WalletRow
                 key={wallet.id}
                 wallet={wallet}
+                moved={moves?.get(wallet.id)}
                 phone={phone}
                 disabled={disabled}
                 onEdit={onEdit}

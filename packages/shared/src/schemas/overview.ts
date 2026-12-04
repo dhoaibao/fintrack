@@ -84,6 +84,41 @@ export const overviewSuggestionSchema = z.discriminatedUnion('type', [
   }),
 ]);
 
+/**
+ * What moved since earlier days (ADR-069): the total against the end of the
+ * same day last month, and each wallet since day 1 of this one.
+ */
+const changesSchema = z.object({
+  /** Null where the workspace did not exist on that day. */
+  total: z
+    .object({
+      /** That day of last month. */
+      day: isoDateSchema,
+      /** The total at its end. */
+      previous: vndSignedTotalSchema,
+      /** What the total moved since. */
+      amount: vndSignedTotalSchema,
+    })
+    .nullable(),
+  /** What moved in and out of each wallet; an opening balance is not in it. */
+  wallets: z.array(
+    z.object({ walletId: idSchema, amount: vndSignedTotalSchema }),
+  ),
+});
+
+/** The points of the lines of the figure cards, oldest first (ADR-069). */
+const trendsSchema = z.object({
+  /** What was owed at the end of each month; the last is owed now. */
+  debt: z
+    .array(z.object({ month: goalMonthSchema, owed: vndTotalSchema }))
+    .min(1)
+    .max(6),
+  /** What each budget period had left; none without a plan. */
+  budget: z
+    .array(z.object({ start: isoDateSchema, left: vndTotalSchema }))
+    .max(6),
+});
+
 /** What S01 shows beyond `/overview` (ADR-039). */
 export const overviewInsightsSchema = z.object({
   /** The workspace's current month. */
@@ -110,8 +145,12 @@ export const overviewInsightsSchema = z.object({
     )
     .min(1)
     .max(12),
+  changes: changesSchema,
+  trends: trendsSchema,
   income: z.object({
     total: vndTotalSchema,
+    /** The month before, over the same days. */
+    previousTotal: vndTotalSchema,
     categories: z.array(overviewCategorySchema),
   }),
   spending: z.object({

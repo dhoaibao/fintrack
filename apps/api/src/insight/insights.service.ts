@@ -4,9 +4,12 @@ import {
   firstAssetMonth,
   idSchema,
   isUpcoming,
+  lastDayOf,
   monthOf,
   previousSpan,
   suggestionsOf,
+  TREND_POINTS,
+  trendMonths,
   type Category,
   type OverviewCategory,
   type OverviewInsights,
@@ -17,6 +20,7 @@ import { BudgetService } from '../budget/budget.service.js';
 import { CategoryService } from '../category/category.service.js';
 import { DebtService } from '../debt/debt.service.js';
 import { GoalService } from '../goal/goal.service.js';
+import { dayAfter } from '../transaction/recurrence-dates.js';
 import { RecurringRuleService } from '../transaction/recurring-rule.service.js';
 import { TransactionLedgerService } from '../transaction/transaction-ledger.service.js';
 import { TransactionService } from '../transaction/transaction.service.js';
@@ -31,13 +35,6 @@ const total = (amounts: Iterable<bigint>) => {
   for (const amount of amounts) sum += amount;
   return sum;
 };
-
-/** The last day of a `YYYY-MM` month. */
-function lastDayOf(month: string): string {
-  const [year, index] = month.split('-').map(Number) as [number, number];
-  const day = new Date(Date.UTC(year, index, 0)).getUTCDate();
-  return `${month}-${day}`;
-}
 
 /** Amounts of categories added up under their parents, the largest first. */
 function byParent(
@@ -96,10 +93,18 @@ export class InsightsService {
     const uncounted = wallets
       .filter((wallet) => !wallet.includeInNetWorth)
       .map((wallet) => wallet.id);
+    const lastMonth = previousSpan(today);
+    // The same day of last month, where the workspace was there to see it.
+    const then = created <= lastMonth.end ? lastMonth.end : null;
 
     const [
       net,
       flows,
+      atMonthStart,
+      atThen,
+      incomeBefore,
+      owed,
+      budgetLeft,
       income,
       spent,
       spentBefore,
@@ -116,13 +121,20 @@ export class InsightsService {
         { start: `${first}-01`, end: today },
         timezone,
       ),
+      this.walletService.balancesBefore(id, thisMonth.start, timezone),
+      then === null
+        ? null
+        : this.walletService.balancesBefore(id, dayAfter(then), timezone),
+      this.ledger.sumIncomeByCategory(id, lastMonth, timezone),
+      this.debts.owedHistory(id, trendMonths(first, month)),
+      this.budget.recentLeft(id, {
+        today,
+        since: created,
+        count: TREND_POINTS,
+      }),
       this.ledger.sumIncomeByCategory(id, thisMonth, timezone),
       this.transactionService.sumExpensesByCategory(id, thisMonth, timezone),
-      this.transactionService.sumExpensesByCategory(
-        id,
-        previousSpan(today),
-        timezone,
-      ),
+      this.transactionService.sumExpensesByCategory(id, lastMonth, timezone),
       this.categoryService.listOrdered(id),
       this.budget.getView(id, { today }),
       this.goals.view(id),
@@ -176,8 +188,34 @@ export class InsightsService {
       (a, b) => a.dueOn.localeCompare(b.dueOn) || a.name.localeCompare(b.name),
     );
 
+    /** What `wallets` hold now, and what they held in `before`. */
+    const movedSince = (
+      list: typeof wallets,
+      before: ReadonlyMap<string, bigint>,
+    ) => {
+      const previous = total(
+        // A wallet made while this read ran held its opening balance.
+        list.map((wallet) => before.get(wallet.id) ?? wallet.openingBalance),
+      );
+      return {
+        previous,
+        amount: total(list.map((wallet) => wallet.balance)) - previous,
+      };
+    };
+
     return {
       month,
+      changes: {
+        total:
+          then === null || atThen === null
+            ? null
+            : { day: then, ...movedSince(counted, atThen) },
+        wallets: wallets.map((wallet) => ({
+          walletId: wallet.id,
+          amount: movedSince([wallet], atMonthStart).amount,
+        })),
+      },
+      trends: { debt: owed, budget: budgetLeft },
       assets: assetSeries({
         first,
         month,
@@ -190,6 +228,7 @@ export class InsightsService {
       cashFlow: cashFlowSeries({ first, month, byMonth: flows }),
       income: {
         total: total(income.values()),
+        previousTotal: total(incomeBefore.values()),
         categories: byParent(income, categories),
       },
       spending: {

@@ -267,6 +267,36 @@ export function goalLine(goal: Goal): string {
   return `Hạn ${monthText(goal.deadline!)}`;
 }
 
+const signOf = (amount: bigint) => (amount > 0n ? '+' : amount < 0n ? '−' : '');
+
+const sizeOf = (amount: bigint) => (amount < 0n ? -amount : amount);
+
+/**
+ * How the total moved since a day of last month (ADR-069): the percent of the
+ * pill, to one decimal toward zero, and the amount with that day. Without
+ * anything held then, there is no percent.
+ */
+export function totalChange(change: {
+  day: string;
+  previous: bigint;
+  amount: bigint;
+}): { up: boolean; percent: string | null; amount: string; since: string } {
+  const { previous, amount } = change;
+  const tenths = previous > 0n ? (sizeOf(amount) * 1_000n) / previous : null;
+  return {
+    up: amount >= 0n,
+    percent:
+      tenths === null ? null : `${formatVnd(tenths / 10n)},${tenths % 10n}%`,
+    amount: `${signOf(amount)}${money(sizeOf(amount))}`,
+    since: `so với ${shortDay(change.day)}`,
+  };
+}
+
+/** What moved in a wallet since day 1, short, as its card and row say it. */
+export function walletChange(amount: bigint): string {
+  return `${signOf(amount)}${compactMoney(sizeOf(amount))} ${OVERVIEW_COPY.thisMonth}`;
+}
+
 /** The month before `YYYY-MM`'s, as "T10". */
 function monthBefore(month: string): string {
   return `T${((Number(month.slice(5)) + 10) % 12) + 1}`;
@@ -332,6 +362,56 @@ export function savingsRate(
   return {
     text: `${tenths < 0n ? '−' : ''}${formatVnd(size / 10n)},${size % 10n}%`,
     saved: tenths >= 0n,
+  };
+}
+
+/** A figure set against an earlier one, as a chip of a card says it. */
+export interface Comparison {
+  /** The arrow and the number of the chip; null where nothing moved. */
+  chip: { up: boolean; text: string; good: boolean } | null;
+  /** The words after the chip, or in its place. */
+  words: string;
+}
+
+/**
+ * "Thu" or "Chi" against the same days of last month, in whole percent toward
+ * zero (ADR-069). `good` is the way that is good news. Null with nothing to
+ * compare with.
+ */
+export function monthComparison(
+  total: bigint,
+  previous: bigint,
+  month: string,
+  good: 'up' | 'down',
+): Comparison | null {
+  if (previous === 0n) return null;
+  const before = monthBefore(month);
+  const percent = (sizeOf(total - previous) * 100n) / previous;
+  if (percent === 0n) return { chip: null, words: `Gần bằng ${before}` };
+  const up = total > previous;
+  return {
+    chip: { up, text: `${formatVnd(percent)}%`, good: up === (good === 'up') },
+    words: `so với ${before}`,
+  };
+}
+
+/**
+ * What is owed against the end of last month, in short amounts; less is good
+ * news. Null with fewer than two points.
+ */
+export function debtComparison(
+  points: readonly { owed: bigint }[],
+  month: string,
+): Comparison | null {
+  const before = points.at(-2);
+  if (!before) return null;
+  const moved = points.at(-1)!.owed - before.owed;
+  const words = `so với ${monthBefore(month)}`;
+  if (moved === 0n) return { chip: null, words: `Không đổi ${words}` };
+  const up = moved > 0n;
+  return {
+    chip: { up, text: compactMoney(sizeOf(moved)), good: !up },
+    words,
   };
 }
 

@@ -209,6 +209,41 @@ export class BudgetService {
   }
 
   /**
+   * What was left of the income in the open period and in those before it that
+   * began on or after `since`, at most `count` in all, oldest first. Each is as
+   * `getView` gives it, a closed one from its snapshot; a period without a plan
+   * has no point.
+   */
+  async recentLeft(
+    workspaceId: string,
+    options: { today: string; since: string; count: number },
+  ): Promise<{ start: string; left: bigint }[]> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const calendar = await this.workspaceAccess.getCalendar(validWorkspaceId);
+    const changes = await this.changesIn(this.db, validWorkspaceId);
+    const periodOf = (day: string) =>
+      resolveBudgetPeriod(day, changes, calendar.monthStartDay).period;
+    const starts = [periodOf(options.today).start];
+    while (starts.length < options.count) {
+      const { start } = periodOf(previousDay(starts.at(-1)!));
+      if (start < options.since) break;
+      starts.push(start);
+    }
+
+    const points: { start: string; left: bigint }[] = [];
+    for (const periodStart of starts.reverse()) {
+      const view = await this.getView(validWorkspaceId, {
+        today: options.today,
+        periodStart,
+      });
+      if (!view.plan) continue;
+      const left = view.plan.income - view.spentTotal;
+      points.push({ start: view.period.start, left: left > 0n ? left : 0n });
+    }
+    return points;
+  }
+
+  /**
    * The one walk over the periods before the open one, newest first, that both
    * reads above share. The open period is read only when `withCurrent` is set.
    */

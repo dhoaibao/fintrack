@@ -134,7 +134,13 @@ describe('api client', () => {
           cashFlow: [
             { month: '2026-11', income: '1999999999999998', expense: '0' },
           ],
-          income: { total: '1999999999999998', categories: [] },
+          changes: { total: null, wallets: [] },
+          trends: { debt: [{ month: '2026-11', owed: '0' }], budget: [] },
+          income: {
+            total: '1999999999999998',
+            previousTotal: '0',
+            categories: [],
+          },
           spending: { total: '0', previousTotal: '0', categories: [] },
           upcoming: { payments: [], total: '0' },
           suggestions: [],

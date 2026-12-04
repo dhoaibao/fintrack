@@ -1,5 +1,9 @@
 /** The wallet cards and their actions, as Main draws them (ADR-048, ADR-065). */
-import { formatVnd, type Wallet } from '@fintrack/shared';
+import {
+  formatVnd,
+  type OverviewInsights,
+  type Wallet,
+} from '@fintrack/shared';
 import { Button, cn, Skeleton } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
 import { ChevronRight, Plus } from 'lucide-react';
@@ -7,10 +11,25 @@ import { useState } from 'react';
 import { lastDigits } from '../wallets/copy.js';
 import { WALLETS_PATH } from '../wallets/path.js';
 import { BlockCard, BlockError, type BlockData } from './block-parts.js';
-import { OVERVIEW_COPY, WALLET_TYPE_LABELS } from './copy.js';
+import { OVERVIEW_COPY, WALLET_TYPE_LABELS, walletChange } from './copy.js';
 import { walletLook } from './visuals.js';
 
-function WalletCard({ wallet, swiped }: { wallet: Wallet; swiped: boolean }) {
+/** What moved in each wallet since day 1, by its id (ADR-069). */
+export type Moves = ReadonlyMap<string, bigint>;
+
+export const movesOf = (changes: OverviewInsights['changes']): Moves =>
+  new Map(changes.wallets.map((each) => [each.walletId, each.amount]));
+
+function WalletCard({
+  wallet,
+  swiped,
+  moved,
+}: {
+  wallet: Wallet;
+  swiped: boolean;
+  /** Left out while it is read. */
+  moved?: bigint;
+}) {
   const look = walletLook(wallet);
   const negative = wallet.balance < 0n;
   return (
@@ -57,9 +76,16 @@ function WalletCard({ wallet, swiped }: { wallet: Wallet; swiped: boolean }) {
             ₫
           </span>
         </span>
-        {wallet.last4 ? (
-          <span className="text-overline font-medium tracking-[0.14em] text-wallet-text tabular-nums">
-            {lastDigits(wallet.last4)}
+        {wallet.last4 || moved !== undefined ? (
+          <span className="flex items-center justify-between gap-2 text-overline font-medium tabular-nums">
+            <span className="tracking-[0.14em] whitespace-nowrap text-wallet-text">
+              {wallet.last4 ? lastDigits(wallet.last4) : null}
+            </span>
+            {moved === undefined ? null : (
+              <span className="truncate tracking-normal text-on-wallet">
+                {walletChange(moved)}
+              </span>
+            )}
           </span>
         ) : null}
       </span>
@@ -98,18 +124,20 @@ export function WalletActions({ onAdd }: { onAdd: () => void }) {
 export function WalletBlock({
   wallets,
   phone,
+  moves,
 }: {
   wallets: BlockData<readonly Wallet[]>;
   phone: boolean;
+  moves?: Moves;
 }) {
   if (wallets.data) {
     if (wallets.data.length === 0) return null;
     return phone ? (
       <div className="-mt-11">
-        <WalletCards wallets={wallets.data} phone />
+        <WalletCards wallets={wallets.data} moves={moves} phone />
       </div>
     ) : (
-      <WalletCards wallets={wallets.data} phone={false} />
+      <WalletCards wallets={wallets.data} moves={moves} phone={false} />
     );
   }
   return wallets.failed ? (
@@ -140,9 +168,11 @@ export function WalletBlock({
 function WalletCards({
   wallets,
   phone,
+  moves,
 }: {
   wallets: readonly Wallet[];
   phone: boolean;
+  moves?: Moves;
 }) {
   const [at, setAt] = useState(0);
   if (!phone) {
@@ -152,7 +182,12 @@ function WalletCards({
         className="grid grid-cols-2 gap-4 xl:grid-cols-4"
       >
         {wallets.map((wallet) => (
-          <WalletCard key={wallet.id} wallet={wallet} swiped={false} />
+          <WalletCard
+            key={wallet.id}
+            wallet={wallet}
+            moved={moves?.get(wallet.id)}
+            swiped={false}
+          />
         ))}
       </ul>
     );
@@ -173,7 +208,12 @@ function WalletCards({
         }}
       >
         {wallets.map((wallet) => (
-          <WalletCard key={wallet.id} wallet={wallet} swiped />
+          <WalletCard
+            key={wallet.id}
+            wallet={wallet}
+            moved={moves?.get(wallet.id)}
+            swiped
+          />
         ))}
       </ul>
       {wallets.length > 1 ? (

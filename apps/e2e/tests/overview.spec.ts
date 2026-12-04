@@ -350,6 +350,119 @@ test('the overview fits a phone and opens its rows', async ({
   });
 });
 
+/**
+ * The seed, with an income on day 1 of last month, and a total change put into
+ * the insights: a workspace that began today has no earlier total (ADR-069).
+ */
+async function seedChanges(page: Page) {
+  const seeded = await seed(page);
+  const { workspaces } = await read<{ workspaces: { id: string }[] }>(
+    page,
+    '/api/workspaces',
+  );
+  const base = `/api/workspaces/${workspaces[0]!.id}`;
+  const { wallets } = await read<{ wallets: { id: string; name: string }[] }>(
+    page,
+    `${base}/wallets`,
+  );
+  const { categories } = await read<{
+    categories: { id: string; name: string }[];
+  }>(page, `${base}/categories`);
+  const [year, month] = localDay(new Date()).split('-').map(Number);
+  const lastMonth = new Date(Date.UTC(year!, month! - 2, 1))
+    .toISOString()
+    .slice(0, 7);
+  await create(page, `${base}/transactions`, {
+    kind: 'income',
+    amount: '16000000',
+    walletId: wallets.find((each) => each.name === 'Tiền mặt')!.id,
+    categoryId: categories.find((each) => each.name === 'Lương')!.id,
+    occurredAt: new Date(`${lastMonth}-01T12:00:00+07:00`).toISOString(),
+    title: 'Lương tháng trước',
+  });
+  await page.route('**/overview/insights', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { changes: object };
+    await route.fulfill({
+      response,
+      json: {
+        ...body,
+        changes: {
+          ...body.changes,
+          total: {
+            day: `${lastMonth}-05`,
+            previous: '10000000',
+            amount: '250000',
+          },
+        },
+      },
+    });
+  });
+  return {
+    since: new RegExp(`so với 05/${lastMonth.slice(5)}`),
+    before: `so với T${Number(lastMonth.slice(5))}`,
+    // 20.000.000 in, less what was spent this month.
+    moved: seeded.hasEarlier ? '+17,97 tr tháng này' : '+18,03 tr tháng này',
+  };
+}
+
+test('the changes and comparisons of the overview and the wallets', async ({
+  page,
+  request,
+}, testInfo) => {
+  await page.setExtraHTTPHeaders({ 'x-forwarded-for': '198.51.100.217' });
+  await signUp(page, request);
+  await page.setViewportSize(DESKTOP);
+  const { since, before, moved } = await seedChanges(page);
+  await page.goto('/');
+
+  const total = page.getByTestId('total-change');
+  await expect(total).toContainText('2,5%');
+  await expect(total).toContainText(/\+250\.000\s₫/);
+  await expect(total).toContainText(since);
+  const cash = page
+    .getByRole('list', { name: 'Ví' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Tiền mặt' });
+  await expect(cash).toContainText(moved);
+  const income = page.getByRole('region', { name: /^Thu tháng/ });
+  await expect(income).toContainText('25%');
+  await expect(income).toContainText(before);
+  await expect(page.getByRole('region', { name: /^Chi tháng/ })).toContainText(
+    before,
+  );
+  await expectNoSidewaysScroll(page);
+  await page.screenshot(shot(testInfo.outputPath('changes.png')));
+
+  await page.goto('/wallets');
+  await expect(page.getByTestId('total-change')).toContainText(since);
+  const row = page
+    .getByRole('list', { name: 'Đang dùng' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Tiền mặt' });
+  await expect(row.getByText(moved).filter({ visible: true })).toHaveCount(1);
+  await expectNoSidewaysScroll(page);
+});
+
+test('the changes and comparisons on a phone, with no line', async ({
+  page,
+  request,
+}) => {
+  await page.setExtraHTTPHeaders({ 'x-forwarded-for': '198.51.100.218' });
+  await signUp(page, request);
+  await page.setViewportSize(MOBILE);
+  const { since, before, moved } = await seedChanges(page);
+  await page.goto('/');
+
+  await expect(page.getByTestId('total-change')).toContainText(since);
+  await expect(page.getByText(moved)).toBeVisible();
+  for (const name of [/^Thu tháng/, /^Chi tháng/]) {
+    await expect(page.getByRole('region', { name })).toContainText(before);
+  }
+  await expect(page.getByTestId('trend-line')).toHaveCount(0);
+  await expectNoSidewaysScroll(page);
+});
+
 test('a new workspace keeps its layout after a reload', async ({
   page,
   request,

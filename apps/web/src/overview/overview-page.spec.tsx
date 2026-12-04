@@ -1,3 +1,4 @@
+import type { OverviewInsights } from '@fintrack/shared';
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory } from '@tanstack/react-router';
 import {
@@ -10,6 +11,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../app.js';
+import { sampleView } from '../debts/test-data.js';
 import { createAppRouter } from '../routes.js';
 import { layoutStorageKey } from './layout-store.js';
 import {
@@ -140,18 +142,18 @@ describe('S01 on a desktop', () => {
       'listitem',
     );
     expect(cards.map((card) => card.textContent)).toEqual([
-      'TTiền mặtTiền mặt1.000.000₫',
-      'VVietcombankNgân hàng185.400.000₫',
+      'TTiền mặtTiền mặt1.000.000₫−782k tháng này',
+      'VVietcombankNgân hàng185.400.000₫+12,4 tr tháng này',
     ]);
     expect(cards[0]!.className.split(' ')).toContain('bg-wallet-teal');
     expect(cards[1]!.className.split(' ')).toContain('bg-wallet-indigo');
 
     expect((await region('Thu tháng 11')).textContent).toContain(
-      'Lương 28 tr · Freelance 2,5 tr · khác 1,5 tr',
+      'Tăng 16%so với T10',
     );
-    const spent = (await region('Chi tháng 11')).textContent;
-    expect(spent).toContain('54%thu nhập');
-    expect(spent).toContain('còn 4 ngày');
+    expect((await region('Chi tháng 11')).textContent).toContain(
+      'Giảm 6%so với T10',
+    );
     expect((await region('Ngân sách còn lại')).textContent).toContain('/ngày');
     await waitFor(async () =>
       expect((await region('Nợ còn lại')).textContent).toContain('30.220.000'),
@@ -182,7 +184,7 @@ describe('S01 on a desktop', () => {
       'listitem',
     );
     expect(cards[1]!.textContent).toBe(
-      'VVietcombankNgân hàng185.400.000₫•••• 2048',
+      'VVietcombankNgân hàng185.400.000₫•••• 2048+12,4 tr tháng này',
     );
     expect(cards[1]!.className.split(' ')).toContain('bg-wallet-pink');
   });
@@ -748,6 +750,9 @@ describe('the states of S01', () => {
       goals: NO_GOALS,
       insights: {
         ...INSIGHTS,
+        // Nothing of last month to compare with, anywhere.
+        income: { ...INSIGHTS.income, previousTotal: 0n },
+        trends: { debt: INSIGHTS.trends.debt.slice(-1), budget: [] },
         spending: { total: 0n, previousTotal: 0n, categories: [] },
         upcoming: { payments: [], total: 0n },
         suggestions: [],
@@ -988,6 +993,193 @@ describe('the states of S01', () => {
     fail = false;
     await user().click(screen.getAllByRole('button', { name: /^Thử lại/ })[0]!);
     expect(await screen.findByText('Tổng tài sản · 2 ví')).toBeTruthy();
+  });
+});
+
+describe('the changes of S01', () => {
+  const changed = (total: OverviewInsights['changes']['total']) => ({
+    ...INSIGHTS,
+    changes: { ...INSIGHTS.changes, total },
+  });
+
+  it('says how the total moved since the same day last month', async () => {
+    open();
+    await loaded();
+
+    const change = await screen.findByTestId('total-change');
+    expect(change.textContent).toMatch(/^3,4%\+6\.150\.000\s₫ so với 26\/10$/);
+    expect(change.firstElementChild!.className.split(' ')).toContain(
+      'bg-success-soft',
+    );
+    // The month's net beside the total is gone.
+    expect(change.parentElement!.textContent).not.toContain('tháng này');
+  });
+
+  it('draws a fall plain, and no percent of nothing', async () => {
+    open({
+      insights: changed({ day: '2026-10-26', previous: 200n, amount: -3n }),
+    });
+    const fallen = await screen.findByTestId('total-change');
+    expect(fallen.textContent).toMatch(/^1,5%−3\s₫ so với 26\/10$/);
+    expect(fallen.firstElementChild!.className.split(' ')).toContain(
+      'bg-surface-2',
+    );
+  });
+
+  it('leaves out the pill where nothing was held', async () => {
+    open({
+      insights: changed({ day: '2026-10-26', previous: 0n, amount: 0n }),
+    });
+
+    expect((await screen.findByTestId('total-change')).textContent).toMatch(
+      /^0\s₫ so với 26\/10$/,
+    );
+  });
+
+  it('says nothing of a total that had no earlier day', async () => {
+    open({ insights: changed(null) });
+    await loaded();
+    await screen.findByText('+12,4 tr tháng này');
+
+    expect(screen.queryByTestId('total-change')).toBeNull();
+    expect(screen.queryByText(/so với 26\/10/)).toBeNull();
+  });
+
+  it('draws the total and the cards of a phone in its band', async () => {
+    vi.stubGlobal('matchMedia', phoneMedia());
+    open();
+
+    const change = await screen.findByTestId('total-change');
+    expect(change.firstElementChild!.className.split(' ')).toContain(
+      'bg-band-good-soft',
+    );
+    expect(change.textContent).toContain('so với 26/10');
+    expect(await screen.findByText('−782k tháng này')).toBeTruthy();
+    // The chips stand on a phone; no line does.
+    expect((await region('Thu tháng 11')).textContent).toContain(
+      'Tăng 16%so với T10',
+    );
+    expect((await region('Chi tháng 11')).textContent).toContain(
+      'Giảm 6%so với T10',
+    );
+    expect(screen.queryAllByTestId('trend-line')).toHaveLength(0);
+  });
+});
+
+describe('the lines and chips of the figure cards', () => {
+  const lineOf = (card: HTMLElement) =>
+    within(card).queryByTestId('trend-line');
+  const four = async () => ({
+    income: await region('Thu tháng 11'),
+    spent: await region('Chi tháng 11'),
+    budget: await region('Ngân sách còn lại'),
+    debt: await region('Nợ còn lại'),
+  });
+
+  it('draws a line on each of four cards, and a chip on three', async () => {
+    open();
+    await loaded();
+    const cards = await four();
+    await waitFor(() =>
+      expect(screen.getAllByTestId('trend-line')).toHaveLength(4),
+    );
+
+    expect(lineOf(cards.income)!.getAttribute('class')).toContain(
+      'text-success',
+    );
+    for (const card of [cards.spent, cards.budget, cards.debt]) {
+      expect(lineOf(card)!.getAttribute('class')).toContain('text-primary');
+    }
+    expect(cards.debt.textContent).toContain('Giảm 4,8 trso với T10');
+    expect(cards.debt.textContent).toContain('khoản nợ');
+    // Less owed and less spent are good news; so is more income.
+    for (const card of [cards.income, cards.spent, cards.debt]) {
+      expect(
+        within(card).getByText(/^(Tăng|Giảm)$/).parentElement!.className,
+      ).toContain('bg-success-soft');
+    }
+    expect(cards.budget.textContent).not.toContain('so với');
+  });
+
+  it('draws worse news plain, and under 1% as near', async () => {
+    open({
+      insights: {
+        ...INSIGHTS,
+        income: { ...INSIGHTS.income, previousTotal: 40_000_000n },
+        spending: { ...INSIGHTS.spending, previousTotal: 17_430_000n },
+        trends: {
+          debt: [
+            { month: '2026-10', owed: 5n },
+            { month: '2026-11', owed: 5n },
+          ],
+          budget: INSIGHTS.trends.budget.slice(-2),
+        },
+        cashFlow: INSIGHTS.cashFlow.slice(-2),
+      },
+    });
+    await loaded();
+    const cards = await four();
+    await waitFor(() =>
+      expect(screen.getAllByTestId('trend-line')).toHaveLength(4),
+    );
+
+    expect(cards.income.textContent).toContain('Giảm 20%so với T10');
+    expect(
+      within(cards.income).getByText('Giảm').parentElement!.className,
+    ).toContain('bg-surface-2');
+    expect(cards.spent.textContent).toContain('Gần bằng T10');
+    expect(cards.debt.textContent).toContain('Không đổi so với T10');
+  });
+
+  it('keeps the lines of the cards without anything to compare', async () => {
+    open({
+      insights: {
+        ...INSIGHTS,
+        income: { ...INSIGHTS.income, previousTotal: 0n },
+        spending: { ...INSIGHTS.spending, previousTotal: 0n },
+        trends: { debt: INSIGHTS.trends.debt.slice(-1), budget: [] },
+        cashFlow: INSIGHTS.cashFlow.slice(-1),
+      },
+    });
+    await loaded();
+    const cards = await four();
+
+    expect(cards.income.textContent).toContain(
+      'Lương 28 tr · Freelance 2,5 tr · khác 1,5 tr',
+    );
+    await waitFor(() =>
+      expect(cards.spent.textContent).toContain('còn 4 ngày'),
+    );
+    expect(cards.spent.textContent).toContain('54%thu nhập');
+    expect(cards.debt.textContent).not.toContain('so với');
+    expect(screen.queryAllByTestId('trend-line')).toHaveLength(0);
+  });
+
+  it('draws nothing of the past of a workspace without a debt', async () => {
+    open({ debts: sampleView({ debts: [] }) });
+    await loaded();
+    const cards = await four();
+    await waitFor(() =>
+      expect(screen.getAllByTestId('trend-line')).toHaveLength(3),
+    );
+
+    expect(lineOf(cards.debt)).toBeNull();
+    expect(cards.debt.textContent).toContain('Không còn khoản nợ');
+    expect(cards.debt.textContent).not.toContain('so với');
+  });
+
+  it('keeps the day of the cash flow inside the month that was read', async () => {
+    open({
+      insights: {
+        ...INSIGHTS,
+        month: '2026-10',
+        cashFlow: INSIGHTS.cashFlow.slice(0, -1),
+      },
+    });
+    const flow = await region('Dòng tiền');
+    await within(flow).findByRole('radiogroup');
+
+    expect(flow.textContent).toContain('Tháng 10 · đến 31/10');
   });
 });
 
