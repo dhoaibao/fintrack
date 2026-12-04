@@ -63,7 +63,7 @@ S01 follows the `S-Overview-Desktop` artboard, the `S-Overview-Mobile` artboard,
 Compared in a browser at 1440px, 1024px, and 390px, with figures from the real API. For the chart of 12 months the months of the artboard were put into one answer, because a new workspace has one month.
 
 - **Phone header:** the shell's header, which every screen shares, keeps "Xin chào" and the user's name. S01 adds no second greeting there, and its heading is for screen readers only. The artboard has "Chào buổi sáng" in that place.
-- **Hero:** no button that hides the total, and no "Quét HĐ", so three actions, which stand at the left on a phone. The pill of the month's change keeps its sign beside the arrow.
+- **Hero:** no button that hides the total, and no "Quét HĐ", so three actions, which stand at the left on a phone. The pill of the month's change keeps its sign beside the arrow. (That pill is gone since [ADR-069](ADR-069-redesign-overview-changes.md#the-total-and-the-wallets).)
 - **Chart:** its tooltip takes the half of the chart that the point is not in. A label right before "Nay" is left out. Labels stand under their months. (That chart is gone since [ADR-068](ADR-068-redesign-overview-cash-flow.md).)
 - **Month cards:** income names up to three sources, or two and "khác". The percent of income is rounded down, so the artboard's figures read 54% where it draws 55%. On the last day the card says "ngày cuối tháng".
 - **Jars:** the title names the method, and gives the period's days when it is not a calendar month. "Tự do tài chính" is not shortened. A jar over its limit shows the excess and "vượt kế hoạch", and a jar to set aside that is not full "để dành · chưa đủ". Below 1280px the amount of a tile is 15px.

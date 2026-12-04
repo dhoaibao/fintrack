@@ -26,7 +26,7 @@ Chosen by the user. The add form, the rule form, and quick add (in the API and i
 
 ### What an uncounted wallet leaves
 
-Total assets, and every point of the chart of total assets, leave it out; a transfer between it and a counted wallet moves the total. "Thu", "Chi", the budget, the category figures, and the suggestions do not change.
+Total assets, and every point of the chart of total assets (no longer drawn since [ADR-068](ADR-068-redesign-overview-cash-flow.md)), leave it out; a transfer between it and a counted wallet moves the total. "Thu", "Chi", the budget, the category figures, and the suggestions do not change.
 
 ### The screen and the form
 
@@ -42,7 +42,7 @@ Total assets, and every point of the chart of total assets, leave it out; a tran
 
 | Drawn | Built |
 | --- | --- |
-| The percent, "so với 01/11", and a change on each row and card | Nothing until run 8 |
+| The percent, "so với 01/11", and a change on each row and card | Nothing until run 8 (superseded by [ADR-069](ADR-069-redesign-overview-changes.md#the-total-and-the-wallets), which builds them) |
 | ⋯ on a row and "Đã lưu trữ" | Nothing until run 5 (superseded by [ADR-066](ADR-066-redesign-wallet-archive.md), which builds both) |
 | A balance that can be typed in an edit | Nothing until run 6; the preview shows the balance (superseded by [ADR-067](ADR-067-redesign-balance-adjustment.md), which builds it) |
 | A sub-label of a wallet, such as "Tài khoản chính" | Not stored; an uncounted wallet says "Không tính vào tổng tài sản" there |
@@ -65,5 +65,5 @@ Total assets, and every point of the chart of total assets, leave it out; a tran
 ## Consequences
 
 - Quick add may name another default wallet after a reorder.
-- The chart of total assets of the past changes when a wallet is marked uncounted: it shows the counted wallets of today over all time.
+- The chart of total assets of the past changes when a wallet is marked uncounted: it shows the counted wallets of today over all time. (The chart is gone since [ADR-068](ADR-068-redesign-overview-cash-flow.md); the earlier total of [ADR-069](ADR-069-redesign-overview-changes.md) counts the same way.)
 - Until run 5 a wallet cannot be removed (superseded by [ADR-066](ADR-066-redesign-wallet-archive.md): it can be archived).

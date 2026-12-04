@@ -109,7 +109,7 @@ The icon is the board's version W1: two stacked wallet cards, a rising balance l
 
 ### Parts without a backend
 
-FND-00 lists parts that the API cannot serve. They are built hidden behind a flag, show no invented figure, and change no API. Where the product already shows real data in the same place, that stays until the new part has data: the total-assets chart stays on the overview in place of the cash-flow chart.
+FND-00 lists parts that the API cannot serve. They are built hidden behind a flag, show no invented figure, and change no API. Where the product already shows real data in the same place, that stays until the new part has data: the total-assets chart stays on the overview in place of the cash-flow chart (until [ADR-068](ADR-068-redesign-overview-cash-flow.md), which builds cash flow).
 
 ## Consequences
 
