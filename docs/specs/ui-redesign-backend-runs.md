@@ -23,6 +23,38 @@ Build the eleven items of parts 13 and 14 of the [UI redesign](ui-redesign.md), 
 | 9 | `redesign-workspaces` | Create and switch workspaces | 9 | Yes: permissions, isolation |
 | 10 | `redesign-getting-started` | The getting-started card; the specs marked implemented | 10 | By risk |
 
+## Where the program stands
+
+The user stopped the program on 2026-12-04, after run 8. Runs 1 to 8 are committed on `main` and not pushed. Items 9 and 10 of the [spec](ui-redesign-backend.md) are left, in runs 9 and 10.
+
+### Run 9: `redesign-workspaces`
+
+- Builds [item 9](ui-redesign-backend.md#9-create-and-switch-workspaces), AC-13 and AC-14.
+- Settled in run 1: creating and switching only, with no rename, delete, or invitation; a name of 1 to 100 characters; at most 5 workspaces a user, the personal one included; the default wallet and categories, the creator as owner; the choice kept on the device for each user, the personal one without a usable choice; routes keep their names; a switch resets the open forms, the budget page, quick add, the command palette, and the notification list.
+- Needs an independent review: permissions and isolation.
+
+### Run 10: `redesign-getting-started`
+
+- Builds [item 10](ui-redesign-backend.md#10-getting-started-card), AC-15: "Bắt đầu với FinTrack" on the overview until a wallet (the default one counts), a first transaction, and a budget method are there, with "Kết nối AI" as an optional fourth step; read from existing data, nothing stored, no dismiss.
+- Closes the program: marks the spec and this record implemented.
+
+### Carried over
+
+| From | What | Possible way |
+| --- | --- | --- |
+| Run 8 review, R1-1 | The insights read costs much more: a budget view for each of six periods one after another, also without a plan, and a read of the balances for each month end of a card. Not measured | Stop early without a plan, read together, reuse the view of the open period |
+| Run 8 review, R1-2 | The insight module imports `dayAfter` from a file of the transaction module, a third copy of day arithmetic | Move the day helpers to `packages/shared` |
+| Run 7 | `assets` stays in the insights answer, unread, and `apps/web/src/overview/assets-chart.tsx` holds the cash-flow card under its old name | Drop the field; renaming or removing the file needs the user's approval |
+| Runs 6 and 8 | An amount of 999.999.999.999 is cut in a figure card at 1280px and on a phone, and in the wide transaction table | A smaller figure or a wider column |
+| Run 7 | The implemented [phase 3 spec](phase-3-financial-planning.md) still describes the chart of total assets | Leave it, or mark it |
+| Runs 4 and 8 | Two timing tests of `apps/eval` can fail while the machine is busy, and pass alone | Raise their limits |
+
+### To go on
+
+- Run `/b-flow auto resume` in this repository. The next run is `redesign-workspaces`, approved from the chain of run `20261203-redesign-overview-changes`.
+- The run folders under `.b-agentic/runs/` are local and not committed. Without them the program needs a new approval.
+- Browser specs use client addresses up to 198.51.100.218. Picture scripts have used up to 198.51.100.254, so a later one takes another documentation range, such as 203.0.113.0/24.
+
 ## Standing approval
 
 Given by the user on 2026-12-03, in the approval round of run 1.
