@@ -36,7 +36,7 @@ The slice is four changes: 5a the notification backend, 5b the notification scre
 
 ### Email
 
-- Email goes through the existing sender ([ADR-009](ADR-009-transactional-email-brevo.md)), only to a verified address, in Vietnamese, with every name that a user typed escaped in the HTML part.
+- Email goes through the existing sender ([ADR-009](ADR-009-transactional-email-brevo.md)), only to a verified address, in Vietnamese, with every name that a user typed escaped in the HTML part. Its look and its link are in [ADR-070](ADR-070-email-templates.md).
 - The worker sends only when `BREVO_API_KEY` and `EMAIL_FROM` are set. Without them it logs one line, makes the in-app rows, and sends nothing. It still starts with `DATABASE_URL` alone, and the API still fails fast without them.
 - **A worker with real values sends real email**, also on a development machine.
 - A failed email stays to be sent by a later run, 3 attempts in all, and is then marked failed. A row is claimed under a lock that other runs skip. A failed send never fails the run; a failed check does. A crash between the send and the commit can send one email twice, which is accepted.
