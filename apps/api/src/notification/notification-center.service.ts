@@ -24,6 +24,7 @@ import { runInWorkspace } from '../database/workspace-scope.js';
 import { DebtService } from '../debt/debt.service.js';
 import { WorkspaceAccessService } from '../workspace/workspace-access.service.js';
 import {
+  APP_ORIGIN,
   EMAIL_ENABLED,
   EMAIL_SENDER,
   type EmailSender,
@@ -58,6 +59,7 @@ export class NotificationCenterService {
     private readonly users: UserDirectoryService,
     @Inject(EMAIL_SENDER) private readonly emailSender: EmailSender,
     @Inject(EMAIL_ENABLED) readonly emailEnabled: boolean,
+    @Inject(APP_ORIGIN) private readonly appOrigin: string | null,
   ) {}
 
   /** The in-app rows of one member in one workspace. */
@@ -360,6 +362,7 @@ export class NotificationCenterService {
             buildNotificationEmail(
               to,
               notificationPayloadSchema.parse(row.payload),
+              this.appOrigin,
             ),
           );
           state = 'sent';

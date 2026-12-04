@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
-import { loadEmailEnv } from '../config/env.js';
+import { loadAppOrigin, loadEmailEnv } from '../config/env.js';
 import { BrevoEmailSender } from './brevo-email-sender.js';
 import {
+  APP_ORIGIN,
   EMAIL_ENABLED,
   EMAIL_SENDER,
   type EmailSender,
@@ -18,14 +19,15 @@ function createSender(): EmailSender {
 }
 
 /**
- * The email sender alone, which sign-in and the notification center use. The
+ * What sending email needs, which sign-in and the notification center use. The
  * API still fails to start without email settings: sign-in requires them.
  */
 @Module({
   providers: [
     { provide: EMAIL_SENDER, useFactory: createSender },
     { provide: EMAIL_ENABLED, useFactory: () => loadEmailEnv() !== null },
+    { provide: APP_ORIGIN, useFactory: () => loadAppOrigin() },
   ],
-  exports: [EMAIL_SENDER, EMAIL_ENABLED],
+  exports: [EMAIL_SENDER, EMAIL_ENABLED, APP_ORIGIN],
 })
 export class NotificationModule {}

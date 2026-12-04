@@ -1,27 +1,17 @@
+import { renderEmail } from './email-layout.js';
 import type { EmailMessage } from './email-sender.js';
-import { escapeHtml } from './escape-html.js';
 
 export function buildVerificationEmail(
   to: string,
   verificationUrl: string,
 ): EmailMessage {
-  const safeUrl = escapeHtml(verificationUrl);
-  return {
+  return renderEmail({
     to,
     subject: 'Xác thực email tài khoản FinTrack',
-    text: [
-      'Xin chào,',
-      '',
-      'Vui lòng mở liên kết sau để xác thực địa chỉ email tài khoản FinTrack của bạn:',
-      verificationUrl,
-      '',
-      'Nếu bạn không tạo tài khoản này, vui lòng bỏ qua email.',
-    ].join('\n'),
-    html: [
-      '<p>Xin chào,</p>',
-      '<p>Vui lòng nhấn vào liên kết bên dưới để xác thực địa chỉ email tài khoản FinTrack của bạn:</p>',
-      `<p><a href="${safeUrl}">Xác thực email</a></p>`,
-      '<p>Nếu bạn không tạo tài khoản này, vui lòng bỏ qua email.</p>',
-    ].join(''),
-  };
+    heading: 'Xác thực địa chỉ email',
+    body: 'Xin chào, cảm ơn bạn đã đăng ký FinTrack. Nhấn nút bên dưới để xác thực địa chỉ email và bắt đầu dùng tài khoản.',
+    action: { label: 'Xác thực email', url: verificationUrl },
+    footer:
+      'Bạn nhận được email này vì địa chỉ này vừa được dùng để đăng ký tài khoản FinTrack. Nếu không phải bạn, hãy bỏ qua email này.',
+  });
 }

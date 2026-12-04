@@ -401,7 +401,7 @@ describe('notifications', () => {
       .update(users)
       .set({ emailVerified: false })
       .where(eq(users.id, guest.userId));
-    await owner.debt('<b>Xe</b>', 1);
+    const debtId = await owner.debt('<b>Xe</b>', 1);
     const [{ email }] = (await db
       .select({ email: users.email })
       .from(users)
@@ -426,6 +426,9 @@ describe('notifications', () => {
     expect(sent[0]!.subject).toContain('đến hạn');
     expect(sent[0]!.html).toContain('&lt;b&gt;Xe&lt;/b&gt;');
     expect(sent[0]!.html).not.toContain('<b>');
+    expect(sent[0]!.html).toContain(
+      `href="http://localhost:3000/debts/${debtId}"`,
+    );
     const rows = await stored(owner.workspaceId);
     expect(
       rows.map((row) => [row.userId, row.emailState, row.emailAttempts]).sort(),

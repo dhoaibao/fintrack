@@ -14,6 +14,10 @@
     "test": {
       "dependsOn": ["^build"]
     },
+    "@fintrack/api#test": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/ui/src/theme.css"]
+    },
     "test:integration": {
       "dependsOn": ["build"],
       "cache": false,

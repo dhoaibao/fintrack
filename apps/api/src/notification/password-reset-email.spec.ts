@@ -17,6 +17,16 @@ describe('buildPasswordResetEmail', () => {
     }
   });
 
+  it('has a button, and the link in plain sight under it', () => {
+    expect(message.html).toContain('>Đặt mật khẩu mới</a>');
+    expect(message.html.match(/href="http/g)).toHaveLength(2);
+    expect(message.html).toContain('&lt;b&gt;</a>');
+  });
+
+  it('puts the link alone on its line in the text', () => {
+    expect(message.text.split('\n')).toContain(URL);
+  });
+
   it('escapes the link in the HTML', () => {
     expect(message.html).toContain('&amp;x=&quot;&lt;b&gt;');
     expect(message.html).not.toContain('"<b>');

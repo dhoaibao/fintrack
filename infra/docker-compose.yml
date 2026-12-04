@@ -90,6 +90,7 @@ services:
     logging: *logging
     environment:
       DATABASE_URL: *database-url
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?}
       BREVO_API_KEY: ${BREVO_API_KEY:?}
       EMAIL_FROM: ${EMAIL_FROM:?}
       WORKER_READY_FILE: /tmp/worker-ready

@@ -174,6 +174,19 @@ export function loadEmailEnv(
     : null;
 }
 
+/**
+ * The origin that a link in an email of the worker starts with, or null when
+ * `BETTER_AUTH_URL` is missing or bad: the email then has no link (ADR-070).
+ */
+export function loadAppOrigin(
+  source: NodeJS.ProcessEnv = process.env,
+): string | null {
+  const result = authEnvSchema
+    .pick({ BETTER_AUTH_URL: true })
+    .safeParse(source);
+  return result.success ? result.data.BETTER_AUTH_URL : null;
+}
+
 export interface AiEnv {
   /**
    * Encrypts the provider keys (ADR-016). Null when AI_MASTER_KEY is not 64 hex
