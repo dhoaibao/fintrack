@@ -15,7 +15,7 @@ Run 2 of the [backend parts of the redesign](../specs/ui-redesign-backend.md) bu
 - `POST categories` creates a top-level category: a name, a kind, one of the 12 icons that the web app draws, and one of the 8 tints. The read schema still takes any icon name, so one unknown icon cannot hide the list.
 - A name that equals another of its kind, ignoring case and Unicode form, children included, is refused with `409 CONFLICT`. No index holds the rule, as the spec asks for no migration: the creates of one workspace take turns on an advisory transaction lock, and each compares the names under it.
 - Any member may create one, as with wallets and transactions.
-- "Tạo danh mục mới" is the last row of the category `Select` of the transaction form and the rule form. `Select` takes an optional action row, which is never its value. The pickers of quick add, debt payments, and the budget have none.
+- "Tạo danh mục mới" is the last row of the category `Select` of the transaction form and the rule form. `Select` takes an optional action row, which is never its value. The pickers of quick add, debt payments, and the budget have none (superseded for quick add by [ADR-071](ADR-071-quick-add-chip-pickers.md): its category chip has the row).
 - The form opens over the one that asked, as a 520px dialog or a bottom sheet: "Tên danh mục", twelve icon tiles, eight tint swatches, "Hủy" and "Tạo danh mục". It starts on the icon of "Khác", blue, and the kind of the form behind it. The new category is picked there.
 
 ### The menu of a transaction

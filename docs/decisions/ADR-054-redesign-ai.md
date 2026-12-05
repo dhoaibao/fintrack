@@ -14,7 +14,7 @@ Part 10 of the [redesign](../specs/ui-redesign.md) rebuilds AI quick add, its it
 
 - It stands in `RedesignScope`: a 760px dialog from 768px, below it the sheet of the redesign, which gains an optional drawn head and a `bg` ground in `packages/ui`.
 - The line under the title names the chain in words. Its dot is muted: the boards draw it green, which no word says.
-- The chips of an item keep the platform's own controls under them; the pickers of the product have no chip trigger.
+- The chips of an item keep the platform's own controls under them; the pickers of the product have no chip trigger (superseded by [ADR-071](ADR-071-quick-add-chip-pickers.md): they open the pickers of the product).
 - Kept although the boards leave them out: the badge of who read the text, the learn checkbox, the partial save, the confidence badge (at the end of the chips, where it takes no room from the title; its ring is gone), the back button of a phone's results, the words of ADR-023 in the no-provider card, and "để" in the key hint.
 
 ### The AI providers
