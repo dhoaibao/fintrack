@@ -190,3 +190,53 @@ describe('DatePicker', () => {
     );
   });
 });
+
+describe('DatePicker from a chip', () => {
+  const words = (date: string) => (date === '2026-12-16' ? 'Hôm nay' : date);
+
+  it('names the chip by its label and words, and hides the label', () => {
+    show({ chip: true, value: '2026-12-16', formatValue: words });
+
+    expect(screen.getByRole('button', { name: 'Ngày Hôm nay' })).toBe(field());
+    expect(classes(field())).toEqual(
+      expect.arrayContaining(['min-h-7.5', 'rounded-icon-sm', 'bg-surface-2']),
+    );
+    expect(classes(screen.getByText('Ngày'))).toContain('sr-only');
+  });
+
+  it('picks a day and takes the focus back', async () => {
+    const onValueChange = show({ chip: true });
+    expect(classes(field())).toContain('bg-warning-soft');
+
+    await openByKeyboard();
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+
+    expect(onValueChange.mock.calls).toEqual([['2026-12-23']]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(field().textContent).toBe('23/12/2026');
+    expect(document.activeElement).toBe(field());
+  });
+
+  it('closes with Escape without a change', async () => {
+    const onValueChange = show({ chip: true, value: '2026-12-16' });
+
+    await openByKeyboard();
+    await userEvent.keyboard('{ArrowDown}{Escape}');
+
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(field());
+  });
+
+  it('holds the day in a sheet on a phone until confirmed', async () => {
+    vi.stubGlobal('innerWidth', 390);
+    const onValueChange = show({ chip: true, value: '2026-12-16' });
+
+    await userEvent.click(field());
+    await userEvent.click(day('19/12/2026'));
+    expect(onValueChange).not.toHaveBeenCalled();
+    await userEvent.click(chip('Chọn 19/12'));
+
+    expect(onValueChange.mock.calls).toEqual([['2026-12-19']]);
+  });
+});

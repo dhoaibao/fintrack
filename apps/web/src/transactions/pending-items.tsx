@@ -187,6 +187,7 @@ export function PendingItems({
           return (
             <ItemCard
               key={key}
+              workspaceId={workspaceId}
               draft={draft}
               today={today}
               categories={categories}

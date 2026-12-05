@@ -28,6 +28,7 @@ const PARSE_ID = id(200);
 const CASH = id(1);
 const MOMO = id(2);
 const COFFEE = id(11);
+const NEW_CATEGORY = id(14);
 const TIMEZONE = 'Asia/Ho_Chi_Minh';
 
 const wallets = [
@@ -47,6 +48,8 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
 
 interface Waiting {
+  /** An expense unless it says otherwise. */
+  kind?: 'expense' | 'income';
   index: number;
   title: string;
   amount: string;
@@ -54,11 +57,18 @@ interface Waiting {
   walletId: string | null;
 }
 
-const wire = ({ index, title, amount, categoryId, walletId }: Waiting) => ({
+const wire = ({
+  index,
+  title,
+  amount,
+  categoryId,
+  walletId,
+  kind = 'expense',
+}: Waiting) => ({
   parseId: PARSE_ID,
   index,
   option: null,
-  kind: 'expense',
+  kind,
   amount,
   title,
   categoryId,
@@ -88,6 +98,7 @@ function createServer(initial: Waiting[]) {
     confirms: [] as { index: number; body: Record<string, unknown> }[],
     discards: [] as number[],
     pendingReads: 0,
+    createdCategories: [] as Record<string, unknown>[],
     confirmAnswers: [] as Answer[],
     discardAnswers: [] as Answer[],
     fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -109,7 +120,19 @@ function createServer(initial: Waiting[]) {
         });
       }
       if (url === `${base}/wallets`) return json({ wallets });
-      if (url === `${base}/categories`) return json({ categories });
+      if (url === `${base}/categories`) {
+        if (method === 'POST') {
+          const sent = JSON.parse(init!.body as string);
+          server.createdCategories.push(sent);
+          return json({ ...sent, id: NEW_CATEGORY, parentId: null }, 201);
+        }
+        const created = server.createdCategories.map((sent) => ({
+          ...sent,
+          id: NEW_CATEGORY,
+          parentId: null,
+        }));
+        return json({ categories: [...categories, ...created] });
+      }
       if (url === `${base}/merchant-rules`) return json({ rules: [] });
       if (url === `${base}/quick-add/parses/pending`) {
         server.pendingReads += 1;
@@ -251,10 +274,10 @@ describe('the Cần xác nhận section of the transactions screen (AC-7)', () =
     expect(save('trà').disabled).toBe(true);
     expect(save('cơm').disabled).toBe(false);
 
-    await user.selectOptions(
-      card(list, 'trà').getByRole('combobox', { name: 'Danh mục' }),
-      COFFEE,
+    await user.click(
+      card(list, 'trà').getByRole('button', { name: /^Danh mục/ }),
     );
+    await user.click(screen.getByRole('option', { name: 'Cà phê' }));
     expect(save('trà').disabled).toBe(false);
     await user.click(save('trà'));
 
@@ -370,18 +393,57 @@ describe('the Cần xác nhận section of the transactions screen (AC-7)', () =
     );
   });
 
+  it('creates an income category on a card and confirms with it (ADR-071)', async () => {
+    useServer([{ ...TEA, kind: 'income' }]);
+    const user = userEvent.setup();
+    renderTransactions();
+    const list = await section();
+    const chip = () =>
+      card(list, 'trà').getByRole('button', { name: /^Danh mục/ });
+
+    await user.click(chip());
+    await user.click(screen.getByRole('option', { name: 'Tạo danh mục mới' }));
+    const form = await screen.findByRole('dialog', {
+      name: 'Tạo danh mục mới',
+    });
+    await user.type(
+      within(form).getByRole('textbox', { name: 'Tên danh mục' }),
+      'Cho thuê',
+    );
+    await user.click(
+      within(form).getByRole('button', { name: 'Tạo danh mục' }),
+    );
+
+    await waitFor(() => expect(document.activeElement).toBe(chip()));
+    expect(chip().textContent).toBe('Cho thuê');
+    expect(server.createdCategories).toMatchObject([
+      { name: 'Cho thuê', kind: 'income' },
+    ]);
+    await user.click(
+      card(list, 'trà').getByRole('button', { name: 'Lưu giao dịch' }),
+    );
+
+    await waitFor(() => expect(server.confirms).toHaveLength(1));
+    expect(server.confirms[0]!.body).toMatchObject({
+      kind: 'income',
+      categoryId: NEW_CATEGORY,
+    });
+  });
+
   it('shows a wallet or category that is no longer there as empty', async () => {
     useServer([{ ...READY, categoryId: id(999), walletId: id(998) }]);
     renderTransactions();
     const list = await section();
     const item = card(list, 'cơm');
 
-    expect(
-      item.getByRole<HTMLSelectElement>('combobox', { name: 'Danh mục' }).value,
-    ).toBe('');
-    expect(
-      item.getByRole<HTMLSelectElement>('combobox', { name: 'Ví' }).value,
-    ).toBe('');
+    for (const [name, words] of [
+      [/^Danh mục/, 'Chọn danh mục'],
+      [/^Ví/, 'Chọn ví'],
+    ] as const) {
+      const chip = item.getByRole('button', { name });
+      expect(chip.textContent).toBe(words);
+      expect(chip.className.split(' ')).toContain('bg-warning-soft');
+    }
     expect(
       item.getByRole<HTMLButtonElement>('button', { name: 'Lưu giao dịch' })
         .disabled,

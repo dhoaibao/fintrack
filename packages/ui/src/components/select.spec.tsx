@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { Tag } from 'lucide-react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Select, type SelectOption, type SelectProps } from './select.js';
 
@@ -389,5 +390,61 @@ describe('Select with an action row', () => {
     await userEvent.click(trigger());
 
     expect(options()).toHaveLength(wallets.length);
+  });
+});
+
+describe('Select from a chip', () => {
+  const chip = (name: string) => screen.getByRole('button', { name });
+
+  it('names the chip by its label and value, and hides the label', () => {
+    render(<Example chipIcon={Tag} />);
+
+    expect(chip('Ví Tiền mặt')).toBe(trigger());
+    expect(classes(trigger())).toEqual(
+      expect.arrayContaining(['min-h-7.5', 'rounded-icon-sm', 'bg-surface-2']),
+    );
+    expect(classes(screen.getByText('Ví'))).toContain('sr-only');
+  });
+
+  it('warns while nothing is chosen', () => {
+    render(<Example chipIcon={Tag} defaultValue={undefined} />);
+
+    expect(trigger().textContent).toBe('Chọn…');
+    expect(classes(trigger())).toContain('bg-warning-soft');
+  });
+
+  it('picks from its list and takes the focus back', async () => {
+    const onValueChange = vi.fn();
+    render(<Example chipIcon={Tag} onValueChange={onValueChange} />);
+    await userEvent.click(trigger());
+
+    await userEvent.click(option(/MoMo/));
+
+    expect(onValueChange.mock.calls).toEqual([['momo']]);
+    await closedOnTrigger();
+    expect(trigger().textContent).toBe('MoMo');
+  });
+
+  it('opens by ArrowDown and closes with Escape', async () => {
+    render(<Example chipIcon={Tag} />);
+    await openByKey('{ArrowDown}');
+    expect(list()).toBeDefined();
+
+    await userEvent.keyboard('{Escape}');
+
+    await closedOnTrigger();
+  });
+
+  it('keeps the action row, and opens a sheet below 768px', async () => {
+    vi.stubGlobal('innerWidth', 390);
+    const own = { label: 'Tạo ví mới', onSelect: vi.fn() };
+    render(<Example chipIcon={Tag} action={own} />);
+    await userEvent.click(trigger());
+
+    expect(screen.getByRole('dialog', { name: 'Ví' })).toBeDefined();
+    await userEvent.click(option(/Tạo ví mới/));
+
+    expect(own.onSelect).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('listbox')).toBeNull();
   });
 });

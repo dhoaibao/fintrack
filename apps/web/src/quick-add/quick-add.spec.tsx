@@ -28,7 +28,7 @@ import {
 import { z } from 'zod';
 import { profile } from '../ai-providers/test-api.js';
 import { App } from '../app.js';
-import { getTodayIsoDate } from '../lib/date.js';
+import { addDaysToIsoDate, getTodayIsoDate } from '../lib/date.js';
 import { createAppRouter } from '../routes.js';
 
 const id = (n: number) =>
@@ -55,6 +55,7 @@ const categories = [
 
 const COFFEE = id(11);
 const TRANSPORT = id(12);
+const NEW_CATEGORY = id(14);
 
 vi.mock('../lib/auth-client.js', () => ({
   authClient: {
@@ -125,6 +126,8 @@ function createServer() {
     requests: [] as string[],
     /** The items that wait, as the pending list answers them. */
     pendingItems: [] as unknown[],
+    /** The categories that were created, as they were sent. */
+    createdCategories: [] as Record<string, unknown>[],
     /** While set, the reads of the lists get no answer. */
     holdReads: false,
 
@@ -182,7 +185,18 @@ function createServer() {
         const answer = server.ruleAnswers.shift();
         return answer ? answer(init?.signal) : json({ rules: server.rules });
       }
-      if (url === `${base}/categories`) return json({ categories });
+      if (url === `${base}/categories`) {
+        const created = server.createdCategories.map((sent) => ({
+          ...sent,
+          id: NEW_CATEGORY,
+          parentId: null,
+        }));
+        if (method === 'POST') {
+          server.createdCategories.push(body);
+          return json({ ...body, id: NEW_CATEGORY, parentId: null }, 201);
+        }
+        return json({ categories: [...categories, ...created] });
+      }
       if (url === `${base}/ai-providers`) {
         const answer = server.providerAnswers.shift();
         return answer
@@ -313,12 +327,33 @@ async function parseSentence(user: UserEvent, text: string) {
   await within(dialog()).findByRole('list');
 }
 
-async function pickCategory(user: UserEvent, item: string, category: string) {
-  await user.selectOptions(
-    card(item).getByRole('combobox', { name: 'Danh mục' }),
-    category,
+/** The chip of an item, which the label of its picker names first. */
+const chipOf = (item: string, label: 'Danh mục' | 'Ví' | 'Ngày') =>
+  card(item).getByRole<HTMLButtonElement>('button', {
+    name: new RegExp(`^${label}`),
+  });
+
+async function pickFrom(
+  user: UserEvent,
+  item: string,
+  label: 'Danh mục' | 'Ví',
+  option: string,
+) {
+  await user.click(chipOf(item, label));
+  const list = screen.getByRole('listbox', { name: label });
+  await user.click(
+    within(list).getByRole('option', { name: new RegExp(`^${option}`) }),
   );
 }
+
+/** `category` is the id or the name of one. */
+const pickCategory = (user: UserEvent, item: string, category: string) =>
+  pickFrom(
+    user,
+    item,
+    'Danh mục',
+    categories.find((each) => each.id === category)?.name ?? category,
+  );
 
 describe('opening and parsing (AC-1)', () => {
   it('sends nothing while typing, and one parse for each shortcut', async () => {
@@ -518,14 +553,31 @@ describe('items (AC-2, AC-3)', () => {
 
     await user.click(card('trà').getByRole('button', { name: 'Bỏ khoản này' }));
     await pickCategory(user, 'grab', TRANSPORT);
-    await user.selectOptions(
-      card('cf').getByRole('combobox', { name: 'Ví' }),
-      id(2),
+    await pickFrom(user, 'cf', 'Ví', 'MoMo');
+    expect(chipOf('cf', 'Ví').textContent).toBe('MoMo');
+
+    await user.click(chipOf('cf', 'Ngày'));
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Ngày' })).getByRole('button', {
+        name: 'Hôm qua',
+      }),
     );
-    fireEvent.change(card('cf').getByLabelText('Ngày'), {
-      target: { value: '2026-01-31' },
-    });
-    expect(card('cf').getByText('31/01/2026')).toBeTruthy();
+    expect(chipOf('cf', 'Ngày').textContent).toBe('Hôm qua');
+    // The last day of the month before last, which is never today or yesterday.
+    const thisMonth = `${getTodayIsoDate(TIMEZONE).slice(0, 7)}-01`;
+    const lastMonth = `${addDaysToIsoDate(thisMonth, -1).slice(0, 7)}-01`;
+    const picked = addDaysToIsoDate(lastMonth, -1);
+    const shown = picked.split('-').reverse().join('/');
+    await user.click(chipOf('cf', 'Ngày'));
+    // The calendar starts on the chosen day, and a page is a month.
+    await user.keyboard('{PageUp}{PageUp}');
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Ngày' })).getByRole('button', {
+        name: shown,
+      }),
+    );
+    expect(chipOf('cf', 'Ngày').textContent).toBe(shown);
+
     await user.click(
       within(dialog()).getByRole('checkbox', { name: /Ghi nhớ cách tôi sửa/ }),
     );
@@ -535,7 +587,7 @@ describe('items (AC-2, AC-3)', () => {
     expect(server.saved[0]).toMatchObject({
       learn: false,
       items: [
-        { index: 0, walletId: id(2), occurredAt: '2026-01-31' },
+        { index: 0, walletId: id(2), occurredAt: picked },
         { index: 2, walletId: id(2), categoryId: TRANSPORT },
       ],
     });
@@ -553,6 +605,114 @@ describe('items (AC-2, AC-3)', () => {
 
     await waitFor(() => expect(server.saved).toHaveLength(1));
     expect(server.saved[0]!.learn).toBe(true);
+  });
+});
+
+describe('the pickers of an item (ADR-071)', () => {
+  const closedLayer = (name: string) =>
+    waitFor(() => expect(screen.queryByRole('dialog', { name })).toBeNull());
+  const focusOn = (item: string, label: 'Danh mục' | 'Ví' | 'Ngày') =>
+    waitFor(() => expect(document.activeElement).toBe(chipOf(item, label)));
+
+  async function openCategoryForm(user: UserEvent, item: string) {
+    await pickFrom(user, item, 'Danh mục', 'Tạo danh mục mới');
+    return screen.findByRole('dialog', { name: 'Tạo danh mục mới' });
+  }
+
+  it('opens the lists of the product, with no native control on a card', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await parseSentence(user, 'trà 5k');
+    const item = within(dialog()).getByRole('listitem', { name: 'trà' });
+    expect(item.querySelector('select, input[type="date"]')).toBeNull();
+
+    await user.click(chipOf('trà', 'Danh mục'));
+    const list = screen.getByRole('listbox', { name: 'Danh mục' });
+    expect(within(list).getByRole('group', { name: 'Chi' })).toBeTruthy();
+    expect(within(list).getByRole('group', { name: 'Thu' })).toBeTruthy();
+    expect(within(list).getAllByRole('option').at(-1)!.textContent).toBe(
+      'Tạo danh mục mới',
+    );
+    await user.keyboard('{Escape}');
+
+    await focusOn('trà', 'Danh mục');
+    await user.click(chipOf('trà', 'Ví'));
+    expect(
+      within(screen.getByRole('listbox', { name: 'Ví' }))
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual([
+      expect.stringContaining('Tiền mặt'),
+      expect.stringContaining('MoMo'),
+    ]);
+  });
+
+  it('creates a category of the kind of the item and picks it', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await parseSentence(user, 'trà 5k, cf 35k');
+    const other = chipOf('cf', 'Danh mục').textContent;
+
+    const form = await openCategoryForm(user, 'trà');
+    await user.type(
+      within(form).getByRole('textbox', { name: 'Tên danh mục' }),
+      'Thú cưng',
+    );
+    await user.click(
+      within(form).getByRole('button', { name: 'Tạo danh mục' }),
+    );
+
+    await closedLayer('Tạo danh mục mới');
+    await focusOn('trà', 'Danh mục');
+    expect(chipOf('trà', 'Danh mục').textContent).toBe('Thú cưng');
+    expect(chipOf('cf', 'Danh mục').textContent).toBe(other);
+    expect(server.createdCategories).toMatchObject([
+      { name: 'Thú cưng', kind: 'expense' },
+    ]);
+    expect(server.parsed).toHaveLength(1);
+
+    await user.click(button('Lưu 2 giao dịch'));
+    await waitFor(() => expect(server.saved).toHaveLength(1));
+    expect(server.saved[0]!.items[0]).toMatchObject({
+      kind: 'expense',
+      categoryId: NEW_CATEGORY,
+    });
+  });
+
+  it('closes only the layer on top with Escape or Hủy', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await parseSentence(user, 'trà 5k');
+    const quickAdd = dialog();
+    const stands = () => {
+      expect(dialog()).toBe(quickAdd);
+      expect(field().value).toBe('trà 5k');
+      expect(
+        within(quickAdd).getByRole('listitem', { name: 'trà' }),
+      ).toBeTruthy();
+    };
+
+    for (const label of ['Ví', 'Ngày'] as const) {
+      await user.click(chipOf('trà', label));
+      await user.keyboard('{Escape}');
+      await focusOn('trà', label);
+      stands();
+    }
+
+    await openCategoryForm(user, 'trà');
+    await user.keyboard('{Escape}');
+    await closedLayer('Tạo danh mục mới');
+    await focusOn('trà', 'Danh mục');
+    stands();
+
+    const form = await openCategoryForm(user, 'trà');
+    await user.click(within(form).getByRole('button', { name: 'Hủy' }));
+    await closedLayer('Tạo danh mục mới');
+    await focusOn('trà', 'Danh mục');
+    stands();
+
+    expect(server.createdCategories).toEqual([]);
+    expect(server.parsed).toHaveLength(1);
   });
 });
 
@@ -985,11 +1145,7 @@ describe('states and errors (AC-5)', () => {
 
       const locked = () => {
         expect(button('⌘ ↵ để phân tích').disabled).toBe(true);
-        expect(
-          card('trà')
-            .getByRole('combobox', { name: 'Danh mục' })
-            .matches(':disabled'),
-        ).toBe(true);
+        expect(chipOf('trà', 'Danh mục').matches(':disabled')).toBe(true);
       };
       locked();
       await user.click(button('Đóng'));
@@ -2395,10 +2551,7 @@ describe('saving the ready items and leaving the rest (AC-6)', () => {
     const user = userEvent.setup();
     renderApp();
     await parseSentence(user, 'cf 35k, trà 5k');
-    await user.selectOptions(
-      card('trà').getByRole('combobox', { name: 'Ví' }),
-      id(2),
-    );
+    await pickFrom(user, 'trà', 'Ví', 'MoMo');
 
     await user.click(button('Lưu 1 khoản đã chắc'));
 

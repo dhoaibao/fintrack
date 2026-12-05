@@ -24,6 +24,8 @@ export type DatePickerProps = Omit<
   onValueChange?: (value: string) => void;
   marks?: readonly DayMark[];
   placeholder?: string;
+  /** What the field or the chip reads for a day, instead of "dd/mm/yyyy". */
+  formatValue?: (date: string) => string;
 };
 
 /**
@@ -36,6 +38,7 @@ export function DatePicker({
   defaultValue,
   onValueChange,
   marks,
+  formatValue = formatDate,
   ...field
 }: DatePickerProps) {
   const [open, setOpen] = useState(false);
@@ -96,7 +99,7 @@ export function DatePicker({
     <PickerField
       {...field}
       icon={CalendarIcon}
-      text={chosen === null ? null : formatDate(chosen)}
+      text={chosen === null ? null : formatValue(chosen)}
       open={open}
       onOpenChange={changeOpen}
       popoverClassName="w-70"

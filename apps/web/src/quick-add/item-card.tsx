@@ -1,8 +1,13 @@
 import { formatVnd, type Category, type Wallet } from '@fintrack/shared';
 import { Button, Chip, cn } from '@fintrack/ui';
-import { Calendar, Tag, Users, Wallet as WalletIcon, X } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { Tag, Users, Wallet as WalletIcon, X } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
 import { addDaysToIsoDate } from '../lib/date.js';
+import { categoryOption, walletOption } from '../shell/form-overlay.js';
+import {
+  CATEGORY_FORM_COPY,
+  CategoryForm,
+} from '../transactions/category-form.js';
 import {
   getCategoryIcon,
   getCategoryTint,
@@ -49,6 +54,7 @@ function categoryVisual(category: Category | undefined) {
 
 /** One item of a parse, or one that waits in S03 (ADR-054). */
 export function ItemCard({
+  workspaceId,
   draft,
   today,
   categories,
@@ -58,6 +64,8 @@ export function ItemCard({
   onRemove,
   children,
 }: {
+  /** Null until it is known; a category cannot be created without it. */
+  workspaceId: string | null;
   draft: DraftItem;
   today: string;
   categories: readonly Category[];
@@ -73,6 +81,8 @@ export function ItemCard({
   // Choosing an option replaces the amount, so the field starts over.
   const [amountVersion, setAmountVersion] = useState(0);
   const [unreadable, setUnreadable] = useState(false);
+  const [creatingCategory, setCreatingCategory] = useState(false);
+  const categoryChipId = useId();
   const category = categories.find(({ id }) => id === draft.categoryId);
   const { Icon, tint } = categoryVisual(category);
   const title = draft.title ?? category?.name ?? 'Giao dịch';
@@ -144,33 +154,41 @@ export function ItemCard({
           cover each other. */}
       <div className="mt-3 flex flex-wrap gap-1.5 max-md:gap-y-3.5">
         <SelectChip
+          id={categoryChipId}
           Icon={Tag}
           label="Danh mục"
           placeholder="Chọn danh mục"
           value={draft.categoryId}
-          options={categories.map(({ id, name, kind }) => ({
-            id,
-            name,
-            group: KIND_GROUPS[kind],
+          options={categories.map((item) => ({
+            ...categoryOption(item),
+            group: KIND_GROUPS[item.kind],
           }))}
           onChange={(id) => {
             const next = categories.find((item) => item.id === id);
             if (next) onChange(setCategory(draft, next));
           }}
+          action={
+            workspaceId === null
+              ? undefined
+              : {
+                  label: CATEGORY_FORM_COPY.title,
+                  onSelect: () => setCreatingCategory(true),
+                }
+          }
         />
         <SelectChip
           Icon={WalletIcon}
           label="Ví"
           placeholder="Chọn ví"
           value={draft.walletId}
-          options={wallets}
+          options={wallets.map(walletOption)}
           onChange={(id) => onChange(setWallet(draft, id))}
         />
         <DateChip
-          Icon={Calendar}
           label="Ngày"
+          today={today}
           value={draft.occurredAt}
-          text={formatDraftDate(draft.occurredAt, today)}
+          formatValue={(date) => formatDraftDate(date, today)}
           onChange={(date) => onChange(setDate(draft, date))}
         />
         {/* Beside the amount it would take the room of the title. */}
@@ -241,6 +259,18 @@ export function ItemCard({
       ) : null}
 
       {children ? <div className={cn(SECTION, 'gap-2')}>{children}</div> : null}
+
+      {workspaceId === null ? null : (
+        <CategoryForm
+          open={creatingCategory}
+          onOpenChange={setCreatingCategory}
+          returnFocusTo={categoryChipId}
+          workspaceId={workspaceId}
+          // Of the item, so that the pick leaves its kind as it is.
+          kind={draft.kind}
+          onCreated={(created) => onChange(setCategory(draft, created))}
+        />
+      )}
     </li>
   );
 }

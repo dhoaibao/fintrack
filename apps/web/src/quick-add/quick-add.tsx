@@ -323,6 +323,7 @@ export function QuickAdd({
       {(phone ? confirmationFirst(drafts) : drafts).map((draft) => (
         <ItemCard
           key={`${result?.id}:${draft.index}`}
+          workspaceId={workspaceId}
           draft={draft}
           today={today}
           categories={categories}

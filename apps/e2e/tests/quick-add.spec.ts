@@ -54,13 +54,22 @@ test('quick add saves a sentence, marks the row, and undoes it', async ({
     await expect(dialog.getByText('1 khoản đã nhận ra')).toBeVisible();
   });
 
-  await test.step('choose the missing category and save', async () => {
+  await test.step('create the missing category on its chip and save', async () => {
     const save = dialog.getByRole('button', { name: 'Lưu 1 giao dịch' });
     await expect(save).toBeDisabled();
-    await dialog
+    const chip = dialog
       .getByRole('listitem', { name: 'cf' })
-      .getByRole('combobox', { name: 'Danh mục' })
-      .selectOption({ label: 'Ăn uống' });
+      .getByRole('button', { name: /^Danh mục/ });
+    await chip.click();
+    await page.getByRole('option', { name: 'Tạo danh mục mới' }).click();
+    const form = page.getByRole('dialog', { name: 'Tạo danh mục mới' });
+    await form.getByLabel('Tên danh mục').fill('Thú cưng');
+    await form
+      .getByRole('button', { name: 'Tạo danh mục', exact: true })
+      .click();
+    await expect(form).toBeHidden();
+    await expect(chip).toHaveText('Thú cưng');
+    await expect(chip).toBeFocused();
     await save.click();
     await expect(dialog).toBeHidden();
   });
@@ -106,7 +115,7 @@ test('quick add saves a sentence, marks the row, and undoes it', async ({
     await search.pressSequentially('cf 30k', { delay: 20 });
     await expect(palette.getByText('↵ Lưu')).toBeVisible();
     await expect(palette.getByRole('option').first()).toContainText(
-      'Danh mụcĂn uống',
+      'Danh mụcThú cưng',
     );
     expect(parses).toBe(0);
   });

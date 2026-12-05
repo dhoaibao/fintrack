@@ -1,4 +1,10 @@
-import { Check, ChevronDown, Plus, Search } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  Plus,
+  Search,
+  type LucideIcon,
+} from 'lucide-react';
 import {
   useId,
   useRef,
@@ -13,6 +19,7 @@ import { bottomSheetRow } from './bottom-sheet.js';
 import { FieldError } from './field-error.js';
 import { FloatingLayer } from './floating-layer.js';
 import { redesignField, redesignLabel } from './input.js';
+import { chipFrame, PickerChip } from './picker-chip.js';
 
 export type ListOption = {
   value: string;
@@ -51,6 +58,11 @@ export type SelectProps = {
   className?: string;
   /** The last row of the list, which does something and never is the value. */
   action?: SelectAction;
+  /**
+   * Opens the list from a chip with this icon instead of a field (ADR-071).
+   * The label is then heard and not seen.
+   */
+  chipIcon?: LucideIcon;
 };
 
 export type SelectAction = {
@@ -452,6 +464,7 @@ export function Select({
   id,
   className,
   action,
+  chipIcon,
 }: SelectProps) {
   const generatedId = useId();
   const fieldId = id ?? generatedId;
@@ -473,9 +486,26 @@ export function Select({
     onValueChange?.(next);
   }
 
+  const triggerProps = {
+    id: fieldId,
+    disabled,
+    'aria-labelledby': `${labelId} ${valueId}`,
+    'aria-describedby': invalid ? errorId : undefined,
+    onKeyDown: (event: KeyboardEvent) => {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        setOpen(true);
+      }
+    },
+  };
+
   return (
-    <div className="flex flex-col gap-1.5">
-      <label id={labelId} htmlFor={fieldId} className={redesignLabel(disabled)}>
+    <div className={chipIcon ? chipFrame : 'flex flex-col gap-1.5'}>
+      <label
+        id={labelId}
+        htmlFor={fieldId}
+        className={chipIcon ? 'sr-only' : redesignLabel(disabled)}
+      >
         {label}
       </label>
       <FloatingLayer
@@ -494,44 +524,48 @@ export function Select({
           });
         }}
         trigger={
-          <button
-            type="button"
-            id={fieldId}
-            disabled={disabled}
-            aria-labelledby={`${labelId} ${valueId}`}
-            aria-describedby={invalid ? errorId : undefined}
-            onKeyDown={(event) => {
-              if (event.key === 'ArrowDown') {
-                event.preventDefault();
-                setOpen(true);
-              }
-            }}
-            className={cn(
-              redesignField(invalid),
-              'group flex cursor-pointer items-center gap-2 text-left data-[state=open]:border-primary data-[state=open]:shadow-halo-field disabled:cursor-not-allowed',
-              invalid &&
-                'data-[state=open]:border-danger data-[state=open]:shadow-halo-error',
-              className,
-            )}
-          >
-            <span
-              id={valueId}
-              className="flex min-w-0 flex-1 items-center gap-2"
-            >
-              {chosen ? (
-                <>
-                  {chosen.leading}
-                  <span className="truncate">{chosen.label}</span>
-                </>
-              ) : (
-                <span className="truncate text-text-muted">{placeholder}</span>
-              )}
-            </span>
-            <ChevronDown
-              aria-hidden="true"
-              className="size-4 flex-none text-text-muted group-data-[state=open]:text-primary"
+          chipIcon ? (
+            <PickerChip
+              {...triggerProps}
+              icon={chipIcon}
+              valueId={valueId}
+              text={chosen?.label ?? placeholder}
+              missing={!chosen}
+              className={className}
             />
-          </button>
+          ) : (
+            <button
+              type="button"
+              {...triggerProps}
+              className={cn(
+                redesignField(invalid),
+                'group flex cursor-pointer items-center gap-2 text-left data-[state=open]:border-primary data-[state=open]:shadow-halo-field disabled:cursor-not-allowed',
+                invalid &&
+                  'data-[state=open]:border-danger data-[state=open]:shadow-halo-error',
+                className,
+              )}
+            >
+              <span
+                id={valueId}
+                className="flex min-w-0 flex-1 items-center gap-2"
+              >
+                {chosen ? (
+                  <>
+                    {chosen.leading}
+                    <span className="truncate">{chosen.label}</span>
+                  </>
+                ) : (
+                  <span className="truncate text-text-muted">
+                    {placeholder}
+                  </span>
+                )}
+              </span>
+              <ChevronDown
+                aria-hidden="true"
+                className="size-4 flex-none text-text-muted group-data-[state=open]:text-primary"
+              />
+            </button>
+          )
         }
       >
         <SelectList

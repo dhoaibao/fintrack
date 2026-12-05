@@ -51,8 +51,9 @@ test('quick add saves what is ready, and the rest is confirmed or discarded in S
     await parse('cf 35k, lẩu 420k chia 4');
     await dialog
       .getByRole('listitem', { name: 'cf' })
-      .getByRole('combobox', { name: 'Danh mục' })
-      .selectOption({ label: 'Ăn uống' });
+      .getByRole('button', { name: /^Danh mục/ })
+      .click();
+    await page.getByRole('option', { name: 'Ăn uống', exact: true }).click();
     await expect(
       dialog.getByRole('button', { name: 'Lưu 2 giao dịch' }),
     ).toBeDisabled();
@@ -78,9 +79,8 @@ test('quick add saves what is ready, and the rest is confirmed or discarded in S
 
   await test.step('confirm it with the share, and it becomes an AI row', async () => {
     const hotpot = pending.getByRole('listitem', { name: 'lẩu' });
-    await hotpot
-      .getByRole('combobox', { name: 'Danh mục' })
-      .selectOption({ label: 'Ăn uống' });
+    await hotpot.getByRole('button', { name: /^Danh mục/ }).click();
+    await page.getByRole('option', { name: 'Ăn uống', exact: true }).click();
     await hotpot.getByRole('button', { name: 'Phần tôi 105.000 ₫' }).click();
     await hotpot.getByRole('button', { name: 'Lưu giao dịch' }).click();
 

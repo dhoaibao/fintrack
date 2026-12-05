@@ -22,6 +22,7 @@ import { Button } from './button.js';
 import { FieldError } from './field-error.js';
 import { FloatingLayer } from './floating-layer.js';
 import { redesignField, redesignLabel } from './input.js';
+import { chipFrame, PickerChip } from './picker-chip.js';
 
 // The parts the date, range, and month pickers share (docs/DESIGN.md,
 // "Pickers").
@@ -293,6 +294,11 @@ export type PickerFieldProps = {
   disabled?: boolean;
   id?: string;
   className?: string;
+  /**
+   * Opens the picker from a chip instead of a field (ADR-071). The label is
+   * then heard and not seen.
+   */
+  chip?: boolean;
 };
 
 /** A field that opens its picker under it, or in a BottomSheet on a phone. */
@@ -305,6 +311,7 @@ export function PickerField({
   disabled,
   id,
   className,
+  chip = false,
   open,
   onOpenChange,
   popoverClassName,
@@ -325,9 +332,26 @@ export function PickerField({
   const invalid = Boolean(error);
   const layerRef = useRef<HTMLDivElement>(null);
 
+  const triggerProps = {
+    id: fieldId,
+    disabled,
+    'aria-labelledby': `${labelId} ${valueId}`,
+    'aria-describedby': invalid ? errorId : undefined,
+    onKeyDown: (event: KeyboardEvent) => {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        onOpenChange(true);
+      }
+    },
+  };
+
   return (
-    <div className="flex flex-col gap-1.5">
-      <label id={labelId} htmlFor={fieldId} className={redesignLabel(disabled)}>
+    <div className={chip ? chipFrame : 'flex flex-col gap-1.5'}>
+      <label
+        id={labelId}
+        htmlFor={fieldId}
+        className={chip ? 'sr-only' : redesignLabel(disabled)}
+      >
         {label}
       </label>
       <FloatingLayer
@@ -345,37 +369,39 @@ export function PickerField({
           cursor.focus();
         }}
         trigger={
-          <button
-            type="button"
-            id={fieldId}
-            disabled={disabled}
-            aria-labelledby={`${labelId} ${valueId}`}
-            aria-describedby={invalid ? errorId : undefined}
-            onKeyDown={(event) => {
-              if (event.key === 'ArrowDown') {
-                event.preventDefault();
-                onOpenChange(true);
-              }
-            }}
-            className={cn(
-              redesignField(invalid),
-              'flex cursor-pointer items-center gap-2 text-left tabular-nums data-[state=open]:border-primary data-[state=open]:shadow-halo-field disabled:cursor-not-allowed',
-              invalid &&
-                'data-[state=open]:border-danger data-[state=open]:shadow-halo-error',
-              className,
-            )}
-          >
-            <span
-              id={valueId}
+          chip ? (
+            <PickerChip
+              {...triggerProps}
+              icon={Icon}
+              valueId={valueId}
+              text={text ?? placeholder}
+              missing={text === null}
+              className={className}
+            />
+          ) : (
+            <button
+              type="button"
+              {...triggerProps}
               className={cn(
-                'min-w-0 flex-1 truncate',
-                text === null && 'text-text-muted',
+                redesignField(invalid),
+                'flex cursor-pointer items-center gap-2 text-left tabular-nums data-[state=open]:border-primary data-[state=open]:shadow-halo-field disabled:cursor-not-allowed',
+                invalid &&
+                  'data-[state=open]:border-danger data-[state=open]:shadow-halo-error',
+                className,
               )}
             >
-              {text ?? placeholder}
-            </span>
-            <Icon aria-hidden="true" className="size-4 flex-none" />
-          </button>
+              <span
+                id={valueId}
+                className={cn(
+                  'min-w-0 flex-1 truncate',
+                  text === null && 'text-text-muted',
+                )}
+              >
+                {text ?? placeholder}
+              </span>
+              <Icon aria-hidden="true" className="size-4 flex-none" />
+            </button>
+          )
         }
       >
         <div ref={layerRef} className="md:p-1">

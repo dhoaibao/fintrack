@@ -105,8 +105,9 @@ for (const size of [
       await expect(hotpot).toBeVisible();
       await sheet
         .getByRole('listitem', { name: 'cf' })
-        .getByRole('combobox', { name: 'Danh mục' })
-        .selectOption({ label: 'Ăn uống' });
+        .getByRole('button', { name: /^Danh mục/ })
+        .click();
+      await page.getByRole('option', { name: 'Ăn uống', exact: true }).click();
       await expect(
         sheet.getByRole('button', {
           name: size.name === 'phone' ? 'Lưu 1 khoản' : 'Lưu 1 khoản đã chắc',
