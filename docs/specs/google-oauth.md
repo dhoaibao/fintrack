@@ -1,6 +1,6 @@
 # Google sign-in
 
-Status: approved
+Status: implemented
 
 ## Goal
 
