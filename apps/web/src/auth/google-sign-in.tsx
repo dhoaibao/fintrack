@@ -3,6 +3,7 @@ import { useLocation } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { authClient } from '../lib/auth-client.js';
 import { AuthNotice } from './auth-notice.js';
+import { GoogleLogo } from './google-logo.js';
 
 async function googleIsEnabled(signal: AbortSignal): Promise<boolean> {
   const response = await fetch('/api/auth-config', { signal });
@@ -92,6 +93,8 @@ export function GoogleSignIn({
           className="w-full"
           onClick={google.start}
         >
+          {/* Button shows its spinner while pending; two icons would crowd it. */}
+          {google.pending ? null : <GoogleLogo />}
           Tiếp tục với Google
         </Button>
       ) : null}

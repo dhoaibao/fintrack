@@ -215,6 +215,29 @@ describe('Auth pages', () => {
     },
   );
 
+  it.each(['/sign-in', '/sign-up'])(
+    'shows the Google logo on %s until the start is pending',
+    async (path) => {
+      fetchMock.mockResolvedValue(Response.json({ google: true }));
+      signInSocialMock.mockImplementation(() => new Promise(() => {}));
+      const user = userEvent.setup();
+      renderAt(path);
+
+      const google = await screen.findByRole('button', {
+        name: 'Tiếp tục với Google',
+      });
+      const logos = google.querySelectorAll('svg');
+      expect(logos).toHaveLength(1);
+      expect(logos[0]?.getAttribute('aria-hidden')).toBe('true');
+      expect(google.querySelector('path[fill="#4285F4"]')).not.toBeNull();
+
+      await user.click(google);
+      expect(google.querySelector('path[fill="#4285F4"]')).toBeNull();
+      expect(google.querySelectorAll('svg')).toHaveLength(1);
+      expect(google.querySelector('svg.animate-button-spin')).not.toBeNull();
+    },
+  );
+
   it('keeps password sign-in and recovery available when the Google capability request fails', async () => {
     fetchMock.mockRejectedValue(new Error('Unavailable'));
     renderAt('/sign-in');

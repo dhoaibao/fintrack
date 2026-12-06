@@ -9,6 +9,8 @@ const sources = import.meta.glob<string>(
     '!**/*.spec.{ts,tsx}',
     // The one file that holds the values.
     '!./theme.css',
+    // Google's "G" keeps Google's own four colors (ADR-073).
+    '!../../../apps/web/src/auth/google-logo.tsx',
   ],
   { query: '?raw', import: 'default', eager: true },
 );
