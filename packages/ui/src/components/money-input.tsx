@@ -1,5 +1,11 @@
 import { formatVnd, MAX_VND_AMOUNT, parseVnMoney } from '@fintrack/shared';
-import { useId, useRef, useState, type ReactNode } from 'react';
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { cn } from '../lib/cn.js';
 import { FieldError } from './field-error.js';
 
@@ -80,6 +86,32 @@ export type MoneyInputProps = {
 const display = (amount: bigint | null) =>
   amount === null ? '' : formatVnd(amount);
 
+const groupDigits = (digits: string) => digits.replace(/\B(?=(\d{3})+$)/g, '.');
+
+function isDigitCode(code: number): boolean {
+  return code >= 48 && code <= 57;
+}
+
+function countDigits(text: string): number {
+  let count = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    if (isDigitCode(text.charCodeAt(i))) count += 1;
+  }
+  return count;
+}
+
+function caretOffsetForDigits(text: string, digitCount: number): number {
+  if (digitCount <= 0) return 0;
+  let seen = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    if (isDigitCode(text.charCodeAt(i))) {
+      seen += 1;
+      if (seen === digitCount) return i + 1;
+    }
+  }
+  return text.length;
+}
+
 export function MoneyInput({
   label,
   value,
@@ -100,6 +132,8 @@ export function MoneyInput({
   const errorId = `${inputId}-error`;
   const hintId = `${inputId}-hint`;
   const inputRef = useRef<HTMLInputElement>(null);
+  const lastDeleteKeyRef = useRef<'backspace' | 'delete' | null>(null);
+  const pendingCaretRef = useRef<number | null>(null);
 
   // `amount` is what the text stands for. It is kept beside the text because
   // not every formatted amount can be read back: "500" is below the bare
@@ -109,6 +143,8 @@ export function MoneyInput({
     amount: value,
     text: display(value),
     touched: false,
+    autoGrouped: false,
+    decimalDot: false,
   }));
 
   // The caller replaced the value, for example by clearing the form.
@@ -121,9 +157,21 @@ export function MoneyInput({
             amount: value,
             text: display(value),
             touched: false,
+            autoGrouped: false,
+            decimalDot: false,
           },
     );
   }
+
+  useLayoutEffect(() => {
+    const targetDigits = pendingCaretRef.current;
+    if (targetDigits === null) return;
+    pendingCaretRef.current = null;
+    const input = inputRef.current;
+    if (!input || document.activeElement !== input) return;
+    const pos = caretOffsetForDigits(draft.text, targetDigits);
+    input.setSelectionRange(pos, pos);
+  }, [draft.text]);
 
   const empty = draft.text.trim() === '';
   const unreadable = !empty && draft.amount === null;
@@ -135,11 +183,116 @@ export function MoneyInput({
   const read = (text: string) =>
     allowZero && /^0+$/.test(text.trim()) ? 0n : parseVnMoney(text);
 
-  function change(text: string, amount: bigint | null) {
-    setDraft({ ...draft, text, amount });
+  function change(
+    text: string,
+    amount: bigint | null,
+    flags: { autoGrouped?: boolean; decimalDot?: boolean } = {},
+  ) {
+    setDraft({
+      ...draft,
+      text,
+      amount,
+      autoGrouped: flags.autoGrouped ?? false,
+      decimalDot: flags.decimalDot ?? false,
+    });
     const status: MoneyInputStatus =
       text.trim() === '' ? 'empty' : amount === null ? 'invalid' : 'valid';
     onValueChange(amount, { status, text });
+  }
+
+  function handleInputChange(
+    rawText: string,
+    rawSelStart: number | null,
+    isComposing: boolean,
+  ) {
+    const lastDeleteKey = lastDeleteKeyRef.current;
+    lastDeleteKeyRef.current = null;
+
+    if (isComposing) {
+      pendingCaretRef.current = null;
+      change(rawText, read(rawText));
+      return;
+    }
+
+    // Backspacing or deleting across an auto-inserted dot removes the adjacent
+    // digit instead of re-inserting the dot in place.
+    if (
+      !draft.decimalDot &&
+      /^[1-9]\d*(?:\.\d*)*$/.test(draft.text) &&
+      rawSelStart !== null &&
+      rawText.length === draft.text.length - 1 &&
+      draft.text[rawSelStart] === '.' &&
+      rawText ===
+        draft.text.slice(0, rawSelStart) + draft.text.slice(rawSelStart + 1)
+    ) {
+      const removeAt =
+        lastDeleteKey === 'delete' ? rawSelStart : rawSelStart - 1;
+      const modified =
+        removeAt >= 0 && removeAt < rawText.length
+          ? rawText.slice(0, removeAt) + rawText.slice(removeAt + 1)
+          : rawText;
+      const digits = modified.replaceAll('.', '');
+      const nextText = /^[1-9]\d*$/.test(digits) ? groupDigits(digits) : digits;
+      pendingCaretRef.current = countDigits(
+        rawText.slice(0, Math.max(0, removeAt)),
+      );
+      change(nextText, read(nextText), {
+        autoGrouped: nextText.includes('.'),
+      });
+      return;
+    }
+
+    if (/^[1-9]\d*(?:\.\d*)*$/.test(rawText)) {
+      const dotCount = rawText.match(/\./g)?.length ?? 0;
+      const hadDots = draft.text.includes('.');
+
+      // Keep an explicitly typed single decimal dot (e.g. "1." -> "1.2tr").
+      if (
+        (dotCount === 1 &&
+          rawText.endsWith('.') &&
+          (!hadDots || draft.decimalDot)) ||
+        (draft.decimalDot && /^[1-9]\d*\.\d{1,3}$/.test(rawText))
+      ) {
+        change(rawText, read(rawText), { decimalDot: true });
+        return;
+      }
+
+      if (/^[1-9]\d*(?:\.\d+)*$/.test(rawText)) {
+        const digits = rawText.replaceAll('.', '');
+        const nextText = groupDigits(digits);
+        if (nextText !== rawText && rawSelStart !== null) {
+          pendingCaretRef.current = countDigits(rawText.slice(0, rawSelStart));
+        }
+        change(nextText, read(nextText), {
+          autoGrouped: nextText !== digits,
+        });
+        return;
+      }
+
+      change(rawText, read(rawText));
+      return;
+    }
+
+    // If the user typed a shorthand unit right after auto-grouped digits
+    // (e.g. typing "1500k" fast after "1.500"), unwrap the auto-inserted dots
+    // so the shorthand still parses.
+    if (draft.autoGrouped) {
+      const match = /^([1-9]\d*(?:\.\d{3})+)(\s*[a-zA-Z\u00C0-\u024F].*)$/.exec(
+        rawText,
+      );
+      if (match) {
+        const unwrapped = match[1]!.replaceAll('.', '') + match[2]!;
+        const amount = read(unwrapped);
+        if (amount !== null) {
+          change(unwrapped, amount);
+          return;
+        }
+      }
+    }
+
+    const keepDecimalDot =
+      draft.decimalDot && /^[1-9]\d*\.\d{0,3}/.test(rawText);
+    change(rawText, read(rawText), { decimalDot: keepDecimalDot });
   }
 
   function commit() {
@@ -150,6 +303,8 @@ export function MoneyInput({
       ...draft,
       text: readable ? formatted : draft.text,
       touched: true,
+      autoGrouped: false,
+      decimalDot: false,
     });
   }
 
@@ -201,11 +356,24 @@ export function MoneyInput({
               // grid column, so the hidden copy alone sizes it.
               className={LOOK.input}
               onChange={(event) => {
-                const text = event.target.value;
-                change(text, read(text));
+                const isComposing =
+                  'isComposing' in event.nativeEvent &&
+                  Boolean(event.nativeEvent.isComposing);
+                handleInputChange(
+                  event.target.value,
+                  event.target.selectionStart,
+                  isComposing,
+                );
               }}
               onBlur={commit}
               onKeyDown={(event) => {
+                if (event.key === 'Backspace') {
+                  lastDeleteKeyRef.current = 'backspace';
+                } else if (event.key === 'Delete') {
+                  lastDeleteKeyRef.current = 'delete';
+                } else {
+                  lastDeleteKeyRef.current = null;
+                }
                 // Enter also ends an input method composition.
                 if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
                   commit();

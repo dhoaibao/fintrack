@@ -126,6 +126,98 @@ describe('MoneyInput', () => {
     expect(value()).toBe(amount);
   });
 
+  it('groups digits with dots live as the user types', async () => {
+    const { user, field, value, onValueChange } = setup();
+
+    await user.type(field, '100');
+    expect(field.value).toBe('100');
+    expect(value()).toBe('null');
+
+    await user.type(field, '0');
+    expect(field.value).toBe('1.000');
+    expect(value()).toBe('1000');
+
+    await user.type(field, '000');
+    expect(field.value).toBe('1.000.000');
+    expect(value()).toBe('1000000');
+    expect(onValueChange).toHaveBeenLastCalledWith(1_000_000n, {
+      status: 'valid',
+      text: '1.000.000',
+    });
+  });
+
+  it('groups pasted ungrouped digits live', async () => {
+    const { user, field, value } = setup();
+
+    await user.click(field);
+    await user.paste('1000000');
+
+    expect(field.value).toBe('1.000.000');
+    expect(value()).toBe('1000000');
+  });
+
+  it('re-groups when deleting digits and preserves caret when editing in the middle', async () => {
+    const { user, field, value } = setup();
+
+    await user.type(field, '1000');
+    expect(field.value).toBe('1.000');
+
+    await user.keyboard('{Backspace}');
+    expect(field.value).toBe('100');
+    expect(value()).toBe('null');
+
+    await user.type(field, '0');
+    expect(field.value).toBe('1.000');
+
+    field.setSelectionRange(1, 1);
+    await user.keyboard('5');
+    expect(field.value).toBe('15.000');
+    expect(value()).toBe('15000');
+    expect(field.selectionStart).toBe(2);
+  });
+
+  it('deletes the adjacent digit when backspacing or deleting across an auto dot', async () => {
+    const { user, field, value } = setup({ initial: 15_000n });
+
+    await user.click(field);
+    field.setSelectionRange(3, 3); // "15.|000"
+    await user.keyboard('{Backspace}');
+    expect(field.value).toBe('1.000');
+    expect(value()).toBe('1000');
+    expect(field.selectionStart).toBe(1);
+
+    await user.clear(field);
+    await user.type(field, '15000');
+    field.setSelectionRange(2, 2); // "15|.000"
+    await user.keyboard('{Delete}');
+    expect(field.value).toBe('1.500');
+    expect(value()).toBe('1500');
+    expect(field.selectionStart).toBe(3);
+  });
+
+  it('keeps decimal shorthand like 1.2tr and fast 1500k while still rejecting explicit 1.500k', async () => {
+    const { user, field, value } = setup();
+
+    await user.type(field, '1.25tr');
+    expect(field.value).toBe('1.25tr');
+    expect(value()).toBe('1250000');
+    await user.tab();
+    expect(field.value).toBe('1.250.000');
+
+    await user.clear(field);
+    await user.type(field, '1500k');
+    expect(field.value).toBe('1500k');
+    expect(value()).toBe('1500000');
+    await user.tab();
+    expect(field.value).toBe('1.500.000');
+
+    await user.clear(field);
+    await user.type(field, '1.500k');
+    expect(value()).toBe('null');
+    await user.tab();
+    expect(screen.getByRole('alert').textContent).toBe(UNREADABLE);
+  });
+
   it('formats on Enter', async () => {
     const { user, field } = setup();
 
