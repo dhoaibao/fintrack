@@ -16,6 +16,9 @@ export default defineConfig({
       BETTER_AUTH_URL: 'http://localhost:3000',
       BREVO_API_KEY: 'integration-only-brevo-key',
       EMAIL_FROM: 'noreply@fintrack.test',
+      // Blank means Google is off, whatever the shell exports.
+      GOOGLE_CLIENT_ID: '',
+      GOOGLE_CLIENT_SECRET: '',
     },
   },
 });

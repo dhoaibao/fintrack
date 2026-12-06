@@ -62,8 +62,10 @@ if (!LOOPBACK_HOSTS.has(databaseServer.host)) {
 // This process makes all of its auth and email settings. Better Auth also reads
 // variables of its own, some of which override what the API passes
 // (BETTER_AUTH_SECRETS replaces the signing key), so drop every inherited one.
+// The Google client settings go too: a shell that exports one of them would
+// stop the API from starting, and both would turn Google on in these tests.
 for (const name of Object.keys(process.env)) {
-  if (/^(BETTER_AUTH|AUTH)_/.test(name)) {
+  if (/^(BETTER_AUTH|AUTH|GOOGLE_CLIENT)_/.test(name)) {
     delete process.env[name];
   }
 }
