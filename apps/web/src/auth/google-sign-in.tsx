@@ -31,6 +31,16 @@ export function useGoogleSignIn(path: '/sign-in' | '/sign-up') {
   const inFlight = useRef(false);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState<boolean | null>(null);
+  useEffect(() => {
+    // Back from Google can restore this page as it was left, still pending.
+    function release(event: PageTransitionEvent) {
+      if (!event.persisted) return;
+      inFlight.current = false;
+      setPending(false);
+    }
+    window.addEventListener('pageshow', release);
+    return () => window.removeEventListener('pageshow', release);
+  }, []);
 
   async function start() {
     if (!enabled || inFlight.current) return;
@@ -38,18 +48,20 @@ export function useGoogleSignIn(path: '/sign-in' | '/sign-up') {
     setPending(true);
     setFailed(false);
     try {
-      const { error } = await authClient.signIn.social({
+      const { data, error } = await authClient.signIn.social({
         provider: 'google',
         callbackURL: new URL('/', window.location.origin).href,
         errorCallbackURL: new URL(path, window.location.origin).href,
       });
-      if (error) setFailed(true);
+      // The client is now leaving for this address. A second start before the
+      // page is gone would replace the OAuth state of the first.
+      if (!error && data?.redirect && data.url) return;
     } catch {
-      setFailed(true);
-    } finally {
-      inFlight.current = false;
-      setPending(false);
+      // Reported below, like every start that goes nowhere.
     }
+    setFailed(true);
+    inFlight.current = false;
+    setPending(false);
   }
 
   return { enabled, pending, failed: failed ?? callbackFailed, start };

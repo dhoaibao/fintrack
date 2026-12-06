@@ -133,6 +133,88 @@ describe('Auth pages', () => {
     },
   );
 
+  it.each([
+    ['/sign-in', 'Đăng nhập'],
+    ['/sign-up', 'Đăng ký'],
+  ])(
+    'stays pending on %s while leaving for Google, until Back restores the page',
+    async (path, passwordButton) => {
+      fetchMock.mockResolvedValue(Response.json({ google: true }));
+      signInSocialMock.mockResolvedValue({
+        data: { redirect: true, url: 'https://accounts.google.com/o/oauth2' },
+        error: null,
+      });
+      const user = userEvent.setup();
+      renderAt(path);
+
+      const google = await screen.findByRole('button', {
+        name: 'Tiếp tục với Google',
+      });
+      const email = screen.getByRole('button', { name: passwordButton });
+      await user.click(google);
+      await user.click(google);
+      expect(google.hasAttribute('disabled')).toBe(true);
+      expect(google.getAttribute('aria-busy')).toBe('true');
+      expect(email.hasAttribute('disabled')).toBe(true);
+      expect(signInSocialMock).toHaveBeenCalledOnce();
+
+      // The first showing of a page is not a restore.
+      act(() => {
+        window.dispatchEvent(new PageTransitionEvent('pageshow'));
+      });
+      expect(google.hasAttribute('disabled')).toBe(true);
+
+      act(() => {
+        window.dispatchEvent(
+          new PageTransitionEvent('pageshow', { persisted: true }),
+        );
+      });
+      expect(google.hasAttribute('disabled')).toBe(false);
+      expect(google.hasAttribute('aria-busy')).toBe(false);
+      expect(email.hasAttribute('disabled')).toBe(false);
+      expect(screen.queryByRole('alert')).toBeNull();
+      await user.click(google);
+      expect(signInSocialMock).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it.each([
+    ['/sign-in', 'Đăng nhập', 'answers without an address'],
+    ['/sign-up', 'Đăng ký', 'answers without an address'],
+    ['/sign-in', 'Đăng nhập', 'throws'],
+    ['/sign-up', 'Đăng ký', 'throws'],
+  ])(
+    'releases both buttons on %s (%s) when the start %s',
+    async (path, passwordButton, outcome) => {
+      fetchMock.mockResolvedValue(Response.json({ google: true }));
+      if (outcome === 'throws') {
+        signInSocialMock.mockRejectedValue(new Error('provider detail'));
+      } else {
+        signInSocialMock.mockResolvedValue({
+          data: { redirect: false },
+          error: null,
+        });
+      }
+      const user = userEvent.setup();
+      renderAt(path);
+
+      const google = await screen.findByRole('button', {
+        name: 'Tiếp tục với Google',
+      });
+      await user.click(google);
+      expect((await screen.findByRole('alert')).textContent).toContain(
+        'Không thể đăng nhập bằng Google',
+      );
+      expect(screen.queryByText('provider detail')).toBeNull();
+      expect(google.hasAttribute('disabled')).toBe(false);
+      expect(
+        screen
+          .getByRole('button', { name: passwordButton })
+          .hasAttribute('disabled'),
+      ).toBe(false);
+    },
+  );
+
   it('keeps password sign-in and recovery available when the Google capability request fails', async () => {
     fetchMock.mockRejectedValue(new Error('Unavailable'));
     renderAt('/sign-in');
