@@ -8,7 +8,7 @@ A [UI redesign](specs/ui-redesign.md) replaced the screens part by part ([ADR-04
 
 Design has two sources, both in the repository ([ADR-042](decisions/ADR-042-design-md-source.md)):
 
-- [`packages/ui/src/theme.css`](../packages/ui/src/theme.css) is the only file that holds token values, and it wins for them. The exceptions are the app icon, whose files carry its colors, and email, which copies the Light values it uses into [`email-theme.ts`](../apps/api/src/notification/email-theme.ts), checked by a test ([ADR-070](decisions/ADR-070-email-templates.md)).
+- [`packages/ui/src/theme.css`](../packages/ui/src/theme.css) is the only file that holds token values, and it wins for them. The exceptions are the app icon, whose files carry its colors, the Google logo on the Google sign-in button, whose colors are Google's ([ADR-073](decisions/ADR-073-google-logo.md)), and email, which copies the Light values it uses into [`email-theme.ts`](../apps/api/src/notification/email-theme.ts), checked by a test ([ADR-070](decisions/ADR-070-email-templates.md)).
 - This document holds everything else: rules, component patterns, screen layouts, and the font sizes and radii outside the token scales.
 
 How to use and change them:
@@ -35,7 +35,7 @@ The product UI is in Vietnamese. Quoted Vietnamese strings in these docs are lit
 - **Budget pace:** always include a line of text ("Còn dư 2,33 tr so với nhịp", meaning 2.33 million under pace, or "Vượt nhịp 106.000 ₫", meaning 106,000 ₫ over pace); never show only the marker.
 - **Two themes:** every screen works in Light and Dark. Use token names only, so that a theme changes values and nothing else.
 - **Elevation:** a card is `surface` with a 1px `border` and `shadow-card`; in Dark the shadow is gone and the stroke stays. A dialog, sheet, or toast takes `shadow-overlay`. A list, menu, or chart tooltip that floats beside its trigger takes `shadow-popover` ([ADR-044](decisions/ADR-044-redesign-shared-components.md)). In Dark each of these sits on `surface-2` with a `border-strong` stroke.
-- **No emoji.** Icons are lucide-react.
+- **No emoji.** Icons are lucide-react, except the Google logo ([ADR-073](decisions/ADR-073-google-logo.md)).
 
 ## Tokens
 
@@ -202,7 +202,7 @@ The shell is F07 ([ADR-047](decisions/ADR-047-redesign-app-shell.md)).
 
 ## Icons and the app icon
 
-Icons are lucide-react with a 2px stroke and round caps; some small action icons take up to 2.6. Sizes: 14px in a badge or key, 16px in a button or input, 17px in a 36px icon box, 18px in the sidebar, 20px in a 44px icon box, 22px in the bottom bar.
+Icons are lucide-react with a 2px stroke and round caps; some small action icons take up to 2.6. Sizes: 14px in a badge or key, 16px in a button or input, 17px in a 36px icon box, 18px in the sidebar, 20px in a 44px icon box, 22px in the bottom bar. The one icon that is not lucide is Google's "G" on the Google sign-in button: inline SVG in Google's four colors, 16px, the same in both themes, never recolored ([ADR-073](decisions/ADR-073-google-logo.md)).
 
 The app icon is two stacked wallet cards with a rising balance line that ends in an orange dot, on the indigo of the Light `primary`, with corners rounded at 28% of the side. It keeps its colors in both themes. Do not recolor the cards, add a shadow, stretch it, or place it on a busy image; around the horizontal logo with the name, leave at least half the icon's height free. The sources are in `apps/web/icons`; `pnpm --filter @fintrack/e2e icons` renders the exports into `apps/web/public`. The link-preview image is not made yet ([ADR-043](decisions/ADR-043-ui-redesign-foundations.md#app-icon)).
 
@@ -566,7 +566,7 @@ Rules: [ADR-056](decisions/ADR-056-redesign-auth.md) and [ADR-063](decisions/ADR
 
 **A screen.** The title (`text-h1`; 28px from 1024px) over a line, and 28px under them the form, 16px between its parts: fields, a 44px full-width main button, and a line with the way to the other screen, whose link is at least 44px high. Below 768px fields are 44px high.
 
-**Google sign-in** ([ADR-072](decisions/ADR-072-google-oauth.md)). When configured, sign-in and sign-up put the 44px, full-width secondary action "Tiếp tục với Google" below the main button and before the link to the other screen. It spins while starting the redirect. Show a danger callout on failure, without provider details, and keep the email form available.
+**Google sign-in** ([ADR-072](decisions/ADR-072-google-oauth.md)). When configured, sign-in and sign-up put the 44px, full-width secondary action "Tiếp tục với Google" below the main button and before the link to the other screen, with Google's "G" before the text ([ADR-073](decisions/ADR-073-google-logo.md)). The spinner replaces the "G" while starting the redirect. Show a danger callout on failure, without provider details, and keep the email form available.
 
 **Callout.** `radius-notice`, padding 14 and 16, a stroke at 30% of its tone, a tile on `surface`, a title in 14px 600, and what follows in 13px.
 - Danger (`danger-soft`, a 30px tile): a failed sign-in, sign-up, or resend, with the product's message; after an unverified sign-in the underlined "Gửi lại email xác thực" stands under the message, outside the alert. On `/verify-email` with an error, the message of the link's error code over "Nhập email để nhận liên kết mới.".
