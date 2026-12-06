@@ -290,7 +290,7 @@ it.each([
   },
 );
 
-it('rejects other origins, missing state, direct ID tokens and the manual linking path without calling Google', async () => {
+it('rejects other origins, missing state, direct ID tokens and the manual linking and unlinking paths without calling Google', async () => {
   const fetch = vi.fn(() => {
     throw new Error('Unexpected external request in Google test');
   });
@@ -313,6 +313,12 @@ it('rejects other origins, missing state, direct ID tokens and the manual linkin
     .set('origin', APP_ORIGIN)
     .set('x-forwarded-for', ip())
     .send({ provider: 'google' })
+    .expect(404);
+  await http
+    .post('/api/auth/unlink-account')
+    .set('origin', APP_ORIGIN)
+    .set('x-forwarded-for', ip())
+    .send({ providerId: 'google' })
     .expect(404);
   const missingState = await http
     .get(WEB_CALLBACK)

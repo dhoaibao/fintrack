@@ -48,7 +48,7 @@ export function createAuth({
     basePath: '/api/auth',
     secret: env.BETTER_AUTH_SECRET,
     trustedOrigins,
-    disabledPaths: ['/link-social'],
+    disabledPaths: ['/link-social', '/unlink-account'],
     socialProviders: env.google
       ? { google: googleOptions(env.google.clientId, env.google.clientSecret) }
       : {},

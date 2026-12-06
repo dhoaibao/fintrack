@@ -9,7 +9,7 @@ FinTrack requires mailbox verification for password accounts. Google sign-in mus
 ## Decision
 
 - Use Better Auth's Google authorization-code flow only. Require a verified Google email with either a Gmail address or a Google Workspace hosted-domain claim. Reject other Google profiles before user or account writes.
-- Use the Google subject as the stable identity. Allow implicit linking by matching email only if the local email is verified as well. Do not allow manual or direct ID-token linking, designate Google as a trusted linking provider, or update the FinTrack profile from Google.
+- Use the Google subject as the stable identity. Allow implicit linking by matching email only if the local email is verified as well. Disable Better Auth's manual linking and unlinking routes (`/link-social`, `/unlink-account`), and do not allow direct ID-token linking, designate Google as a trusted linking provider, or update the FinTrack profile from Google.
 - Enforce uniqueness of the Google subject in the account table. Do not retain Google access, refresh, or ID tokens; FinTrack does not call Google APIs on the user's behalf.
 - Enable Google only with paired API runtime credentials. Both public forms read a capability flag rather than a build-time setting. The callback does not require any relaxation of origin checks.
 
