@@ -15,6 +15,11 @@ import {
   users,
   verifications,
 } from './auth.schema.js';
+import {
+  googleCallbackErrors,
+  googleOptions,
+  googleSignInOrigin,
+} from './google-oauth.js';
 
 /** How long the link of a password reset lives. */
 const RESET_LINK_SECONDS = 30 * 60;
@@ -43,6 +48,22 @@ export function createAuth({
     basePath: '/api/auth',
     secret: env.BETTER_AUTH_SECRET,
     trustedOrigins,
+    disabledPaths: ['/link-social'],
+    socialProviders: env.google
+      ? { google: googleOptions(env.google.clientId, env.google.clientSecret) }
+      : {},
+    account: {
+      updateAccountOnSignIn: false,
+      accountLinking: {
+        enabled: true,
+        requireLocalEmailVerified: true,
+        trustedProviders: [],
+      },
+    },
+    hooks: {
+      before: googleSignInOrigin(trustedOrigins),
+      after: googleCallbackErrors(env.BETTER_AUTH_URL, trustedOrigins),
+    },
     database: drizzleAdapter(db, {
       provider: 'pg',
       usePlural: true,
@@ -104,6 +125,24 @@ export function createAuth({
       },
     },
     databaseHooks: {
+      account: {
+        create: {
+          before: async (account) => {
+            if (account.providerId !== 'google') return;
+            // The Google identity is sufficient; FinTrack never calls Google APIs.
+            return {
+              data: {
+                ...account,
+                accessToken: null,
+                refreshToken: null,
+                idToken: null,
+                accessTokenExpiresAt: null,
+                refreshTokenExpiresAt: null,
+              },
+            };
+          },
+        },
+      },
       user: {
         create: {
           after: async (user) => {

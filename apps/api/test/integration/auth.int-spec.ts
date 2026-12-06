@@ -51,6 +51,20 @@ describe('Auth integration', () => {
     vi.restoreAllMocks();
   });
 
+  it('advertises Google as disabled without credentials', async () => {
+    const http = request(app.getHttpServer());
+    await http
+      .get('/api/auth-config')
+      .expect('cache-control', 'no-store')
+      .expect(200, { google: false });
+    await http
+      .post('/api/auth/sign-in/social')
+      .set('origin', 'http://localhost:5173')
+      .set('x-forwarded-for', uniqueIp())
+      .send({ provider: 'google' })
+      .expect(404);
+  });
+
   it('signs up unverified, sends a Vietnamese verification email, blocks sign-in until verified, then issues a session', async () => {
     const sendSpy = vi
       .spyOn(BrevoEmailSender.prototype, 'send')

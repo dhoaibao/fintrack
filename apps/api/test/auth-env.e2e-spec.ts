@@ -13,6 +13,7 @@ describe('loadAuthEnv', () => {
     expect(loadAuthEnv(validAuthEnv)).toEqual({
       ...validAuthEnv,
       TRUSTED_ORIGINS: ['http://localhost:5173', 'http://127.0.0.1:5173'],
+      google: null,
     });
   });
 
@@ -20,8 +21,43 @@ describe('loadAuthEnv', () => {
     expect(loadAuthEnv({ ...validAuthEnv, NODE_ENV: 'production' })).toEqual({
       ...validAuthEnv,
       TRUSTED_ORIGINS: [],
+      google: null,
     });
   });
+
+  it('treats blank Google settings as disabled', () => {
+    expect(
+      loadAuthEnv({
+        ...validAuthEnv,
+        GOOGLE_CLIENT_ID: '',
+        GOOGLE_CLIENT_SECRET: ' ',
+      }).google,
+    ).toBeNull();
+  });
+
+  it('enables Google only with both settings', () => {
+    expect(
+      loadAuthEnv({
+        ...validAuthEnv,
+        GOOGLE_CLIENT_ID: 'client',
+        GOOGLE_CLIENT_SECRET: 'dummy-value',
+      }).google,
+    ).toEqual({
+      clientId: 'client',
+      clientSecret: 'dummy-value',
+    });
+  });
+
+  it.each(['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'])(
+    'rejects a lone %s without quoting its value',
+    (key) => {
+      const load = () => loadAuthEnv({ ...validAuthEnv, [key]: 'dummy-value' });
+      expect(load).toThrow(
+        'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set together',
+      );
+      expect(load).not.toThrow('dummy-value');
+    },
+  );
 
   it('parses comma-separated TRUSTED_ORIGINS entries', () => {
     expect(

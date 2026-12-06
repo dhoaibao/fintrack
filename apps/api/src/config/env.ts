@@ -87,14 +87,17 @@ const authEnvSchema = z.object({
     .string({ error: 'is required' })
     .pipe(z.email('must be a valid email address')),
   TRUSTED_ORIGINS: z.string().optional(),
+  GOOGLE_CLIENT_ID: z.string().trim().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().trim().optional(),
 });
 
 export type Env = z.output<typeof envSchema>;
 export type AuthEnv = Omit<
   z.output<typeof authEnvSchema>,
-  'TRUSTED_ORIGINS'
+  'TRUSTED_ORIGINS' | 'GOOGLE_CLIENT_ID' | 'GOOGLE_CLIENT_SECRET'
 > & {
   TRUSTED_ORIGINS: string[];
+  google: { clientId: string; clientSecret: string } | null;
 };
 
 function parseEnv<Schema extends z.ZodType>(
@@ -137,6 +140,13 @@ export function loadAuthEnv(source: NodeJS.ProcessEnv = process.env): AuthEnv {
       'TRUSTED_ORIGINS must be a comma-separated list of http(s) origin URLs',
     );
   }
+  const clientId = result.data?.GOOGLE_CLIENT_ID;
+  const clientSecret = result.data?.GOOGLE_CLIENT_SECRET;
+  if (Boolean(clientId) !== Boolean(clientSecret)) {
+    problems.push(
+      'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set together',
+    );
+  }
   if (problems.length > 0 || !result.success || parsedOrigins === null) {
     throw new Error(`Invalid environment: ${problems.join('; ')}`);
   }
@@ -147,6 +157,7 @@ export function loadAuthEnv(source: NodeJS.ProcessEnv = process.env): AuthEnv {
     BREVO_API_KEY: result.data.BREVO_API_KEY,
     EMAIL_FROM: result.data.EMAIL_FROM,
     TRUSTED_ORIGINS: parsedOrigins,
+    google: clientId && clientSecret ? { clientId, clientSecret } : null,
   };
 }
 

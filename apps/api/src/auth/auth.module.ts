@@ -10,9 +10,11 @@ import {
 import { NotificationModule } from '../notification/notification.module.js';
 import { WorkspaceModule } from '../workspace/workspace.module.js';
 import { WorkspaceService } from '../workspace/workspace.service.js';
+import { AuthConfigController } from './auth-config.controller.js';
 import { createAuth } from './auth.js';
 
 @Module({
+  controllers: [AuthConfigController],
   imports: [
     BetterAuthModule.forRootAsync({
       imports: [NotificationModule, WorkspaceModule],

@@ -7,7 +7,8 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../app.js';
 import { THEME_KEY } from '../lib/theme.js';
 import { createAppRouter } from '../routes.js';
@@ -16,6 +17,8 @@ import { mapAuthErrorMessage } from './auth-errors.js';
 const useSessionMock = vi.fn();
 const signUpEmailMock = vi.fn();
 const signInEmailMock = vi.fn();
+const signInSocialMock = vi.fn();
+const fetchMock = vi.fn();
 const sendVerificationEmailMock = vi.fn();
 const flags = vi.hoisted(() => ({
   themeChoice: false,
@@ -28,7 +31,10 @@ vi.mock('../lib/auth-client.js', () => ({
   authClient: {
     useSession: () => useSessionMock(),
     signUp: { email: (...args: unknown[]) => signUpEmailMock(...args) },
-    signIn: { email: (...args: unknown[]) => signInEmailMock(...args) },
+    signIn: {
+      email: (...args: unknown[]) => signInEmailMock(...args),
+      social: (...args: unknown[]) => signInSocialMock(...args),
+    },
     signOut: vi.fn(),
     sendVerificationEmail: (...args: unknown[]) =>
       sendVerificationEmailMock(...args),
@@ -64,6 +70,8 @@ function renderAt(path: string, width = 1440) {
 describe('Auth pages', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockImplementation(async () => Response.json({ google: false }));
     flags.themeChoice = false;
     window.localStorage.clear();
     delete document.documentElement.dataset.theme;
@@ -73,6 +81,88 @@ describe('Auth pages', () => {
       isRefetching: false,
       error: null,
     });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['/sign-in', 'Đăng nhập'],
+    ['/sign-up', 'Đăng ký'],
+  ])(
+    'starts Google on %s without submitting email and handles a rejected initiation',
+    async (path, passwordButton) => {
+      fetchMock.mockResolvedValue(Response.json({ google: true }));
+      let finish!: (value: unknown) => void;
+      signInSocialMock.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+      const user = userEvent.setup();
+      renderAt(path);
+
+      const google = await screen.findByRole('button', {
+        name: 'Tiếp tục với Google',
+      });
+      const email = screen.getByRole('button', { name: passwordButton });
+      expect(google.getAttribute('type')).toBe('button');
+      await user.click(google);
+      await user.click(google);
+      expect(google.hasAttribute('disabled')).toBe(true);
+      expect(google.getAttribute('aria-busy')).toBe('true');
+      expect(email.hasAttribute('disabled')).toBe(true);
+      expect(signInSocialMock).toHaveBeenCalledOnce();
+      expect(signInSocialMock).toHaveBeenCalledWith({
+        provider: 'google',
+        callbackURL: `${window.location.origin}/`,
+        errorCallbackURL: `${window.location.origin}${path}`,
+      });
+      expect(signInEmailMock).not.toHaveBeenCalled();
+      expect(signUpEmailMock).not.toHaveBeenCalled();
+      await act(async () => finish({ error: { message: 'provider detail' } }));
+      expect(screen.getByRole('alert').textContent).toContain(
+        'Không thể đăng nhập bằng Google',
+      );
+      expect(screen.queryByText('provider detail')).toBeNull();
+      expect(google.hasAttribute('disabled')).toBe(false);
+      expect(email.hasAttribute('disabled')).toBe(false);
+    },
+  );
+
+  it('keeps password sign-in and recovery available when the Google capability request fails', async () => {
+    fetchMock.mockRejectedValue(new Error('Unavailable'));
+    renderAt('/sign-in');
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/auth-config',
+        expect.anything(),
+      ),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Tiếp tục với Google' }),
+    ).toBeNull();
+    expect(
+      screen
+        .getByRole('button', { name: 'Đăng nhập' })
+        .hasAttribute('disabled'),
+    ).toBe(false);
+    expect(
+      screen.getByRole('link', { name: 'Quên mật khẩu?' }).getAttribute('href'),
+    ).toBe('/forgot-password');
+  });
+
+  it('shows a generic callback failure even if Google has since been disabled', async () => {
+    renderAt('/sign-up?google=failed');
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Không thể đăng nhập bằng Google',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Đăng ký' }).hasAttribute('disabled'),
+    ).toBe(false);
   });
 
   it('submits sign-up with web /verify-email callbackURL and shows check-email state with resend', async () => {

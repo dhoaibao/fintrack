@@ -10,11 +10,13 @@ import {
 } from './auth-errors.js';
 import { AuthLayout } from './auth-layout.js';
 import { AuthNotice, AuthSwitch } from './auth-notice.js';
+import { GoogleSignIn, useGoogleSignIn } from './google-sign-in.js';
 
 export function SignInPage() {
   const { data: session } = authClient.useSession();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const google = useGoogleSignIn('/sign-in');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -33,6 +35,7 @@ export function SignInPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting || google.pending) return;
     const trimmedEmail = email.trim();
     const nextErrors: typeof fieldErrors = {};
 
@@ -166,9 +169,16 @@ export function SignInPage() {
           />
         ) : null}
 
-        <Button type="submit" size="lg" loading={submitting} className="w-full">
+        <Button
+          type="submit"
+          size="lg"
+          loading={submitting}
+          disabled={google.pending}
+          className="w-full"
+        >
           Đăng nhập
         </Button>
+        <GoogleSignIn google={google} disabled={submitting} />
 
         <AuthSwitch question="Chưa có tài khoản?" to="/sign-up">
           Đăng ký

@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "accounts_google_subject_uq" ON "accounts" USING btree ("account_id") WHERE "accounts"."provider_id" = 'google';

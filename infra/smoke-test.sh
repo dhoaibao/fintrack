@@ -9,6 +9,7 @@ cd "$(dirname "$0")/.."
 # A variable of the shell would win over the env file, a real key included.
 unset IMAGE_PREFIX IMAGE_TAG WEB_PORT POSTGRES_PASSWORD BETTER_AUTH_SECRET \
   BETTER_AUTH_URL BREVO_API_KEY EMAIL_FROM AI_MASTER_KEY AI_ALLOWED_ORIGINS \
+  GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET \
   COMPOSE_FILE COMPOSE_PROFILES COMPOSE_PROJECT_NAME
 
 port="${SMOKE_WEB_PORT:-18080}"
@@ -123,6 +124,11 @@ get /api/health
   fail "/api/health answered $code"
 check_security_headers /api/health
 
+get /api/auth-config
+[[ $code == 200 && $(<"$work/body") == '{"google":false}' ]] ||
+  fail 'Google must be off without credentials'
+has_header Cache-Control no-store || fail 'auth capability may be cached'
+
 get /api/no-such-route
 [[ $code == 404 ]] || fail "an unknown API path answered $code"
 ! grep -q 'id="root"' "$work/body" || fail 'an unknown API path returned the app'
@@ -137,5 +143,29 @@ code="$(curl -sS --max-time 10 -o "$work/body" -w '%{http_code}' \
 counted="$(compose exec -T postgres psql -U fintrack -d fintrack -tAc \
   "select count(*) from rate_limits where key like '203.0.113.7%'")"
 [[ $counted -ge 1 ]] || fail 'the sign-in was not counted under the forwarded address'
+
+# Only exercise OAuth initiation and a callback that cannot contact Google.
+printf '\nGOOGLE_CLIENT_ID=smoke-google-client\nGOOGLE_CLIENT_SECRET=smoke-google-not-a-secret\n' >>"$work/env"
+compose up -d --wait --wait-timeout 120 --no-deps --force-recreate api web
+get /api/auth-config
+[[ $code == 200 && $(<"$work/body") == '{"google":true}' ]] ||
+  fail 'configured Google capability was not forwarded'
+for service in worker web; do
+  compose exec -T "$service" sh -c 'test -z "${GOOGLE_CLIENT_ID+x}${GOOGLE_CLIENT_SECRET+x}"' ||
+    fail "$service received Google settings"
+done
+
+code="$(curl -sS --max-time 10 -o "$work/body" -w '%{http_code}' \
+  -H 'Content-Type: application/json' -H "Origin: $base" \
+  -H 'X-Forwarded-For: 203.0.113.8' --data '{"provider":"google"}' \
+  "$base/api/auth/sign-in/social")"
+[[ $code == 200 ]] && grep -q 'https://accounts.google.com/' "$work/body" ||
+  fail "Google initiation answered $code"
+
+get '/api/auth/callback/google?code=smoke-callback-log-marker'
+[[ $code == 302 ]] || fail "Google callback proxy answered $code"
+has_header Location "$base/sign-in[?]google=failed" || fail 'Google callback exposed raw error or was routed incorrectly'
+web_logs="$(compose logs --no-color web)"
+[[ $web_logs != *smoke-callback-log-marker* ]] || fail 'Google callback query was logged'
 
 echo 'Smoke test passed'

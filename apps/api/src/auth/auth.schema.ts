@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
@@ -6,6 +7,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { timestamps } from '../database/columns.js';
@@ -57,7 +59,12 @@ export const accounts = pgTable(
     password: text('password'),
     ...timestamps(),
   },
-  (table) => [index('accounts_user_id_idx').on(table.userId)],
+  (table) => [
+    index('accounts_user_id_idx').on(table.userId),
+    uniqueIndex('accounts_google_subject_uq')
+      .on(table.accountId)
+      .where(sql`${table.providerId} = 'google'`),
+  ],
 );
 
 export const verifications = pgTable(
