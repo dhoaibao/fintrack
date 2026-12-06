@@ -566,6 +566,8 @@ Rules: [ADR-056](decisions/ADR-056-redesign-auth.md) and [ADR-063](decisions/ADR
 
 **A screen.** The title (`text-h1`; 28px from 1024px) over a line, and 28px under them the form, 16px between its parts: fields, a 44px full-width main button, and a line with the way to the other screen, whose link is at least 44px high. Below 768px fields are 44px high.
 
+**Google sign-in** ([ADR-072](decisions/ADR-072-google-oauth.md)). When configured, sign-in and sign-up put the 44px, full-width secondary action "Tiếp tục với Google" below the main button and before the link to the other screen. It spins while starting the redirect. Show a danger callout on failure, without provider details, and keep the email form available.
+
 **Callout.** `radius-notice`, padding 14 and 16, a stroke at 30% of its tone, a tile on `surface`, a title in 14px 600, and what follows in 13px.
 - Danger (`danger-soft`, a 30px tile): a failed sign-in, sign-up, or resend, with the product's message; after an unverified sign-in the underlined "Gửi lại email xác thực" stands under the message, outside the alert. On `/verify-email` with an error, the message of the link's error code over "Nhập email để nhận liên kết mới.".
 - Primary (`primary-soft`, a 32px tile): "Đã gửi tới {email}" on "Kiểm tra hộp thư của bạn", over "Mở liên kết trong email để xác thực rồi đăng nhập.", then a secondary resend button and "Quay lại đăng nhập".

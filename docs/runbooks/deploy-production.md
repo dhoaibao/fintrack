@@ -123,6 +123,14 @@ Replace `<DOMAIN>`, `<HOST>`, and `<PORT>` (the SSH port) with your own values. 
 
 11. **Your account.** Sign up on `https://<DOMAIN>` and verify the email. Sign-up is open to anyone.
 
+### Enable Google sign-in
+
+1. In the [Google Auth Platform](https://console.cloud.google.com/auth/overview), configure consent and create a **Web application** OAuth client for production. Register `https://<DOMAIN>/api/auth/callback/google` exactly. For a consent screen still in testing, add the Google test accounts; use a separate client for local development.
+2. On an existing host, update the nginx site from step 6 and reload it before enabling Google. Both repository nginx configurations exclude the callback from request logging. If you use another proxy or upstream log collector, configure it not to record the callback query, which carries the temporary authorization code and OAuth state.
+3. Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to the production `ENV_FILE` secret and deploy through the normal workflow. This migrates the database and recreates the API. Keep both values server-side and never put them in a Vite variable or in Git. Verify `GET /api/auth-config` returns `{"google":true}` and test sign-in with a verified Gmail or Google Workspace account.
+
+Remove both variables from `ENV_FILE` and redeploy to disable Google. Setting only one stops the API from starting. Links and financial data remain, but users who only use Google need an alternative, such as password reset if they still control the FinTrack mailbox. No Google client secret is needed for that password flow.
+
 ### Deploy again
 
 With the deploy on, push to `main`. A run whose commit is no longer the head of `main` deploys nothing.

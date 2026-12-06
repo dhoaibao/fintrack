@@ -85,6 +85,14 @@ To stop the services later, run the following command. The database volume is ke
 docker compose -f infra/docker-compose.dev.yml down
 ```
 
+## Enable Google sign-in locally
+
+1. In the [Google Auth Platform](https://console.cloud.google.com/auth/overview), configure the consent screen and create a **Web application** OAuth client. While the Google app is in testing, add the Google account you will use as a test user. Register this exact authorized redirect URI: `http://localhost:3000/api/auth/callback/google`. Use the API origin in `BETTER_AUTH_URL`, not the Vite port.
+2. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the ignored `.env`. Do not use a `VITE_` prefix, commit real values, or use the production OAuth client locally.
+3. Apply the latest migrations and restart `pnpm dev`. Open `http://localhost:5173/sign-in` or `/sign-up` using `localhost`, not `127.0.0.1`, so the browser sends the state and session cookies to the right host. Sign in with a verified Gmail or Google Workspace test account.
+
+Remove both variables and restart to turn Google off. This does not delete linked accounts or data. A user who only signs in with Google needs another sign-in method, such as setting a password through the password reset flow while they still control the FinTrack email address. Setting just one variable fails API startup.
+
 ## Change the database schema
 
 Each module describes its tables in `apps/api/src/<module>/<module>.schema.ts`. After changing one, generate a migration, then apply it with `pnpm db:migrate`:
