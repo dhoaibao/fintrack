@@ -27,6 +27,9 @@ const aprBpsSchema = z.int().min(0).max(10_000);
 /** A day of the month; a shorter month uses its last day. */
 const dayOfMonthSchema = z.int().min(1).max(31);
 
+/** The bill days of a Trả sau account (ADR-077). */
+export const payLaterBillDaySchema = z.union([z.literal(14), z.literal(24)]);
+
 /** The most rows of a debt's payment schedule (ADR-074). */
 export const MAX_SCHEDULE_ENTRIES = 24;
 
@@ -169,6 +172,8 @@ export const createDebtInputSchema = z
       walletId: idSchema.optional(),
       newWallet: newPayLaterWalletSchema.optional(),
       minPayment: vndAmountSchema.optional(),
+      /** The bill day; with one the due day is derived (ADR-077). */
+      statementDay: payLaterBillDaySchema.optional(),
       dueDay: dayOfMonthSchema.optional(),
     }),
   ])
@@ -199,7 +204,8 @@ export const updateDebtInputSchema = z
     lender: lenderSchema.nullable().optional(),
     principal: vndAmountSchema.optional(),
     minPayment: vndAmountSchema.nullable().optional(),
-    statementDay: dayOfMonthSchema.optional(),
+    /** Null clears a Trả sau's bill day; a card keeps its statement day. */
+    statementDay: dayOfMonthSchema.nullable().optional(),
     dueDay: dayOfMonthSchema.nullable().optional(),
   })
   .refine((input) => Object.keys(input).length > 0, {
@@ -255,3 +261,58 @@ export type DebtPlanInput = z.output<typeof debtPlanInputSchema>;
 export type DebtScheduleRow = z.output<typeof debtScheduleRowSchema>;
 export type DebtScheduleInput = z.output<typeof debtScheduleInputSchema>;
 export type DebtScheduleInputWire = z.input<typeof debtScheduleInputSchema>;
+
+/** The numbers of installments a Trả sau purchase may have (ADR-077). */
+export const PURCHASE_INSTALLMENT_COUNTS = [1, 2, 3, 6, 12, 18, 24] as const;
+
+/** A purchase on a Trả sau in installments, written in one save (ADR-077). */
+export const debtPurchaseInputSchema = z
+  .strictObject({
+    /** The title of the expense; the fee's title adds a prefix to it. */
+    title: z.string().trim().min(1).max(80),
+    categoryId: idSchema,
+    /** The category of the fee; the item's category when left out. */
+    feeCategoryId: idSchema.optional(),
+    price: vndAmountSchema,
+    /** When the order was completed, which decides its bill. */
+    completedOn: isoDateSchema,
+    installments: z.array(scheduleEntrySchema).min(1).max(24),
+  })
+  .superRefine((input, context) => {
+    if (
+      !(PURCHASE_INSTALLMENT_COUNTS as readonly number[]).includes(
+        input.installments.length,
+      )
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['installments'],
+        message: 'Use 1, 2, 3, 6, 12, 18, or 24 installments',
+      });
+    }
+    const seen = new Set<string>();
+    input.installments.forEach((entry, index) => {
+      if (seen.has(entry.dueOn)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['installments', index, 'dueOn'],
+          message: 'A date appears once',
+        });
+      }
+      seen.add(entry.dueOn);
+    });
+    const sum = input.installments.reduce(
+      (total, entry) => total + entry.amount,
+      0n,
+    );
+    if (sum < input.price) {
+      context.addIssue({
+        code: 'custom',
+        path: ['installments'],
+        message: 'The installments sum below the price',
+      });
+    }
+  });
+
+export type DebtPurchaseInput = z.output<typeof debtPurchaseInputSchema>;
+export type DebtPurchaseInputWire = z.input<typeof debtPurchaseInputSchema>;

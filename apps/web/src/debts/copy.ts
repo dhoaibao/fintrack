@@ -44,6 +44,7 @@ export const DEBTS_COPY = {
   detailMin: 'Trả tối thiểu',
   detailDue: 'Ngày đến hạn',
   detailStatement: 'Ngày sao kê',
+  detailBillDay: 'Ngày phát hành hóa đơn',
   detailLender: 'Bên cho vay',
   detailLast: 'Trả kỳ trước',
   noPayment: 'Chưa có',
@@ -77,6 +78,35 @@ export const SCHEDULE_COPY = {
   datePast: 'Chọn ngày từ hôm nay trở đi.',
   dateEmpty: 'Chọn ngày.',
   amountError: 'Số tiền phải lớn hơn 0.',
+} as const;
+
+/** The words of "Mua trả sau" (ADR-077). */
+export const PURCHASE_COPY = {
+  open: 'Mua trả sau',
+  title: (name: string) => `Mua trả sau · ${name}`,
+  description: 'Ghi món mua và thêm các kỳ trả vào lịch',
+  item: 'Tên món',
+  category: 'Danh mục',
+  categoryEmpty: 'Chọn danh mục',
+  price: 'Giá món',
+  completedOn: 'Ngày hoàn thành đơn',
+  completedHint:
+    'Ngày bấm Đã nhận được hàng, hoặc 3 ngày sau khi giao thành công.',
+  count: 'Số kỳ',
+  countOption: (count: number) => `${count} kỳ`,
+  noBillDay: 'Chọn ngày phát hành hóa đơn ở Sửa khoản nợ để tự tính ngày.',
+  total: 'Tổng các kỳ',
+  fee: 'Phí trả góp',
+  feeCategory: 'Danh mục phí',
+  feeCategoryName: 'Phí trả góp',
+  belowPrice: 'Tổng các kỳ phải ít nhất bằng giá món.',
+  dateTaken: 'Ngày này đã có trong đơn.',
+  completedLater: 'Chọn ngày từ hôm nay trở về trước.',
+  itemError: 'Nhập tên món, tối đa 80 ký tự.',
+  categoryError: 'Chọn danh mục chi.',
+  priceError: 'Nhập giá món lớn hơn 0.',
+  save: 'Lưu',
+  saved: 'Đã ghi khoản mua trả sau',
 } as const;
 
 export const STRATEGIES: Record<

@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   coverSchedule,
+  billDueDay,
   debtPercent,
+  installmentDates,
   isWalletDebt,
+  mergeSchedule,
+  splitEvenly,
   monthlyInterest,
   nextDueOn,
   nextScheduleRow,
@@ -15,6 +19,7 @@ import {
 } from './debt.js';
 import {
   createDebtInputSchema,
+  debtPurchaseInputSchema,
   debtScheduleInputSchema,
   MAX_SCHEDULE_ENTRIES,
 } from './schemas/debt.js';
@@ -591,7 +596,7 @@ describe('the Trả sau kind (ADR-076)', () => {
 
   it('refuses the fields it does not have, a minimum of 0, and a wallet choice that is not one', () => {
     for (const body of [
-      { ...base, walletId: owner, statementDay: 14 },
+      { ...base, walletId: owner, statementDay: 15 },
       { ...base, walletId: owner, lender: 'Shopee' },
       { ...base, walletId: owner, principal: '1000000' },
       {
@@ -604,5 +609,111 @@ describe('the Trả sau kind (ADR-076)', () => {
     ]) {
       expect(createDebtInputSchema.safeParse(body).success).toBe(false);
     }
+  });
+});
+
+describe('a Trả sau purchase (ADR-077)', () => {
+  it('finds the first bill from the completion date, as Shopee says', () => {
+    expect(installmentDates('2026-05-22', 24, 1)).toEqual(['2026-06-10']);
+    expect(installmentDates('2026-05-24', 24, 1)).toEqual(['2026-07-10']);
+    expect(installmentDates('2026-05-13', 14, 1)).toEqual(['2026-06-01']);
+    expect(installmentDates('2026-05-14', 14, 1)).toEqual(['2026-07-01']);
+    // A month apart, across the year.
+    expect(installmentDates('2026-12-20', 24, 3)).toEqual([
+      '2027-01-10',
+      '2027-02-10',
+      '2027-03-10',
+    ]);
+    expect(installmentDates('2026-12-30', 24, 2)).toEqual([
+      '2027-02-10',
+      '2027-03-10',
+    ]);
+    expect(billDueDay(24)).toBe(10);
+    expect(billDueDay(14)).toBe(1);
+  });
+
+  it('splits a price evenly, the rest on the first part', () => {
+    expect(splitEvenly(300_000n, 3)).toEqual([100_000n, 100_000n, 100_000n]);
+    expect(splitEvenly(100_000n, 3)).toEqual([33_334n, 33_333n, 33_333n]);
+    expect(splitEvenly(5n, 1)).toEqual([5n]);
+  });
+
+  it('keeps rows at what is left, drops covered ones, and sums by date', () => {
+    const merged = mergeSchedule(
+      [
+        { dueOn: '2026-12-10', left: 0n },
+        { dueOn: '2027-01-10', left: 441_700n },
+        { dueOn: '2027-02-10', left: 100_000n },
+      ],
+      [
+        { dueOn: '2027-02-10', amount: 108_850n },
+        { dueOn: '2026-12-31', amount: 200_000n },
+      ],
+    );
+
+    expect(merged).toEqual([
+      { dueOn: '2026-12-31', amount: 200_000n },
+      { dueOn: '2027-01-10', amount: 441_700n },
+      { dueOn: '2027-02-10', amount: 208_850n },
+    ]);
+    // What is left grows by exactly the purchase.
+    const sum = (amounts: bigint[]) => amounts.reduce((a, b) => a + b, 0n);
+    expect(sum(merged.map((row) => row.amount))).toBe(
+      441_700n + 100_000n + 108_850n + 200_000n,
+    );
+  });
+
+  it('takes a purchase whose installments cover the price, in allowed counts', () => {
+    const base = {
+      title: 'Tai nghe',
+      categoryId: '11111111-1111-4111-8111-111111111111',
+      price: '300000',
+      completedOn: '2026-12-20',
+    };
+    const three = [
+      { dueOn: '2027-01-10', amount: '108850' },
+      { dueOn: '2027-02-10', amount: '108850' },
+      { dueOn: '2027-03-10', amount: '108850' },
+    ];
+    expect(
+      debtPurchaseInputSchema.safeParse({ ...base, installments: three })
+        .success,
+    ).toBe(true);
+    for (const installments of [
+      three.map((each) => ({ ...each, amount: '90000' })),
+      [three[0], { ...three[1], dueOn: '2027-01-10' }, three[2]],
+      three.slice(0, 2).concat(three, three.slice(0, 0)).slice(0, 4),
+      [],
+    ]) {
+      expect(
+        debtPurchaseInputSchema.safeParse({ ...base, installments }).success,
+      ).toBe(false);
+    }
+    expect(
+      debtPurchaseInputSchema.safeParse({
+        ...base,
+        title: 'x'.repeat(81),
+        installments: three,
+      }).success,
+    ).toBe(false);
+  });
+
+  it('gives a Trả sau a bill day of the 14th or the 24th only', () => {
+    const later = {
+      kind: 'pay_later',
+      name: 'SPayLater',
+      icon: 'card',
+      aprBps: 0,
+      owed: '0',
+      newWallet: { name: 'SPayLater' },
+    };
+    for (const statementDay of [14, 24]) {
+      expect(
+        createDebtInputSchema.safeParse({ ...later, statementDay }).success,
+      ).toBe(true);
+    }
+    expect(
+      createDebtInputSchema.safeParse({ ...later, statementDay: 15 }).success,
+    ).toBe(false);
   });
 });

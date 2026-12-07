@@ -1,6 +1,7 @@
 import {
   apiErrorSchema,
   debtsViewSchema,
+  installmentDates,
   monthOf,
   transactionListSchema,
   type Debt,
@@ -761,7 +762,10 @@ describe('debts', () => {
       const m = await member('Uy');
       const free = await m.wallet('credit', '0', 'Ví trả sau');
       const bad: [string, object][] = [
-        ['a statement day', later({ statementDay: 14 })],
+        [
+          'a statement day other than 14 or 24 (ADR-077)',
+          later({ statementDay: 15 }),
+        ],
         ['a lender', later({ lender: 'Shopee' })],
         ['a principal', later({ principal: '1000000' })],
         [
@@ -795,7 +799,7 @@ describe('debts', () => {
       expect(debt).toMatchObject({ minPayment: 300_000n, dueDay: 10 });
       const one = `${m.debtsPath}/${debt.id}`;
       for (const body of [
-        { statementDay: 14 },
+        { statementDay: 15 },
         { lender: 'Shopee' },
         { principal: '1000000' },
         { minPayment: '0' },
@@ -819,7 +823,7 @@ describe('debts', () => {
 
       // The database refuses a Trả sau with a card's fields or no wallet.
       await expect(
-        db.update(debts).set({ statementDay: 14 }).where(eq(debts.id, debt.id)),
+        db.update(debts).set({ statementDay: 15 }).where(eq(debts.id, debt.id)),
       ).rejects.toThrow();
       await expect(
         db.update(debts).set({ walletId: null }).where(eq(debts.id, debt.id)),
@@ -866,6 +870,296 @@ describe('debts', () => {
       });
       expect(await storedTransactions(m.workspaceId)).toEqual(rowsBefore);
       expect(await balanceOf(m, card.walletId!)).toBe(balanceBefore);
+    });
+  });
+
+  describe('buying on Trả sau (ADR-077)', () => {
+    const later = (values: Record<string, unknown> = {}) => ({
+      kind: 'pay_later',
+      name: 'Shopee SPayLater',
+      icon: 'card',
+      aprBps: 0,
+      owed: '1158619',
+      newWallet: { name: 'SPayLater' },
+      statementDay: 24,
+      ...values,
+    });
+    const today = () => localToday();
+    // The three bills of an order completed today, on a bill day of the 24th.
+    const bills = () => installmentDates(today(), 24, 3);
+    const buy = (m: Member, debtId: string, body: object) =>
+      m.agent.post(`${m.debtsPath}/${debtId}/purchases`).send(body);
+    const tai = (m: Member, values: Record<string, unknown> = {}) => ({
+      title: 'Tai nghe',
+      categoryId: m.foodId,
+      price: '300000',
+      completedOn: today(),
+      installments: bills().map((dueOn) => ({ dueOn, amount: '108850' })),
+      ...values,
+    });
+    const rows = (debt: Debt) =>
+      debt.schedule.map((row) => [row.dueOn, row.amount, row.left]);
+    const expensesOn = async (m: Member, walletId: string) =>
+      (await storedTransactions(m.workspaceId))
+        .filter((each) => each.kind === 'expense' && each.walletId === walletId)
+        .map((each) => [each.title, each.amount, each.categoryId]);
+
+    it('derives the due day from the bill day, and keeps it (AC-2)', async () => {
+      const m = await member('Xuyến');
+      const debt = named(await m.createDebt(later()), 'Shopee SPayLater');
+      expect(debt).toMatchObject({ statementDay: 24, dueDay: 10 });
+      await m.agent
+        .post(m.debtsPath)
+        .send(later({ name: 'Khác', dueDay: 5, newWallet: { name: 'Ví 2' } }))
+        .expect(400);
+
+      const one = `${m.debtsPath}/${debt.id}`;
+      const patch = async (body: object) =>
+        named(
+          debtsViewSchema.parse(
+            (await m.agent.patch(one).send(body).expect(200)).body,
+          ),
+          'Shopee SPayLater',
+        );
+      expect(await patch({ statementDay: 14 })).toMatchObject({
+        statementDay: 14,
+        dueDay: 1,
+      });
+      await m.agent.patch(one).send({ statementDay: 15 }).expect(400);
+      await m.agent.patch(one).send({ dueDay: 5 }).expect(400);
+      // Without a bill day the due day stays, and may change.
+      expect(await patch({ statementDay: null })).toMatchObject({
+        statementDay: null,
+        dueDay: 1,
+      });
+      expect((await patch({ dueDay: 7 })).dueDay).toBe(7);
+
+      // A card keeps its statement day.
+      const card = named(await m.createDebt(m.card()), 'Thẻ tín dụng VIB');
+      await m.agent
+        .patch(`${m.debtsPath}/${card.id}`)
+        .send({ statementDay: null })
+        .expect(400);
+    });
+
+    it('writes the price, the fee, and the installments in one save (AC-3)', async () => {
+      const m = await member('Yên');
+      const debt = named(await m.createDebt(later()), 'Shopee SPayLater');
+      await m.agent
+        .put(`${m.debtsPath}/${debt.id}/schedule`)
+        .send({
+          entries: [
+            { dueOn: bills()[0], amount: '941700' },
+            { dueOn: bills()[1], amount: '100000' },
+            { dueOn: bills()[2], amount: '116919' },
+          ],
+        })
+        .expect(200);
+
+      const view = debtsViewSchema.parse(
+        (await buy(m, debt.id, tai(m)).expect(201)).body,
+      );
+      const after = named(view, 'Shopee SPayLater');
+      expect(rows(after)).toEqual([
+        [bills()[0], 1_050_550n, 1_050_550n],
+        [bills()[1], 208_850n, 208_850n],
+        [bills()[2], 225_769n, 225_769n],
+      ]);
+      expect(after.owed).toBe(1_485_169n);
+      expect(after.schedule.reduce((sum, row) => sum + row.left, 0n)).toBe(
+        after.owed,
+      );
+      expect(await expensesOn(m, debt.walletId!)).toEqual(
+        expect.arrayContaining([
+          ['Tai nghe', 300_000n, m.foodId],
+          ['Phí trả góp · Tai nghe', 26_550n, m.foodId],
+        ]),
+      );
+      const days = (await storedTransactions(m.workspaceId)).map((each) =>
+        new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Ho_Chi_Minh',
+        }).format(each.occurredAt),
+      );
+      expect(days).toEqual([today(), today()]);
+
+      // No fee when the installments sum to the price.
+      const plain = debtsViewSchema.parse(
+        (
+          await buy(
+            m,
+            debt.id,
+            tai(m, {
+              title: 'Sạc',
+              price: '100000',
+              installments: [{ dueOn: bills()[0], amount: '100000' }],
+            }),
+          ).expect(201)
+        ).body,
+      );
+      expect(named(plain, 'Shopee SPayLater').schedule[0]!.left).toBe(
+        1_150_550n,
+      );
+      expect(await storedTransactions(m.workspaceId)).toHaveLength(3);
+    });
+
+    it('keeps what is left on a partly paid row when a new one comes first (AC-4)', async () => {
+      const m = await member('Ánh Dương');
+      const debt = named(await m.createDebt(later()), 'Shopee SPayLater');
+      await m.agent
+        .put(`${m.debtsPath}/${debt.id}/schedule`)
+        .send({
+          entries: [
+            { dueOn: bills()[0], amount: '941700' },
+            { dueOn: bills()[1], amount: '100000' },
+          ],
+        })
+        .expect(200);
+      await m
+        .pay(debt.id, { amount: '500000', walletId: m.walletId })
+        .expect(201);
+      const soon = addDays(today(), 1);
+
+      const view = debtsViewSchema.parse(
+        (
+          await buy(
+            m,
+            debt.id,
+            tai(m, {
+              title: 'Ốp lưng',
+              price: '200000',
+              installments: [{ dueOn: soon, amount: '200000' }],
+            }),
+          ).expect(201)
+        ).body,
+      );
+      expect(rows(named(view, 'Shopee SPayLater'))).toEqual([
+        [soon, 200_000n, 200_000n],
+        [bills()[0], 441_700n, 441_700n],
+        [bills()[1], 100_000n, 100_000n],
+      ]);
+      // Later payments cover the rows from the oldest again.
+      await m
+        .pay(debt.id, { amount: '250000', walletId: m.walletId })
+        .expect(201);
+      expect(rows(named(await m.view(), 'Shopee SPayLater'))).toEqual([
+        [soon, 200_000n, 0n],
+        [bills()[0], 441_700n, 391_700n],
+        [bills()[1], 100_000n, 100_000n],
+      ]);
+    });
+
+    it('refuses a bad purchase and stores nothing (AC-5)', async () => {
+      const m = await member('Bích');
+      const guest = await member('Cúc');
+      const stranger = await member('Diệp');
+      await db.insert(workspaceMembers).values({
+        workspaceId: m.workspaceId,
+        userId: guest.userId,
+        role: 'member',
+      });
+      const debt = named(await m.createDebt(later()), 'Shopee SPayLater');
+      const card = named(await m.createDebt(m.card()), 'Thẻ tín dụng VIB');
+      const snapshot = async () => ({
+        rows: await db
+          .select()
+          .from(debtScheduleEntries)
+          .where(eq(debtScheduleEntries.workspaceId, m.workspaceId)),
+        transactions: await storedTransactions(m.workspaceId),
+        debts: await storedDebts(m.workspaceId),
+      });
+      const before = await snapshot();
+
+      const path = `${m.debtsPath}/${debt.id}/purchases`;
+      const guestResponse = await guest.agent.post(path).send(tai(m));
+      expect(guestResponse.status).toBe(403);
+      for (const id of [debt.id, UNKNOWN_ID]) {
+        await buy(stranger, id, tai(stranger)).expect(404);
+      }
+      const bad: [string, object, string?][] = [
+        ['a card', { debtId: card.id }],
+        ['a later completion', tai(m, { completedOn: addDays(today(), 1) })],
+        [
+          'a past date',
+          tai(m, {
+            installments: [{ dueOn: addDays(today(), -1), amount: '300000' }],
+          }),
+        ],
+        [
+          'a sum below the price',
+          tai(m, {
+            installments: bills().map((dueOn) => ({ dueOn, amount: '90000' })),
+          }),
+        ],
+        [
+          'a count that is not allowed',
+          tai(m, {
+            installments: [0, 1, 2, 3].map((index) => ({
+              dueOn: addDays(today(), index + 1),
+              amount: '100000',
+            })),
+          }),
+        ],
+        ['an income category', tai(m, { categoryId: m.salaryId })],
+        ['another workspace category', tai(m, { categoryId: stranger.foodId })],
+        // The fee is written after the price, so these roll the price back.
+        ['an income fee category', tai(m, { feeCategoryId: m.salaryId })],
+        [
+          'another workspace fee category',
+          tai(m, { feeCategoryId: stranger.foodId }),
+        ],
+      ];
+      for (const [label, body] of bad) {
+        const target =
+          'debtId' in body ? (body as { debtId: string }).debtId : debt.id;
+        const response = await buy(m, target, 'debtId' in body ? tai(m) : body);
+        expect([label, response.status]).toEqual([label, 400]);
+      }
+      // No transaction, row, or paid base was stored by any of them.
+      expect(await snapshot()).toEqual(before);
+
+      // 24 rows, then a 25th date.
+      const many = Array.from({ length: 24 }, (_, index) => ({
+        dueOn: addDays(today(), index + 1),
+        amount: '1000',
+      }));
+      await m.agent
+        .put(`${m.debtsPath}/${debt.id}/schedule`)
+        .send({ entries: many })
+        .expect(200);
+      const full = await snapshot();
+      const twentyFifth = await buy(
+        m,
+        debt.id,
+        tai(m, {
+          price: '1000',
+          installments: [{ dueOn: addDays(today(), 40), amount: '1000' }],
+        }),
+      );
+      expect(twentyFifth.status).toBe(400);
+      // A merged row above the cap of one amount.
+      const capped = await buy(
+        m,
+        debt.id,
+        tai(m, {
+          price: MAX,
+          installments: [{ dueOn: addDays(today(), 1), amount: MAX }],
+        }),
+      );
+      expect(capped.status).toBe(400);
+      expect(await snapshot()).toEqual(full);
+
+      // An archived wallet.
+      await db
+        .update(wallets)
+        .set({ archivedAt: new Date() })
+        .where(eq(wallets.id, debt.walletId!));
+      const archived = await buy(m, debt.id, tai(m));
+      expect(archived.status).toBe(409);
+      await db
+        .update(wallets)
+        .set({ archivedAt: null })
+        .where(eq(wallets.id, debt.walletId!));
+      expect(await snapshot()).toEqual(full);
     });
   });
 

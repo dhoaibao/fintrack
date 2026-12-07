@@ -1,7 +1,13 @@
 /** The payment schedule of one debt, on its page (ADR-074, S06). */
 import type { Debt, DebtScheduleRow } from '@fintrack/shared';
 import { AmountText, Button, Card, cn } from '@fintrack/ui';
-import { fullDateText, isOverdue, nextRowOf, SCHEDULE_COPY } from './copy.js';
+import {
+  fullDateText,
+  isOverdue,
+  nextRowOf,
+  PURCHASE_COPY,
+  SCHEDULE_COPY,
+} from './copy.js';
 import type { DebtActions } from './use-debt-actions.js';
 
 function RowState({ row, today }: { row: DebtScheduleRow; today: string }) {
@@ -43,17 +49,31 @@ export function ScheduleCard({
         <h2 className="text-small leading-[19px] text-text-muted">
           {SCHEDULE_COPY.title}
         </h2>
-        {editable ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={actions.busy}
-            onClick={() => actions.editSchedule(debt)}
-            className="max-md:h-11"
-          >
-            {SCHEDULE_COPY.edit}
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {/* A Trả sau takes purchases even once paid off (ADR-077). */}
+          {actions !== undefined && debt.kind === 'pay_later' ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={actions.busy}
+              onClick={() => actions.buy(debt)}
+              className="max-md:h-11"
+            >
+              {PURCHASE_COPY.open}
+            </Button>
+          ) : null}
+          {editable ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={actions.busy}
+              onClick={() => actions.editSchedule(debt)}
+              className="max-md:h-11"
+            >
+              {SCHEDULE_COPY.edit}
+            </Button>
+          ) : null}
+        </div>
       </div>
       {debt.schedule.length === 0 ? (
         <p className="py-2 text-small leading-[19px] text-text-muted">

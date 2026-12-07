@@ -209,7 +209,13 @@ function rowsOf(debt: Debt): [string, string][] {
     ],
   ];
   if (debt.statementDay !== null) {
-    rows.push([DEBTS_COPY.detailStatement, everyMonth(debt.statementDay)]);
+    rows.push([
+      // A Trả sau's statement day is its bill day (ADR-077).
+      debt.kind === 'pay_later'
+        ? DEBTS_COPY.detailBillDay
+        : DEBTS_COPY.detailStatement,
+      everyMonth(debt.statementDay),
+    ]);
   }
   if (debt.lender !== null) {
     rows.push([DEBTS_COPY.detailLender, debt.lender]);

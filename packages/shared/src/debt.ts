@@ -341,3 +341,60 @@ export function debtPercent(
   if (part <= 0n) return 0;
   return part >= whole ? 100 : Number((part * 100n) / whole);
 }
+
+/** The due day of a Trả sau bill: the 24th is due on the 10th, the 14th on the 1st (ADR-077). */
+export function billDueDay(billDay: 14 | 24): number {
+  return billDay === 24 ? 10 : 1;
+}
+
+/**
+ * The due dates of a Trả sau purchase's installments (ADR-077). The bill of day
+ * B covers B of the previous month to B−1, so an order completed before B
+ * is in this month's bill, and one completed on B or later in next month's.
+ * A bill is due in the month after it; each installment a month apart.
+ */
+export function installmentDates(
+  completedOn: string,
+  billDay: 14 | 24,
+  count: number,
+): string[] {
+  const day = Number(completedOn.slice(8, 10));
+  const billMonth = addMonths(monthOf(completedOn), day < billDay ? 0 : 1);
+  const due = String(billDueDay(billDay)).padStart(2, '0');
+  return Array.from(
+    { length: count },
+    (_, index) => `${addMonths(billMonth, index + 1)}-${due}`,
+  );
+}
+
+/** The price in `count` parts that sum to it, the rest of the division first. */
+export function splitEvenly(price: bigint, count: number): bigint[] {
+  const parts = BigInt(count);
+  const share = price / parts;
+  return Array.from({ length: count }, (_, index) =>
+    index === 0 ? share + (price - share * parts) : share,
+  );
+}
+
+/**
+ * The schedule after a purchase (ADR-077), as the editor's save would store it:
+ * the rows that have something left at what is left, the covered ones dropped,
+ * and the new amounts added, summed into a row of the same date.
+ */
+export function mergeSchedule(
+  rows: readonly { dueOn: string; left: bigint }[],
+  additions: readonly ScheduleEntry[],
+): ScheduleEntry[] {
+  const byDate = new Map<string, bigint>();
+  for (const row of rows) {
+    if (row.left > 0n) {
+      byDate.set(row.dueOn, (byDate.get(row.dueOn) ?? 0n) + row.left);
+    }
+  }
+  for (const entry of additions) {
+    byDate.set(entry.dueOn, (byDate.get(entry.dueOn) ?? 0n) + entry.amount);
+  }
+  return [...byDate]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([dueOn, amount]) => ({ dueOn, amount }));
+}

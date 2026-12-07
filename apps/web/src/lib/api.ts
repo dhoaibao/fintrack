@@ -16,6 +16,7 @@ import {
   updateWalletInputSchema,
   debtPaymentInputSchema,
   debtPlanInputSchema,
+  debtPurchaseInputSchema,
   debtScheduleInputSchema,
   debtsViewSchema,
   goalContributionInputSchema,
@@ -68,6 +69,7 @@ import {
   type CreateWalletInput,
   type DebtPaymentInput,
   type DebtPlanInput,
+  type DebtPurchaseInput,
   type DebtScheduleInput,
   type DebtsView,
   type GoalContributionInput,
@@ -1021,6 +1023,20 @@ export async function setDebtSchedule(
   return requestJson(debtsPath(workspaceId, `/${debtId}/schedule`), {
     method: 'PUT',
     body: z.encode(debtScheduleInputSchema, input),
+    schema: debtsViewSchema,
+    signal: AbortSignal.timeout(DEBTS_TIMEOUT_MS),
+  });
+}
+
+/** A Trả sau purchase in installments, in one write (ADR-077). */
+export async function buyOnDebt(
+  workspaceId: string,
+  debtId: string,
+  input: DebtPurchaseInput,
+): Promise<DebtsView> {
+  return requestJson(debtsPath(workspaceId, `/${debtId}/purchases`), {
+    method: 'POST',
+    body: z.encode(debtPurchaseInputSchema, input),
     schema: debtsViewSchema,
     signal: AbortSignal.timeout(DEBTS_TIMEOUT_MS),
   });

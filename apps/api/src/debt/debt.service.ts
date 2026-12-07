@@ -1,7 +1,11 @@
 import {
   addMonths,
   amountDue,
+  billDueDay,
   coverSchedule,
+  MAX_SCHEDULE_ENTRIES,
+  MAX_VND_AMOUNT,
+  mergeSchedule,
   debtPercent,
   idSchema,
   lastDayOf,
@@ -15,6 +19,7 @@ import {
   type CreateDebtInput,
   type Debt,
   type DebtPaymentInput,
+  type DebtPurchaseInput,
   type DebtPlanInput,
   type DebtScheduleInput,
   type DebtsView,
@@ -79,6 +84,25 @@ function isUniqueViolation(error: unknown): boolean {
   return direct === '23505' || wrapped === '23505';
 }
 
+/**
+ * The due day of a Trả sau: with a bill day it is derived and another one is
+ * refused (ADR-077); without one it is what was sent.
+ */
+function billDueDayOf(
+  billDay: number | null | undefined,
+  dueDay: number | null | undefined,
+): number | null {
+  if (billDay === null || billDay === undefined) return dueDay ?? null;
+  if (billDay !== 14 && billDay !== 24) {
+    throw invalid('statementDay', 'A bill day is the 14th or the 24th');
+  }
+  const derived = billDueDay(billDay);
+  if (dueDay !== null && dueDay !== undefined && dueDay !== derived) {
+    throw invalid('dueDay', 'The bill day sets the due day');
+  }
+  return derived;
+}
+
 /** Overpaying reads as nothing owed. */
 function atLeastZero(amount: bigint): bigint {
   return amount > 0n ? amount : 0n;
@@ -88,16 +112,17 @@ function atLeastZero(amount: bigint): bigint {
 const KIND_FIELDS = {
   credit_card: {
     never: ['lender', 'principal'],
-    required: ['minPayment', 'dueDay'],
+    required: ['minPayment', 'dueDay', 'statementDay'],
   },
   installment: {
     never: ['statementDay'],
     required: ['lender', 'minPayment', 'dueDay'],
   },
   personal: { never: ['statementDay'], required: [] },
-  // A Trả sau is kept like a card, with no statement day (ADR-076).
+  // A Trả sau is kept like a card (ADR-076); its statement day is a bill day
+  // of the 14th or the 24th, which may be cleared (ADR-077).
   pay_later: {
-    never: ['lender', 'principal', 'statementDay'],
+    never: ['lender', 'principal'],
     required: [],
   },
 } as const;
@@ -625,7 +650,8 @@ export class DebtService {
             : input.kind === 'pay_later'
               ? {
                   minPayment: input.minPayment ?? null,
-                  dueDay: input.dueDay ?? null,
+                  statementDay: input.statementDay ?? null,
+                  dueDay: billDueDayOf(input.statementDay, input.dueDay),
                 }
               : {
                   lender: input.lender ?? null,
@@ -717,6 +743,16 @@ export class DebtService {
       }
 
       const { owed, ...changes } = input;
+      if (row.kind === 'pay_later') {
+        // A bill day sets the due day (ADR-077).
+        const billDay =
+          input.statementDay !== undefined
+            ? input.statementDay
+            : row.statementDay;
+        if (billDay !== null) {
+          changes.dueDay = billDueDayOf(billDay, input.dueDay ?? undefined);
+        }
+      }
       // An archived card holds nothing owed, as its archive required. Its
       // wallet is held after the debt, as a payment holds it, so that no
       // archive reads the debt between this check and the write (ADR-067).
@@ -916,6 +952,127 @@ export class DebtService {
           schedulePaidBase: await this.paymentsCounted(tx, row, timezone),
           updatedAt: new Date(),
         })
+        .where(
+          and(eq(debts.workspaceId, row.workspaceId), eq(debts.id, row.id)),
+        );
+    });
+    return this.view(validWorkspaceId);
+  }
+
+  /**
+   * A Trả sau purchase in installments, in one transaction under the lock of
+   * the debt (ADR-077): the expense of the price, an expense of the fee when
+   * the installments sum above it, and the installments merged into the
+   * schedule. The merge stores the rows at what is left on them and counts the
+   * payments from now, as a save of the editor does, so that earlier payments
+   * do not cover a new row.
+   */
+  async purchase(
+    workspaceId: string,
+    userId: string,
+    debtId: string,
+    input: DebtPurchaseInput,
+  ): Promise<DebtsView> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    await this.requireOwner(validWorkspaceId, userId);
+    const timezone = await this.workspaceAccess.getTimezone(validWorkspaceId);
+    const today = await this.todayIn(timezone);
+
+    await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
+      const row = await this.lockDebt(tx, validWorkspaceId, debtId);
+      if (row.kind !== 'pay_later' || row.walletId === null) {
+        throw invalid('kind', 'Only a Trả sau takes a purchase');
+      }
+      const walletId = row.walletId;
+      const named = await this.walletService.findForWrite(
+        row.workspaceId,
+        [walletId],
+        tx,
+      );
+      if (named.get(walletId)?.archived) {
+        throw new AppError(
+          'CONFLICT',
+          HttpStatus.CONFLICT,
+          'The card wallet is archived',
+          [{ path: ['card'], message: 'The card wallet is archived' }],
+        );
+      }
+      if (input.completedOn > today) {
+        throw invalid('completedOn', 'The order is not completed yet');
+      }
+      input.installments.forEach((entry, index) => {
+        if (entry.dueOn < today) {
+          throw invalid(
+            `installments.${index}.dueOn`,
+            'A date in the schedule cannot be in the past',
+          );
+        }
+      });
+
+      // The rows as a read shows them, before the purchase.
+      const owed = await this.owedOf(tx, row, timezone);
+      const counted = await this.paymentsCounted(tx, row, timezone);
+      const entries =
+        (await this.scheduleOf(tx, row.workspaceId, [row.id])).get(row.id) ??
+        [];
+      const shown = coverSchedule(entries, counted - row.schedulePaidBase).map(
+        (each) => (owed === 0n ? { ...each, left: 0n } : each),
+      );
+      const merged = mergeSchedule(shown, input.installments);
+      if (merged.length > MAX_SCHEDULE_ENTRIES) {
+        throw invalid('installments', 'A schedule has at most 24 rows');
+      }
+      if (merged.some((entry) => entry.amount > MAX_VND_AMOUNT)) {
+        throw invalid('installments', 'A row would pass the cap of an amount');
+      }
+
+      const total = input.installments.reduce(
+        (sum, entry) => sum + entry.amount,
+        0n,
+      );
+      const fee = total - input.price;
+      if (fee > MAX_VND_AMOUNT) {
+        throw invalid('installments', 'The fee passes the cap of an amount');
+      }
+      const expense = {
+        walletId,
+        day: input.completedOn,
+        timezone,
+      };
+      await this.transactionService.createDebtPurchase(tx, row.workspaceId, {
+        ...expense,
+        title: input.title,
+        amount: input.price,
+        categoryId: input.categoryId,
+      });
+      if (fee > 0n) {
+        await this.transactionService.createDebtPurchase(tx, row.workspaceId, {
+          ...expense,
+          title: `Phí trả góp · ${input.title}`,
+          amount: fee,
+          categoryId: input.feeCategoryId ?? input.categoryId,
+        });
+      }
+
+      await tx
+        .delete(debtScheduleEntries)
+        .where(
+          and(
+            eq(debtScheduleEntries.workspaceId, row.workspaceId),
+            eq(debtScheduleEntries.debtId, row.id),
+          ),
+        );
+      await tx.insert(debtScheduleEntries).values(
+        merged.map((entry) => ({
+          workspaceId: row.workspaceId,
+          debtId: row.id,
+          dueOn: entry.dueOn,
+          amount: entry.amount,
+        })),
+      );
+      await tx
+        .update(debts)
+        .set({ schedulePaidBase: counted, updatedAt: new Date() })
         .where(
           and(eq(debts.workspaceId, row.workspaceId), eq(debts.id, row.id)),
         );

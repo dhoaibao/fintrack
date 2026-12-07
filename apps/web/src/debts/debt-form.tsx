@@ -1,6 +1,7 @@
 /** The form that adds, edits, and deletes a debt (ADR-037). */
 import {
   debtIconSchema,
+  billDueDay,
   debtKindSchema,
   isWalletDebt,
   newWalletNameSchema,
@@ -51,6 +52,13 @@ const DAYS = Array.from({ length: 31 }, (_, index) => ({
   value: String(index + 1),
   label: `Ngày ${index + 1}`,
 }));
+/** The bill days of a Trả sau (ADR-077); none is a choice. */
+const BILL_DAYS = [
+  { value: NO_DAY, label: 'Không có' },
+  { value: '14', label: 'Ngày 14' },
+  { value: '24', label: 'Ngày 24' },
+];
+
 /** The look a new debt of each kind starts with. */
 const KIND_ICONS: Record<DebtKind, DebtIcon> = {
   credit_card: 'card',
@@ -210,6 +218,12 @@ export function DebtForm({
   const onWallet = isWalletDebt(kind);
   // Their minimum and due day may be left out.
   const optional = kind === 'personal' || isLater;
+  // A Trả sau's bill day sets its due day (ADR-077).
+  const billDay =
+    isLater && (statementDay === '14' || statementDay === '24')
+      ? (Number(statementDay) as 14 | 24)
+      : null;
+  const shownDueDay = billDay ? String(billDueDay(billDay)) : dueDay;
 
   function edited(field: string) {
     setFormError(null);
@@ -235,7 +249,11 @@ export function DebtForm({
     if (minimum === null && !(optional && minimumEmpty)) {
       wrong(found, 'minPayment');
     }
-    const due = dueDay === '' ? null : Number(dueDay);
+    const due = billDay
+      ? billDueDay(billDay)
+      : dueDay === ''
+        ? null
+        : Number(dueDay);
     if (due === null && !optional) wrong(found, 'dueDay');
 
     const trimmedLender = lender.trim();
@@ -254,7 +272,7 @@ export function DebtForm({
       dueDay: due,
       lender: onWallet || !trimmedLender ? null : trimmedLender,
       principal: lent,
-      statementDay: isCard ? Number(statementDay) : null,
+      statementDay: isCard ? Number(statementDay) : billDay,
     };
   }
 
@@ -282,6 +300,10 @@ export function DebtForm({
     if (isCard) {
       if (next.statementDay !== stored.statementDay) {
         patch.statementDay = next.statementDay!;
+      }
+    } else if (isLater) {
+      if (next.statementDay !== stored.statementDay) {
+        patch.statementDay = next.statementDay;
       }
     } else if (!onWallet) {
       if (next.lender !== stored.lender) patch.lender = next.lender;
@@ -337,7 +359,9 @@ export function DebtForm({
         ...shared,
         kind,
         ...(next.minPayment !== null && { minPayment: next.minPayment }),
-        ...(next.dueDay !== null && { dueDay: next.dueDay }),
+        ...(billDay !== null
+          ? { statementDay: billDay }
+          : next.dueDay !== null && { dueDay: next.dueDay }),
         ...(wallet === NEW_WALLET
           ? { newWallet: { name: walletName.trim() } }
           : { walletId: wallet }),
@@ -629,17 +653,38 @@ export function DebtForm({
               }}
             />
           ) : null}
-          <DaySelect
-            label={FORM_COPY.dueDay}
-            value={dueDay}
-            flexible={optional}
-            disabled={pending}
-            error={errors.dueDay}
-            onChange={(value) => {
-              setDueDay(value);
-              edited('dueDay');
-            }}
-          />
+          {isLater ? (
+            <Select
+              label={FORM_COPY.billDay}
+              options={BILL_DAYS}
+              value={statementDay || NO_DAY}
+              disabled={pending}
+              error={errors.statementDay}
+              onValueChange={(next) => {
+                setStatementDay(next === NO_DAY ? '' : next);
+                edited('statementDay');
+                edited('dueDay');
+              }}
+            />
+          ) : null}
+          <div className="flex flex-col gap-1.5">
+            <DaySelect
+              label={FORM_COPY.dueDay}
+              value={shownDueDay}
+              flexible={optional}
+              disabled={pending || billDay !== null}
+              error={errors.dueDay}
+              onChange={(value) => {
+                setDueDay(value);
+                edited('dueDay');
+              }}
+            />
+            {billDay !== null ? (
+              <p className="text-caption leading-[17px] font-medium text-text-muted">
+                {FORM_COPY.dueFromBill}
+              </p>
+            ) : null}
+          </div>
         </div>
         {formError ? <FormError>{formError}</FormError> : null}
       </fieldset>

@@ -40,6 +40,8 @@ export const FORM_COPY = {
   minPaymentOptional: 'Trả tối thiểu (không bắt buộc)',
   statementDay: 'Ngày sao kê',
   dueDay: 'Ngày đến hạn',
+  billDay: 'Ngày phát hành hóa đơn',
+  dueFromBill: 'Theo ngày phát hành hóa đơn',
   dayEmpty: 'Chọn ngày',
   flexible: 'Linh hoạt',
   amountPlaceholder: 'Ví dụ: 1tr5',

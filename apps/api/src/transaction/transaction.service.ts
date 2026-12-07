@@ -472,6 +472,52 @@ export class TransactionService {
   }
 
   /**
+   * An expense of a Trả sau purchase, in the caller's transaction (ADR-077):
+   * on the debt's wallet, dated the completion day at the current time as the
+   * manual form dates one, checked as a manual expense is. Returns its id.
+   */
+  async createDebtPurchase(
+    tx: Tx,
+    workspaceId: string,
+    expense: {
+      title: string;
+      amount: bigint;
+      walletId: string;
+      categoryId: string;
+      day: string;
+      timezone: string;
+    },
+  ): Promise<string> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    await this.validateReferences(
+      validWorkspaceId,
+      {
+        kind: 'expense',
+        walletId: expense.walletId,
+        categoryId: expense.categoryId,
+      },
+      tx,
+    );
+    const [inserted] = await tx
+      .insert(transactions)
+      .values({
+        workspaceId: validWorkspaceId,
+        kind: 'expense',
+        amount: expense.amount,
+        walletId: expense.walletId,
+        toWalletId: null,
+        categoryId: expense.categoryId,
+        occurredAt: new Date(
+          await this.atCurrentTime(tx, expense.day, expense.timezone),
+        ),
+        title: expense.title,
+        source: 'manual',
+      })
+      .returning({ id: transactions.id });
+    return inserted!.id;
+  }
+
+  /**
    * The non-deleted expenses among `transactionIds`, newest first, with the
    * workspace day of each.
    */

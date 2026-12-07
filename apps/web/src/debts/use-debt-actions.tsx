@@ -12,7 +12,7 @@ import { ApiRequestError } from '../lib/api.js';
 import { useCategoriesQuery, useWalletsQuery } from '../lib/workspace.js';
 import { FormOverlay } from '../shell/form-overlay.js';
 import { getTodayIsoDate } from '../lib/date.js';
-import { DEBTS_COPY, SCHEDULE_COPY } from './copy.js';
+import { DEBTS_COPY, PURCHASE_COPY, SCHEDULE_COPY } from './copy.js';
 import { DebtForm } from './debt-form.js';
 import {
   FIELD_ERRORS,
@@ -25,6 +25,7 @@ import type { Refusal, Save } from './form-parts.js';
 import { DEBTS_PATH } from './path.js';
 import { PaymentForm } from './payment-dialog.js';
 import { PlanForm } from './plan-dialog.js';
+import { PurchaseForm } from './purchase-form.js';
 import { debtsQueryKey, planWrite, useDebtWrite } from './queries.js';
 import { ScheduleForm } from './schedule-form.js';
 
@@ -32,6 +33,7 @@ type Opening =
   | { type: 'form'; debtId: string | null; kind?: DebtKind }
   | { type: 'payment'; debtId: string }
   | { type: 'schedule'; debtId: string }
+  | { type: 'purchase'; debtId: string }
   | { type: 'plan' };
 
 export interface DebtActions {
@@ -40,6 +42,8 @@ export interface DebtActions {
   edit: (debt: Debt) => void;
   pay: (debt: Debt) => void;
   editSchedule: (debt: Debt) => void;
+  /** A Trả sau purchase in installments (ADR-077). */
+  buy: (debt: Debt) => void;
   editExtra: () => void;
   choose: (strategy: DebtStrategy) => void;
   /** While a write is on its way. */
@@ -55,6 +59,14 @@ const FORM_FIELDS: Record<Opening['type'], Record<string, string>> = {
     categoryId: PAYMENT_COPY.categoryError,
   },
   schedule: {},
+  purchase: {
+    title: PURCHASE_COPY.itemError,
+    categoryId: PURCHASE_COPY.categoryError,
+    feeCategoryId: PURCHASE_COPY.categoryError,
+    price: PURCHASE_COPY.priceError,
+    completedOn: PURCHASE_COPY.completedLater,
+    installments: PURCHASE_COPY.belowPrice,
+  },
   plan: { extraAmount: PLAN_COPY.error },
 };
 
@@ -212,6 +224,7 @@ export function useDebtActions({
     edit: (debt) => show({ type: 'form', debtId: debt.id }),
     pay: (debt) => show({ type: 'payment', debtId: debt.id }),
     editSchedule: (debt) => show({ type: 'schedule', debtId: debt.id }),
+    buy: (debt) => show({ type: 'purchase', debtId: debt.id }),
     editExtra: () => show({ type: 'plan' }),
     choose: (strategy) => {
       // The chosen one has nothing to change.
@@ -239,9 +252,11 @@ export function useDebtActions({
         ? PAYMENT_COPY.title(debt!.name)
         : what.type === 'schedule'
           ? SCHEDULE_COPY.editTitle(debt!.name)
-          : debt
-            ? FORM_COPY.editTitle
-            : FORM_COPY.createTitle;
+          : what.type === 'purchase'
+            ? PURCHASE_COPY.title(debt!.name)
+            : debt
+              ? FORM_COPY.editTitle
+              : FORM_COPY.createTitle;
   const description = !ready
     ? ''
     : what.type === 'plan'
@@ -250,7 +265,9 @@ export function useDebtActions({
         ? PAYMENT_COPY.description
         : what.type === 'schedule'
           ? SCHEDULE_COPY.description
-          : FORM_COPY.description;
+          : what.type === 'purchase'
+            ? PURCHASE_COPY.description
+            : FORM_COPY.description;
 
   function body() {
     if (!ready) return null;
@@ -325,6 +342,17 @@ export function useDebtActions({
           <Skeleton className="h-32 w-full rounded-notice" />
           <Skeleton className="h-10 w-full rounded-control" />
         </div>
+      );
+    }
+    if (what.type === 'purchase') {
+      return (
+        <PurchaseForm
+          key={opening.id}
+          {...shared}
+          debt={debt!}
+          categories={categories.data}
+          today={getTodayIsoDate(timezone)}
+        />
       );
     }
     return (

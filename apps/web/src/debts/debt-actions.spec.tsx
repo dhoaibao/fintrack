@@ -1444,3 +1444,281 @@ describe('the Trả sau kind (ADR-076)', () => {
     });
   });
 });
+
+describe('buying on Trả sau (ADR-077)', () => {
+  const later = (changes: Partial<ReturnType<typeof card>> = {}) =>
+    card({
+      id: id(699),
+      kind: 'pay_later',
+      name: 'Shopee SPayLater',
+      walletId: id(9),
+      creditLimit: null,
+      owed: 1_158_619n,
+      aprBps: 0,
+      minPayment: null,
+      statementDay: 24,
+      dueDay: 10,
+      nextDueOn: '2026-12-10',
+      percent: 0,
+      rank: 1,
+      lastPayment: null,
+      ...changes,
+    });
+  const path = `/debts/${id(699)}`;
+  const viewOf = (debt: ReturnType<typeof card>) =>
+    sampleView({ debts: [debt] });
+  const lines = async () =>
+    (await inForm()).getAllByRole('group', { name: /^Kỳ \d+$/ });
+  const amountIn = (line: HTMLElement) =>
+    within(line).getByLabelText<HTMLInputElement>('Số tiền');
+  const dateIn = (line: HTMLElement) =>
+    within(line).getByRole('button', { name: /^Ngày trả/ }).textContent;
+  const saveButton = async () =>
+    (await inForm()).getByRole<HTMLButtonElement>('button', { name: 'Lưu' });
+
+  async function startPurchase(user: User) {
+    await user.click(await button('Mua trả sau'));
+    expect(
+      await screen.findByRole('dialog', {
+        name: 'Mua trả sau · Shopee SPayLater',
+      }),
+    ).toBeTruthy();
+    await type(user, 'Tên món', 'Tai nghe');
+    await choose(user, 'Danh mục', 'Trả nợ');
+    await type(user, 'Giá món', '300000');
+    await choose(user, 'Số kỳ', '3 kỳ');
+  }
+
+  it('dates the installments from the bill day and splits the price', async () => {
+    const { user } = open({ path, view: viewOf(later()) });
+    await startPurchase(user);
+
+    const found = await lines();
+    // Completed on 20/11, before the 24th: the bill of November, due 10/12.
+    expect(found.map(dateIn)).toEqual([
+      expect.stringContaining('10/12/2026'),
+      expect.stringContaining('10/01/2027'),
+      expect.stringContaining('10/02/2027'),
+    ]);
+    expect(found.map((line) => amountIn(line).value)).toEqual([
+      '100.000',
+      '100.000',
+      '100.000',
+    ]);
+    expect(pageText()).not.toContain('Phí trả góp');
+  });
+
+  it('shows the fee, keeps edited amounts, and sends one purchase', async () => {
+    const { server, user } = open({ path, view: viewOf(later()) });
+    await startPurchase(user);
+
+    for (const line of await lines()) {
+      await user.clear(amountIn(line));
+      await user.type(amountIn(line), '108850');
+    }
+    const dialog = await inForm();
+    expect(dialog.getByText('Phí trả góp')).toBeTruthy();
+    expect(dialog.getByText('26.550 ₫')).toBeTruthy();
+    expect(dialog.getByRole('button', { name: /^Danh mục phí/ })).toBeTruthy();
+
+    // A new count keeps what was typed and adds even parts.
+    await choose(user, 'Số kỳ', '6 kỳ');
+    const six = await lines();
+    expect(six.slice(0, 3).map((line) => amountIn(line).value)).toEqual([
+      '108.850',
+      '108.850',
+      '108.850',
+    ]);
+    await choose(user, 'Số kỳ', '3 kỳ');
+    await user.click(await saveButton());
+
+    await noForm();
+    expect(server.writes).toEqual([
+      {
+        method: 'POST',
+        path: `/debts/${id(699)}/purchases`,
+        body: {
+          title: 'Tai nghe',
+          categoryId: FOOD,
+          feeCategoryId: FOOD,
+          price: '300000',
+          completedOn: '2026-11-20',
+          installments: [
+            { dueOn: '2026-12-10', amount: '108850' },
+            { dueOn: '2027-01-10', amount: '108850' },
+            { dueOn: '2027-02-10', amount: '108850' },
+          ],
+        },
+      },
+    ]);
+    expect(await screen.findByText('Đã ghi khoản mua trả sau')).toBeTruthy();
+  });
+
+  /** Opens a date field, moves to the months named, and picks a day. */
+  async function pickDate(
+    user: User,
+    field: HTMLElement,
+    date: string,
+    moves: { label: string }[] = [],
+  ) {
+    await user.click(field);
+    for (const { label } of moves) {
+      await user.click(screen.getByRole('button', { name: label }));
+    }
+    const [year, month, day] = date.split('-');
+    await user.click(
+      screen.getByRole('button', {
+        name: new RegExp(`^${day}/${month}/${year}`),
+      }),
+    );
+  }
+  const dateField = (line: HTMLElement) =>
+    within(line).getByRole('button', { name: /^Ngày trả/ });
+
+  it('recomputes the dates for another completion date, and keeps an edited one', async () => {
+    const { server, user } = open({ path, view: viewOf(later()) });
+    await startPurchase(user);
+    const [, , third] = await lines();
+    await pickDate(user, dateField(third!), '2027-02-15');
+
+    // Completed on 20/10, before the 24th: the bill of October, due 10/11.
+    await pickDate(
+      user,
+      (await inForm()).getByRole('button', { name: /^Ngày hoàn thành đơn/ }),
+      '2026-10-20',
+      [{ label: 'Tháng 10, 2026' }],
+    );
+
+    const found = await lines();
+    expect(found.map(dateIn)).toEqual([
+      expect.stringContaining('10/11/2026'),
+      expect.stringContaining('10/12/2026'),
+      expect.stringContaining('15/02/2027'),
+    ]);
+    // The first date has passed: said, and nothing can be saved.
+    expect(
+      within(found[0]!).getByText('Chọn ngày từ hôm nay trở đi.'),
+    ).toBeTruthy();
+    expect((await saveButton()).disabled).toBe(true);
+    expect(server.writes).toEqual([]);
+  });
+
+  it('says when two installments share a date', async () => {
+    const { server, user } = open({ path, view: viewOf(later()) });
+    await startPurchase(user);
+    const [, second] = await lines();
+    await pickDate(user, dateField(second!), '2026-12-10', [
+      { label: 'Tháng 12, 2026' },
+    ]);
+
+    const found = await lines();
+    expect(found.map(dateIn).slice(0, 2)).toEqual([
+      expect.stringContaining('10/12/2026'),
+      expect.stringContaining('10/12/2026'),
+    ]);
+    expect(
+      within(found[1]!).getByText('Ngày này đã có trong đơn.'),
+    ).toBeTruthy();
+    expect(
+      within(found[0]!).queryByText('Ngày này đã có trong đơn.'),
+    ).toBeNull();
+    expect((await saveButton()).disabled).toBe(true);
+    expect(server.writes).toEqual([]);
+  });
+
+  it('refuses installments below the price', async () => {
+    const { server, user } = open({ path, view: viewOf(later()) });
+    await startPurchase(user);
+    const [first] = await lines();
+    await user.clear(amountIn(first!));
+    await user.type(amountIn(first!), '50000');
+
+    expect(
+      (await inForm()).getByText('Tổng các kỳ phải ít nhất bằng giá món.'),
+    ).toBeTruthy();
+    expect((await saveButton()).disabled).toBe(true);
+    expect(server.writes).toEqual([]);
+  });
+
+  it('asks for the dates without a bill day', async () => {
+    const { user } = open({
+      path,
+      view: viewOf(
+        later({ statementDay: null, dueDay: null, nextDueOn: null }),
+      ),
+    });
+    await startPurchase(user);
+
+    expect((await lines()).map(dateIn)).toEqual([
+      expect.not.stringMatching(/\d\d\/\d\d\/\d{4}/),
+      expect.not.stringMatching(/\d\d\/\d\d\/\d{4}/),
+      expect.not.stringMatching(/\d\d\/\d\d\/\d{4}/),
+    ]);
+    expect(
+      (await inForm()).getByText(
+        'Chọn ngày phát hành hóa đơn ở Sửa khoản nợ để tự tính ngày.',
+      ),
+    ).toBeTruthy();
+    expect((await saveButton()).disabled).toBe(true);
+  });
+
+  it('offers no purchase to a member', async () => {
+    open({ path, view: viewOf(later()), role: 'member' });
+    await screen.findByRole('heading', { level: 1, name: 'Shopee SPayLater' });
+    expect(screen.queryByRole('button', { name: 'Mua trả sau' })).toBeNull();
+  });
+
+  it('offers no purchase on a card', async () => {
+    open({ path: `/debts/${id(601)}` });
+    await screen.findByRole('heading', { level: 1, name: 'Thẻ tín dụng VIB' });
+    expect(screen.queryByRole('button', { name: 'Mua trả sau' })).toBeNull();
+  });
+
+  it('takes a bill day on a new Trả sau, which sets its due day', async () => {
+    const { server, user } = open({
+      after: sampleView({ debts: [...sampleView().debts, later()] }),
+    });
+    await user.click(await button('Thêm khoản nợ'));
+    await pickKind(user, 'Trả sau');
+    expect(await optionsOf(user, 'Ngày phát hành hóa đơn')).toEqual([
+      'Không có',
+      'Ngày 14',
+      'Ngày 24',
+    ]);
+    await choose(user, 'Ngày phát hành hóa đơn', 'Ngày 24');
+    const due = await dropdown('Ngày đến hạn');
+    expect(due.textContent).toContain('Ngày 10');
+    expect(due.disabled).toBe(true);
+    expect(
+      (await inForm()).getByText('Theo ngày phát hành hóa đơn'),
+    ).toBeTruthy();
+    await type(user, 'Tên khoản nợ', 'Shopee SPayLater');
+    await type(user, 'Tên ví trả sau', 'SPayLater');
+    await type(user, 'Dư nợ hiện tại', '1.158.619');
+    await press(user, 'Lưu');
+
+    await screen.findByRole('dialog', {
+      name: 'Sửa lịch trả · Shopee SPayLater',
+    });
+    expect(server.writes[0]!.body).toEqual({
+      kind: 'pay_later',
+      name: 'Shopee SPayLater',
+      icon: 'card',
+      aprBps: 0,
+      owed: '1158619',
+      statementDay: 24,
+      newWallet: { name: 'SPayLater' },
+    });
+  });
+
+  it('clears the bill day of a Trả sau, and keeps its due day', async () => {
+    const { server, user } = open({ path, view: viewOf(later()) });
+    await user.click(await button('Sửa khoản nợ'));
+    await choose(user, 'Ngày phát hành hóa đơn', 'Không có');
+    expect((await dropdown('Ngày đến hạn')).disabled).toBe(false);
+    await press(user, 'Lưu');
+
+    await noForm();
+    expect(server.writes[0]!.body).toEqual({ statementDay: null });
+  });
+});
