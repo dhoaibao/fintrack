@@ -184,6 +184,11 @@ export function DebtForm({
         ? '0'
         : '',
   );
+  // The 0 a Trả sau prefills is the form's, not the owner's: it goes when the
+  // kind changes, so a card or a loan is never saved at 0% untyped.
+  const [aprFilled, setAprFilled] = useState(
+    !original && initialKind === 'pay_later',
+  );
   const owed = useAmountText(original?.owed ?? null);
   const principal = useAmountText(original?.principal ?? null);
   const minPayment = useAmountText(original?.minPayment ?? null);
@@ -450,7 +455,15 @@ export function DebtForm({
             onValueChange={(value) => {
               setKind(value as DebtKind);
               // A Trả sau usually charges no interest.
-              if (value === 'pay_later' && apr.trim() === '') setApr('0');
+              if (value === 'pay_later' && apr.trim() === '') {
+                setApr('0');
+                setAprFilled(true);
+              } else if (value !== 'pay_later' && aprFilled) {
+                setApr('');
+                setAprFilled(false);
+              }
+              // A card's statement day is not a bill day, nor the reverse.
+              setStatementDay('');
               setErrors({});
               setFormError(null);
             }}
@@ -623,6 +636,7 @@ export function DebtForm({
             error={errors.aprBps}
             onChange={(event) => {
               setApr(event.target.value);
+              setAprFilled(false);
               edited('aprBps');
             }}
             className="tabular-nums"

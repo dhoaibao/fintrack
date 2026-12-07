@@ -474,7 +474,8 @@ export class TransactionService {
   /**
    * An expense of a Trả sau purchase, in the caller's transaction (ADR-077):
    * on the debt's wallet, dated the completion day at the current time as the
-   * manual form dates one, checked as a manual expense is. Returns its id.
+   * manual form dates one, checked as a manual expense is. A bad category is
+   * refused on `categoryField`, the request field that named it. Returns its id.
    */
   async createDebtPurchase(
     tx: Tx,
@@ -487,9 +488,10 @@ export class TransactionService {
       day: string;
       timezone: string;
     },
+    categoryField: 'categoryId' | 'feeCategoryId' = 'categoryId',
   ): Promise<string> {
     const validWorkspaceId = idSchema.parse(workspaceId);
-    await this.validateReferences(
+    const invalid = await this.findInvalidReference(
       validWorkspaceId,
       {
         kind: 'expense',
@@ -498,6 +500,12 @@ export class TransactionService {
       },
       tx,
     );
+    if (invalid) {
+      throw validationError(
+        [invalid.field === 'categoryId' ? categoryField : invalid.field],
+        invalid.message,
+      );
+    }
     const [inserted] = await tx
       .insert(transactions)
       .values({

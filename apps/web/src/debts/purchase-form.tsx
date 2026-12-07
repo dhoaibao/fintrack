@@ -175,6 +175,16 @@ export function PurchaseForm({
     }
   }
 
+  /** A server's refusal of a field holds only until the field changes. */
+  function dropError(field: string) {
+    setErrors((shown) => {
+      const rest = { ...shown };
+      delete rest[field];
+      return rest;
+    });
+    setFormError(null);
+  }
+
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       <fieldset disabled={pending} className="contents">
@@ -206,7 +216,7 @@ export function PurchaseForm({
             }
             onValueChange={(value) => {
               setCategoryId(value);
-              setFormError(null);
+              dropError('categoryId');
             }}
           />
           <MoneyInput
@@ -337,7 +347,7 @@ export function PurchaseForm({
             error={errors.feeCategoryId}
             onValueChange={(value) => {
               setFeeCategoryId(value);
-              setFormError(null);
+              dropError('feeCategoryId');
             }}
           />
         ) : null}

@@ -65,7 +65,7 @@ const FORM_FIELDS: Record<Opening['type'], Record<string, string>> = {
     feeCategoryId: PURCHASE_COPY.categoryError,
     price: PURCHASE_COPY.priceError,
     completedOn: PURCHASE_COPY.completedLater,
-    installments: PURCHASE_COPY.belowPrice,
+    installments: PURCHASE_COPY.overCap,
   },
   plan: { extraAmount: PLAN_COPY.error },
 };
@@ -162,14 +162,21 @@ export function useDebtActions({
     return false;
   }
 
-  function refusalOf(cause: unknown, form: Opening['type']): Refusal {
+  function refusalOf(
+    cause: unknown,
+    form: Opening['type'],
+    kind: DebtKind | undefined,
+  ): Refusal {
     if (cause instanceof ApiRequestError && cause.code === 'CONFLICT') {
-      // A payment into an archived card is refused on a path of its own.
+      // A write into an archived card or Trả sau wallet is refused on a path
+      // of its own.
       return {
         line:
-          cause.details[0]?.path[0] === 'card'
-            ? FORM_COPY.cardArchived
-            : FORM_COPY.walletTaken,
+          cause.details[0]?.path[0] !== 'card'
+            ? FORM_COPY.walletTaken
+            : kind === 'pay_later'
+              ? FORM_COPY.payLaterArchived
+              : FORM_COPY.cardArchived,
       };
     }
     const fields = serverErrors(cause, FORM_FIELDS[form]);
@@ -179,7 +186,7 @@ export function useDebtActions({
   }
 
   const saveFrom =
-    (id: number, form: Opening['type']): Save =>
+    (id: number, form: Opening['type'], kind?: DebtKind): Save =>
     async (work, notice) => {
       const outcome = await writes.run(work);
       if (!outcome) return null;
@@ -192,7 +199,7 @@ export function useDebtActions({
         closeOpening(id);
         return null;
       }
-      return refusalOf(outcome.cause, form);
+      return refusalOf(outcome.cause, form, kind);
     };
 
   /**
@@ -274,7 +281,7 @@ export function useDebtActions({
     const shared = {
       workspaceId: workspaceId!,
       pending: writes.pending,
-      save: saveFrom(opening.id, what.type),
+      save: saveFrom(opening.id, what.type, debt?.kind),
       onClose: dismiss,
     };
     if (what.type === 'plan') {

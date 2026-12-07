@@ -32,6 +32,7 @@ const SPARE_CARD = id(3);
 const CARD_WALLET = id(4);
 const FOOD = id(21);
 const SALARY = id(22);
+const SHOPPING = id(23);
 
 const wallets = [
   [CASH, 'Tiền mặt', 'cash'],
@@ -50,6 +51,7 @@ const wallets = [
 const categories = [
   [FOOD, 'Trả nợ', 'expense'],
   [SALARY, 'Lương', 'income'],
+  [SHOPPING, 'Mua sắm', 'expense'],
 ].map(([categoryId, name, kind]) => ({
   id: categoryId,
   parentId: null,
@@ -564,7 +566,10 @@ describe('recording a payment (AC-3)', () => {
       'Số tiền đã trả',
     )) as HTMLInputElement;
     expect(amount.value).toBe('1.650.000');
-    expect(await optionsOf(user, 'Danh mục chi')).toEqual(['Trả nợ']);
+    expect(await optionsOf(user, 'Danh mục chi')).toEqual([
+      'Trả nợ',
+      'Mua sắm',
+    ]);
     await press(user, 'Ghi nhận');
     expect(dialog.getByText('Chọn danh mục chi.')).toBeTruthy();
     expect(server.writes).toEqual([]);
@@ -1408,14 +1413,79 @@ describe('the Trả sau kind (ADR-076)', () => {
     });
   });
 
-  it('asks a new card for none of that, and closes after it', async () => {
+  it('leaves a new card none of its values, and saves the card', async () => {
+    const { server, user } = open();
+    await user.click(await button('Thêm khoản nợ'));
+    await pickKind(user, 'Trả sau');
+    await choose(user, 'Ngày phát hành hóa đơn', 'Ngày 24');
+    await pickKind(user, 'Thẻ tín dụng');
+
+    const dialog = await inForm();
+    expect(dialog.getByLabelText('Hạn mức thẻ')).toBeTruthy();
+    expect(await optionsOf(user, 'Ví của thẻ')).toContain('Ví thẻ mới');
+    // The 0 that Trả sau filled and its bill day go with it.
+    expect(
+      dialog.getByLabelText<HTMLInputElement>('Lãi suất (%/năm)').value,
+    ).toBe('');
+    expect((await dropdown('Ngày sao kê')).textContent).not.toContain(
+      'Ngày 24',
+    );
+    await press(user, 'Lưu');
+    expect(
+      dialog.getByText(
+        'Nhập lãi suất từ 0 đến 100, tối đa 2 chữ số thập phân.',
+      ),
+    ).toBeTruthy();
+    expect(dialog.getByText('Chọn ngày sao kê.')).toBeTruthy();
+    expect(server.writes).toEqual([]);
+
+    await type(user, 'Tên khoản nợ', 'Thẻ mới');
+    await type(user, 'Tên ví thẻ', 'VIB Platinum');
+    await type(user, 'Hạn mức thẻ', '30tr');
+    await type(user, 'Dư nợ hiện tại', '6.420.000');
+    await type(user, 'Lãi suất (%/năm)', '28');
+    await type(user, /^Trả tối thiểu/, '640k');
+    await choose(user, 'Ngày sao kê', 'Ngày 20');
+    await choose(user, 'Ngày đến hạn', 'Ngày 5');
+    await press(user, 'Lưu');
+
+    await noForm();
+    expect(server.writes[0]!.body).toMatchObject({
+      kind: 'credit_card',
+      aprBps: 2800,
+      statementDay: 20,
+    });
+  });
+
+  it('keeps a rate the owner typed when the kind changes', async () => {
     const { user } = open();
     await user.click(await button('Thêm khoản nợ'));
     await pickKind(user, 'Trả sau');
+    await type(user, 'Lãi suất (%/năm)', '0');
     await pickKind(user, 'Thẻ tín dụng');
 
-    expect((await inForm()).getByLabelText('Hạn mức thẻ')).toBeTruthy();
-    expect(await optionsOf(user, 'Ví của thẻ')).toContain('Ví thẻ mới');
+    expect(
+      (await inForm()).getByLabelText<HTMLInputElement>('Lãi suất (%/năm)')
+        .value,
+    ).toBe('0');
+  });
+
+  it('keeps a refused Trả sau open, with what was refused', async () => {
+    const { server, user } = open({
+      writeAnswer: refused(400, 'VALIDATION_FAILED', 'newWallet.name'),
+    });
+    await user.click(await button('Thêm khoản nợ'));
+    await pickKind(user, 'Trả sau');
+    await type(user, 'Tên khoản nợ', 'Shopee SPayLater');
+    await type(user, 'Tên ví trả sau', 'SPayLater');
+    await type(user, 'Dư nợ hiện tại', '1.158.619');
+    await press(user, 'Lưu');
+
+    expect(
+      await (await inForm()).findByText('Nhập tên ví, không có dấu phẩy.'),
+    ).toBeTruthy();
+    expect(server.writes).toHaveLength(1);
+    expect(screen.queryByRole('dialog', { name: /^Sửa lịch trả/ })).toBeNull();
   });
 
   it('pays a Trả sau by a transfer, with no category', async () => {
@@ -1638,6 +1708,89 @@ describe('buying on Trả sau (ADR-077)', () => {
     ).toBeTruthy();
     expect((await saveButton()).disabled).toBe(true);
     expect(server.writes).toEqual([]);
+  });
+
+  it('says that a refused schedule passes a cap', async () => {
+    const { server, user } = open({
+      path,
+      view: viewOf(later()),
+      writeAnswer: refused(400, 'VALIDATION_FAILED', 'installments'),
+    });
+    await startPurchase(user);
+    await user.click(await saveButton());
+
+    expect(
+      await (
+        await inForm()
+      ).findByText(
+        'Không thêm được các kỳ vào lịch: lịch tối đa 24 kỳ, mỗi kỳ và phí không vượt số tiền tối đa.',
+      ),
+    ).toBeTruthy();
+    expect(pageText()).not.toContain('Tổng các kỳ phải ít nhất bằng giá món.');
+    expect(server.writes).toHaveLength(1);
+  });
+
+  /** What a dropdown says is wrong with it, if anything. */
+  const errorOf = async (label: string) => {
+    const described = (await dropdown(label)).getAttribute('aria-describedby');
+    return described ? document.getElementById(described)?.textContent : null;
+  };
+
+  it('shows a refused fee category on it, until it changes', async () => {
+    const { user } = open({
+      path,
+      view: viewOf(later()),
+      writeAnswer: refused(400, 'VALIDATION_FAILED', 'feeCategoryId'),
+    });
+    await startPurchase(user);
+    for (const line of await lines()) {
+      await user.clear(amountIn(line));
+      await user.type(amountIn(line), '108850');
+    }
+    await user.click(await saveButton());
+
+    await waitFor(async () =>
+      expect(await errorOf('Danh mục phí')).toBe('Chọn danh mục chi.'),
+    );
+    // The item's own dropdown, not the fee's.
+    expect(await errorOf('Danh mục(?! phí)')).toBeNull();
+    await choose(user, 'Danh mục phí', 'Mua sắm');
+    expect(await errorOf('Danh mục phí')).toBeNull();
+    expect(pageText()).not.toContain('Chọn danh mục chi.');
+  });
+
+  it('says that the wallet of a Trả sau is archived, to a purchase or a payment', async () => {
+    const archived = refused(409, 'CONFLICT', 'card');
+    const { user } = open({
+      path,
+      view: viewOf(later()),
+      writeAnswer: archived,
+    });
+    await startPurchase(user);
+    await user.click(await saveButton());
+    const words = 'Ví trả sau đã lưu trữ. Khôi phục ví rồi ghi nhận lại.';
+    expect(await (await inForm()).findByText(words)).toBeTruthy();
+    await press(user, 'Hủy');
+    await noForm();
+
+    await user.click(await button('Ghi nhận đã trả'));
+    await type(user, 'Số tiền đã trả', '200k');
+    await choose(user, 'Trả từ ví', 'Vietcombank');
+    await press(user, 'Ghi nhận');
+    expect(await (await inForm()).findByText(words)).toBeTruthy();
+  });
+
+  it('keeps the words of a card for its archived wallet', async () => {
+    const { user } = open({ writeAnswer: refused(409, 'CONFLICT', 'card') });
+    await user.click(await button('Ghi nhận đã trả'));
+    await (await inForm()).findByLabelText('Số tiền đã trả');
+    await press(user, 'Ghi nhận');
+
+    expect(
+      await (
+        await inForm()
+      ).findByText('Ví của thẻ đã lưu trữ. Khôi phục ví rồi ghi nhận lại.'),
+    ).toBeTruthy();
   });
 
   it('asks for the dates without a bill day', async () => {

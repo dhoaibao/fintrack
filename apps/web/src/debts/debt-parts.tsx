@@ -19,6 +19,7 @@ import {
   minAndDue,
   namedDueHeading,
   orderChip,
+  overdueTextOf,
   owingOf,
   paidThisMonthText,
   phoneSaving,
@@ -36,6 +37,26 @@ import type { DebtActions } from './use-debt-actions.js';
 import { DEBT_LOOKS, DebtBar, ProjectionChart } from './visuals.js';
 
 const chosenOf = (view: DebtsView) => view.strategies[view.plan.strategy];
+
+/** A line of a debt that ends on its next row, with "Quá hạn dd/mm" in danger. */
+function WithOverdue({
+  text,
+  debt,
+  today,
+}: {
+  text: string;
+  debt: Debt;
+  today: string;
+}) {
+  const overdue = overdueTextOf(debt, today);
+  if (!overdue || !text.endsWith(overdue)) return text;
+  return (
+    <>
+      {text.slice(0, -overdue.length)}
+      <span className="text-danger">{overdue}</span>
+    </>
+  );
+}
 
 /** The line that stands for the chart when there is nothing to project. */
 function forecastText(view: DebtsView): string | null {
@@ -149,7 +170,11 @@ export function TotalCard({
                 className="leading-[21px] break-all"
               />
               <p className="text-[11px] leading-[14px] font-medium text-text-muted">
-                {rowLine(debt, today)}
+                <WithOverdue
+                  text={rowLine(debt, today)}
+                  debt={debt}
+                  today={today}
+                />
               </p>
             </li>
           ))}
@@ -623,7 +648,11 @@ function TableRow({
               {DEBTS_COPY.minAndDue}
             </span>
             <span className="text-small leading-[19px] font-semibold text-text tabular-nums">
-              {minAndDue(debt, today)}
+              <WithOverdue
+                text={minAndDue(debt, today)}
+                debt={debt}
+                today={today}
+              />
             </span>
           </>
         )}
@@ -700,7 +729,11 @@ export function DebtRows({ view, today }: { view: DebtsView; today: string }) {
                   <DebtLink debt={debt} className="after:rounded-icon-sm" />
                 </h3>
                 <p className="text-caption leading-[17px] font-medium text-text-muted">
-                  {rowLine(debt, today)}
+                  <WithOverdue
+                    text={rowLine(debt, today)}
+                    debt={debt}
+                    today={today}
+                  />
                 </p>
               </div>
               <AmountText

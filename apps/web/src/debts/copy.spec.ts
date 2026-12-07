@@ -289,6 +289,24 @@ describe('the words of S06', () => {
     );
   });
 
+  it('gives a Trả sau with a rate the interest it can avoid (ADR-078)', () => {
+    const later = (changes: Parameters<typeof card>[0] = {}) =>
+      card({ kind: 'pay_later', creditLimit: null, ...changes });
+    expect(priorityOf(later(), 'avalanche')).toEqual({
+      title: 'Ưu tiên số 1 theo Avalanche',
+      text: 'Lãi cao nhất. Trả đủ trước 05/12 để không mất 149.800 ₫ tiền lãi.',
+    });
+    // At 0% there is nothing to avoid.
+    expect(priorityOf(later({ aprBps: 0 }), 'avalanche')?.text).toBeNull();
+    expect(priorityOf(later({ aprBps: 0 }), 'snowball')?.text).toBe(
+      'Dư nợ nhỏ nhất.',
+    );
+    // Without a due date there is no day to name.
+    expect(priorityOf(later({ nextDueOn: null }), 'snowball')?.text).toBe(
+      'Dư nợ nhỏ nhất.',
+    );
+  });
+
   it('labels up to six months, evenly apart from the first', () => {
     const months = (count: number) =>
       Array.from({ length: count }, (_, index) => ({

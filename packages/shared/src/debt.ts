@@ -197,15 +197,18 @@ export function simulateDebts({
   today: string;
 }): DebtSimulation {
   const start = monthOf(today);
-  const open = strategyOrder(debts, strategy).map((debt) => ({
-    ...debt,
-    balance: debt.owed,
-    rows: rowPlanOf(debt.schedule, start),
-    // Whether its minimum is in the budget. A scheduled debt joins the month
-    // after its last row if it still owes then; one that its rows cleared
-    // never does, so a finished schedule frees nothing.
-    joined: rowPlanOf(debt.schedule, start) === null,
-  }));
+  const open = strategyOrder(debts, strategy).map((debt) => {
+    const rows = rowPlanOf(debt.schedule, start);
+    return {
+      ...debt,
+      balance: debt.owed,
+      rows,
+      // Whether its minimum is in the budget. A scheduled debt joins the month
+      // after its last row if it still owes then; one that its rows cleared
+      // never does, so a finished schedule frees nothing.
+      joined: rows === null,
+    };
+  });
   const order = open.map((debt) => debt.id);
   // What a debt pays by its schedule in a month, or null when it is paid by the
   // budget: it has no rows, or its last row is behind.

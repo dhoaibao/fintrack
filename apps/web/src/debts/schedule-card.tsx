@@ -90,12 +90,7 @@ export function ScheduleCard({
                 row === next && 'rounded-[12px] border-t-0 bg-primary-soft',
               )}
             >
-              <span
-                className={cn(
-                  'text-body text-text tabular-nums',
-                  row === next ? 'font-semibold' : 'font-medium',
-                )}
-              >
+              <span className="text-body font-medium text-text tabular-nums">
                 {fullDateText(row.dueOn)}
               </span>
               <span className="flex flex-col items-end">

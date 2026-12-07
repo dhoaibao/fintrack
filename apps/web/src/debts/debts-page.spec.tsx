@@ -649,6 +649,64 @@ describe('the payment schedule (ADR-074, AC-7)', () => {
     expect(pageText()).toContain('10/11/2026941.700₫Quá hạn');
   });
 
+  const overdue = () =>
+    viewOf(
+      card({ name: 'Thẻ chính', aprBps: 2800 }),
+      spay({
+        rank: 2,
+        nextDueOn: '2026-11-10',
+        schedule: [{ dueOn: '2026-11-10', amount: 941_700n, left: 941_700n }],
+      }),
+    );
+  /** Where "Quá hạn 10/11" is drawn, and whether in danger. */
+  const overdueWords = () =>
+    screen
+      .getAllByText('Quá hạn 10/11')
+      .map((each) => [
+        each.closest('table, ul')?.getAttribute('aria-label') ?? null,
+        each.classList.contains('text-danger'),
+      ]);
+
+  it('says only the overdue words in danger, in the table and the total card', async () => {
+    open({ view: overdue() });
+    const list = await debtList();
+
+    expect(textOf(within(list).getAllByRole('listitem')[1]!)).toContain(
+      '941.700 · Quá hạn 10/11',
+    );
+    // The total card's tile, then the row of the table.
+    expect(overdueWords()).toEqual([
+      [null, true],
+      ['Các khoản nợ', true],
+    ]);
+    // The rest of the line keeps its color.
+    expect(
+      screen
+        .getAllByText(/941\.700 ·/)
+        .some((each) => each.classList.contains('text-danger')),
+    ).toBe(false);
+  });
+
+  it('says the overdue words in danger on a row of a phone', async () => {
+    open({ phone: true, view: overdue() });
+    const list = await debtList();
+
+    expect(textOf(within(list).getAllByRole('listitem')[1]!)).toContain(
+      '0%/năm · Quá hạn 10/11',
+    );
+    expect(overdueWords()).toEqual([['Các khoản nợ', true]]);
+  });
+
+  it('gives the next row the weight of the others', async () => {
+    open({ path: `/debts/${id(601)}`, view: viewOf(spay()) });
+    const card = (await screen.findByRole('heading', { name: 'Lịch trả' }))
+      .parentElement!.parentElement!;
+    const date = within(card).getByText('10/01/2027');
+
+    expect(date.classList.contains('font-medium')).toBe(true);
+    expect(date.classList.contains('font-semibold')).toBe(false);
+  });
+
   it('falls back to the day of the month when every row is covered', async () => {
     open({
       path: `/debts/${id(601)}`,

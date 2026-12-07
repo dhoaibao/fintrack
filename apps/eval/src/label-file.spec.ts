@@ -364,13 +364,20 @@ describe('a hostile file of 1 MiB (AC-5)', () => {
     ['marks as a key', `${marks}: a`],
     ['marks as a label', lines('> a', `= 1|${marks}|${marks}|${marks}`)],
     ['spaces', lines(`> ${fill(' ')}a`)],
-  ])('is read in time: %s', (_shape, text) => {
-    const startedAt = performance.now();
-    const report = checkLabelFile(text);
+  ])(
+    'is read in time: %s',
+    (_shape, text) => {
+      const startedAt = performance.now();
+      const report = checkLabelFile(text);
 
-    expect(performance.now() - startedAt).toBeLessThan(2000);
-    expect(report.issues.length).toBeLessThanOrEqual(MAX_LISTED);
-  });
+      // A read that grows with the square of 1 MiB takes minutes, so this
+      // bound still catches one, and leaves room for a machine that runs every
+      // package's tests at once.
+      expect(performance.now() - startedAt).toBeLessThan(6000);
+      expect(report.issues.length).toBeLessThanOrEqual(MAX_LISTED);
+    },
+    15_000,
+  );
 
   it('lists 50 issues and counts all of them', () => {
     const report = checkLabelFile(

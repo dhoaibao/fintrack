@@ -1099,20 +1099,40 @@ describe('debts', () => {
             })),
           }),
         ],
-        ['an income category', tai(m, { categoryId: m.salaryId })],
-        ['another workspace category', tai(m, { categoryId: stranger.foodId })],
+        [
+          'an income category',
+          tai(m, { categoryId: m.salaryId }),
+          'categoryId',
+        ],
+        [
+          'another workspace category',
+          tai(m, { categoryId: stranger.foodId }),
+          'categoryId',
+        ],
         // The fee is written after the price, so these roll the price back.
-        ['an income fee category', tai(m, { feeCategoryId: m.salaryId })],
+        [
+          'an income fee category',
+          tai(m, { feeCategoryId: m.salaryId }),
+          'feeCategoryId',
+        ],
         [
           'another workspace fee category',
           tai(m, { feeCategoryId: stranger.foodId }),
+          'feeCategoryId',
         ],
       ];
-      for (const [label, body] of bad) {
+      for (const [label, body, field] of bad) {
         const target =
           'debtId' in body ? (body as { debtId: string }).debtId : debt.id;
         const response = await buy(m, target, 'debtId' in body ? tai(m) : body);
         expect([label, response.status]).toEqual([label, 400]);
+        if (field) {
+          // Each refusal names the field the form shows it under.
+          expect([label, response.body.details[0].path]).toEqual([
+            label,
+            [field],
+          ]);
+        }
       }
       // No transaction, row, or paid base was stored by any of them.
       expect(await snapshot()).toEqual(before);
@@ -1160,6 +1180,12 @@ describe('debts', () => {
         .set({ archivedAt: null })
         .where(eq(wallets.id, debt.walletId!));
       expect(await snapshot()).toEqual(full);
+
+      // A deleted debt is not there to buy on.
+      await m.agent.delete(`${m.debtsPath}/${debt.id}`).expect(204);
+      const deleted = await snapshot();
+      await buy(m, debt.id, tai(m)).expect(404);
+      expect(await snapshot()).toEqual(deleted);
     });
   });
 

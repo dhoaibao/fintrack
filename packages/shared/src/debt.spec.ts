@@ -464,6 +464,21 @@ describe('the simulation with a payment schedule (ADR-075)', () => {
     ]);
   });
 
+  it('pays no more than is owed when the rows add up to more', () => {
+    // 1.158.619 of rows on a debt that owes 500.000.
+    const over = scheduled({ owed: 500_000n });
+    const result = run([over, scheduled({}, 'other')]);
+
+    expect(owedOf(run([over]))).toEqual([500_000n, 0n]);
+    expect(run([over])).toMatchObject({
+      months: 1,
+      debtFreeMonth: '2027-01',
+      totalInterest: 0n,
+    });
+    // What it would have paid above what it owed goes to no other debt.
+    expect(owedOf(result)).toEqual([1_658_619n, 216_919n, 116_919n, 0n]);
+  });
+
   it('uses the minimum from the month after the last row (AC-3)', () => {
     const short = scheduled({ owed: 1_500_000n, minimum: 200_000n });
     const result = run([short]);

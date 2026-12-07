@@ -525,9 +525,7 @@ export class DebtService {
           return (
             sum +
             (row
-              ? row.left < debt.owed
-                ? row.left
-                : debt.owed
+              ? amountDue(debt.kind, debt.owed, debt.minPayment, row)
               : (debt.minPayment ?? 0n))
           );
         }, 0n),
@@ -1046,12 +1044,17 @@ export class DebtService {
         categoryId: input.categoryId,
       });
       if (fee > 0n) {
-        await this.transactionService.createDebtPurchase(tx, row.workspaceId, {
-          ...expense,
-          title: `Phí trả góp · ${input.title}`,
-          amount: fee,
-          categoryId: input.feeCategoryId ?? input.categoryId,
-        });
+        await this.transactionService.createDebtPurchase(
+          tx,
+          row.workspaceId,
+          {
+            ...expense,
+            title: `Phí trả góp · ${input.title}`,
+            amount: fee,
+            categoryId: input.feeCategoryId ?? input.categoryId,
+          },
+          input.feeCategoryId ? 'feeCategoryId' : 'categoryId',
+        );
       }
 
       await tx

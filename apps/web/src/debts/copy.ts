@@ -100,6 +100,10 @@ export const PURCHASE_COPY = {
   feeCategory: 'Danh mục phí',
   feeCategoryName: 'Phí trả góp',
   belowPrice: 'Tổng các kỳ phải ít nhất bằng giá món.',
+  // The form already holds a sum below the price and the allowed counts, so a
+  // refusal it gets on the installments is one of the server's caps.
+  overCap:
+    'Không thêm được các kỳ vào lịch: lịch tối đa 24 kỳ, mỗi kỳ và phí không vượt số tiền tối đa.',
   dateTaken: 'Ngày này đã có trong đơn.',
   completedLater: 'Chọn ngày từ hôm nay trở về trước.',
   itemError: 'Nhập tên món, tối đa 80 ký tự.',
@@ -289,6 +293,12 @@ export function nextRowText(row: DebtScheduleRow, today?: string): string {
   return `${word} ${dayText(row.dueOn)}`;
 }
 
+/** "Quá hạn 10/01" when the next row of `debt` is past; null otherwise. */
+export function overdueTextOf(debt: Debt, today: string): string | null {
+  const next = nextRowOf(debt);
+  return next && isOverdue(next, today) ? nextRowText(next, today) : null;
+}
+
 /**
  * "640.000 · ngày 5", with a dash and a word for what is not set; a debt with
  * a schedule says its next row.
@@ -328,8 +338,10 @@ export function priorityOf(
   const words = STRATEGIES[strategy];
   const title = `Ưu tiên số ${debt.rank} theo ${words.name}`;
   if (debt.rank !== 1) return { title, text: null };
+  // A card or a Trả sau cleared by its due date is charged no interest
+  // (ADR-078).
   const interest =
-    debt.kind === 'credit_card' && debt.nextDueOn !== null
+    isWalletDebt(debt.kind) && debt.nextDueOn !== null
       ? monthlyInterest(debt.owed, debt.aprBps)
       : 0n;
   // A debt with no interest is not first for its rate (ADR-074).

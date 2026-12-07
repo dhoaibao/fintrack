@@ -56,6 +56,7 @@ export const FORM_COPY = {
   saveError: 'Không lưu được. Vui lòng thử lại.',
   walletTaken: 'Ví này đã dùng cho một khoản nợ khác.',
   cardArchived: 'Ví của thẻ đã lưu trữ. Khôi phục ví rồi ghi nhận lại.',
+  payLaterArchived: 'Ví trả sau đã lưu trữ. Khôi phục ví rồi ghi nhận lại.',
   walletsError: 'Không tải được danh sách ví.',
   loadingChoices: 'Đang tải ví và danh mục',
   choicesError: 'Không tải được ví và danh mục.',
