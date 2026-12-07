@@ -1,6 +1,6 @@
 # Debt payment schedule
 
-Status: approved
+Status: implemented
 
 ## Goal
 
