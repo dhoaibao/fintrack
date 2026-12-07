@@ -25,7 +25,7 @@ Build the eleven items of parts 13 and 14 of the [UI redesign](ui-redesign.md), 
 
 ## Where the program stands
 
-The user stopped the program on 2026-12-04, after run 8. Runs 1 to 8 are committed on `main` and not pushed. Items 9 and 10 of the [spec](ui-redesign-backend.md) are left, in runs 9 and 10.
+The user stopped the program on 2026-12-04, after run 8. Runs 1 to 8 are committed on `main` and pushed. Items 9 and 10 of the [spec](ui-redesign-backend.md) are left, in runs 9 and 10.
 
 ### Run 9: `redesign-workspaces`
 
@@ -47,7 +47,7 @@ The user stopped the program on 2026-12-04, after run 8. Runs 1 to 8 are committ
 | Run 7 | `assets` stays in the insights answer, unread, and `apps/web/src/overview/assets-chart.tsx` holds the cash-flow card under its old name | Drop the field; renaming or removing the file needs the user's approval |
 | Runs 6 and 8 | An amount of 999.999.999.999 is cut in a figure card at 1280px and on a phone, and in the wide transaction table | A smaller figure or a wider column |
 | Run 7 | The implemented [phase 3 spec](phase-3-financial-planning.md) still describes the chart of total assets | Leave it, or mark it |
-| Runs 4 and 8 | Two timing tests of `apps/eval` can fail while the machine is busy, and pass alone | Raise their limits |
+| Runs 4 and 8 | Two timing tests of `apps/eval` can fail while the machine is busy, and pass alone | Done: their limits were raised by the [debt follow-ups](debt-followups.md) |
 
 ### To go on
 

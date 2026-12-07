@@ -1,6 +1,6 @@
 # Debt schedule in the simulation
 
-Status: approved
+Status: implemented
 
 ## Goal
 
@@ -14,7 +14,7 @@ Let the Avalanche and Snowball simulation read the payment schedule of a debt ([
 - **After the last row.** In the month after its last row, a debt that still owes joins the others: its minimum enters the budget from then on and it takes extra in the order of the strategy. A debt that its rows cleared never enters the budget, so a finished schedule frees nothing.
 - **Debts without rows** are simulated exactly as before, the S06 sample included.
 - **One input.** The API and the plan dialog build the input of the simulation from a debt with one shared function, so that they cannot give different figures.
-- **The minimum total.** The "Trả tối thiểu / tháng" total counts, for a debt that has a next row, that row's amount capped at what is owed, as its due card does; for any other debt it counts the minimum as before.
+- **The minimum total.** The "Trả tối thiểu / tháng" total counts, for a debt that has a next row, what is left on that row capped at what is owed, as its due card does; for any other debt it counts the minimum as before.
 - **Nothing else changes.** No migration, no new query or endpoint, no word on a screen, and not the caps of the simulation (600 months, 30 digits).
 
 ## Acceptance criteria

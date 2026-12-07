@@ -1,6 +1,6 @@
 # Buying on Trả sau in installments
 
-Status: approved
+Status: implemented
 
 ## Goal
 

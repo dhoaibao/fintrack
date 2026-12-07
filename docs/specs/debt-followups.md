@@ -1,10 +1,14 @@
 # Debt follow-ups
 
-Status: draft
+Status: implemented
 
 ## Goal
 
 Hold the small issues that the debt runs of 2026-12-07 found and deferred, so that a later run can fix them together. Each was found by the independent review of its run and recorded in that run's follow-ups; none broke an acceptance criterion. Sources: [ADR-074](../decisions/ADR-074-debt-payment-schedule.md) (schedule), [ADR-075](../decisions/ADR-075-debt-schedule-simulation.md) (simulation), [ADR-076](../decisions/ADR-076-debt-pay-later-kind.md) (Trả sau kind), [ADR-077](../decisions/ADR-077-debt-pay-later-purchase.md) (Trả sau purchases).
+
+## Outcome
+
+The run `debt-followups` of 2026-12-07 fixed items 1 to 17. For item 8 the user chose to give a Trả sau with a rate the interest hint ([ADR-078](../decisions/ADR-078-pay-later-interest-hint.md)); for item 3, one sentence for the refusals of the server's caps, as the form already holds a sum below the price and the allowed counts. Items 18 and 19 stay known limits, unchanged.
 
 ## Requirements
 
@@ -34,14 +38,14 @@ Hold the small issues that the debt runs of 2026-12-07 found and deferred, so th
 16. **No purchase test on a deleted debt.** AC-5 of the purchase spec lists it; `lockDebt` already answers `404`.
 17. **A flaky timing test.** `apps/eval/src/label-file.spec.ts` "is read in time: short label lines" (limit 2 s) took 2.8 s under the parallel `pnpm test` in two runs, then passed on a rerun. Make it stable under load, or run it apart.
 
-**Known limits, to decide**
+**Known limits, kept**
 
 18. **An overpaid Trả sau.** When the wallet balance is above the stated base, what is owed reads 0; a purchase then raises owed by less than its installments, while the rows hold their whole amounts. The rebase of ADR-077 keeps the sum of what is left right.
 19. **A recreated debt may be reminded twice** for a due date already reminded under the old debt, since the reminder key holds the debt id (inferred in ADR-076, not checked).
 
 ## Acceptance criteria
 
-To be written when a run takes these up; each item above becomes one or more `AC-n` with its test.
+The run `debt-followups` grouped items 1 to 17 into eight criteria, each with its test or, for the docs, an inspection: the kind switch of the new-debt form, the refusal words of a purchase and a payment, the error path of a fee category and a purchase on a deleted debt, the overdue color and the schedule card weight, the interest hint, the simulation with rows above what is owed, the eval timing bound, and the docs.
 
 ## Out of scope
 

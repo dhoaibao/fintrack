@@ -45,7 +45,7 @@ The slice is three changes: 4a the backend and the simulation, 4b the screens th
 
 - Pure functions in `packages/shared`, in integer đồng and basis points only.
 - **Interest** of a month = balance × yearly basis points / 120000, rounded half up, on the balance at the start of the month. A card pays none in a month whose payment covers that balance.
-- **Payments** start the month after the current one. Each month pays all the starting minimums plus the extra amount: the minimums first, then the rest in the order of the strategy, so a paid-off debt's minimum goes on to the next.
+- **Payments** start the month after the current one. Each month pays all the starting minimums plus the extra amount: the minimums first, then the rest in the order of the strategy, so a paid-off debt's minimum goes on to the next. A debt with a payment schedule pays its rows instead, outside this budget ([ADR-075](ADR-075-debt-schedule-simulation.md)).
 - **Order** is fixed at the start. Avalanche: highest rate first. Snowball: smallest amount first. Ties keep the order of creation. A debt that owes nothing is left out and listed last as paid.
 - The debt-free month is the current month plus the months it took. Past 600 months, or a total above the 30-digit cap of the totals ([ADR-032](ADR-032-budget-slice-1.md)), there is no debt-free month and no total interest.
 - Every figure that is summed or derived travels as a total of up to 30 digits, so no accepted entry makes the answer fail ([ADR-036](ADR-036-goals-and-funds.md)).
@@ -71,7 +71,7 @@ S06 follows the `S-Debts-Desktop` artboard and the `S-Debts-Mobile` artboard.
 - One debt has its own route, `/debts/{debtId}`, on both layouts: a narrow column under the shell on a wide screen, and on a phone its own header with back, without the shell header and the bottom bar.
 - **The due card** shows the unpaid debt with the nearest due date: "{name} đến hạn dd/mm", then for a card "Trả đủ {owed} để không bị tính lãi {apr}/năm.", and for a loan "Trả tối thiểu {min}.". With none, the extra card fills its place.
 - The badge "tháng này" is the total of the payments recorded this calendar month, and is hidden when zero.
-- A debt's priority box: for the first, "Ưu tiên số 1 theo {chiến lược}" with its reason ("lãi cao nhất" or "nhỏ nhất") and, for a card with a due date, the month of interest it avoids; for the others, "Ưu tiên số N theo {chiến lược}".
+- A debt's priority box: for the first, "Ưu tiên số 1 theo {chiến lược}" with its reason ("lãi cao nhất" or "nhỏ nhất") and, for a card with a due date, the month of interest it avoids (a Trả sau too, since [ADR-078](ADR-078-pay-later-interest-hint.md)); for the others, "Ưu tiên số N theo {chiến lược}".
 - The looks are card (peach), vehicle (mint), book (violet), and gift (pink). A card's bar shows the used part of its limit, a loan's the paid part, rounded down.
 - The chart is inline SVG of the chosen strategy's projection, from this month to the debt-free month, with up to 6 month labels a fixed number of months apart, each under its month; the last month has a label only when the step reaches it, and the badge names it. A phone's chart has no labels.
 - A debt's detail also has "Bên cho vay" when a loan has a lender, which the artboard shows only in the list.

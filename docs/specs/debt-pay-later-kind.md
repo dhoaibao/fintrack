@@ -1,6 +1,6 @@
 # The Trả sau debt kind
 
-Status: approved
+Status: implemented
 
 ## Goal
 
