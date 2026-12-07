@@ -4,6 +4,7 @@ import {
   formatVnd,
   monthlyInterest,
   nextScheduleRow,
+  simulatedDebtOf,
   simulateDebts,
   type Debt,
   type DebtScheduleRow,
@@ -428,13 +429,7 @@ export function debtFreeWith(
   return simulateDebts({
     // The view holds them in the order of the strategy, ties by creation,
     // which a stable sort by the same strategy keeps.
-    debts: view.debts.map((debt) => ({
-      id: debt.id,
-      kind: debt.kind,
-      owed: debt.owed,
-      aprBps: debt.aprBps,
-      minimum: debt.minPayment,
-    })),
+    debts: view.debts.map(simulatedDebtOf),
     strategy: view.plan.strategy,
     extra,
     today,

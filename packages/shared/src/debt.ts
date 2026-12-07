@@ -17,6 +17,38 @@ export interface SimulatedDebt {
   owed: bigint;
   aprBps: number;
   minimum: bigint | null;
+  /**
+   * The rows of the payment schedule that still have something to pay (ADR-075).
+   * Left out or empty, the debt is paid by its minimum and by the extra.
+   */
+  schedule?: readonly { dueOn: string; left: bigint }[];
+}
+
+/** What the simulation needs of a debt as the API and the screens hold it. */
+export interface ScheduledDebtFigures {
+  id: string;
+  kind: DebtKind;
+  owed: bigint;
+  aprBps: number;
+  minPayment: bigint | null;
+  schedule: readonly { dueOn: string; left: bigint }[];
+}
+
+/**
+ * The input of the simulation for a debt. The API and the plan dialog both
+ * build it here, so that they cannot differ (ADR-075).
+ */
+export function simulatedDebtOf(debt: ScheduledDebtFigures): SimulatedDebt {
+  return {
+    id: debt.id,
+    kind: debt.kind,
+    owed: debt.owed,
+    aprBps: debt.aprBps,
+    minimum: debt.minPayment,
+    schedule: debt.schedule
+      .filter((row) => row.left > 0n)
+      .map((row) => ({ dueOn: row.dueOn, left: row.left })),
+  };
 }
 
 export interface DebtSimulation {
@@ -64,12 +96,42 @@ function smaller(a: bigint, b: bigint): bigint {
   return a < b ? a : b;
 }
 
+/** The rows of a schedule by the month they are paid in (ADR-075). */
+interface RowPlan {
+  byMonth: ReadonlyMap<string, bigint>;
+  lastMonth: string;
+}
+
+/**
+ * A row due in the month of `today`, or before it, is paid in the first month
+ * that the simulation pays: the month of `today` stays as it is now.
+ */
+function rowPlanOf(
+  rows: SimulatedDebt['schedule'],
+  start: string,
+): RowPlan | null {
+  const first = addMonths(start, 1);
+  const byMonth = new Map<string, bigint>();
+  let lastMonth: string | null = null;
+  for (const row of rows ?? []) {
+    if (row.left <= 0n) continue;
+    const dueMonth = monthOf(row.dueOn);
+    const month = dueMonth <= start ? first : dueMonth;
+    byMonth.set(month, (byMonth.get(month) ?? 0n) + row.left);
+    if (lastMonth === null || month > lastMonth) lastMonth = month;
+  }
+  return lastMonth === null ? null : { byMonth, lastMonth };
+}
+
 /**
  * One month of payments, over debts that are in the order of the strategy: all
- * the minimums first, then what is left of the budget in that order.
+ * the minimums first, then what is left of the budget in that order. A `fixed`
+ * entry is what a debt pays by its schedule: it is not of the budget, and the
+ * debt takes none of what is left.
  */
 function payMonth(
   debts: readonly (SimulatedDebt & { balance: bigint })[],
+  fixed: readonly (bigint | null)[],
   budget: bigint,
 ) {
   const dues = debts.map((debt) => {
@@ -82,7 +144,9 @@ function payMonth(
   });
 
   let left = budget;
-  const minimums = dues.map(({ debt, toClear }) => {
+  const minimums = dues.map(({ debt, toClear }, index) => {
+    const scheduled = fixed[index]!;
+    if (scheduled !== null) return smaller(scheduled, toClear);
     const paid = smaller(debt.minimum ?? 0n, toClear);
     left -= paid;
     return paid;
@@ -91,7 +155,7 @@ function payMonth(
   let interestCharged = 0n;
   dues.forEach(({ debt, interest, toClear }, index) => {
     const minimum = minimums[index]!;
-    const extra = smaller(left, toClear - minimum);
+    const extra = fixed[index] === null ? smaller(left, toClear - minimum) : 0n;
     left -= extra;
     const paid = minimum + extra;
     const charged =
@@ -106,6 +170,11 @@ function payMonth(
  * Pays the debts month by month from the month after the one of `today`. Every
  * month spends the same: the starting minimums plus `extra`. The order is fixed
  * at the start. `debts` is in the order of creation.
+ *
+ * A debt with schedule rows pays the rows of each month, and nothing in a month
+ * without one (ADR-075). Its minimum is not in the budget and it takes none of
+ * the extra while a row remains; the month after its last row, if it still owes,
+ * it is paid like the others.
  */
 export function simulateDebts({
   debts,
@@ -118,13 +187,34 @@ export function simulateDebts({
   extra: bigint;
   today: string;
 }): DebtSimulation {
+  const start = monthOf(today);
   const open = strategyOrder(debts, strategy).map((debt) => ({
     ...debt,
     balance: debt.owed,
+    rows: rowPlanOf(debt.schedule, start),
+    // Whether its minimum is in the budget. A scheduled debt joins the month
+    // after its last row if it still owes then; one that its rows cleared
+    // never does, so a finished schedule frees nothing.
+    joined: rowPlanOf(debt.schedule, start) === null,
   }));
   const order = open.map((debt) => debt.id);
-  const budget = open.reduce((sum, debt) => sum + (debt.minimum ?? 0n), extra);
-  const start = monthOf(today);
+  // What a debt pays by its schedule in a month, or null when it is paid by the
+  // budget: it has no rows, or its last row is behind.
+  const fixedIn = (debt: (typeof open)[number], month: string) =>
+    debt.rows !== null && month <= debt.rows.lastMonth
+      ? (debt.rows.byMonth.get(month) ?? 0n)
+      : null;
+  const budgetIn = (month: string) => {
+    for (const debt of open) {
+      if (!debt.joined && fixedIn(debt, month) === null && debt.balance > 0n) {
+        debt.joined = true;
+      }
+    }
+    return open.reduce(
+      (sum, debt) => (debt.joined ? sum + (debt.minimum ?? 0n) : sum),
+      extra,
+    );
+  };
   const projection: DebtSimulation['projection'] = [];
   let totalInterest = 0n;
 
@@ -143,7 +233,13 @@ export function simulateDebts({
       };
     }
     if (months < MAX_SIMULATED_MONTHS) {
-      totalInterest += payMonth(open, budget);
+      // The payments of this step fall in the month after the one recorded.
+      const paidIn = addMonths(start, months + 1);
+      totalInterest += payMonth(
+        open,
+        open.map((debt) => fixedIn(debt, paidIn)),
+        budgetIn(paidIn),
+      );
     }
   }
 

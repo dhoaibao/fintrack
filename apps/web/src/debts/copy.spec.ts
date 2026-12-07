@@ -157,6 +157,33 @@ describe('the words of S06', () => {
     ).toBeNull();
   });
 
+  it('follows the payment schedule of a debt, as the API does (ADR-075, AC-6)', () => {
+    const spay = card({
+      aprBps: 0,
+      owed: 1_158_619n,
+      minPayment: 941_700n,
+      nextDueOn: '2027-01-10',
+      schedule: [
+        { dueOn: '2027-01-10', amount: 941_700n, left: 941_700n },
+        { dueOn: '2027-02-10', amount: 100_000n, left: 100_000n },
+        { dueOn: '2027-03-10', amount: 116_919n, left: 116_919n },
+      ],
+    });
+    const view = sampleView({ debts: [spay] });
+
+    // Three bills end in March; the minimum alone would end in January.
+    expect(debtFreeWith(view, 0n, '2026-12-07')).toBe('2027-03');
+    expect(
+      debtFreeWith(
+        sampleView({ debts: [{ ...spay, schedule: [] }] }),
+        0n,
+        '2026-12-07',
+      ),
+    ).toBe('2027-02');
+    // The extra does not pay a scheduled debt's rows early.
+    expect(debtFreeWith(view, 500_000n, '2026-12-07')).toBe('2027-03');
+  });
+
   it('compares the interest of the two strategies', () => {
     const view = sampleView();
     expect(savingLine(view)).toBe('Avalanche tiết kiệm 231.024 ₫ tiền lãi');

@@ -9,6 +9,7 @@ import {
   nextDueOn,
   nextScheduleRow,
   paidForCycle,
+  simulatedDebtOf,
   simulateDebts,
   strategyOrder,
   type CreateDebtInput,
@@ -458,13 +459,9 @@ export class DebtService {
       this.planOf(validWorkspaceId),
     ]);
 
-    const simulated: SimulatedDebt[] = read.map(({ debt }) => ({
-      id: debt.id,
-      kind: debt.kind,
-      owed: debt.owed,
-      aprBps: debt.aprBps,
-      minimum: debt.minPayment,
-    }));
+    const simulated: SimulatedDebt[] = read.map(({ debt }) =>
+      simulatedDebtOf(debt),
+    );
     const simulate = (strategy: DebtStrategy, extra: bigint) =>
       simulateDebts({ debts: simulated, strategy, extra, today });
     const results = {
@@ -492,10 +489,18 @@ export class DebtService {
       debts: [...owing, ...paidOff],
       totals: {
         owed: owing.reduce((sum, debt) => sum + debt.owed, 0n),
-        minPayment: owing.reduce(
-          (sum, debt) => sum + (debt.minPayment ?? 0n),
-          0n,
-        ),
+        // A scheduled debt asks for its next row, as its due card does.
+        minPayment: owing.reduce((sum, debt) => {
+          const row = nextScheduleRow(debt.schedule);
+          return (
+            sum +
+            (row
+              ? row.left < debt.owed
+                ? row.left
+                : debt.owed
+              : (debt.minPayment ?? 0n))
+          );
+        }, 0n),
         paidThisMonth: read.reduce(
           (sum, { payments }) =>
             sum +

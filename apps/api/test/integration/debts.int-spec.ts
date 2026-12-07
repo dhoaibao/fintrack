@@ -913,6 +913,59 @@ describe('debts', () => {
       expect(await stored(stranger.workspaceId)).toEqual([]);
     });
 
+    it('simulates from the rows, and asks the next row for the minimum total (ADR-075, AC-5)', async () => {
+      const m = await member('Hương');
+      const debt = named(await m.createDebt(spay(m)), 'Shopee SPayLater');
+      // Without rows: a minimum of 941.700 clears 1.158.619 in two payments.
+      const before = await m.view();
+      expect(before.strategies.avalanche.months).toBe(2);
+      expect(before.totals.minPayment).toBe(941_700n);
+
+      const view = debtsViewSchema.parse(
+        (await put(m, debt.id, bills()).expect(200)).body,
+      );
+      // The bills add up to what is owed and end in the month of the last one.
+      const lastMonth = monthOf(bills()[2]!.dueOn);
+      for (const strategy of [
+        view.strategies.avalanche,
+        view.strategies.snowball,
+      ]) {
+        expect(strategy.debtFreeMonth).toBe(lastMonth);
+        expect(strategy.totalInterest).toBe(0n);
+      }
+      expect(view.monthsWithoutExtra).toBe(view.strategies.avalanche.months);
+      expect(view.projection.at(-1)).toEqual({ month: lastMonth, owed: 0n });
+      // Today's owed stays the first point.
+      expect(view.projection[0]).toEqual({
+        month: THIS_MONTH,
+        owed: 1_158_619n,
+      });
+      expect(view.totals.minPayment).toBe(941_700n);
+
+      // A smaller next row is what the total asks for, and never more than is
+      // owed.
+      const small = debtsViewSchema.parse(
+        (
+          await put(m, debt.id, [
+            { dueOn: addDays(localToday(), 5), amount: '100000' },
+          ]).expect(200)
+        ).body,
+      );
+      expect(small.totals.minPayment).toBe(100_000n);
+      const huge = debtsViewSchema.parse(
+        (
+          await put(m, debt.id, [
+            { dueOn: addDays(localToday(), 5), amount: '9000000' },
+          ]).expect(200)
+        ).body,
+      );
+      expect(huge.totals.minPayment).toBe(1_158_619n);
+
+      // A debt without rows still counts its minimum, beside a scheduled one.
+      await m.createDebt(m.installment());
+      expect((await m.view()).totals.minPayment).toBe(1_158_619n + 1_650_000n);
+    });
+
     it('refuses a bad schedule with 400 and stores nothing (AC-5)', async () => {
       const { m, debt } = await scheduled('Bảo');
       const before = await stored(m.workspaceId);

@@ -7,6 +7,7 @@ import {
   nextScheduleRow,
   paidForCycle,
   previousDueOn,
+  simulatedDebtOf,
   simulateDebts,
   strategyOrder,
   type SimulatedDebt,
@@ -367,6 +368,167 @@ describe('the schedule write (ADR-074)', () => {
     expect(
       debtScheduleInputSchema.safeParse({ entries: [], extra: 1 }).success,
     ).toBe(false);
+  });
+});
+
+describe('the simulation with a payment schedule (ADR-075)', () => {
+  const NOW = '2026-12-07';
+  const rows = [
+    { dueOn: '2027-01-10', left: 941_700n },
+    { dueOn: '2027-02-10', left: 100_000n },
+    { dueOn: '2027-03-10', left: 116_919n },
+  ];
+  const scheduled = (
+    changes: Partial<SimulatedDebt> = {},
+    id = 'spay',
+  ): SimulatedDebt => ({
+    id,
+    kind: 'credit_card',
+    owed: 1_158_619n,
+    aprBps: 0,
+    minimum: 941_700n,
+    schedule: rows,
+    ...changes,
+  });
+  const run = (
+    debts: SimulatedDebt[],
+    extra = 0n,
+    strategy: 'avalanche' | 'snowball' = 'avalanche',
+  ) => simulateDebts({ debts, strategy, extra, today: NOW });
+  const owedOf = (result: ReturnType<typeof run>) =>
+    result.projection.map((point) => point.owed);
+
+  it('pays the rows of each month, so the case of SPayLater ends in March (AC-2)', () => {
+    const result = run([scheduled()]);
+
+    expect(result).toMatchObject({
+      months: 3,
+      debtFreeMonth: '2027-03',
+      totalInterest: 0n,
+    });
+    expect(result.projection).toEqual([
+      { month: '2026-12', owed: 1_158_619n },
+      { month: '2027-01', owed: 216_919n },
+      { month: '2027-02', owed: 116_919n },
+      { month: '2027-03', owed: 0n },
+    ]);
+  });
+
+  it('does not change a debt that has no rows, or whose rows are covered (AC-1)', () => {
+    const plain = { ...scheduled(), schedule: undefined };
+    expect(run([plain])).toEqual(run([scheduled({ schedule: [] })]));
+    expect(run([plain])).toEqual(
+      run([scheduled({ schedule: [{ dueOn: '2027-01-10', left: 0n }] })]),
+    );
+    // Paid by its minimum of 941.700: two payments.
+    expect(run([plain]).months).toBe(2);
+  });
+
+  it('pays a row that is overdue, or of this month, in the first month (AC-3)', () => {
+    const late = scheduled({
+      owed: 500_000n,
+      schedule: [
+        { dueOn: '2026-11-10', left: 200_000n },
+        { dueOn: '2026-12-20', left: 100_000n },
+        { dueOn: '2027-02-10', left: 200_000n },
+      ],
+    });
+    const result = run([late]);
+
+    // 200.000 overdue and 100.000 of this month in January, 200.000 in February.
+    expect(owedOf(result)).toEqual([500_000n, 200_000n, 0n]);
+    expect(result.debtFreeMonth).toBe('2027-02');
+  });
+
+  it('charges interest in a month without a row (AC-3)', () => {
+    const bearing = scheduled({
+      aprBps: 12_000,
+      kind: 'installment',
+      owed: 1_000_000n,
+      schedule: [{ dueOn: '2027-02-10', left: 1_000_000n }],
+    });
+    const result = run([bearing]);
+
+    // January pays nothing, and 10% a month grows the balance by 100.000.
+    expect(owedOf(result).slice(0, 3)).toEqual([
+      1_000_000n,
+      1_100_000n,
+      1_100_000n + 110_000n - 1_000_000n,
+    ]);
+  });
+
+  it('uses the minimum from the month after the last row (AC-3)', () => {
+    const short = scheduled({ owed: 1_500_000n, minimum: 200_000n });
+    const result = run([short]);
+
+    expect(owedOf(result)).toEqual([
+      1_500_000n,
+      558_300n,
+      458_300n,
+      341_381n,
+      141_381n,
+      0n,
+    ]);
+    expect(result.debtFreeMonth).toBe('2027-05');
+  });
+
+  it('gives a scheduled debt no extra while it has rows (AC-4)', () => {
+    const card = debt('vib', 6_420_000n, 2800, 640_000n, 'credit_card');
+    for (const strategy of ['avalanche', 'snowball'] as const) {
+      const result = run([card, scheduled()], 500_000n, strategy);
+
+      expect(result).toMatchObject({
+        months: 7,
+        debtFreeMonth: '2027-07',
+        totalInterest: 541_257n,
+      });
+      expect(owedOf(result)).toEqual([
+        7_578_619n,
+        5_646_719n,
+        4_533_414n,
+        3_379_547n,
+        2_318_403n,
+        1_232_499n,
+        121_257n,
+        0n,
+      ]);
+    }
+    expect(run([card, scheduled()], 0n).months).toBe(12);
+  });
+
+  it('leaves the rows of the debts it is given as they were', () => {
+    const given = [scheduled()];
+    const copy = structuredClone(given);
+    run(given, 500_000n);
+
+    expect(given).toEqual(copy);
+  });
+
+  it('gives the same figures from the figures of a debt as the API holds them (AC-6)', () => {
+    const figures = {
+      id: 'spay',
+      kind: 'credit_card' as const,
+      owed: 1_158_619n,
+      aprBps: 0,
+      minPayment: 941_700n,
+      schedule: [
+        { dueOn: '2027-01-10', amount: 941_700n, left: 941_700n },
+        { dueOn: '2027-02-10', amount: 100_000n, left: 0n },
+        { dueOn: '2027-03-10', amount: 116_919n, left: 116_919n },
+      ],
+    };
+
+    expect(simulatedDebtOf(figures)).toEqual({
+      id: 'spay',
+      kind: 'credit_card',
+      owed: 1_158_619n,
+      aprBps: 0,
+      minimum: 941_700n,
+      schedule: [
+        { dueOn: '2027-01-10', left: 941_700n },
+        { dueOn: '2027-03-10', left: 116_919n },
+      ],
+    });
   });
 });
 
