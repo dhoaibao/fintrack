@@ -83,7 +83,7 @@ Modules call each other only through exported services and never access another 
 | `bucket_categories` | bucket_id, category_id |
 | `goals` | workspace_id, kind (emergency, sinking), name, icon, target, deadline (date), months, wallet_id, auto_amount, auto_day, auto_wallet_id, next_contribution_on (date), deleted_at, created_by |
 | `goal_contributions` | workspace_id, goal_id, due_on (date), transaction_id |
-| `debts` | workspace_id, kind (credit_card, installment, personal), name, icon, lender, principal, owed_base (signed), apr_bps, min_payment, statement_day, due_day, wallet_id (cards), schedule_paid_base (set when a schedule is saved, [ADR-074](../decisions/ADR-074-debt-payment-schedule.md)), deleted_at, created_by |
+| `debts` | workspace_id, kind (credit_card, installment, personal, pay_later [ADR-076](../decisions/ADR-076-debt-pay-later-kind.md)), name, icon, lender, principal, owed_base (signed), apr_bps, min_payment, statement_day, due_day, wallet_id (cards and pay_later), schedule_paid_base (set when a schedule is saved, [ADR-074](../decisions/ADR-074-debt-payment-schedule.md)), deleted_at, created_by |
 | `debt_payments` | workspace_id, debt_id, transaction_id |
 | `debt_schedule_entries` | workspace_id, debt_id, due_on (date), amount; unique per debt and date ([ADR-074](../decisions/ADR-074-debt-payment-schedule.md)) |
 | `debt_settings` | workspace_id, strategy, extra_amount |
