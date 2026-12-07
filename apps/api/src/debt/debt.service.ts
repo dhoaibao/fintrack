@@ -1,11 +1,13 @@
 import {
   addMonths,
   amountDue,
+  coverSchedule,
   debtPercent,
   idSchema,
   lastDayOf,
   monthOf,
   nextDueOn,
+  nextScheduleRow,
   paidForCycle,
   simulateDebts,
   strategyOrder,
@@ -13,7 +15,9 @@ import {
   type Debt,
   type DebtPaymentInput,
   type DebtPlanInput,
+  type DebtScheduleInput,
   type DebtsView,
+  type ScheduleEntry,
   type DebtStrategy,
   type SimulatedDebt,
   type UpdateDebtInput,
@@ -25,7 +29,17 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { AppError } from '../common/errors/app-error.js';
 import { DB } from '../database/tokens.js';
 import type { Db, Tx } from '../database/types.js';
@@ -33,7 +47,12 @@ import { runInWorkspace } from '../database/workspace-scope.js';
 import { TransactionService } from '../transaction/transaction.service.js';
 import { WALLET_ARCHIVED, WalletService } from '../wallet/wallet.service.js';
 import { WorkspaceAccessService } from '../workspace/workspace-access.service.js';
-import { debtPayments, debts, debtSettings } from './debt.schema.js';
+import {
+  debtPayments,
+  debts,
+  debtScheduleEntries,
+  debtSettings,
+} from './debt.schema.js';
 
 type DebtRow = typeof debts.$inferSelect;
 type LastPayment = Debt['lastPayment'];
@@ -209,19 +228,41 @@ export class DebtService {
   }
 
   /**
-   * The workspaces that may have a reminder due. This is the module's one query
-   * across workspaces (ADR-034), so it reads their ids only.
+   * The workspaces that may have a reminder due: a live debt has a due day or
+   * a schedule row (ADR-074). This is the module's one query across workspaces
+   * (ADR-034), so it reads their ids only.
    */
   async workspacesWithDueDebts(): Promise<string[]> {
     const rows = await this.db
       .selectDistinct({ workspaceId: debts.workspaceId })
       .from(debts)
-      .where(and(isNull(debts.deletedAt), isNotNull(debts.dueDay)))
+      .where(
+        and(
+          isNull(debts.deletedAt),
+          or(
+            isNotNull(debts.dueDay),
+            exists(
+              this.db
+                .select({ one: sql`1` })
+                .from(debtScheduleEntries)
+                .where(
+                  and(
+                    eq(debtScheduleEntries.workspaceId, debts.workspaceId),
+                    eq(debtScheduleEntries.debtId, debts.id),
+                  ),
+                ),
+            ),
+          ),
+        ),
+      )
       .orderBy(asc(debts.workspaceId));
     return rows.map((row) => row.workspaceId);
   }
 
-  /** What a reminder needs of each live debt that has a due day (ADR-038). */
+  /**
+   * What a reminder needs of each live debt that has a due date: a due day or
+   * a schedule row with something left (ADR-038, ADR-074).
+   */
   async dueList(workspaceId: string): Promise<{
     /** The day of the workspace that the due dates count from. */
     today: string;
@@ -248,12 +289,62 @@ export class DebtService {
                 name: debt.name,
                 kind: debt.kind,
                 dueOn: debt.nextDueOn,
-                amount: amountDue(debt.kind, debt.owed, debt.minPayment),
+                amount: amountDue(
+                  debt.kind,
+                  debt.owed,
+                  debt.minPayment,
+                  nextScheduleRow(debt.schedule),
+                ),
                 paid: debt.paidThisCycle,
               },
             ],
       ),
     };
+  }
+
+  /** The schedule rows of each of `debtIds` that has any. */
+  private async scheduleOf(
+    reader: Db | Tx,
+    workspaceId: string,
+    debtIds: readonly string[],
+  ): Promise<Map<string, ScheduleEntry[]>> {
+    const byDebt = new Map<string, ScheduleEntry[]>();
+    if (debtIds.length === 0) return byDebt;
+    const rows = await reader
+      .select({
+        debtId: debtScheduleEntries.debtId,
+        dueOn: debtScheduleEntries.dueOn,
+        amount: debtScheduleEntries.amount,
+      })
+      .from(debtScheduleEntries)
+      .where(
+        and(
+          eq(debtScheduleEntries.workspaceId, workspaceId),
+          inArray(debtScheduleEntries.debtId, [...debtIds]),
+        ),
+      );
+    for (const { debtId, ...entry } of rows) {
+      byDebt.set(debtId, [...(byDebt.get(debtId) ?? []), entry]);
+    }
+    return byDebt;
+  }
+
+  /** What a debt's payments count as now, for the progress of its schedule. */
+  private async paymentsCounted(
+    tx: Tx,
+    row: DebtRow,
+    timezone: string,
+  ): Promise<bigint> {
+    if (row.walletId === null) {
+      return this.paidOnLoan(tx, row.workspaceId, row.id, timezone);
+    }
+    const transfers = await this.transactionService.listTransfersInto(
+      row.workspaceId,
+      [row.walletId],
+      timezone,
+      tx,
+    );
+    return transfers.reduce((sum, transfer) => sum + transfer.amount, 0n);
   }
 
   /** Every live debt with its figures, in the order of creation. */
@@ -275,7 +366,7 @@ export class DebtService {
       workspaceId,
       rows.filter((row) => row.walletId === null).map((row) => row.id),
     );
-    const [loanPayments, cardPayments] = await Promise.all([
+    const [loanPayments, cardPayments, scheduled] = await Promise.all([
       this.transactionService.listLiveExpensesAmong(
         workspaceId,
         [...links.keys()],
@@ -285,6 +376,11 @@ export class DebtService {
         workspaceId,
         rows.flatMap((row) => row.walletId ?? []),
         timezone,
+      ),
+      this.scheduleOf(
+        this.db,
+        workspaceId,
+        rows.map((row) => row.id),
       ),
     ]);
 
@@ -299,6 +395,7 @@ export class DebtService {
               .filter((payment) => payment.toWalletId === row.walletId)
               .map((payment) => ({ ...payment, categoryId: null })),
         today,
+        scheduled.get(row.id) ?? [],
       ),
     );
     return { today, timezone, rows, read };
@@ -424,12 +521,17 @@ export class DebtService {
     walletById: ReadonlyMap<string, Wallet>,
     payments: { amount: bigint; day: string; categoryId: string | null }[],
     today: string,
+    entries: readonly ScheduleEntry[],
   ): { debt: Debt; payments: typeof payments } {
     const wallet = row.walletId ? walletById.get(row.walletId) : undefined;
-    const part = row.walletId
-      ? (wallet?.balance ?? 0n)
-      : payments.reduce((sum, payment) => sum + payment.amount, 0n);
+    const counted = payments.reduce((sum, payment) => sum + payment.amount, 0n);
+    const part = row.walletId ? (wallet?.balance ?? 0n) : counted;
     const owed = atLeastZero(row.owedBase - part);
+    // A debt that owes nothing has nothing left on any row (ADR-074).
+    const schedule = coverSchedule(entries, counted - row.schedulePaidBase).map(
+      (each) => (owed === 0n ? { ...each, left: 0n } : each),
+    );
+    const nextRow = nextScheduleRow(schedule);
     const latest = payments[0];
     const lastPayment: LastPayment = latest
       ? {
@@ -457,10 +559,18 @@ export class DebtService {
         minPayment: row.minPayment,
         statementDay: row.statementDay,
         dueDay: row.dueDay,
-        nextDueOn: row.dueDay === null ? null : nextDueOn(row.dueDay, today),
+        // A row with something left decides the due date; the day of the month
+        // only applies when no row does (ADR-074).
+        nextDueOn: nextRow
+          ? nextRow.dueOn
+          : row.dueDay === null
+            ? null
+            : nextDueOn(row.dueDay, today),
         paidThisCycle:
+          nextRow === null &&
           row.dueDay !== null &&
           paidForCycle(latest?.day ?? null, row.dueDay, today),
+        schedule,
         percent: whole === null ? 0 : debtPercent(row.kind, owed, whole),
         rank: null,
         lastPayment,
@@ -731,6 +841,64 @@ export class DebtService {
           transactionId,
         });
       }
+    });
+    return this.view(validWorkspaceId);
+  }
+
+  /**
+   * Replaces the whole schedule of a debt (ADR-074); an empty list clears it.
+   * The debt keeps what its payments count as now, so that only the payments
+   * made after this save cover the new rows.
+   */
+  async setSchedule(
+    workspaceId: string,
+    userId: string,
+    debtId: string,
+    input: DebtScheduleInput,
+  ): Promise<DebtsView> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    await this.requireOwner(validWorkspaceId, userId);
+    const timezone = await this.workspaceAccess.getTimezone(validWorkspaceId);
+    const today = await this.todayIn(timezone);
+
+    await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
+      const row = await this.lockDebt(tx, validWorkspaceId, debtId);
+      input.entries.forEach((entry, index) => {
+        if (entry.dueOn < today) {
+          throw invalid(
+            `entries.${index}.dueOn`,
+            'A date in the schedule cannot be in the past',
+          );
+        }
+      });
+
+      await tx
+        .delete(debtScheduleEntries)
+        .where(
+          and(
+            eq(debtScheduleEntries.workspaceId, row.workspaceId),
+            eq(debtScheduleEntries.debtId, row.id),
+          ),
+        );
+      if (input.entries.length > 0) {
+        await tx.insert(debtScheduleEntries).values(
+          input.entries.map((entry) => ({
+            workspaceId: row.workspaceId,
+            debtId: row.id,
+            dueOn: entry.dueOn,
+            amount: entry.amount,
+          })),
+        );
+      }
+      await tx
+        .update(debts)
+        .set({
+          schedulePaidBase: await this.paymentsCounted(tx, row, timezone),
+          updatedAt: new Date(),
+        })
+        .where(
+          and(eq(debts.workspaceId, row.workspaceId), eq(debts.id, row.id)),
+        );
     });
     return this.view(validWorkspaceId);
   }

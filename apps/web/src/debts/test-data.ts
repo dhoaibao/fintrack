@@ -21,6 +21,7 @@ export function debt(n: number, changes: Partial<Debt> = {}): Debt {
     dueDay: 15,
     nextDueOn: '2026-12-15',
     paidThisCycle: false,
+    schedule: [],
     percent: 40,
     rank: 2,
     lastPayment: null,

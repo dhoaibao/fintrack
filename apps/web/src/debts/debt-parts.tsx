@@ -12,6 +12,7 @@ import {
   debtFreeText,
   DEBTS_COPY,
   DEBTS_PAGE,
+  dueIsOverdue,
   dueText,
   extraShort,
   listLine,
@@ -92,9 +93,11 @@ export function DebtTile({
 export function TotalCard({
   view,
   phone,
+  today,
 }: {
   view: DebtsView;
   phone: boolean;
+  today: string;
 }) {
   const owing = owingOf(view.debts);
   const paid = paidThisMonthText(view.totals.paidThisMonth);
@@ -146,7 +149,7 @@ export function TotalCard({
                 className="leading-[21px] break-all"
               />
               <p className="text-[11px] leading-[14px] font-medium text-text-muted">
-                {rowLine(debt)}
+                {rowLine(debt, today)}
               </p>
             </li>
           ))}
@@ -224,15 +227,25 @@ export function DueNote({
   debt,
   title,
   actions,
+  overdue = false,
 }: {
   debt: Debt;
   title: string;
   /** The owner's; a member has none. */
   actions?: DebtActions;
+  /** The next row of its schedule is past. */
+  overdue?: boolean;
 }) {
   return (
     <Callout tone="warning" title={title}>
-      <p className="text-small leading-[19px] text-text-2">{dueText(debt)}</p>
+      <p
+        className={cn(
+          'text-small leading-[19px]',
+          overdue ? 'text-danger' : 'text-text-2',
+        )}
+      >
+        {dueText(debt)}
+      </p>
       <div className="mt-2.5 flex flex-wrap gap-2 max-md:*:h-11">
         {actions ? (
           <Button
@@ -273,6 +286,7 @@ export function DueBlock({
       debt={debt}
       title={namedDueHeading(debt, today)}
       actions={actions}
+      overdue={dueIsOverdue(debt, today)}
     />
   );
 }
@@ -536,7 +550,15 @@ export function PhoneStrategy({
 const COLUMNS =
   'grid grid-cols-[24px_minmax(0,1fr)_90px_150px_150px_130px] items-center gap-4';
 
-function TableRow({ debt, costliest }: { debt: Debt; costliest: number }) {
+function TableRow({
+  debt,
+  costliest,
+  today,
+}: {
+  debt: Debt;
+  costliest: number;
+  today: string;
+}) {
   const paid = debt.rank === null;
   const stressed = !paid && debt.aprBps > 0 && debt.aprBps === costliest;
   return (
@@ -601,7 +623,7 @@ function TableRow({ debt, costliest }: { debt: Debt; costliest: number }) {
               {DEBTS_COPY.minAndDue}
             </span>
             <span className="text-small leading-[19px] font-semibold text-text tabular-nums">
-              {minAndDue(debt)}
+              {minAndDue(debt, today)}
             </span>
           </>
         )}
@@ -621,7 +643,7 @@ function costliestOf(debts: readonly Debt[]): number {
   return Math.max(0, ...owingOf(debts).map((debt) => debt.aprBps));
 }
 
-export function DebtTable({ view }: { view: DebtsView }) {
+export function DebtTable({ view, today }: { view: DebtsView; today: string }) {
   const costliest = costliestOf(view.debts);
   return (
     <Card className="flex flex-col">
@@ -649,7 +671,12 @@ export function DebtTable({ view }: { view: DebtsView }) {
       </div>
       <ul aria-label={DEBTS_COPY.listLabel}>
         {view.debts.map((debt) => (
-          <TableRow key={debt.id} debt={debt} costliest={costliest} />
+          <TableRow
+            key={debt.id}
+            debt={debt}
+            costliest={costliest}
+            today={today}
+          />
         ))}
       </ul>
     </Card>
@@ -657,7 +684,7 @@ export function DebtTable({ view }: { view: DebtsView }) {
 }
 
 /** The rows of a screen too narrow for the table, in the strategy's order. */
-export function DebtRows({ view }: { view: DebtsView }) {
+export function DebtRows({ view, today }: { view: DebtsView; today: string }) {
   return (
     <Card padding="none" className="px-4 py-0.5">
       <ul aria-label={DEBTS_COPY.listLabel}>
@@ -673,7 +700,7 @@ export function DebtRows({ view }: { view: DebtsView }) {
                   <DebtLink debt={debt} className="after:rounded-icon-sm" />
                 </h3>
                 <p className="text-caption leading-[17px] font-medium text-text-muted">
-                  {rowLine(debt)}
+                  {rowLine(debt, today)}
                 </p>
               </div>
               <AmountText

@@ -143,24 +143,28 @@ function List({
   if (phone) {
     return (
       <>
-        <TotalCard view={view} phone />
+        <TotalCard view={view} phone today={today} />
         {dueBlock}
         <PhoneStrategy view={view} actions={actions} />
-        <DebtRows view={view} />
+        <DebtRows view={view} today={today} />
       </>
     );
   }
   return (
     <>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <TotalCard view={view} phone={false} />
+        <TotalCard view={view} phone={false} today={today} />
         <div className="grid min-w-0 grid-cols-1 content-start gap-4 md:grid-cols-2 lg:grid-cols-1">
           {dueBlock}
           <ExtraCard view={view} actions={actions} />
         </div>
       </div>
       <StrategyCompare view={view} actions={actions} />
-      {narrow ? <DebtRows view={view} /> : <DebtTable view={view} />}
+      {narrow ? (
+        <DebtRows view={view} today={today} />
+      ) : (
+        <DebtTable view={view} today={today} />
+      )}
     </>
   );
 }

@@ -341,6 +341,23 @@ describe('the suggestions', () => {
     expect(found[3]).toMatchObject({ percent: 100, categoryName: 'Cà phê' });
   });
 
+  it('make one for a scheduled row inside the window, with its amount, and none outside', () => {
+    const scheduled = debt(1, '2027-01-10', false, 941_700n);
+    const on = (today: string) =>
+      suggestionsOf(input({ today, debts: [scheduled] }));
+
+    expect(on('2026-12-07')).toEqual([]);
+    expect(on('2027-01-06')).toEqual([]);
+    const found = on('2027-01-08');
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({
+      type: 'debt_due',
+      key: `debt_due:${ID(71)}:2027-01-10`,
+      dueOn: '2027-01-10',
+      amount: 941_700n,
+    });
+  });
+
   it('are empty when no rule is met', () => {
     expect(suggestionsOf(input())).toEqual([]);
     expect(

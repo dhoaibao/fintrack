@@ -1086,3 +1086,219 @@ describe('a write that is still on its way', () => {
     expect(missing).toBe(false);
   });
 });
+
+describe('the payment schedule (ADR-074, AC-7)', () => {
+  const path = `/debts/${id(601)}`;
+  const rows = [
+    { dueOn: '2027-01-10', amount: 941_700n, left: 941_700n },
+    { dueOn: '2027-02-10', amount: 100_000n, left: 100_000n },
+    { dueOn: '2027-03-10', amount: 116_919n, left: 116_919n },
+  ];
+  const spay = (changes: Partial<ReturnType<typeof card>> = {}) =>
+    card({
+      name: 'Shopee SPayLater',
+      aprBps: 0,
+      owed: 1_158_619n,
+      minPayment: 941_700n,
+      nextDueOn: '2027-01-10',
+      schedule: rows,
+      lastPayment: null,
+      ...changes,
+    });
+  const viewOf = (debt: ReturnType<typeof card>) =>
+    sampleView({ debts: [debt] });
+  const lines = async () =>
+    (await inForm()).getAllByRole('group', { name: /^Kỳ \d+$/ });
+  const saveButton = async () =>
+    (await inForm()).getByRole<HTMLButtonElement>('button', {
+      name: 'Lưu lịch',
+    });
+  const counter = async () => (await inForm()).getByText(/^\d+ \/ 24/);
+  const amountIn = (line: HTMLElement) =>
+    within(line).getByLabelText<HTMLInputElement>('Số tiền');
+
+  it('opens with every row that has something left, and saves them', async () => {
+    const { server, user } = open({ path, view: viewOf(spay()) });
+    await user.click(await button('Sửa lịch'));
+
+    expect(
+      await screen.findByRole('dialog', {
+        name: 'Sửa lịch trả · Shopee SPayLater',
+      }),
+    ).toBeTruthy();
+    const found = await lines();
+    expect(found.map((line) => amountIn(line).value)).toEqual([
+      '941.700',
+      '100.000',
+      '116.919',
+    ]);
+    expect((await counter()).textContent).toBe('3 / 24');
+
+    await user.clear(amountIn(found[0]!));
+    await user.type(amountIn(found[0]!), '900000');
+    await user.click(await saveButton());
+
+    await noForm();
+    expect(server.writes).toEqual([
+      {
+        method: 'PUT',
+        path: `/debts/${id(601)}/schedule`,
+        body: {
+          entries: [
+            { dueOn: '2027-01-10', amount: '900000' },
+            { dueOn: '2027-02-10', amount: '100000' },
+            { dueOn: '2027-03-10', amount: '116919' },
+          ],
+        },
+      },
+    ]);
+    expect(await screen.findByText('Đã lưu lịch trả')).toBeTruthy();
+  });
+
+  it('leaves out a covered row and starts a part-paid one at its rest', async () => {
+    const { server, user } = open({
+      path,
+      view: viewOf(
+        spay({
+          schedule: [
+            { dueOn: '2027-01-10', amount: 941_700n, left: 0n },
+            { dueOn: '2027-02-10', amount: 100_000n, left: 40_000n },
+          ],
+          nextDueOn: '2027-02-10',
+        }),
+      ),
+    });
+    await user.click(await button('Sửa lịch'));
+
+    const found = await lines();
+    expect(found).toHaveLength(1);
+    expect(amountIn(found[0]!).value).toBe('40.000');
+    expect((await counter()).textContent).toBe('1 / 24');
+    await user.click(await saveButton());
+
+    await noForm();
+    expect(server.writes[0]!.body).toEqual({
+      entries: [{ dueOn: '2027-02-10', amount: '40000' }],
+    });
+  });
+
+  it('adds a line that cannot be saved until it is filled, and deletes one', async () => {
+    const { user } = open({ path, view: viewOf(spay()) });
+    await user.click(await button('Sửa lịch'));
+    await lines();
+
+    await user.click((await inForm()).getByRole('button', { name: 'Thêm kỳ' }));
+    expect(await lines()).toHaveLength(4);
+    expect((await counter()).textContent).toBe('4 / 24');
+    expect((await saveButton()).disabled).toBe(true);
+
+    const removers = (await inForm()).getAllByRole('button', {
+      name: 'Xóa kỳ',
+    });
+    await user.click(removers.at(-1)!);
+    expect(await lines()).toHaveLength(3);
+    expect((await counter()).textContent).toBe('3 / 24');
+    expect((await saveButton()).disabled).toBe(false);
+  });
+
+  it('refuses a past date in the editor, and clears the schedule when its row goes', async () => {
+    const { server, user } = open({
+      path,
+      view: viewOf(
+        spay({
+          nextDueOn: '2026-11-10',
+          schedule: [{ dueOn: '2026-11-10', amount: 941_700n, left: 941_700n }],
+        }),
+      ),
+    });
+    await user.click(await button('Sửa lịch'));
+
+    expect(
+      (await inForm()).getByText('Chọn ngày từ hôm nay trở đi.'),
+    ).toBeTruthy();
+    expect((await saveButton()).disabled).toBe(true);
+
+    await user.click((await inForm()).getByRole('button', { name: 'Xóa kỳ' }));
+    expect((await saveButton()).disabled).toBe(false);
+    await user.click(await saveButton());
+
+    await noForm();
+    expect(server.writes[0]!.body).toEqual({ entries: [] });
+  });
+
+  it('stops adding at 24 lines', async () => {
+    const many = Array.from({ length: 24 }, (_, index) => ({
+      dueOn: `${2027 + Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}-10`,
+      amount: 100_000n,
+      left: 100_000n,
+    }));
+    const { user } = open({
+      path,
+      view: viewOf(spay({ owed: 2_400_000n, schedule: many })),
+    });
+    await user.click(await button('Sửa lịch'));
+
+    expect(await lines()).toHaveLength(24);
+    expect(
+      (await inForm()).getByText('Tối đa 24 kỳ. 24 / 24').textContent,
+    ).toBe('Tối đa 24 kỳ. 24 / 24');
+    expect(
+      (await inForm()).getByRole<HTMLButtonElement>('button', {
+        name: 'Thêm kỳ',
+      }).disabled,
+    ).toBe(true);
+  });
+
+  it('keeps the form and says so when the server refuses the schedule', async () => {
+    const { user } = open({
+      path,
+      view: viewOf(spay()),
+      writeAnswer: refused(400, 'VALIDATION_FAILED', 'entries.0.dueOn'),
+    });
+    await user.click(await button('Sửa lịch'));
+    await lines();
+    await user.click(await saveButton());
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).not.toBe('');
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect((await saveButton()).disabled).toBe(false);
+  });
+
+  it('opens as a sheet on a phone', async () => {
+    const { user } = open({ path, view: viewOf(spay()), phone: true });
+    await user.click(await button('Sửa lịch'));
+
+    expect(await lines()).toHaveLength(3);
+    expect((await inForm()).getByRole('button', { name: 'Hủy' })).toBeTruthy();
+  });
+
+  it('starts a payment from the amount of the next row', async () => {
+    const { user } = open({ path, view: viewOf(spay()) });
+    await user.click(await button('Ghi nhận đã trả'));
+
+    const amount = (await (
+      await inForm()
+    ).findByLabelText('Số tiền đã trả')) as HTMLInputElement;
+    // Not all that the card owes, which is 1.158.619.
+    expect(amount.value).toBe('941.700');
+  });
+
+  it('starts a payment from what is left of a part-paid row, at most what is owed', async () => {
+    const { user } = open({
+      path,
+      view: viewOf(
+        spay({
+          owed: 300_000n,
+          schedule: [{ dueOn: '2027-01-10', amount: 941_700n, left: 941_700n }],
+        }),
+      ),
+    });
+    await user.click(await button('Ghi nhận đã trả'));
+
+    const amount = (await (
+      await inForm()
+    ).findByLabelText('Số tiền đã trả')) as HTMLInputElement;
+    expect(amount.value).toBe('300.000');
+  });
+});

@@ -11,7 +11,8 @@ import { serverErrors } from '../goals/fields.js';
 import { ApiRequestError } from '../lib/api.js';
 import { useCategoriesQuery, useWalletsQuery } from '../lib/workspace.js';
 import { FormOverlay } from '../shell/form-overlay.js';
-import { DEBTS_COPY } from './copy.js';
+import { getTodayIsoDate } from '../lib/date.js';
+import { DEBTS_COPY, SCHEDULE_COPY } from './copy.js';
 import { DebtForm } from './debt-form.js';
 import {
   FIELD_ERRORS,
@@ -25,10 +26,12 @@ import { DEBTS_PATH } from './path.js';
 import { PaymentForm } from './payment-dialog.js';
 import { PlanForm } from './plan-dialog.js';
 import { debtsQueryKey, planWrite, useDebtWrite } from './queries.js';
+import { ScheduleForm } from './schedule-form.js';
 
 type Opening =
   | { type: 'form'; debtId: string | null; kind?: DebtKind }
   | { type: 'payment'; debtId: string }
+  | { type: 'schedule'; debtId: string }
   | { type: 'plan' };
 
 export interface DebtActions {
@@ -36,6 +39,7 @@ export interface DebtActions {
   create: (kind?: DebtKind) => void;
   edit: (debt: Debt) => void;
   pay: (debt: Debt) => void;
+  editSchedule: (debt: Debt) => void;
   editExtra: () => void;
   choose: (strategy: DebtStrategy) => void;
   /** While a write is on its way. */
@@ -50,6 +54,7 @@ const FORM_FIELDS: Record<Opening['type'], Record<string, string>> = {
     walletId: PAYMENT_COPY.walletError,
     categoryId: PAYMENT_COPY.categoryError,
   },
+  schedule: {},
   plan: { extraAmount: PLAN_COPY.error },
 };
 
@@ -206,6 +211,7 @@ export function useDebtActions({
     create: (kind) => show({ type: 'form', debtId: null, kind }),
     edit: (debt) => show({ type: 'form', debtId: debt.id }),
     pay: (debt) => show({ type: 'payment', debtId: debt.id }),
+    editSchedule: (debt) => show({ type: 'schedule', debtId: debt.id }),
     editExtra: () => show({ type: 'plan' }),
     choose: (strategy) => {
       // The chosen one has nothing to change.
@@ -231,16 +237,20 @@ export function useDebtActions({
       ? PLAN_COPY.title
       : what.type === 'payment'
         ? PAYMENT_COPY.title(debt!.name)
-        : debt
-          ? FORM_COPY.editTitle
-          : FORM_COPY.createTitle;
+        : what.type === 'schedule'
+          ? SCHEDULE_COPY.editTitle(debt!.name)
+          : debt
+            ? FORM_COPY.editTitle
+            : FORM_COPY.createTitle;
   const description = !ready
     ? ''
     : what.type === 'plan'
       ? PLAN_COPY.description
       : what.type === 'payment'
         ? PAYMENT_COPY.description
-        : FORM_COPY.description;
+        : what.type === 'schedule'
+          ? SCHEDULE_COPY.description
+          : FORM_COPY.description;
 
   function body() {
     if (!ready) return null;
@@ -273,6 +283,16 @@ export function useDebtActions({
           debt={debt}
           initialKind={what.kind}
           onRemoved={leaveRemoved}
+        />
+      );
+    }
+    if (what.type === 'schedule') {
+      return (
+        <ScheduleForm
+          key={opening.id}
+          {...shared}
+          debt={debt!}
+          today={getTodayIsoDate(timezone)}
         />
       );
     }

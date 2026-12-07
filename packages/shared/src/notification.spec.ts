@@ -111,6 +111,18 @@ describe('the debt reminder', () => {
     expect(amountDue('installment', 900_000n, 1_650_000n)).toBe(900_000n);
     expect(amountDue('personal', 2_000_000n, null)).toBe(2_000_000n);
   });
+
+  it('asks a scheduled debt for what is left on its next row, capped at owed', () => {
+    const row = { left: 941_700n };
+    expect(amountDue('credit_card', 1_158_619n, 941_700n, row)).toBe(941_700n);
+    expect(amountDue('installment', 17_800_000n, 1_650_000n, row)).toBe(
+      941_700n,
+    );
+    expect(amountDue('credit_card', 500_000n, 941_700n, row)).toBe(500_000n);
+    expect(amountDue('credit_card', 6_420_000n, 640_000n, null)).toBe(
+      6_420_000n,
+    );
+  });
 });
 
 describe('the keys and the wire shapes', () => {

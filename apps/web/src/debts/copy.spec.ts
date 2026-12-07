@@ -6,6 +6,7 @@ import {
   dueText,
   debtFreeWith,
   dueHeading,
+  dueIsOverdue,
   extraShort,
   minAndDue,
   namedDueHeading,
@@ -17,6 +18,88 @@ import {
   sourceLine,
 } from './copy.js';
 import { card, debt, friend, laptop, sampleView } from './test-data.js';
+
+/** The SPayLater case of ADR-074: three bills, the first on 10/01/2027. */
+const scheduled = (changes: Parameters<typeof card>[0] = {}) =>
+  card({
+    aprBps: 0,
+    owed: 1_158_619n,
+    minPayment: 941_700n,
+    dueDay: 10,
+    nextDueOn: '2027-01-10',
+    schedule: [
+      { dueOn: '2027-01-10', amount: 941_700n, left: 941_700n },
+      { dueOn: '2027-02-10', amount: 100_000n, left: 100_000n },
+      { dueOn: '2027-03-10', amount: 116_919n, left: 116_919n },
+    ],
+    ...changes,
+  });
+
+describe('the words of a scheduled debt (ADR-074)', () => {
+  it('says what the next row asks, not all that is owed', () => {
+    expect(dueText(scheduled())).toBe('Trả 941.700 ₫ theo lịch trả.');
+    // What is left on a part-paid row, and never more than is owed.
+    expect(
+      dueText(
+        scheduled({
+          schedule: [{ dueOn: '2027-01-10', amount: 941_700n, left: 441_700n }],
+        }),
+      ),
+    ).toBe('Trả 441.700 ₫ theo lịch trả.');
+    expect(
+      dueText(
+        scheduled({
+          owed: 300_000n,
+          schedule: [{ dueOn: '2027-01-10', amount: 941_700n, left: 941_700n }],
+        }),
+      ),
+    ).toBe('Trả 300.000 ₫ theo lịch trả.');
+  });
+
+  it('falls back to the day-of-month words once every row is covered', () => {
+    const covered = scheduled({
+      aprBps: 2800,
+      schedule: [{ dueOn: '2027-01-10', amount: 941_700n, left: 0n }],
+    });
+    expect(dueText(covered)).toBe(
+      'Trả đủ 1.158.619 ₫ để không bị tính lãi 28%/năm.',
+    );
+    expect(minAndDue(covered)).toBe('941.700 · ngày 10');
+  });
+
+  it('shows the next row on the list in place of the due day', () => {
+    expect(minAndDue(scheduled(), '2026-12-07')).toBe('941.700 · Kỳ tới 10/01');
+    expect(rowLine(scheduled({ rank: 2 }), '2026-12-07')).toBe(
+      '0%/năm · Kỳ tới 10/01',
+    );
+    // The first of the order keeps its place in the order.
+    expect(rowLine(scheduled(), '2026-12-07')).toBe('0%/năm · ưu tiên #1');
+  });
+
+  it('calls a past row that has something left overdue', () => {
+    const late = scheduled({
+      nextDueOn: '2026-11-10',
+      schedule: [{ dueOn: '2026-11-10', amount: 941_700n, left: 941_700n }],
+    });
+    expect(dueHeading(late, '2026-11-20')).toBe('Quá hạn 10/11');
+    expect(namedDueHeading(late, '2026-11-20')).toBe(
+      'Thẻ tín dụng VIB quá hạn 10/11',
+    );
+    expect(minAndDue(late, '2026-11-20')).toBe('941.700 · Quá hạn 10/11');
+    expect(rowLine(late, '2026-11-20')).toBe('0%/năm · ưu tiên #1');
+    expect(dueIsOverdue(late, '2026-11-20')).toBe(true);
+    // On its day it is due, not past.
+    expect(dueHeading(late, '2026-11-10')).toBe('Đến hạn 10/11');
+    expect(dueIsOverdue(late, '2026-11-10')).toBe(false);
+    expect(dueIsOverdue(card(), '2026-11-20')).toBe(false);
+  });
+
+  it('counts the days to the next row', () => {
+    expect(dueHeading(scheduled(), '2026-12-07')).toBe(
+      'Đến hạn 10/01 · còn 34 ngày',
+    );
+  });
+});
 
 describe('the words of S06', () => {
   it('writes a rate in percent', () => {
@@ -117,7 +200,7 @@ describe('the words of S06', () => {
     expect(sourceLine(friend())).toBe('Vay cá nhân');
     expect(minAndDue(card())).toBe('640.000 · ngày 5');
     expect(minAndDue(friend())).toBe('— · Linh hoạt');
-    expect([card(), debt(2), friend()].map(rowLine)).toEqual([
+    expect([card(), debt(2), friend()].map((each) => rowLine(each))).toEqual([
       '28%/năm · ưu tiên #1',
       '12%/năm · hạn ngày 15',
       '0%/năm · linh hoạt',
@@ -161,6 +244,20 @@ describe('the words of S06', () => {
       text: null,
     });
     expect(priorityOf(card({ rank: null }), 'avalanche')).toBeNull();
+  });
+
+  it('leaves out the highest rate for a first debt that has none (AC-8)', () => {
+    const free = card({ aprBps: 0 });
+    expect(priorityOf(free, 'avalanche')).toEqual({
+      title: 'Ưu tiên số 1 theo Avalanche',
+      text: null,
+    });
+    // Snowball ranks by size, so its reason stands at 0%.
+    expect(priorityOf(free, 'snowball')?.text).toBe('Dư nợ nhỏ nhất.');
+    // With interest the Avalanche reason stands.
+    expect(priorityOf(card({ aprBps: 100 }), 'avalanche')?.text).toContain(
+      'Lãi cao nhất.',
+    );
   });
 
   it('labels up to six months, evenly apart from the first', () => {

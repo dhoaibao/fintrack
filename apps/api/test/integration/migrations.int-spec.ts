@@ -53,6 +53,7 @@ describe('migrations', () => {
       'categories',
       'correction_examples',
       'debt_payments',
+      'debt_schedule_entries',
       'debt_settings',
       'debts',
       'goal_contributions',
@@ -99,6 +100,58 @@ describe('migrations', () => {
     ).toContain('FOREIGN KEY (closed_by) REFERENCES users(id)');
   });
 
+  it('keeps the payment schedule of a debt in its workspace (ADR-074)', async () => {
+    const { columns, constraints } = await describeSchema();
+    const column = (table: string, name: string) =>
+      columns.find(
+        (each) => each.table_name === table && each.column_name === name,
+      );
+    const definitions = (constraints as { definition: string }[]).map(
+      (item) => item.definition,
+    );
+
+    expect(
+      columns
+        .filter((each) => each.table_name === 'debt_schedule_entries')
+        .map((each) => [each.column_name, each.udt_name, each.is_nullable]),
+    ).toEqual([
+      ['amount', 'int8', 'NO'],
+      ['created_at', 'timestamptz', 'NO'],
+      ['debt_id', 'uuid', 'NO'],
+      ['due_on', 'date', 'NO'],
+      ['id', 'uuid', 'NO'],
+      ['updated_at', 'timestamptz', 'NO'],
+      ['workspace_id', 'uuid', 'NO'],
+    ]);
+    // A debt that has no schedule starts at zero payments counted.
+    expect(column('debts', 'schedule_paid_base')).toMatchObject({
+      udt_name: 'int8',
+      is_nullable: 'NO',
+      column_default: '0',
+    });
+    expect(definitions).toEqual(
+      expect.arrayContaining([
+        'FOREIGN KEY (workspace_id) REFERENCES workspaces(id)',
+        'FOREIGN KEY (workspace_id, debt_id) REFERENCES debts(workspace_id, id)',
+        'CHECK ((amount > 0))',
+        'CHECK ((schedule_paid_base >= 0))',
+      ]),
+    );
+    // The cap of one amount, as the other money columns have it.
+    expect(
+      definitions.some((item) =>
+        /^CHECK \(\(amount <= .*999999999999999.*\)\)$/.test(item),
+      ),
+    ).toBe(true);
+    const index = await client.query(
+      `select indexdef from pg_indexes
+       where indexname = 'debt_schedule_entries_date_unique'`,
+    );
+    expect(index.rows[0]?.indexdef).toContain(
+      'UNIQUE INDEX debt_schedule_entries_date_unique ON public.debt_schedule_entries USING btree (workspace_id, debt_id, due_on)',
+    );
+  });
+
   it('stores money as int8', async () => {
     const { columns } = await describeSchema();
     const money = columns.filter((column) =>
@@ -114,6 +167,7 @@ describe('migrations', () => {
         'opening_balance',
         'owed_base',
         'principal',
+        'schedule_paid_base',
         'target',
         'total_amount',
       ].includes(column.column_name ?? ''),
@@ -125,10 +179,12 @@ describe('migrations', () => {
       'budget_buckets.limit_amount',
       'budget_period_snapshots.income',
       'budget_plans.income',
+      'debt_schedule_entries.amount',
       'debt_settings.extra_amount',
       'debts.min_payment',
       'debts.owed_base',
       'debts.principal',
+      'debts.schedule_paid_base',
       'goals.auto_amount',
       'goals.target',
       'recurring_rules.amount',

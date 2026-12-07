@@ -1,9 +1,12 @@
 /** Every Vietnamese string of S06, and the words built from the figures. */
 import {
+  amountDue,
   formatVnd,
   monthlyInterest,
+  nextScheduleRow,
   simulateDebts,
   type Debt,
+  type DebtScheduleRow,
   type DebtsView,
   type DebtStrategy,
 } from '@fintrack/shared';
@@ -46,6 +49,32 @@ export const DEBTS_COPY = {
   backToList: 'Về danh sách nợ',
   back: 'Quay lại danh sách nợ',
   remindMe: 'Nhắc tôi',
+} as const;
+
+/** The words of a debt's payment schedule (ADR-074). */
+export const SCHEDULE_COPY = {
+  title: 'Lịch trả',
+  empty: 'Chưa có lịch trả',
+  edit: 'Sửa lịch',
+  left: (amount: bigint) => `Còn ${money(amount)}`,
+  paid: 'Đã trả đủ',
+  overdue: 'Quá hạn',
+  next: 'Kỳ tới',
+  line: (n: number) => `Kỳ ${n}`,
+  editTitle: (name: string) => `Sửa lịch trả · ${name}`,
+  description: 'Mỗi dòng là một ngày và số tiền cần trả',
+  date: 'Ngày trả',
+  amount: 'Số tiền',
+  addRow: 'Thêm kỳ',
+  removeRow: 'Xóa kỳ',
+  counter: (count: number, max: number) => `${count} / ${max}`,
+  cap: 'Tối đa 24 kỳ.',
+  save: 'Lưu lịch',
+  saved: 'Đã lưu lịch trả',
+  dateTaken: 'Ngày này đã có trong lịch.',
+  datePast: 'Chọn ngày từ hôm nay trở đi.',
+  dateEmpty: 'Chọn ngày.',
+  amountError: 'Số tiền phải lớn hơn 0.',
 } as const;
 
 export const STRATEGIES: Record<
@@ -196,23 +225,58 @@ export function sourceLine(debt: Debt): string {
   return debt.lender === null ? kind : `${kind} · ${debt.lender}`;
 }
 
-/** "640.000 · ngày 5", with a dash and a word for what is not set. */
-export function minAndDue(debt: Debt): string {
+/** `YYYY-MM-DD` as "10/01/2027". */
+export function fullDateText(day: string): string {
+  const [year, month, date] = day.split('-');
+  return `${date}/${month}/${year}`;
+}
+
+/** The next schedule row with something left (ADR-074); null with none. */
+export function nextRowOf(debt: Debt): DebtScheduleRow | null {
+  return nextScheduleRow(debt.schedule);
+}
+
+/** A schedule row that is past and still has something left. */
+export function isOverdue(row: DebtScheduleRow, today: string): boolean {
+  return row.left > 0n && row.dueOn < today;
+}
+
+/** "Kỳ tới 10/01", or "Quá hạn 10/01" for a row that is past. */
+export function nextRowText(row: DebtScheduleRow, today?: string): string {
+  const word =
+    today !== undefined && isOverdue(row, today)
+      ? SCHEDULE_COPY.overdue
+      : SCHEDULE_COPY.next;
+  return `${word} ${dayText(row.dueOn)}`;
+}
+
+/**
+ * "640.000 · ngày 5", with a dash and a word for what is not set; a debt with
+ * a schedule says its next row.
+ */
+export function minAndDue(debt: Debt, today?: string): string {
   const minimum = debt.minPayment === null ? '—' : formatVnd(debt.minPayment);
-  const due =
-    debt.dueDay === null ? DEBTS_COPY.flexible : `ngày ${debt.dueDay}`;
+  const next = nextRowOf(debt);
+  const due = next
+    ? nextRowText(next, today)
+    : debt.dueDay === null
+      ? DEBTS_COPY.flexible
+      : `ngày ${debt.dueDay}`;
   return `${minimum} · ${due}`;
 }
 
 /** "28%/năm · ưu tiên #1", the line of a tile and of a row. */
-export function rowLine(debt: Debt): string {
+export function rowLine(debt: Debt, today?: string): string {
   if (debt.rank === null) return DEBTS_COPY.paidOff;
+  const next = nextRowOf(debt);
   const rest =
     debt.rank === 1
       ? 'ưu tiên #1'
-      : debt.dueDay === null
-        ? 'linh hoạt'
-        : `hạn ngày ${debt.dueDay}`;
+      : next
+        ? nextRowText(next, today)
+        : debt.dueDay === null
+          ? 'linh hoạt'
+          : `hạn ngày ${debt.dueDay}`;
   return `${aprPerYear(debt.aprBps)} · ${rest}`;
 }
 
@@ -229,12 +293,15 @@ export function priorityOf(
     debt.kind === 'credit_card' && debt.nextDueOn !== null
       ? monthlyInterest(debt.owed, debt.aprBps)
       : 0n;
+  // A debt with no interest is not first for its rate (ADR-074).
+  const reason =
+    strategy === 'avalanche' && debt.aprBps === 0 ? null : words.reason;
   return {
     title,
     text:
       interest > 0n
         ? `${words.reason} Trả đủ trước ${dayText(debt.nextDueOn!)} để không mất ${money(interest)} tiền lãi.`
-        : words.reason,
+        : reason,
   };
 }
 
@@ -247,6 +314,10 @@ export function dueDebtOf(debts: readonly Debt[]): Debt | null {
 }
 
 export function dueText(debt: Debt): string {
+  const next = nextRowOf(debt);
+  if (next) {
+    return `Trả ${money(amountDue(debt.kind, debt.owed, debt.minPayment, next))} theo lịch trả.`;
+  }
   if (debt.kind === 'credit_card') {
     return debt.aprBps > 0
       ? `Trả đủ ${money(debt.owed)} để không bị tính lãi ${aprPerYear(debt.aprBps)}.`
@@ -306,13 +377,24 @@ function daysBetween(from: string, to: string): number {
 
 /** "đến hạn 19/12 · còn 3 ngày"; on the day itself it counts none. */
 export function dueHeading(debt: Debt, today: string): string {
+  const next = nextRowOf(debt);
+  if (next && isOverdue(next, today)) {
+    return `${SCHEDULE_COPY.overdue} ${dayText(next.dueOn)}`;
+  }
   const day = `Đến hạn ${dayText(debt.nextDueOn!)}`;
   const left = daysBetween(today, debt.nextDueOn!);
   return left > 0 ? `${day} · còn ${left} ngày` : day;
 }
 
 export function namedDueHeading(debt: Debt, today: string): string {
-  return `${debt.name} đ${dueHeading(debt, today).slice(1)}`;
+  const heading = dueHeading(debt, today);
+  return `${debt.name} ${heading.charAt(0).toLowerCase()}${heading.slice(1)}`;
+}
+
+/** Whether the next payment of a debt is a schedule row that is past. */
+export function dueIsOverdue(debt: Debt, today: string): boolean {
+  const next = nextRowOf(debt);
+  return next !== null && isOverdue(next, today);
 }
 
 /** What the extra amount saves, in the few words of its card. */

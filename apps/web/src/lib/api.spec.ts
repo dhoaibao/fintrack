@@ -28,6 +28,7 @@ import {
   resumeRecurringRule,
   saveQuickAdd,
   setDebtPlan,
+  setDebtSchedule,
   setNotificationSetting,
   undoQuickAdd,
   updateDebt,
@@ -579,6 +580,7 @@ describe('api client', () => {
       .mockResolvedValueOnce(view())
       .mockResolvedValueOnce(view())
       .mockResolvedValueOnce(view())
+      .mockResolvedValueOnce(view())
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
     vi.stubGlobal('fetch', fetchMock);
 
@@ -600,6 +602,9 @@ describe('api client', () => {
       categoryId: CAT_ID,
     });
     await setDebtPlan(WS_ID, { strategy: 'snowball', extraAmount: 500_000n });
+    await setDebtSchedule(WS_ID, TX_ID, {
+      entries: [{ dueOn: '2027-01-10', amount: 941_700n }],
+    });
     await expect(deleteDebt(WS_ID, TX_ID)).resolves.toBeUndefined();
 
     const base = `/api/workspaces/${WS_ID}/debts`;
@@ -610,6 +615,7 @@ describe('api client', () => {
       [`${base}/${TX_ID}`, 'PATCH'],
       [`${base}/${TX_ID}/payments`, 'POST'],
       [`${base}/plan`, 'PUT'],
+      [`${base}/${TX_ID}/schedule`, 'PUT'],
       [`${base}/${TX_ID}`, 'DELETE'],
     ]);
     const bodyOf = (index: number) =>
@@ -623,6 +629,9 @@ describe('api client', () => {
     expect(bodyOf(1)).toEqual({ owed: '15000000', dueDay: null });
     expect(bodyOf(2)).toMatchObject({ amount: '1000', categoryId: CAT_ID });
     expect(bodyOf(3)).toEqual({ strategy: 'snowball', extraAmount: '500000' });
+    expect(bodyOf(4)).toEqual({
+      entries: [{ dueOn: '2027-01-10', amount: '941700' }],
+    });
     expect(fetchMock.mock.calls.every((call) => call[1].signal)).toBe(true);
   });
 

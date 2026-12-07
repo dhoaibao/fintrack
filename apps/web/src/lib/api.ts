@@ -16,6 +16,7 @@ import {
   updateWalletInputSchema,
   debtPaymentInputSchema,
   debtPlanInputSchema,
+  debtScheduleInputSchema,
   debtsViewSchema,
   goalContributionInputSchema,
   goalsViewSchema,
@@ -67,6 +68,7 @@ import {
   type CreateWalletInput,
   type DebtPaymentInput,
   type DebtPlanInput,
+  type DebtScheduleInput,
   type DebtsView,
   type GoalContributionInput,
   type GoalsView,
@@ -1005,6 +1007,20 @@ export async function payDebt(
   return requestJson(debtsPath(workspaceId, `/${debtId}/payments`), {
     method: 'POST',
     body: z.encode(debtPaymentInputSchema, input),
+    schema: debtsViewSchema,
+    signal: AbortSignal.timeout(DEBTS_TIMEOUT_MS),
+  });
+}
+
+/** Replaces the whole payment schedule of a debt; an empty list clears it. */
+export async function setDebtSchedule(
+  workspaceId: string,
+  debtId: string,
+  input: DebtScheduleInput,
+): Promise<DebtsView> {
+  return requestJson(debtsPath(workspaceId, `/${debtId}/schedule`), {
+    method: 'PUT',
+    body: z.encode(debtScheduleInputSchema, input),
     schema: debtsViewSchema,
     signal: AbortSignal.timeout(DEBTS_TIMEOUT_MS),
   });

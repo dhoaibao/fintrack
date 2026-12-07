@@ -52,13 +52,17 @@ export function inReminderWindow(dueOn: string, today: string): boolean {
 
 /**
  * What a reminder asks to be paid: all that a card owes, or a loan's minimum,
- * capped at what is owed; all of it when the loan has no minimum.
+ * capped at what is owed; all of it when the loan has no minimum. A debt whose
+ * schedule has a next row (ADR-074) asks for what is left on that row, capped
+ * at what is owed.
  */
 export function amountDue(
   kind: DebtKind,
   owed: bigint,
   minPayment: bigint | null,
+  scheduled: { left: bigint } | null = null,
 ): bigint {
+  if (scheduled !== null) return scheduled.left < owed ? scheduled.left : owed;
   if (kind === 'credit_card' || minPayment === null) return owed;
   return minPayment < owed ? minPayment : owed;
 }

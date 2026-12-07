@@ -13,11 +13,15 @@ import {
   DEBTS_PAGE,
   detailUsedLine,
   dueHeading,
+  dueIsOverdue,
+  fullDateText,
+  nextRowOf,
   priorityOf,
 } from './copy.js';
 import { Callout, DebtTile, DueNote, Rate } from './debt-parts.js';
 import { ACTION_COPY, kindLine } from './form-copy.js';
 import { DEBTS_PATH } from './path.js';
+import { ScheduleCard } from './schedule-card.js';
 import { DetailLoading, LoadError } from './states.js';
 import { useDebtActions, type DebtActions } from './use-debt-actions.js';
 import { useDebtsScreen } from './use-debts-screen.js';
@@ -189,6 +193,7 @@ function Header({
 const everyMonth = (day: number) => `ngày ${day} hằng tháng`;
 
 function rowsOf(debt: Debt): [string, string][] {
+  const next = nextRowOf(debt);
   const rows: [string, string][] = [
     [
       DEBTS_COPY.detailMin,
@@ -196,7 +201,11 @@ function rowsOf(debt: Debt): [string, string][] {
     ],
     [
       DEBTS_COPY.detailDue,
-      debt.dueDay === null ? DEBTS_COPY.flexible : everyMonth(debt.dueDay),
+      next
+        ? fullDateText(next.dueOn)
+        : debt.dueDay === null
+          ? DEBTS_COPY.flexible
+          : everyMonth(debt.dueDay),
     ],
   ];
   if (debt.statementDay !== null) {
@@ -287,6 +296,7 @@ function Detail({
               ))}
             </dl>
           </Card>
+          <ScheduleCard debt={debt} today={today} actions={actions} />
         </div>
         {beside ? (
           <div className="flex min-w-0 flex-col gap-3 md:gap-4">
@@ -295,6 +305,7 @@ function Detail({
                 debt={debt}
                 title={dueHeading(debt, today)}
                 actions={actions}
+                overdue={dueIsOverdue(debt, today)}
               />
             ) : null}
             {priority ? (

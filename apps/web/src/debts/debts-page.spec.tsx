@@ -533,3 +533,181 @@ describe('the shell around a debt (AC-5)', () => {
     expect(bottom()).not.toBeNull();
   });
 });
+
+describe('the payment schedule (ADR-074, AC-7)', () => {
+  const rows = [
+    { dueOn: '2027-01-10', amount: 941_700n, left: 941_700n },
+    { dueOn: '2027-02-10', amount: 100_000n, left: 100_000n },
+    { dueOn: '2027-03-10', amount: 116_919n, left: 116_919n },
+  ];
+  // A card at 0% whose bills skip December, as a SPayLater account does.
+  const spay = (changes: Partial<ReturnType<typeof card>> = {}) =>
+    card({
+      name: 'Shopee SPayLater',
+      aprBps: 0,
+      owed: 1_158_619n,
+      minPayment: 941_700n,
+      dueDay: 10,
+      nextDueOn: '2027-01-10',
+      schedule: rows,
+      percent: 4,
+      lastPayment: null,
+      ...changes,
+    });
+  const viewOf = (...debts: ReturnType<typeof card>[]) => sampleView({ debts });
+
+  it('shows the next row on the list and the due card, not a due day', async () => {
+    open({ view: viewOf(spay()) });
+    const list = await debtList();
+
+    expect(textOf(within(list).getAllByRole('listitem')[0]!)).toContain(
+      'Tối thiểu · hạn941.700 · Kỳ tới 10/01',
+    );
+    expect(pageText()).toContain(
+      'Shopee SPayLater đến hạn 10/01 · còn 51 ngày',
+    );
+    expect(pageText()).toContain('Trả 941.700 ₫ theo lịch trả.');
+    expect(pageText()).not.toContain('Trả đủ');
+  });
+
+  it('says so on a row of a phone that is not first in the order', async () => {
+    open({
+      phone: true,
+      view: viewOf(
+        card({ name: 'Thẻ chính', aprBps: 2800 }),
+        spay({ rank: 2 }),
+      ),
+    });
+    const list = await debtList();
+
+    expect(textOf(within(list).getAllByRole('listitem')[1]!)).toContain(
+      '0%/năm · Kỳ tới 10/01',
+    );
+  });
+
+  it('lists the rows on the page of the debt, with the next one marked', async () => {
+    open({ path: `/debts/${id(601)}`, view: viewOf(spay()) });
+    await screen.findByRole('heading', { level: 1, name: 'Shopee SPayLater' });
+
+    const card = (await screen.findByRole('heading', { name: 'Lịch trả' }))
+      .parentElement!.parentElement!;
+    const items = within(card).getAllByRole('listitem');
+    expect(items.map(textOf)).toEqual([
+      '10/01/2027941.700₫Còn 941.700 ₫',
+      '10/02/2027100.000₫Còn 100.000 ₫',
+      '10/03/2027116.919₫Còn 116.919 ₫',
+    ]);
+    expect(items.map((item) => item.getAttribute('aria-current'))).toEqual([
+      'step',
+      null,
+      null,
+    ]);
+    expect(pageText()).toContain('Ngày đến hạn10/01/2027');
+    expect(pageText()).toContain('Trả 941.700 ₫ theo lịch trả.');
+    // 0% interest: no "highest rate" to give as the reason of its place.
+    expect(pageText()).toContain('Ưu tiên số 1 theo Avalanche');
+    expect(pageText()).not.toContain('Lãi cao nhất.');
+  });
+
+  it('marks a covered row paid and the next one with its rest', async () => {
+    open({
+      path: `/debts/${id(601)}`,
+      view: viewOf(
+        spay({
+          schedule: [
+            { dueOn: '2027-01-10', amount: 941_700n, left: 0n },
+            { dueOn: '2027-02-10', amount: 100_000n, left: 40_000n },
+          ],
+          nextDueOn: '2027-02-10',
+        }),
+      ),
+    });
+    const card = (await screen.findByRole('heading', { name: 'Lịch trả' }))
+      .parentElement!.parentElement!;
+    const items = within(card).getAllByRole('listitem');
+
+    expect(items.map(textOf)).toEqual([
+      '10/01/2027941.700₫Đã trả đủ',
+      '10/02/2027100.000₫Còn 40.000 ₫',
+    ]);
+    expect(items[1]!.getAttribute('aria-current')).toBe('step');
+  });
+
+  it('calls a past row overdue, in the due card and on its row', async () => {
+    open({
+      path: `/debts/${id(601)}`,
+      view: viewOf(
+        spay({
+          nextDueOn: '2026-11-10',
+          schedule: [{ dueOn: '2026-11-10', amount: 941_700n, left: 941_700n }],
+        }),
+      ),
+    });
+    await screen.findByRole('heading', { level: 1, name: 'Shopee SPayLater' });
+
+    expect(pageText()).toContain('Quá hạn 10/11');
+    expect(pageText()).toContain('10/11/2026941.700₫Quá hạn');
+  });
+
+  it('falls back to the day of the month when every row is covered', async () => {
+    open({
+      path: `/debts/${id(601)}`,
+      view: viewOf(
+        spay({
+          nextDueOn: '2026-12-10',
+          schedule: rows.map((row) => ({ ...row, left: 0n })),
+        }),
+      ),
+    });
+    await screen.findByRole('heading', { level: 1, name: 'Shopee SPayLater' });
+
+    expect(pageText()).toContain('Ngày đến hạnngày 10 hằng tháng');
+    expect(pageText()).toContain('Đến hạn 10/12');
+    expect(pageText()).not.toContain('theo lịch trả');
+  });
+
+  it('says there is none for a debt without a schedule', async () => {
+    open({ path: `/debts/${id(601)}` });
+    await screen.findByRole('heading', { level: 1, name: 'Thẻ tín dụng VIB' });
+
+    // The owner has the button between the title and the line.
+    expect(pageText()).toContain('Lịch trảSửa lịchChưa có lịch trả');
+  });
+
+  it('gives the edit to the owner of a debt that owes something only', async () => {
+    const owner = open({ path: `/debts/${id(601)}`, view: viewOf(spay()) });
+    expect(
+      await screen.findByRole('button', { name: 'Sửa lịch' }),
+    ).toBeTruthy();
+    expect(owner.server.writes).toEqual([]);
+  });
+
+  it('leaves a member to read it, with no edit', async () => {
+    open({
+      path: `/debts/${id(601)}`,
+      role: 'member',
+      view: viewOf(spay()),
+    });
+    await screen.findByRole('heading', { level: 1, name: 'Shopee SPayLater' });
+
+    expect(pageText()).toContain('10/02/2027');
+    expect(screen.queryByRole('button', { name: 'Sửa lịch' })).toBeNull();
+  });
+
+  it('offers no edit once nothing is owed', async () => {
+    open({
+      path: `/debts/${id(601)}`,
+      view: viewOf(
+        spay({
+          owed: 0n,
+          rank: null,
+          schedule: rows.map((row) => ({ ...row, left: 0n })),
+        }),
+      ),
+    });
+    await screen.findByRole('heading', { level: 1, name: 'Shopee SPayLater' });
+
+    expect(pageText()).toContain('Đã trả đủ');
+    expect(screen.queryByRole('button', { name: 'Sửa lịch' })).toBeNull();
+  });
+});

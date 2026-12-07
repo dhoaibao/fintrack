@@ -1,6 +1,7 @@
 import {
   apiErrorSchema,
   budgetViewSchema,
+  debtDueKey,
   debtsViewSchema,
   notificationListSchema,
   notificationSettingsSchema,
@@ -290,6 +291,122 @@ describe('notifications', () => {
     expect(await app.get(DebtService).workspacesWithDueDebts()).toContain(
       m.workspaceId,
     );
+  });
+
+  it('reminds from the schedule rows, not the due day (ADR-074, AC-2)', async () => {
+    const m = await member('Sương');
+    const schedule = (debtId: string, entries: object[]) =>
+      m.agent
+        .put(`${m.base}/debts/${debtId}/schedule`)
+        .send({ entries })
+        .expect(200);
+    const card = (
+      name: string,
+      days: number,
+      values: Record<string, unknown> = {},
+    ) =>
+      m.debt(name, days, {
+        kind: 'credit_card',
+        icon: 'card',
+        aprBps: 0,
+        owed: '1158619',
+        principal: undefined,
+        lender: undefined,
+        minPayment: '941700',
+        statementDay: 20,
+        newWallet: { name: `Ví ${name}`, creditLimit: '30000000' },
+        ...values,
+      });
+
+    // Its due day is today, so without a schedule it would be reminded now;
+    // its first row is 20 days away.
+    const far = await card('Xa', 0);
+    await schedule(far, [
+      { dueOn: addDays(localToday(), 20), amount: '941700' },
+    ]);
+    expect(await center.checkWorkspace(m.workspaceId)).toBe(0);
+    expect(await stored(m.workspaceId)).toEqual([]);
+
+    // A row within 3 days asks for that row, not for all that is owed.
+    const near = await card('Gần', 20);
+    await schedule(near, [
+      { dueOn: addDays(localToday(), 2), amount: '941700' },
+      { dueOn: addDays(localToday(), 32), amount: '216919' },
+    ]);
+    // A loan with no due day is reminded through its row alone.
+    const flexible = await m.debt('Vay bạn', 1, {
+      kind: 'personal',
+      dueDay: undefined,
+      lender: undefined,
+      minPayment: undefined,
+      owed: '2000000',
+    });
+    await schedule(flexible, [
+      { dueOn: addDays(localToday(), 1), amount: '3000000' },
+    ]);
+    // Nothing owed, so a row asks for nothing.
+    const clear = await m.debt('Hết nợ', 1, {
+      kind: 'personal',
+      dueDay: undefined,
+      lender: undefined,
+      minPayment: undefined,
+      owed: '0',
+    });
+    await schedule(clear, [
+      { dueOn: addDays(localToday(), 1), amount: '500000' },
+    ]);
+
+    expect(await center.checkWorkspace(m.workspaceId)).toBe(2);
+    expect(await center.checkWorkspace(m.workspaceId)).toBe(0);
+    const payloads = (await m.list()).notifications.map((each) => each.payload);
+    expect(
+      payloads
+        .map((payload) =>
+          payload.type === 'debt_due'
+            ? [payload.debtName, payload.amount, payload.dueOn]
+            : null,
+        )
+        .sort(),
+    ).toEqual(
+      [
+        ['Gần', 941_700n, addDays(localToday(), 2)],
+        // Capped at what is owed.
+        ['Vay bạn', 2_000_000n, addDays(localToday(), 1)],
+      ].sort(),
+    );
+    expect((await stored(m.workspaceId)).map((row) => row.key).sort()).toEqual(
+      [
+        debtDueKey(near, addDays(localToday(), 2)),
+        debtDueKey(flexible, addDays(localToday(), 1)),
+      ].sort(),
+    );
+    // Its debts have a due day or a row, and the query still reads ids only.
+    expect(await app.get(DebtService).workspacesWithDueDebts()).toContain(
+      m.workspaceId,
+    );
+  });
+
+  it('finds a workspace whose only due date is a schedule row (ADR-074, AC-2)', async () => {
+    const m = await member('Tuyết');
+    const loan = await m.debt('Vay bạn', 1, {
+      kind: 'personal',
+      dueDay: undefined,
+      lender: undefined,
+      minPayment: undefined,
+    });
+    expect(await app.get(DebtService).workspacesWithDueDebts()).not.toContain(
+      m.workspaceId,
+    );
+    await m.agent
+      .put(`${m.base}/debts/${loan}/schedule`)
+      .send({
+        entries: [{ dueOn: addDays(localToday(), 1), amount: '100000' }],
+      })
+      .expect(200);
+
+    const found = await app.get(DebtService).workspacesWithDueDebts();
+    expect(found).toContain(m.workspaceId);
+    expect(found.every((each) => typeof each === 'string')).toBe(true);
   });
 
   it('still makes the debt reminders when the budget read fails', async () => {

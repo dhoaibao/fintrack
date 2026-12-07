@@ -186,6 +186,42 @@ export function paidForCycle(
   return lastPaidOn !== null && lastPaidOn > previousDueOn(dueDay, today);
 }
 
+/** A schedule row (ADR-074) before payments are counted against it. */
+export interface ScheduleEntry {
+  dueOn: string;
+  amount: bigint;
+}
+
+/**
+ * The rows in date order with what is still to pay on each. Payments cover the
+ * rows from the oldest: row i has left = clamp(sum of amounts up to i less
+ * `progress`, 0, its amount). `progress` below zero counts as zero.
+ */
+export function coverSchedule(
+  entries: readonly ScheduleEntry[],
+  progress: bigint,
+): (ScheduleEntry & { left: bigint })[] {
+  const covered = progress > 0n ? progress : 0n;
+  let through = 0n;
+  return [...entries]
+    .sort((a, b) => a.dueOn.localeCompare(b.dueOn))
+    .map((entry) => {
+      through += entry.amount;
+      const left = through - covered;
+      return {
+        ...entry,
+        left: left <= 0n ? 0n : left >= entry.amount ? entry.amount : left,
+      };
+    });
+}
+
+/** The first row that has something left; null when there is none. */
+export function nextScheduleRow<Row extends { left: bigint }>(
+  rows: readonly Row[],
+): Row | null {
+  return rows.find((row) => row.left > 0n) ?? null;
+}
+
 /**
  * 0 to 100, rounded down. `whole` is a card's limit, of which this is the used
  * part, or a loan's principal, of which this is the paid part.

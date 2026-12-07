@@ -1,5 +1,6 @@
 /** "Ghi nhận đã trả": one payment as one transaction, dated now (ADR-037). */
 import {
+  amountDue,
   MAX_VND_AMOUNT,
   type Category,
   type Debt,
@@ -12,6 +13,7 @@ import { without } from '../goals/fields.js';
 import { payDebt } from '../lib/api.js';
 import { pickableWallets } from '../lib/wallets.js';
 import { NOTICE, categoryOption, walletOption } from '../shell/form-overlay.js';
+import { nextRowOf } from './copy.js';
 import { NOTICES, PAYMENT_COPY } from './form-copy.js';
 import { FormButtons, FormError, type Save } from './form-parts.js';
 
@@ -26,14 +28,17 @@ export interface PaymentFormProps {
   onClose: () => void;
 }
 
-/** A card's owed; a loan's minimum, capped at what is owed. */
+/**
+ * What is left on the next schedule row; else a card's owed, or a loan's
+ * minimum, capped at what is owed.
+ */
 function usualAmount(debt: Debt): bigint | null {
-  const wanted =
-    debt.kind === 'credit_card' || debt.minPayment === null
-      ? debt.owed
-      : debt.minPayment < debt.owed
-        ? debt.minPayment
-        : debt.owed;
+  const wanted = amountDue(
+    debt.kind,
+    debt.owed,
+    debt.minPayment,
+    nextRowOf(debt),
+  );
   // What is owed comes from sums, and one payment has a cap.
   const capped = wanted < MAX_VND_AMOUNT ? wanted : MAX_VND_AMOUNT;
   return capped > 0n ? capped : null;

@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
+  coverSchedule,
   debtPercent,
   monthlyInterest,
   nextDueOn,
+  nextScheduleRow,
   paidForCycle,
   previousDueOn,
   simulateDebts,
   strategyOrder,
   type SimulatedDebt,
 } from './debt.js';
+import {
+  debtScheduleInputSchema,
+  MAX_SCHEDULE_ENTRIES,
+} from './schemas/debt.js';
 
 const TODAY = '2026-11-30';
 const MAX_TOTAL = 10n ** 30n - 1n;
@@ -278,6 +284,89 @@ describe('due dates', () => {
     ['paid today', '2026-11-20', true],
   ])('knows a cycle %s', (_case, lastPaidOn, paid) => {
     expect(paidForCycle(lastPaidOn, 5, '2026-11-20')).toBe(paid);
+  });
+});
+
+describe('the payment schedule (ADR-074)', () => {
+  const rows = [
+    { dueOn: '2027-02-10', amount: 100_000n },
+    { dueOn: '2027-01-10', amount: 941_700n },
+    { dueOn: '2027-03-10', amount: 116_919n },
+  ];
+  const lefts = (progress: bigint) =>
+    coverSchedule(rows, progress).map((row) => row.left);
+
+  it('sorts the rows by date and leaves them whole before any payment', () => {
+    expect(coverSchedule(rows, 0n)).toEqual([
+      { dueOn: '2027-01-10', amount: 941_700n, left: 941_700n },
+      { dueOn: '2027-02-10', amount: 100_000n, left: 100_000n },
+      { dueOn: '2027-03-10', amount: 116_919n, left: 116_919n },
+    ]);
+  });
+
+  it('covers the rows from the oldest', () => {
+    expect(lefts(500_000n)).toEqual([441_700n, 100_000n, 116_919n]);
+    expect(lefts(941_700n)).toEqual([0n, 100_000n, 116_919n]);
+    expect(lefts(1_000_000n)).toEqual([0n, 41_700n, 116_919n]);
+    expect(lefts(1_158_619n)).toEqual([0n, 0n, 0n]);
+    expect(lefts(5_000_000n)).toEqual([0n, 0n, 0n]);
+  });
+
+  it('counts a negative progress as none, and puts a deleted payment back', () => {
+    expect(lefts(-50n)).toEqual(lefts(0n));
+    expect(lefts(500_000n)[0]).toBe(441_700n);
+    expect(lefts(0n)[0]).toBe(941_700n);
+  });
+
+  it('takes the first row that has something left as the next', () => {
+    expect(nextScheduleRow(coverSchedule(rows, 0n))?.dueOn).toBe('2027-01-10');
+    expect(nextScheduleRow(coverSchedule(rows, 941_700n))?.dueOn).toBe(
+      '2027-02-10',
+    );
+    expect(nextScheduleRow(coverSchedule(rows, 1_158_619n))).toBeNull();
+    expect(nextScheduleRow([])).toBeNull();
+  });
+});
+
+describe('the schedule write (ADR-074)', () => {
+  const entry = (dueOn: string, amount = '100000') => ({ dueOn, amount });
+
+  it('takes an empty list, which clears the schedule', () => {
+    expect(debtScheduleInputSchema.safeParse({ entries: [] }).success).toBe(
+      true,
+    );
+  });
+
+  it('takes up to 24 rows with their own dates', () => {
+    const day = (n: number) =>
+      `2027-${String(1 + (n % 12)).padStart(2, '0')}-${n < 12 ? '10' : '11'}`;
+    const entries = (count: number) =>
+      Array.from({ length: count }, (_, n) => entry(day(n)));
+    expect(
+      debtScheduleInputSchema.safeParse({
+        entries: entries(MAX_SCHEDULE_ENTRIES),
+      }).success,
+    ).toBe(true);
+    expect(
+      debtScheduleInputSchema.safeParse({
+        entries: [...entries(MAX_SCHEDULE_ENTRIES), entry('2028-01-10')],
+      }).success,
+    ).toBe(false);
+  });
+
+  it.each([
+    ['a repeated date', [entry('2027-01-10'), entry('2027-01-10')]],
+    ['an amount of 0', [entry('2027-01-10', '0')]],
+    ['an amount past the cap', [entry('2027-01-10', '1000000000000000')]],
+    ['a date that is not one', [entry('2027-02-30')]],
+  ])('refuses %s', (_case, entries) => {
+    expect(debtScheduleInputSchema.safeParse({ entries }).success).toBe(false);
+  });
+
+  it('refuses a field it does not know', () => {
+    expect(
+      debtScheduleInputSchema.safeParse({ entries: [], extra: 1 }).success,
+    ).toBe(false);
   });
 });
 

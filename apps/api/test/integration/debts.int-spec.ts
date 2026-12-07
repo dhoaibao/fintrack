@@ -13,12 +13,16 @@ import { AppModule } from '../../src/app.module.js';
 import { createApp } from '../../src/bootstrap.js';
 import { DB } from '../../src/database/tokens.js';
 import type { Db } from '../../src/database/types.js';
-import { debtPayments, debts } from '../../src/debt/debt.schema.js';
+import {
+  debtPayments,
+  debts,
+  debtScheduleEntries,
+} from '../../src/debt/debt.schema.js';
 import { transactions } from '../../src/transaction/transaction.schema.js';
 import { wallets } from '../../src/wallet/wallet.schema.js';
 import { workspaceMembers } from '../../src/workspace/workspace.schema.js';
 import { createIpAllocator } from './support/auth-session.js';
-import { localToday, recurringMember } from './support/recurring.js';
+import { addDays, localToday, recurringMember } from './support/recurring.js';
 
 const UNKNOWN_ID = '11111111-1111-4111-8111-111111111111';
 const THIS_MONTH = monthOf(localToday());
@@ -670,5 +674,306 @@ describe('debts', () => {
       totalInterest: null,
     });
     expect(after.monthsWithoutExtra).toBeNull();
+  });
+
+  describe('the payment schedule (ADR-074)', () => {
+    /** The SPayLater case: 0% and three bills that skip the coming month. */
+    const spay = (m: Member) =>
+      m.card({
+        name: 'Shopee SPayLater',
+        aprBps: 0,
+        owed: '1158619',
+        minPayment: '941700',
+        dueDay: 10,
+        newWallet: { name: 'SPayLater', creditLimit: '20000000' },
+      });
+    const bills = () => [
+      { dueOn: addDays(localToday(), 30), amount: '941700' },
+      { dueOn: addDays(localToday(), 60), amount: '100000' },
+      { dueOn: addDays(localToday(), 90), amount: '116919' },
+    ];
+    const schedulePath = (m: Member, debtId: string) =>
+      `${m.debtsPath}/${debtId}/schedule`;
+    const put = (m: Member, debtId: string, entries: object[]) =>
+      m.agent.put(schedulePath(m, debtId)).send({ entries });
+    const stored = (workspaceId: string) =>
+      db
+        .select()
+        .from(debtScheduleEntries)
+        .where(eq(debtScheduleEntries.workspaceId, workspaceId));
+    const lefts = (debt: Debt) => debt.schedule.map((row) => row.left);
+
+    async function scheduled(name: string) {
+      const m = await member(name);
+      const debt = named(await m.createDebt(spay(m)), 'Shopee SPayLater');
+      await put(m, debt.id, bills()).expect(200);
+      return { m, debt };
+    }
+
+    it('makes the first row with something left the next due date (AC-1)', async () => {
+      const m = await member('Sương');
+      const debt = named(await m.createDebt(spay(m)), 'Shopee SPayLater');
+      // Without a schedule the day of the month decides, as before.
+      expect(debt.schedule).toEqual([]);
+      expect(debt.nextDueOn!.slice(8)).toBe('10');
+
+      const view = debtsViewSchema.parse(
+        (await put(m, debt.id, bills()).expect(200)).body,
+      );
+      const after = named(view, 'Shopee SPayLater');
+      expect(after.nextDueOn).toBe(addDays(localToday(), 30));
+      expect(after.paidThisCycle).toBe(false);
+      expect(after.owed).toBe(1_158_619n);
+      expect(after.schedule).toEqual([
+        {
+          dueOn: addDays(localToday(), 30),
+          amount: 941_700n,
+          left: 941_700n,
+        },
+        {
+          dueOn: addDays(localToday(), 60),
+          amount: 100_000n,
+          left: 100_000n,
+        },
+        {
+          dueOn: addDays(localToday(), 90),
+          amount: 116_919n,
+          left: 116_919n,
+        },
+      ]);
+      // The same on a later read, and the rows are in date order.
+      expect(named(await m.view(), 'Shopee SPayLater')).toEqual(after);
+
+      const reversed = bills().reverse();
+      const sorted = named(
+        debtsViewSchema.parse((await put(m, debt.id, reversed)).body),
+        'Shopee SPayLater',
+      );
+      expect(sorted.schedule.map((row) => row.dueOn)).toEqual(
+        bills().map((row) => row.dueOn),
+      );
+    });
+
+    it('works for a loan, and replaces the whole list on each save', async () => {
+      const m = await member('Tâm');
+      const loan = (await m.createDebt(m.installment())).debts[0]!;
+      await put(m, loan.id, bills()).expect(200);
+      expect(await stored(m.workspaceId)).toHaveLength(3);
+
+      // A save with one row replaces all three; an empty one clears them.
+      const row = { dueOn: addDays(localToday(), 5), amount: '250000' };
+      const one = named(
+        debtsViewSchema.parse((await put(m, loan.id, [row])).body),
+        loan.name,
+      );
+      expect(one.schedule).toEqual([
+        { dueOn: row.dueOn, amount: 250_000n, left: 250_000n },
+      ]);
+      expect(one.nextDueOn).toBe(row.dueOn);
+      expect(await stored(m.workspaceId)).toHaveLength(1);
+
+      const cleared = named(
+        debtsViewSchema.parse((await put(m, loan.id, [])).body),
+        loan.name,
+      );
+      expect(cleared.schedule).toEqual([]);
+      expect(cleared.nextDueOn!.slice(8)).toBe('15');
+      expect(await stored(m.workspaceId)).toEqual([]);
+    });
+
+    it('covers the rows from the oldest with the payments after the save (AC-3)', async () => {
+      const { m, debt } = await scheduled('Thu');
+      const first = bills()[0]!.dueOn;
+
+      await m
+        .pay(debt.id, { amount: '500000', walletId: m.walletId })
+        .expect(201);
+      let current = named(await m.view(), 'Shopee SPayLater');
+      expect(lefts(current)).toEqual([441_700n, 100_000n, 116_919n]);
+      expect(current.nextDueOn).toBe(first);
+
+      // More than the first row: the rest goes to the second.
+      await m
+        .pay(debt.id, { amount: '500000', walletId: m.walletId })
+        .expect(201);
+      current = named(await m.view(), 'Shopee SPayLater');
+      expect(lefts(current)).toEqual([0n, 41_700n, 116_919n]);
+      expect(current.nextDueOn).toBe(bills()[1]!.dueOn);
+
+      // Deleting a payment puts the rows back.
+      const transfers = (await storedTransactions(m.workspaceId)).filter(
+        (each) => each.kind === 'transfer',
+      );
+      expect(transfers).toHaveLength(2);
+      for (const transfer of transfers) {
+        await m.agent
+          .delete(`${m.base}/transactions/${transfer.id}`)
+          .expect(204);
+      }
+      current = named(await m.view(), 'Shopee SPayLater');
+      expect(lefts(current)).toEqual([941_700n, 100_000n, 116_919n]);
+      expect(current.nextDueOn).toBe(first);
+    });
+
+    it('counts a payment made before the save for nothing, and a later charge too', async () => {
+      const m = await member('Uyên');
+      const debt = named(await m.createDebt(spay(m)), 'Shopee SPayLater');
+      await m
+        .pay(debt.id, { amount: '100000', walletId: m.walletId })
+        .expect(201);
+      await put(m, debt.id, bills()).expect(200);
+
+      let current = named(await m.view(), 'Shopee SPayLater');
+      expect(current.owed).toBe(1_058_619n);
+      expect(lefts(current)).toEqual([941_700n, 100_000n, 116_919n]);
+      const [kept] = await db
+        .select({ schedulePaidBase: debts.schedulePaidBase })
+        .from(debts)
+        .where(eq(debts.id, debt.id));
+      expect(kept?.schedulePaidBase).toBe(100_000n);
+
+      // A new charge on the card raises what is owed and moves no row.
+      await m.agent
+        .post(`${m.base}/transactions`)
+        .send({
+          kind: 'expense',
+          amount: '300000',
+          walletId: debt.walletId,
+          categoryId: m.foodId,
+          occurredAt: new Date().toISOString(),
+        })
+        .expect(201);
+      current = named(await m.view(), 'Shopee SPayLater');
+      expect(current.owed).toBe(1_358_619n);
+      expect(lefts(current)).toEqual([941_700n, 100_000n, 116_919n]);
+    });
+
+    it('goes back to the day of the month once every row is covered (AC-4)', async () => {
+      const m = await member('Vân');
+      const debt = named(await m.createDebt(spay(m)), 'Shopee SPayLater');
+      await put(m, debt.id, [
+        { dueOn: addDays(localToday(), 20), amount: '100000' },
+        { dueOn: addDays(localToday(), 50), amount: '50000' },
+      ]).expect(200);
+      await m
+        .pay(debt.id, { amount: '150000', walletId: m.walletId })
+        .expect(201);
+
+      const current = named(await m.view(), 'Shopee SPayLater');
+      expect(lefts(current)).toEqual([0n, 0n]);
+      expect(current.nextDueOn!.slice(8)).toBe('10');
+      expect(current.nextDueOn! >= localToday()).toBe(true);
+      expect(current.paidThisCycle).toBe(true);
+      expect(current.owed).toBe(1_008_619n);
+    });
+
+    it('lets only the owner write, and finds only its own debts (AC-5)', async () => {
+      const { m: owner, debt } = await scheduled('Xuân');
+      const guest = await member('Yến');
+      const stranger = await member('Ánh');
+      await db.insert(workspaceMembers).values({
+        workspaceId: owner.workspaceId,
+        userId: guest.userId,
+        role: 'member',
+      });
+      const before = await stored(owner.workspaceId);
+      const row = [{ dueOn: addDays(localToday(), 3), amount: '1000' }];
+
+      for (const agent of [guest.agent, stranger.agent]) {
+        const response = await agent
+          .put(schedulePath(owner, debt.id))
+          .send({ entries: row });
+        expect(response.status).toBe(403);
+        expect(apiErrorSchema.parse(response.body).code).toBe('FORBIDDEN');
+      }
+      // A member reads it, rows with their rest.
+      const seen = debtsViewSchema.parse(
+        (await guest.agent.get(owner.debtsPath).expect(200)).body,
+      );
+      expect(named(seen, 'Shopee SPayLater').schedule).toHaveLength(3);
+
+      // Another workspace's debt under one's own path, and ids with none.
+      for (const id of [debt.id, UNKNOWN_ID, 'not-an-id']) {
+        await put(stranger, id, row).expect(404);
+      }
+      // A deleted debt is gone.
+      const gone = named(
+        await owner.createDebt(
+          owner.card({
+            name: 'Đã xóa',
+            newWallet: { name: 'Ví đã xóa', creditLimit: '1000000' },
+          }),
+        ),
+        'Đã xóa',
+      );
+      await owner.agent.delete(`${owner.debtsPath}/${gone.id}`).expect(204);
+      await put(owner, gone.id, row).expect(404);
+
+      expect(await stored(owner.workspaceId)).toEqual(before);
+      expect(await stored(stranger.workspaceId)).toEqual([]);
+    });
+
+    it('refuses a bad schedule with 400 and stores nothing (AC-5)', async () => {
+      const { m, debt } = await scheduled('Bảo');
+      const before = await stored(m.workspaceId);
+      const [base] = await db
+        .select({ schedulePaidBase: debts.schedulePaidBase })
+        .from(debts)
+        .where(eq(debts.id, debt.id));
+      const today = localToday();
+      const day = (offset: number) => addDays(today, offset);
+      const many = Array.from({ length: 25 }, (_, index) => ({
+        dueOn: day(index + 1),
+        amount: '1000',
+      }));
+      const bad: [string, unknown][] = [
+        [
+          'a repeated date',
+          {
+            entries: [
+              { dueOn: day(5), amount: '1000' },
+              { dueOn: day(5), amount: '2000' },
+            ],
+          },
+        ],
+        ['an amount of 0', { entries: [{ dueOn: day(5), amount: '0' }] }],
+        ['a negative amount', { entries: [{ dueOn: day(5), amount: '-1' }] }],
+        [
+          'an amount past the cap',
+          { entries: [{ dueOn: day(5), amount: '1000000000000000' }] },
+        ],
+        [
+          'a date before today',
+          { entries: [{ dueOn: day(-1), amount: '1000' }] },
+        ],
+        [
+          'a date that is not one',
+          { entries: [{ dueOn: '2027-02-30', amount: '1000' }] },
+        ],
+        ['25 rows', { entries: many }],
+        ['no list', {}],
+        ['an unknown field', { entries: [], note: 'x' }],
+      ];
+      for (const [label, body] of bad) {
+        const response = await m.agent
+          .put(schedulePath(m, debt.id))
+          .send(body as object);
+        expect([label, response.status]).toEqual([label, 400]);
+        expect(apiErrorSchema.parse(response.body).code).toBe(
+          'VALIDATION_FAILED',
+        );
+      }
+      expect(await stored(m.workspaceId)).toEqual(before);
+      const [after] = await db
+        .select({ schedulePaidBase: debts.schedulePaidBase })
+        .from(debts)
+        .where(eq(debts.id, debt.id));
+      expect(after).toEqual(base);
+
+      // Today itself, and exactly 24 rows, are fine.
+      await put(m, debt.id, [{ dueOn: today, amount: '1000' }]).expect(200);
+      await put(m, debt.id, many.slice(0, 24)).expect(200);
+      expect(await stored(m.workspaceId)).toHaveLength(24);
+    });
   });
 });

@@ -25,6 +25,23 @@ const aprBpsSchema = z.int().min(0).max(10_000);
 /** A day of the month; a shorter month uses its last day. */
 const dayOfMonthSchema = z.int().min(1).max(31);
 
+/** The most rows of a debt's payment schedule (ADR-074). */
+export const MAX_SCHEDULE_ENTRIES = 24;
+
+/** One upcoming payment: a date and an amount. */
+const scheduleEntrySchema = z.strictObject({
+  dueOn: isoDateSchema,
+  amount: vndAmountSchema,
+});
+
+/** A schedule row as read: what is still to pay on it is `left`. */
+export const debtScheduleRowSchema = z.object({
+  dueOn: isoDateSchema,
+  amount: vndAmountSchema,
+  /** Between 0 and `amount`; the payments since the save cover rows oldest first. */
+  left: vndNonNegativeSchema,
+});
+
 export const debtSchema = z.object({
   id: idSchema,
   kind: debtKindSchema,
@@ -46,6 +63,8 @@ export const debtSchema = z.object({
   nextDueOn: isoDateSchema.nullable(),
   /** Paid since the previous due date; false with no due day. */
   paidThisCycle: z.boolean(),
+  /** In date order; empty for a debt that has none (ADR-074). */
+  schedule: z.array(debtScheduleRowSchema),
   /** A card's used part of its limit, or a loan's paid part. */
   percent: z.int().min(0).max(100),
   /** The place in the chosen strategy's order; null once nothing is owed. */
@@ -180,6 +199,28 @@ export const debtPaymentInputSchema = z.strictObject({
   categoryId: idSchema.optional(),
 });
 
+/**
+ * The whole schedule in one write; an empty list clears it. Whether a date is
+ * past is judged by the server against the workspace's day.
+ */
+export const debtScheduleInputSchema = z
+  .strictObject({
+    entries: z.array(scheduleEntrySchema).max(MAX_SCHEDULE_ENTRIES),
+  })
+  .superRefine((input, context) => {
+    const seen = new Set<string>();
+    input.entries.forEach((entry, index) => {
+      if (seen.has(entry.dueOn)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['entries', index, 'dueOn'],
+          message: 'A date appears once',
+        });
+      }
+      seen.add(entry.dueOn);
+    });
+  });
+
 export const debtPlanInputSchema = z.strictObject({
   strategy: debtStrategySchema,
   extraAmount: vndNonNegativeSchema,
@@ -196,3 +237,6 @@ export type CreateDebtInput = z.output<typeof createDebtInputSchema>;
 export type UpdateDebtInput = z.output<typeof updateDebtInputSchema>;
 export type DebtPaymentInput = z.output<typeof debtPaymentInputSchema>;
 export type DebtPlanInput = z.output<typeof debtPlanInputSchema>;
+export type DebtScheduleRow = z.output<typeof debtScheduleRowSchema>;
+export type DebtScheduleInput = z.output<typeof debtScheduleInputSchema>;
+export type DebtScheduleInputWire = z.input<typeof debtScheduleInputSchema>;

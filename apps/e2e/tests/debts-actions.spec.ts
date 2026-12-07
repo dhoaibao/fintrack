@@ -186,3 +186,123 @@ test('the owner runs a debt from start to end at both widths', async ({
     await expect(list.getByRole('link')).toHaveText(['Vay anh Tuấn']);
   }
 });
+
+/** The schedule of a debt (ADR-074) against the real API at both widths. */
+test('the owner gives a debt a payment schedule at both widths', async ({
+  page,
+  request,
+}, testInfo) => {
+  const layouts = [
+    { name: 'desktop', viewport: DESKTOP, ip: '198.51.100.133' },
+    { name: 'mobile', viewport: MOBILE, ip: '198.51.100.134' },
+  ];
+  // The workspace's own day, which the form and the dates are counted from.
+  const todayIn = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      ...options,
+    }).format(new Date());
+  const dayMonth = todayIn({ day: '2-digit', month: '2-digit' });
+  const fullDate = todayIn({
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+
+  for (const [index, { name, viewport, ip }] of layouts.entries()) {
+    const phone = viewport.width < 600;
+    if (index > 0) await page.context().clearCookies();
+    await page.setExtraHTTPHeaders({ 'x-forwarded-for': ip });
+    await signUp(page, request);
+    await page.setViewportSize(viewport);
+
+    const form = page.getByRole('dialog');
+    const press = (label: string, within: Locator = page.locator('body')) =>
+      activate(
+        within.getByRole('button', { name: label, exact: true }).first(),
+        viewport,
+      );
+    const shot = (what: string) =>
+      page.screenshot({
+        path: testInfo.outputPath(`${name}-schedule-${what}.png`),
+        animations: 'disabled',
+        fullPage: true,
+      });
+    const fill = async (label: string | RegExp, text: string) =>
+      form.getByLabel(label).fill(text);
+
+    // A card at 0% that owes more than its first bill.
+    await page.goto('/debts');
+    await press('Thêm khoản nợ');
+    await fill('Tên khoản nợ', 'Shopee SPayLater');
+    await fill('Tên ví thẻ', 'SPayLater');
+    await fill('Hạn mức thẻ', '20tr');
+    await fill('Dư nợ hiện tại', '1.158.619');
+    await fill('Lãi suất (%/năm)', '0');
+    await fill(/^Trả tối thiểu/, '941.700');
+    await choose(page, form, 'Ngày sao kê', 'Ngày 14', viewport);
+    await choose(page, form, 'Ngày đến hạn', 'Ngày 10', viewport);
+    await press('Lưu', form);
+    await expect(form).toHaveCount(0);
+
+    const list = page.getByRole('list', { name: 'Các khoản nợ' });
+    await activate(
+      list.getByRole('link', { name: 'Shopee SPayLater' }),
+      viewport,
+    );
+    await expect(page.getByText('Chưa có lịch trả')).toBeVisible();
+
+    // One bill today, so the date is a chip away.
+    await press('Sửa lịch');
+    await expect(
+      page.getByRole('dialog', { name: 'Sửa lịch trả · Shopee SPayLater' }),
+    ).toBeVisible();
+    await press('Thêm kỳ', form);
+    const line = form.getByRole('group', { name: 'Kỳ 1' });
+    await activate(line.getByRole('button', { name: /^Ngày trả/ }), viewport);
+    await activate(
+      page.getByRole('button', { name: 'Hôm nay', exact: true }),
+      viewport,
+    );
+    if (phone) {
+      await activate(
+        page.getByRole('button', { name: /^Chọn \d\d\/\d\d$/ }),
+        viewport,
+      );
+    }
+    await line.getByLabel('Số tiền').fill('941.700');
+    await shot('form');
+    await expectNoSidewaysScroll(page);
+    await press('Lưu lịch', form);
+    await expect(form).toHaveCount(0);
+
+    // The page shows the row, and the due card asks for it alone.
+    await expect(page.getByText(`${fullDate}`).first()).toBeVisible();
+    await expect(page.getByText('Còn 941.700 ₫')).toBeVisible();
+    await expect(page.getByText('Ngày đến hạn')).toBeVisible();
+    if (!phone) {
+      await expect(
+        page.getByText(`Đến hạn ${dayMonth}`, { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByText('Trả 941.700 ₫ theo lịch trả.'),
+      ).toBeVisible();
+    }
+    await shot('page');
+    await expectNoSidewaysScroll(page);
+
+    // A payment starts from the row, not from all that the card owes.
+    await press('Ghi nhận đã trả');
+    await expect(form.getByLabel('Số tiền đã trả')).toHaveValue('941.700');
+    await press('Hủy', form);
+    await expect(form).toHaveCount(0);
+
+    // The list says when the next bill is.
+    await page.goto('/debts');
+    if (!phone) {
+      await expect(list).toContainText(`941.700 · Kỳ tới ${dayMonth}`);
+    }
+    await expectNoSidewaysScroll(page);
+    await shot('list');
+  }
+});

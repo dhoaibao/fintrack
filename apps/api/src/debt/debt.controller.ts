@@ -2,11 +2,13 @@ import {
   createDebtInputSchema,
   debtPaymentInputSchema,
   debtPlanInputSchema,
+  debtScheduleInputSchema,
   debtsViewSchema,
   updateDebtInputSchema,
   type CreateDebtInput,
   type DebtPaymentInput,
   type DebtPlanInput,
+  type DebtScheduleInput,
   type UpdateDebtInput,
 } from '@fintrack/shared';
 import {
@@ -82,6 +84,22 @@ export class DebtController {
     @Param('debtId') debtId: string,
   ): Promise<void> {
     await this.debts.remove(workspaceId, session.user.id, debtId);
+  }
+
+  @Put(':debtId/schedule')
+  async setSchedule(
+    @Session() session: UserSession,
+    @Param('workspaceId') workspaceId: string,
+    @Param('debtId') debtId: string,
+    @Body({ schema: debtScheduleInputSchema }) body: DebtScheduleInput,
+  ) {
+    const view = await this.debts.setSchedule(
+      workspaceId,
+      session.user.id,
+      debtId,
+      body,
+    );
+    return z.encode(debtsViewSchema, view);
   }
 
   @Post(':debtId/payments')

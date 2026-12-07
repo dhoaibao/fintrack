@@ -10,6 +10,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   check,
+  date,
   foreignKey,
   index,
   pgTable,
@@ -51,6 +52,15 @@ export const debts = pgTable(
     owedBase: bigint('owed_base', { mode: 'bigint' }).notNull(),
     aprBps: smallint('apr_bps').notNull(),
     minPayment: bigint('min_payment', { mode: 'bigint' }),
+    /**
+     * What the debt's payments added up to when its schedule was last saved
+     * (ADR-074). Progress through the schedule is the payments now less this.
+     * It is not a balance.
+     */
+    schedulePaidBase: bigint('schedule_paid_base', { mode: 'bigint' })
+      .notNull()
+      // A SQL default: drizzle-kit cannot write a bigint literal into its snapshot.
+      .default(sql`0`),
     statementDay: smallint('statement_day'),
     dueDay: smallint('due_day'),
     /** The credit wallet of a card. */
@@ -83,6 +93,10 @@ export const debts = pgTable(
     check('debts_principal_max_check', isWithinMaxAmount(table.principal)),
     check('debts_min_payment_check', sql`${table.minPayment} > 0`),
     check('debts_min_payment_max_check', isWithinMaxAmount(table.minPayment)),
+    check(
+      'debts_schedule_paid_base_check',
+      sql`${table.schedulePaidBase} >= 0`,
+    ),
     check('debts_due_day_check', sql`${table.dueDay} between 1 and 31`),
     check(
       'debts_statement_day_check',
@@ -116,6 +130,38 @@ export const debtPayments = pgTable(
       columns: [table.workspaceId, table.transactionId],
       foreignColumns: [transactions.workspaceId, transactions.id],
     }),
+  ],
+);
+
+/** The upcoming payments of a debt: a date and an amount each (ADR-074). */
+export const debtScheduleEntries = pgTable(
+  'debt_schedule_entries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    debtId: uuid('debt_id').notNull(),
+    dueOn: date('due_on', { mode: 'string' }).notNull(),
+    amount: bigint('amount', { mode: 'bigint' }).notNull(),
+    ...timestamps(),
+  },
+  (table) => [
+    uniqueIndex('debt_schedule_entries_date_unique').on(
+      table.workspaceId,
+      table.debtId,
+      table.dueOn,
+    ),
+    foreignKey({
+      name: 'debt_schedule_entries_debt_fk',
+      columns: [table.workspaceId, table.debtId],
+      foreignColumns: [debts.workspaceId, debts.id],
+    }),
+    check('debt_schedule_entries_amount_check', sql`${table.amount} > 0`),
+    check(
+      'debt_schedule_entries_amount_max_check',
+      isWithinMaxAmount(table.amount),
+    ),
   ],
 );
 
