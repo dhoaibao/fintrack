@@ -83,8 +83,9 @@ Modules call each other only through exported services and never access another 
 | `bucket_categories` | bucket_id, category_id |
 | `goals` | workspace_id, kind (emergency, sinking), name, icon, target, deadline (date), months, wallet_id, auto_amount, auto_day, auto_wallet_id, next_contribution_on (date), deleted_at, created_by |
 | `goal_contributions` | workspace_id, goal_id, due_on (date), transaction_id |
-| `debts` | workspace_id, kind (credit_card, installment, personal), name, icon, lender, principal, owed_base (signed), apr_bps, min_payment, statement_day, due_day, wallet_id (cards), deleted_at, created_by |
+| `debts` | workspace_id, kind (credit_card, installment, personal), name, icon, lender, principal, owed_base (signed), apr_bps, min_payment, statement_day, due_day, wallet_id (cards), schedule_paid_base (set when a schedule is saved, [ADR-074](../decisions/ADR-074-debt-payment-schedule.md)), deleted_at, created_by |
 | `debt_payments` | workspace_id, debt_id, transaction_id |
+| `debt_schedule_entries` | workspace_id, debt_id, due_on (date), amount; unique per debt and date ([ADR-074](../decisions/ADR-074-debt-payment-schedule.md)) |
 | `debt_settings` | workspace_id, strategy, extra_amount |
 | `notifications` | workspace_id, user_id, type (jar_alert, debt_due), key (unique per user and type), payload, in_app, email_state, email_attempts, read_at |
 | `notification_settings` | workspace_id, user_id, type, in_app, email |
