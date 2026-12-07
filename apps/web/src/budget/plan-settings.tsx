@@ -2,7 +2,7 @@
  * "Thiết lập kỳ" of S04: the period's settings, each behind a row that opens it
  * as a dialog or a bottom sheet (ADR-051). A failed write stays in it.
  */
-import type { BudgetView } from '@fintrack/shared';
+import { formatVnd, type BudgetView } from '@fintrack/shared';
 import {
   Button,
   Card,
@@ -16,6 +16,7 @@ import {
   cn,
 } from '@fintrack/ui';
 import {
+  Banknote,
   CalendarDays,
   ChevronRight,
   Lock,
@@ -30,6 +31,7 @@ import {
   closeBudgetPeriod,
   createBudgetBucket,
   setBudgetMapping,
+  updateBudgetPlan,
   updateBudgetShares,
 } from '../lib/api.js';
 import { getTodayIsoDate } from '../lib/date.js';
@@ -40,12 +42,17 @@ import { BUDGET_COPY, parseShareBps, shareLabel } from './copy.js';
 import type { BudgetWrite } from './queries.js';
 
 export type SettingsPanel =
-  'start-day' | 'mapping' | 'add' | 'shares' | 'close';
+  'income' | 'start-day' | 'mapping' | 'add' | 'shares' | 'close';
 
 const PANELS: Record<
   SettingsPanel,
   { title: string; Icon: LucideIcon; text: string }
 > = {
+  income: {
+    title: 'Thu nhập của kỳ',
+    Icon: Banknote,
+    text: 'Số tiền mà kế hoạch chia ra. Với 6 lọ và 50/30/20, hạn mức các lọ đổi theo; với Zero-based, số chưa phân bổ đổi theo. Giao dịch thu mới không tự đổi số này. Kỳ đã kết thúc phải được chốt trước khi sửa.',
+  },
   'start-day': {
     title: 'Ngày bắt đầu kỳ',
     Icon: CalendarDays,
@@ -134,6 +141,32 @@ function SettingForm({
         </Button>
       </DialogActions>
     </form>
+  );
+}
+
+function IncomeForm({ workspaceId, view, write, onClose }: FormProps) {
+  const current = view.plan!.income;
+  const [income, setIncome] = useState<bigint | null>(current);
+  return (
+    <SettingForm
+      write={write}
+      submit="Lưu thu nhập"
+      disabled={income === null || income <= 0n || income === current}
+      onClose={onClose}
+      onSubmit={async () =>
+        income !== null &&
+        (await write.run(() => updateBudgetPlan(workspaceId, { income }))) !==
+          null
+      }
+    >
+      <MoneyInput
+        className="border border-border"
+        label="Số tiền"
+        kind="income"
+        value={income}
+        onValueChange={setIncome}
+      />
+    </SettingForm>
   );
 }
 
@@ -400,6 +433,7 @@ function CloseForm({ workspaceId, write, onClose }: FormProps) {
 }
 
 const FORMS = {
+  income: IncomeForm,
   'start-day': StartDayForm,
   mapping: MappingForm,
   add: AddForm,
@@ -424,6 +458,7 @@ export function PlanSettings({
   const [last, setLast] = useState<SettingsPanel>('start-day');
   const shown = panel ?? last;
   const rows: SettingsPanel[] = [
+    'income',
     'start-day',
     'mapping',
     'add',
@@ -465,7 +500,9 @@ export function PlanSettings({
                   <span className="min-w-0 flex-1 text-body text-text">
                     {row === 'start-day'
                       ? `${title} · ngày ${view.plan!.startDay}`
-                      : title}
+                      : row === 'income'
+                        ? `${title} · ${formatVnd(view.plan!.income)} ₫`
+                        : title}
                   </span>
                   <ChevronRight
                     aria-hidden="true"

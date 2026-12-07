@@ -456,7 +456,7 @@ Rules: [ADR-051](decisions/ADR-051-redesign-budget.md), [ADR-032](decisions/ADR-
 - A cover asks in the alert dialog "Bù … ₫ cho … từ …?" with "Huỷ" and "Xác nhận bù".
 - "Chưa phân loại": a card of rows of at least 44px.
 - "Quy tắc tự động" (open period only; rows of at least 60px: payday split, the link to the 85% alert, leftover; the owner's offer on `success-soft` with "Chuyển tiền dư") and "Thiết lập kỳ" (rows of at least 48px with a 30px icon box and a chevron), side by side from 1024px.
-- Each row of "Thiết lập kỳ" and "Chuyển tiền dư" opens a 520px dialog: the start day; a dropdown for each expense category, saved as it changes; name, money field, "Thuộc lọ", and the checkbox "Khác"; the six shares with "%"; "Ngày trong kỳ". "Chuyển tiền dư" has the money field with "Tối đa … ₫", "Từ ví", and "Về ví". A setting closes when its write goes through and keeps a failure inside.
+- Each row of "Thiết lập kỳ" and "Chuyển tiền dư" opens a 520px dialog: the plan income, a money field of the income kind that the owner saves as "Lưu thu nhập"; the start day; a dropdown for each expense category, saved as it changes; name, money field, "Thuộc lọ", and the checkbox "Khác"; the six shares with "%"; "Ngày trong kỳ". "Chuyển tiền dư" has the money field with "Tối đa … ₫", "Từ ví", and "Về ví". A setting closes when its write goes through and keeps a failure inside.
 
 **Below 768px**
 - The period line over "Ngân sách" (24px), 44px search and bell, no avatar; the switch scrolls sideways.

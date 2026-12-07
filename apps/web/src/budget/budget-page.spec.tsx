@@ -403,6 +403,41 @@ describe('the plan of S04', () => {
 });
 
 describe('the settings of the period', () => {
+  it('saves the plan income as the only change, and closes (AC-1)', async () => {
+    const { writes } = page();
+    const actions = user();
+    const form = await setting(actions, /^Thu nhập của kỳ/, 'Thu nhập của kỳ');
+    const amount = within(form).getByRole('textbox', { name: 'Số tiền' });
+    const save = within(form).getByRole('button', { name: 'Lưu thu nhập' });
+    // The figure it opened with is not a change.
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+    await actions.clear(amount);
+    await actions.type(amount, '35000000');
+    await actions.click(save);
+    await noDialog();
+    expect(writes).toEqual([
+      { method: 'PATCH', path: '', body: { income: '35000000' } },
+    ]);
+  });
+
+  it('keeps a refused income inside its setting (AC-2)', async () => {
+    page({
+      reply: () => json({ code: 'CONFLICT', message: 'Close the period' }, 409),
+    });
+    const actions = user();
+    const form = await setting(actions, /^Thu nhập của kỳ/, 'Thu nhập của kỳ');
+    const amount = within(form).getByRole('textbox', { name: 'Số tiền' });
+    await actions.clear(amount);
+    await actions.type(amount, '35000000');
+    await actions.click(
+      within(form).getByRole('button', { name: 'Lưu thu nhập' }),
+    );
+    expect(await within(form).findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Thu nhập của kỳ' })).toBe(form);
+    // The page says nothing of it behind the layer.
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
   it('saves the start day, and closes (AC-4)', async () => {
     const { writes } = page();
     const actions = user();
