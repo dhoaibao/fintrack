@@ -16,14 +16,14 @@ On 2026-12-07 the user chose the decisions below from a plan that compared four 
 - **Owed stays derived.** Progress through the schedule is the payments counted now less one figure, `debts.schedule_paid_base`, kept when the schedule is saved. Payments cover rows from the oldest. The figure is not a balance: owed is still `owed_base` less the ledger.
 - **The schedule drives the due card and the reminder** while a row has something left. When none has, the day-of-month rule of ADR-037 applies, so a later real bill still has a due date. The reminder key and the notification table do not change.
 - **One write, the whole list.** `PUT /debts/:debtId/schedule`, owner only, under the lock on the debt, up to 24 rows, dates on or after today. It sets the paid base.
-- **The simulation is unchanged** in this slice.
+- **The simulation is unchanged** in this slice. _Superseded by [ADR-075](ADR-075-debt-schedule-simulation.md): the simulation reads the schedule._
 - **The priority line** leaves out "Lãi cao nhất." for a debt with 0% interest ranked first by Avalanche.
 
 ## Consequences
 
 - A debt's page has a schedule list and an editor. `docs/DESIGN.md` gains their pattern before they are built.
 - A payment recorded before the schedule was saved, and then edited or deleted, shifts the schedule. A card charge made later does not.
-- The simulation ignores the schedule, so its debt-free month for a debt like SPayLater is an estimate.
+- The simulation ignores the schedule, so its debt-free month for a debt like SPayLater is an estimate. _Superseded by ADR-075._
 - The migration is the next one after 0021.
 - The independent review of the run is required: a migration, a new endpoint, and a changed reminder rule.
 
