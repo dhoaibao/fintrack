@@ -95,6 +95,11 @@ const KIND_FIELDS = {
     required: ['lender', 'minPayment', 'dueDay'],
   },
   personal: { never: ['statementDay'], required: [] },
+  // A Trả sau is kept like a card, with no statement day (ADR-076).
+  pay_later: {
+    never: ['lender', 'principal', 'statementDay'],
+    required: [],
+  },
 } as const;
 
 /**
@@ -594,7 +599,7 @@ export class DebtService {
     try {
       await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
         const walletId =
-          input.kind === 'credit_card'
+          input.kind === 'credit_card' || input.kind === 'pay_later'
             ? await this.cardWallet(tx, validWorkspaceId, input)
             : null;
         // A card keeps what is owed as the wallet stands now; a new loan has
@@ -617,12 +622,17 @@ export class DebtService {
                 statementDay: input.statementDay,
                 dueDay: input.dueDay,
               }
-            : {
-                lender: input.lender ?? null,
-                principal: input.principal,
-                minPayment: input.minPayment ?? null,
-                dueDay: input.dueDay ?? null,
-              }),
+            : input.kind === 'pay_later'
+              ? {
+                  minPayment: input.minPayment ?? null,
+                  dueDay: input.dueDay ?? null,
+                }
+              : {
+                  lender: input.lender ?? null,
+                  principal: input.principal,
+                  minPayment: input.minPayment ?? null,
+                  dueDay: input.dueDay ?? null,
+                }),
           createdBy: userId,
         });
       });
@@ -636,18 +646,23 @@ export class DebtService {
     return this.view(validWorkspaceId);
   }
 
-  /** The wallet of a new card: a free credit wallet, or a new one. */
+  /**
+   * The wallet of a new card or Trả sau: a free credit wallet, or a new one,
+   * which a Trả sau makes with no limit.
+   */
   private async cardWallet(
     tx: Tx,
     workspaceId: string,
-    input: Extract<CreateDebtInput, { kind: 'credit_card' }>,
+    input: Extract<CreateDebtInput, { kind: 'credit_card' | 'pay_later' }>,
   ): Promise<string> {
     if (input.newWallet) {
       return this.walletService.createIn(tx, workspaceId, {
         type: 'credit',
         name: input.newWallet.name,
         openingBalance: 0n,
-        creditLimit: input.newWallet.creditLimit,
+        ...('creditLimit' in input.newWallet && {
+          creditLimit: input.newWallet.creditLimit,
+        }),
       });
     }
     const walletId = input.walletId!;

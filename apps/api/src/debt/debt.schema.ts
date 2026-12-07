@@ -78,7 +78,7 @@ export const debts = pgTable(
       columns: [table.workspaceId, table.walletId],
       foreignColumns: [wallets.workspaceId, wallets.id],
     }),
-    // One live debt for a card's wallet.
+    // One live debt for a card's or a Trả sau's wallet.
     uniqueIndex('debts_live_wallet_unique')
       .on(table.workspaceId, table.walletId)
       .where(sql`${table.deletedAt} is null`),
@@ -86,7 +86,7 @@ export const debts = pgTable(
     check('debts_icon_check', isOneOf(table.icon, debtIconSchema.options)),
     check(
       'debts_shape_check',
-      sql`((${table.kind} = 'credit_card' and ${table.walletId} is not null and ${table.statementDay} is not null and ${table.dueDay} is not null and ${table.minPayment} is not null and ${table.principal} is null and ${table.lender} is null) or (${table.kind} = 'installment' and ${table.walletId} is null and ${table.statementDay} is null and ${table.lender} is not null and ${table.principal} is not null and ${table.minPayment} is not null and ${table.dueDay} is not null) or (${table.kind} = 'personal' and ${table.walletId} is null and ${table.statementDay} is null and ${table.principal} is not null))`,
+      sql`((${table.kind} = 'credit_card' and ${table.walletId} is not null and ${table.statementDay} is not null and ${table.dueDay} is not null and ${table.minPayment} is not null and ${table.principal} is null and ${table.lender} is null) or (${table.kind} = 'installment' and ${table.walletId} is null and ${table.statementDay} is null and ${table.lender} is not null and ${table.principal} is not null and ${table.minPayment} is not null and ${table.dueDay} is not null) or (${table.kind} = 'personal' and ${table.walletId} is null and ${table.statementDay} is null and ${table.principal} is not null) or (${table.kind} = 'pay_later' and ${table.walletId} is not null and ${table.statementDay} is null and ${table.principal} is null and ${table.lender} is null))`,
     ),
     check('debts_apr_check', sql`${table.aprBps} between 0 and 10000`),
     check('debts_principal_check', sql`${table.principal} > 0`),

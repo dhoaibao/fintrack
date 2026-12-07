@@ -1,9 +1,14 @@
 /** The looks of a debt, its bar, and the projection chart of S06. */
-import type { Debt, DebtIcon, DebtsView } from '@fintrack/shared';
+import {
+  isWalletDebt,
+  type Debt,
+  type DebtIcon,
+  type DebtsView,
+} from '@fintrack/shared';
 import { cn } from '@fintrack/ui';
 import { BookOpen, Car, CreditCard, Gift, type LucideIcon } from 'lucide-react';
 import { monthText } from '../goals/copy.js';
-import { chartMonths } from './copy.js';
+import { chartMonths, hasShare } from './copy.js';
 
 export interface DebtLook {
   Icon: LucideIcon;
@@ -52,11 +57,13 @@ export function DebtBar({
   debt: Debt;
   className?: string;
 }) {
+  // A Trả sau with no limit has nothing to fill (ADR-076).
+  if (!hasShare(debt)) return null;
   return (
     <div
       role="progressbar"
       aria-label={
-        debt.kind === 'credit_card'
+        isWalletDebt(debt.kind)
           ? `Hạn mức đã dùng của ${debt.name}`
           : `Phần đã trả của ${debt.name}`
       }
@@ -71,9 +78,7 @@ export function DebtBar({
       <div
         className={cn(
           'h-full rounded-full',
-          debt.kind === 'credit_card'
-            ? DEBT_LOOKS[debt.icon].bar
-            : 'bg-success',
+          isWalletDebt(debt.kind) ? DEBT_LOOKS[debt.icon].bar : 'bg-success',
         )}
         style={{ width: `${debt.percent}%` }}
       />

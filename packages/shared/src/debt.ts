@@ -11,6 +11,15 @@ import type { DebtKind, DebtStrategy } from './schemas/debt.js';
 // The two names are defined with the wire enums; the pure modules import them here.
 export type { DebtKind, DebtStrategy };
 
+/**
+ * A card and a Trả sau keep their debt on a credit wallet (ADR-076): purchases
+ * raise it, payments are transfers into it, and paying it in full in a month
+ * costs no interest.
+ */
+export function isWalletDebt(kind: DebtKind): boolean {
+  return kind === 'credit_card' || kind === 'pay_later';
+}
+
 export interface SimulatedDebt {
   id: string;
   kind: DebtKind;
@@ -138,8 +147,9 @@ function payMonth(
     const interest = monthlyInterest(debt.balance, debt.aprBps);
     // A card whose payment covers the balance pays no interest, so the balance
     // is all it takes to clear it.
-    const toClear =
-      debt.kind === 'credit_card' ? debt.balance : debt.balance + interest;
+    const toClear = isWalletDebt(debt.kind)
+      ? debt.balance
+      : debt.balance + interest;
     return { debt, interest, toClear };
   });
 
@@ -158,8 +168,7 @@ function payMonth(
     const extra = fixed[index] === null ? smaller(left, toClear - minimum) : 0n;
     left -= extra;
     const paid = minimum + extra;
-    const charged =
-      debt.kind === 'credit_card' && paid === toClear ? 0n : interest;
+    const charged = isWalletDebt(debt.kind) && paid === toClear ? 0n : interest;
     debt.balance += charged - paid;
     interestCharged += charged;
   });
@@ -319,7 +328,7 @@ export function nextScheduleRow<Row extends { left: bigint }>(
 }
 
 /**
- * 0 to 100, rounded down. `whole` is a card's limit, of which this is the used
+ * 0 to 100, rounded down. `whole` is a wallet's limit, of which this is the used
  * part, or a loan's principal, of which this is the paid part.
  */
 export function debtPercent(
@@ -328,7 +337,7 @@ export function debtPercent(
   whole: bigint,
 ): number {
   if (whole <= 0n) return 0;
-  const part = kind === 'credit_card' ? owed : whole - owed;
+  const part = isWalletDebt(kind) ? owed : whole - owed;
   if (part <= 0n) return 0;
   return part >= whole ? 100 : Number((part * 100n) / whole);
 }

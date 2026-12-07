@@ -77,7 +77,9 @@ export function rowWords(payload: NotificationPayload): {
     text:
       payload.kind === 'credit_card'
         ? `Trả đủ ${money(payload.amount)} để không bị tính lãi.`
-        : `Trả tối thiểu ${money(payload.amount)}.`,
+        : payload.kind === 'pay_later'
+          ? `Cần trả ${money(payload.amount)} trước hạn.`
+          : `Trả tối thiểu ${money(payload.amount)}.`,
   };
 }
 

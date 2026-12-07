@@ -676,6 +676,199 @@ describe('debts', () => {
     expect(after.monthsWithoutExtra).toBeNull();
   });
 
+  describe('the Trả sau kind (ADR-076)', () => {
+    const later = (values: Record<string, unknown> = {}) => ({
+      kind: 'pay_later',
+      name: 'Shopee SPayLater',
+      icon: 'card',
+      aprBps: 0,
+      owed: '1158619',
+      newWallet: { name: 'SPayLater' },
+      ...values,
+    });
+    const spend = (m: Member, walletId: string, amount: string) =>
+      m.agent
+        .post(`${m.base}/transactions`)
+        .send({
+          kind: 'expense',
+          amount,
+          walletId,
+          categoryId: m.foodId,
+          occurredAt: new Date().toISOString(),
+        })
+        .expect(201);
+    const storedOf = (id: string) =>
+      db.select().from(debts).where(eq(debts.id, id));
+
+    it('keeps its debt on a wallet with no limit, like a card (AC-1)', async () => {
+      const m = await member('Trâm');
+      const debt = named(await m.createDebt(later()), 'Shopee SPayLater');
+      expect(debt).toMatchObject({
+        kind: 'pay_later',
+        owed: 1_158_619n,
+        creditLimit: null,
+        percent: 0,
+        minPayment: null,
+        statementDay: null,
+        dueDay: null,
+        nextDueOn: null,
+        lender: null,
+        principal: null,
+      });
+      const wallet = (await storedWallets(m.workspaceId)).find(
+        (each) => each.id === debt.walletId,
+      );
+      expect(wallet).toMatchObject({
+        type: 'credit',
+        name: 'SPayLater',
+        creditLimit: null,
+      });
+
+      // A purchase on its wallet raises what it owes.
+      await spend(m, debt.walletId!, '300000');
+      expect(named(await m.view(), 'Shopee SPayLater').owed).toBe(1_458_619n);
+
+      // A payment is a transfer into it, with no category.
+      await m
+        .pay(debt.id, {
+          amount: '200000',
+          walletId: m.walletId,
+          categoryId: m.foodId,
+        })
+        .expect(400);
+      const paid = debtsViewSchema.parse(
+        (
+          await m
+            .pay(debt.id, { amount: '200000', walletId: m.walletId })
+            .expect(201)
+        ).body,
+      );
+      const after = named(paid, 'Shopee SPayLater');
+      expect(after.owed).toBe(1_258_619n);
+      expect(after.lastPayment?.amount).toBe(200_000n);
+      const transfer = (await storedTransactions(m.workspaceId)).find(
+        (each) => each.kind === 'transfer',
+      );
+      expect(transfer).toMatchObject({
+        amount: 200_000n,
+        walletId: m.walletId,
+        toWalletId: debt.walletId,
+        categoryId: null,
+      });
+    });
+
+    it('refuses the fields it does not have and stores nothing (AC-2)', async () => {
+      const m = await member('Uy');
+      const free = await m.wallet('credit', '0', 'Ví trả sau');
+      const bad: [string, object][] = [
+        ['a statement day', later({ statementDay: 14 })],
+        ['a lender', later({ lender: 'Shopee' })],
+        ['a principal', later({ principal: '1000000' })],
+        [
+          'a limit',
+          later({ newWallet: { name: 'SPayLater', creditLimit: '20000000' } }),
+        ],
+        ['a minimum of 0', later({ minPayment: '0' })],
+        ['both wallets', later({ walletId: free })],
+        ['no wallet', later({ newWallet: undefined })],
+      ];
+      for (const [label, body] of bad) {
+        const response = await m.agent.post(m.debtsPath).send(body);
+        expect([label, response.status]).toEqual([label, 400]);
+        expect(apiErrorSchema.parse(response.body).code).toBe(
+          'VALIDATION_FAILED',
+        );
+      }
+      expect(await storedDebts(m.workspaceId)).toEqual([]);
+
+      const debt = named(
+        await m.createDebt(
+          later({
+            newWallet: undefined,
+            walletId: free,
+            minPayment: '300000',
+            dueDay: 10,
+          }),
+        ),
+        'Shopee SPayLater',
+      );
+      expect(debt).toMatchObject({ minPayment: 300_000n, dueDay: 10 });
+      const one = `${m.debtsPath}/${debt.id}`;
+      for (const body of [
+        { statementDay: 14 },
+        { lender: 'Shopee' },
+        { principal: '1000000' },
+        { minPayment: '0' },
+      ]) {
+        await m.agent.patch(one).send(body).expect(400);
+      }
+      // The minimum and the due day clear.
+      const cleared = debtsViewSchema.parse(
+        (
+          await m.agent
+            .patch(one)
+            .send({ minPayment: null, dueDay: null })
+            .expect(200)
+        ).body,
+      );
+      expect(named(cleared, 'Shopee SPayLater')).toMatchObject({
+        minPayment: null,
+        dueDay: null,
+        nextDueOn: null,
+      });
+
+      // The database refuses a Trả sau with a card's fields or no wallet.
+      await expect(
+        db.update(debts).set({ statementDay: 14 }).where(eq(debts.id, debt.id)),
+      ).rejects.toThrow();
+      await expect(
+        db.update(debts).set({ walletId: null }).where(eq(debts.id, debt.id)),
+      ).rejects.toThrow();
+      await expect(
+        db.update(debts).set({ minPayment: 0n }).where(eq(debts.id, debt.id)),
+      ).rejects.toThrow();
+      expect(await storedOf(debt.id)).toMatchObject([
+        { statementDay: null, walletId: free, minPayment: null },
+      ]);
+    });
+
+    it('takes the wallet of a deleted card, owing what is stated (AC-3)', async () => {
+      const m = await member('Vy');
+      const card = named(
+        await m.createDebt(
+          m.card({
+            name: 'SPayLater cũ',
+            owed: '1158619',
+            newWallet: { name: 'SPayLater', creditLimit: '20000000' },
+          }),
+        ),
+        'SPayLater cũ',
+      );
+      await spend(m, card.walletId!, '500000');
+      await m
+        .pay(card.id, { amount: '200000', walletId: m.walletId })
+        .expect(201);
+      const rowsBefore = await storedTransactions(m.workspaceId);
+      const balanceBefore = await balanceOf(m, card.walletId!);
+
+      await m.agent.delete(`${m.debtsPath}/${card.id}`).expect(204);
+      const view = await m.createDebt(
+        later({ newWallet: undefined, walletId: card.walletId }),
+      );
+
+      const recreated = named(view, 'Shopee SPayLater');
+      expect(recreated).toMatchObject({
+        kind: 'pay_later',
+        walletId: card.walletId,
+        owed: 1_158_619n,
+        // The wallet keeps the limit it had.
+        creditLimit: 20_000_000n,
+      });
+      expect(await storedTransactions(m.workspaceId)).toEqual(rowsBefore);
+      expect(await balanceOf(m, card.walletId!)).toBe(balanceBefore);
+    });
+  });
+
   describe('the payment schedule (ADR-074)', () => {
     /** The SPayLater case: 0% and three bills that skip the coming month. */
     const spay = (m: Member) =>

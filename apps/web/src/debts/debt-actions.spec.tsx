@@ -1302,3 +1302,145 @@ describe('the payment schedule (ADR-074, AC-7)', () => {
     expect(amount.value).toBe('300.000');
   });
 });
+
+describe('the Trả sau kind (ADR-076)', () => {
+  const later = (changes: Partial<ReturnType<typeof card>> = {}) =>
+    card({
+      id: id(699),
+      kind: 'pay_later',
+      name: 'Shopee SPayLater',
+      walletId: id(9),
+      creditLimit: null,
+      owed: 1_158_619n,
+      aprBps: 0,
+      minPayment: null,
+      statementDay: null,
+      dueDay: null,
+      nextDueOn: null,
+      percent: 0,
+      rank: 3,
+      lastPayment: null,
+      ...changes,
+    });
+  const withLater = () =>
+    sampleView({ debts: [...sampleView().debts, later()] });
+
+  it('adds a Trả sau on a new wallet with no limit, then asks for its schedule', async () => {
+    const { server, user } = open({ after: withLater() });
+    await user.click(await button('Thêm khoản nợ'));
+    await pickKind(user, 'Trả sau');
+
+    const dialog = await inForm();
+    // A card's fields that a Trả sau does not have.
+    for (const label of [
+      'Hạn mức thẻ',
+      'Ngày sao kê',
+      'Bên cho vay',
+      'Số tiền vay ban đầu',
+    ]) {
+      expect(dialog.queryByLabelText(label)).toBeNull();
+    }
+    expect(
+      dialog.getByLabelText<HTMLInputElement>('Lãi suất (%/năm)').value,
+    ).toBe('0');
+    expect(await optionsOf(user, 'Ví trả sau')).toEqual([
+      'Ví trả sau mới',
+      'Thẻ chưa dùng',
+    ]);
+    await type(user, 'Tên khoản nợ', 'Shopee SPayLater');
+    await type(user, 'Tên ví trả sau', 'SPayLater');
+    await type(user, 'Dư nợ hiện tại', '1.158.619');
+    expect(
+      dialog.getByLabelText('Trả tối thiểu (không bắt buộc)'),
+    ).toBeTruthy();
+    await press(user, 'Lưu');
+
+    // The same overlay becomes the schedule editor of the new debt.
+    expect(
+      await screen.findByRole('dialog', {
+        name: 'Sửa lịch trả · Shopee SPayLater',
+      }),
+    ).toBeTruthy();
+    expect(server.writes).toEqual([
+      {
+        method: 'POST',
+        path: '/debts',
+        body: {
+          kind: 'pay_later',
+          name: 'Shopee SPayLater',
+          icon: 'card',
+          aprBps: 0,
+          owed: '1158619',
+          newWallet: { name: 'SPayLater' },
+        },
+      },
+    ]);
+    // Hủy leaves it with no rows.
+    await press(user, 'Hủy');
+    await noForm();
+    expect(server.writes).toHaveLength(1);
+  });
+
+  it('takes a free wallet, a minimum and a due day when given', async () => {
+    const { server, user } = open({ after: withLater() });
+    await user.click(await button('Thêm khoản nợ'));
+    await pickKind(user, 'Trả sau');
+    await type(user, 'Tên khoản nợ', 'Shopee SPayLater');
+    await choose(user, 'Ví trả sau', 'Thẻ chưa dùng');
+    expect((await inForm()).queryByLabelText('Tên ví trả sau')).toBeNull();
+    await type(user, 'Dư nợ hiện tại', '1.158.619');
+    await type(user, /^Trả tối thiểu/, '300k');
+    await choose(user, 'Ngày đến hạn', 'Ngày 10');
+    await press(user, 'Lưu');
+
+    await screen.findByRole('dialog', {
+      name: 'Sửa lịch trả · Shopee SPayLater',
+    });
+    expect(server.writes[0]!.body).toEqual({
+      kind: 'pay_later',
+      name: 'Shopee SPayLater',
+      icon: 'card',
+      aprBps: 0,
+      owed: '1158619',
+      minPayment: '300000',
+      dueDay: 10,
+      walletId: SPARE_CARD,
+    });
+  });
+
+  it('asks a new card for none of that, and closes after it', async () => {
+    const { user } = open();
+    await user.click(await button('Thêm khoản nợ'));
+    await pickKind(user, 'Trả sau');
+    await pickKind(user, 'Thẻ tín dụng');
+
+    expect((await inForm()).getByLabelText('Hạn mức thẻ')).toBeTruthy();
+    expect(await optionsOf(user, 'Ví của thẻ')).toContain('Ví thẻ mới');
+  });
+
+  it('pays a Trả sau by a transfer, with no category', async () => {
+    const { server, user } = open({
+      view: withLater(),
+      path: `/debts/${id(699)}`,
+    });
+    await user.click(await button('Ghi nhận đã trả'));
+
+    const dialog = await inForm();
+    await dialog.findByLabelText('Số tiền đã trả');
+    expect(dialog.queryByRole('button', { name: /^Danh mục chi/ })).toBeNull();
+    expect(
+      dialog.getByText(
+        'Ghi lúc này thành một lần chuyển vào ví trả sau. Sửa được ở trang Giao dịch.',
+      ),
+    ).toBeTruthy();
+    await type(user, 'Số tiền đã trả', '200k');
+    await choose(user, 'Trả từ ví', 'Vietcombank');
+    await press(user, 'Ghi nhận');
+
+    await noForm();
+    expect(server.writes[0]!.body).toEqual({
+      amount: '200000',
+      walletId: BANK,
+    });
+  });
+});

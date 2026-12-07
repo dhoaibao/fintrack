@@ -1,6 +1,7 @@
 /** "Ghi nhận đã trả": one payment as one transaction, dated now (ADR-037). */
 import {
   amountDue,
+  isWalletDebt,
   MAX_VND_AMOUNT,
   type Category,
   type Debt,
@@ -53,7 +54,8 @@ export function PaymentForm({
   save,
   onClose,
 }: PaymentFormProps) {
-  const isCard = debt.kind === 'credit_card';
+  // A card or a Trả sau is paid by a transfer into its wallet (ADR-076).
+  const isCard = isWalletDebt(debt.kind);
   // Paying a debt from a card only moves it.
   const choices = pickableWallets(wallets).filter(
     (wallet) => wallet.type !== 'credit',
@@ -177,7 +179,11 @@ export function PaymentForm({
             <Info className="size-4" strokeWidth={2} />
           </span>
           <p className="min-w-0 text-small leading-[19px] text-text-2">
-            {isCard ? PAYMENT_COPY.cardHint : PAYMENT_COPY.loanHint}
+            {debt.kind === 'pay_later'
+              ? PAYMENT_COPY.laterHint
+              : isCard
+                ? PAYMENT_COPY.cardHint
+                : PAYMENT_COPY.loanHint}
           </p>
         </div>
         {paidOff || choices.length === 0 ? (

@@ -283,6 +283,9 @@ export function useDebtActions({
           debt={debt}
           initialKind={what.kind}
           onRemoved={leaveRemoved}
+          onCreatedPayLater={(created) =>
+            show({ type: 'schedule', debtId: created })
+          }
         />
       );
     }

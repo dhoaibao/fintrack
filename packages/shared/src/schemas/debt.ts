@@ -13,6 +13,8 @@ export const debtKindSchema = z.enum([
   'credit_card',
   'installment',
   'personal',
+  // A buy-now-pay-later account kept like a card (ADR-076); last on purpose.
+  'pay_later',
 ]);
 /** The looks of a debt on the canvas. */
 export const debtIconSchema = z.enum(['card', 'vehicle', 'book', 'gift']);
@@ -48,11 +50,11 @@ export const debtSchema = z.object({
   name: nameSchema,
   icon: debtIconSchema,
   lender: lenderSchema.nullable(),
-  /** The credit wallet of a card; null for a loan. */
+  /** The credit wallet of a card or a Trả sau; null for a loan. */
   walletId: idSchema.nullable(),
   /** What a loan started at; null for a card. */
   principal: vndAmountSchema.nullable(),
-  /** The limit of a card's wallet; null for a loan. */
+  /** The limit of a wallet's debt, null without one; null for a loan. */
   creditLimit: vndAmountSchema.nullable(),
   /** Never below zero. It comes from sums, so it may pass the cap of one entry. */
   owed: vndTotalSchema,
@@ -121,6 +123,11 @@ const newCardWalletSchema = z.strictObject({
   creditLimit: vndAmountSchema,
 });
 
+/** A Trả sau wallet is made by name only: these accounts state no limit. */
+const newPayLaterWalletSchema = z.strictObject({
+  name: newWalletNameSchema,
+});
+
 const common = {
   name: nameSchema,
   icon: debtIconSchema,
@@ -156,10 +163,18 @@ export const createDebtInputSchema = z
       minPayment: vndAmountSchema.optional(),
       dueDay: dayOfMonthSchema.optional(),
     }),
+    z.strictObject({
+      kind: z.literal('pay_later'),
+      ...common,
+      walletId: idSchema.optional(),
+      newWallet: newPayLaterWalletSchema.optional(),
+      minPayment: vndAmountSchema.optional(),
+      dueDay: dayOfMonthSchema.optional(),
+    }),
   ])
   .superRefine((input, context) => {
     if (
-      input.kind === 'credit_card' &&
+      (input.kind === 'credit_card' || input.kind === 'pay_later') &&
       (input.walletId === undefined) === (input.newWallet === undefined)
     ) {
       context.addIssue({

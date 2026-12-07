@@ -2,6 +2,7 @@
 import {
   debtIconSchema,
   debtKindSchema,
+  isWalletDebt,
   newWalletNameSchema,
   type CreateDebtInput,
   type Debt,
@@ -55,6 +56,7 @@ const KIND_ICONS: Record<DebtKind, DebtIcon> = {
   credit_card: 'card',
   installment: 'vehicle',
   personal: 'gift',
+  pay_later: 'card',
 };
 
 export interface DebtFormProps {
@@ -74,6 +76,8 @@ export interface DebtFormProps {
   onClose: () => void;
   /** After a delete: the debt's own screen has nothing left to show. */
   onRemoved: (debtId: string) => Promise<void>;
+  /** After a new Trả sau is saved: its schedule is asked for next (ADR-076). */
+  onCreatedPayLater?: (debtId: string) => void;
 }
 
 function DaySelect({
@@ -151,6 +155,7 @@ export function DebtForm({
   save,
   onClose,
   onRemoved,
+  onCreatedPayLater,
 }: DebtFormProps) {
   // What the form opened with. Only what differs from it is sent, so a read
   // that arrives while the form is open overwrites nothing.
@@ -165,7 +170,11 @@ export function DebtForm({
   const [name, setName] = useState(original?.name ?? '');
   const [lender, setLender] = useState(original?.lender ?? '');
   const [apr, setApr] = useState(
-    original ? aprText(original.aprBps).slice(0, -1) : '',
+    original
+      ? aprText(original.aprBps).slice(0, -1)
+      : initialKind === 'pay_later'
+        ? '0'
+        : '',
   );
   const owed = useAmountText(original?.owed ?? null);
   const principal = useAmountText(original?.principal ?? null);
@@ -195,7 +204,12 @@ export function DebtForm({
     : NEW_WALLET;
 
   const isCard = kind === 'credit_card';
-  const optional = kind === 'personal';
+  const isLater = kind === 'pay_later';
+  // A card and a Trả sau keep their debt on a wallet, with no lender or
+  // principal (ADR-076).
+  const onWallet = isWalletDebt(kind);
+  // Their minimum and due day may be left out.
+  const optional = kind === 'personal' || isLater;
 
   function edited(field: string) {
     setFormError(null);
@@ -225,11 +239,11 @@ export function DebtForm({
     if (due === null && !optional) wrong(found, 'dueDay');
 
     const trimmedLender = lender.trim();
-    if (!isCard && ((!trimmedLender && !optional) || lender.length > 100)) {
+    if (!onWallet && ((!trimmedLender && !optional) || lender.length > 100)) {
       wrong(found, 'lender');
     }
-    const lent = isCard ? null : principal.read();
-    if (!isCard && lent === null) wrong(found, 'principal');
+    const lent = onWallet ? null : principal.read();
+    if (!onWallet && lent === null) wrong(found, 'principal');
     if (isCard && statementDay === '') wrong(found, 'statementDay');
 
     return {
@@ -238,7 +252,7 @@ export function DebtForm({
       owed: owedNow ?? 0n,
       minPayment: minimum,
       dueDay: due,
-      lender: isCard || !trimmedLender ? null : trimmedLender,
+      lender: onWallet || !trimmedLender ? null : trimmedLender,
       principal: lent,
       statementDay: isCard ? Number(statementDay) : null,
     };
@@ -269,7 +283,7 @@ export function DebtForm({
       if (next.statementDay !== stored.statementDay) {
         patch.statementDay = next.statementDay!;
       }
-    } else {
+    } else if (!onWallet) {
       if (next.lender !== stored.lender) patch.lender = next.lender;
       if (next.principal !== stored.principal) {
         patch.principal = next.principal!;
@@ -291,11 +305,11 @@ export function DebtForm({
     const found: Record<string, string> = {};
     const next = read(found);
     const limit = readAmount(creditLimit.text);
-    if (isCard && wallet === NEW_WALLET) {
+    if (onWallet && wallet === NEW_WALLET) {
       if (!newWalletNameSchema.safeParse(walletName).success) {
         wrong(found, 'newWallet.name');
       }
-      if (limit === null) wrong(found, 'newWallet.creditLimit');
+      if (isCard && limit === null) wrong(found, 'newWallet.creditLimit');
     }
     setErrors(found);
     if (Object.keys(found).length > 0) return;
@@ -318,6 +332,16 @@ export function DebtForm({
           ? { newWallet: { name: walletName.trim(), creditLimit: limit! } }
           : { walletId: wallet }),
       };
+    } else if (kind === 'pay_later') {
+      input = {
+        ...shared,
+        kind,
+        ...(next.minPayment !== null && { minPayment: next.minPayment }),
+        ...(next.dueDay !== null && { dueDay: next.dueDay }),
+        ...(wallet === NEW_WALLET
+          ? { newWallet: { name: walletName.trim() } }
+          : { walletId: wallet }),
+      };
     } else if (kind === 'installment') {
       input = {
         ...shared,
@@ -337,9 +361,20 @@ export function DebtForm({
         ...(next.dueDay !== null && { dueDay: next.dueDay }),
       };
     }
-    await finish(
-      await save(() => createDebt(workspaceId, input), NOTICES.created),
-    );
+    // The new debt is the one the answer holds that was not there before.
+    const before = new Set(debts.map((each) => each.id));
+    const created: { id: string | null } = { id: null };
+    const outcome = await save(async () => {
+      const view = await createDebt(workspaceId, input);
+      created.id =
+        view.debts.find((each) => !before.has(each.id) && each.kind === kind)
+          ?.id ?? null;
+      return view;
+    }, NOTICES.created);
+    await finish(outcome);
+    if (!outcome && created.id !== null && isLater) {
+      onCreatedPayLater?.(created.id);
+    }
   }
 
   function submit(event: FormEvent) {
@@ -390,6 +425,8 @@ export function DebtForm({
             }))}
             onValueChange={(value) => {
               setKind(value as DebtKind);
+              // A Trả sau usually charges no interest.
+              if (value === 'pay_later' && apr.trim() === '') setApr('0');
               setErrors({});
               setFormError(null);
             }}
@@ -448,13 +485,23 @@ export function DebtForm({
           </div>
         </div>
 
-        {isCard && !original ? (
+        {onWallet && !original ? (
           <>
-            <div className="grid grid-cols-2 items-start gap-3">
+            <div
+              className={cn(
+                'grid items-start gap-3',
+                isCard ? 'grid-cols-2' : 'grid-cols-1',
+              )}
+            >
               <Select
-                label={FORM_COPY.cardWallet}
+                label={isLater ? FORM_COPY.laterWallet : FORM_COPY.cardWallet}
                 options={[
-                  { value: NEW_WALLET, label: FORM_COPY.newWallet },
+                  {
+                    value: NEW_WALLET,
+                    label: isLater
+                      ? FORM_COPY.newLaterWallet
+                      : FORM_COPY.newWallet,
+                  },
                   ...free.map(walletOption),
                 ]}
                 value={wallet}
@@ -465,7 +512,7 @@ export function DebtForm({
                   edited('walletId');
                 }}
               />
-              {wallet === NEW_WALLET ? (
+              {isCard && wallet === NEW_WALLET ? (
                 <Amount
                   label={FORM_COPY.creditLimit}
                   text={creditLimit.text}
@@ -494,7 +541,9 @@ export function DebtForm({
             ) : null}
             {wallet === NEW_WALLET ? (
               <Input
-                label={FORM_COPY.walletName}
+                label={
+                  isLater ? FORM_COPY.laterWalletName : FORM_COPY.walletName
+                }
                 value={walletName}
                 maxLength={100}
                 error={errors['newWallet.name']}
@@ -507,7 +556,7 @@ export function DebtForm({
           </>
         ) : null}
 
-        {isCard ? null : (
+        {onWallet ? null : (
           <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 md:gap-3">
             {lenderField}
             <Amount

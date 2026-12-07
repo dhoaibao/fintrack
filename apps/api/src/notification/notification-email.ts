@@ -47,7 +47,9 @@ function wordsOf(payload: NotificationPayload): Words {
     notice:
       payload.kind === 'credit_card'
         ? `Trả đủ ${money(payload.amount)} để không bị tính lãi.`
-        : `Trả tối thiểu ${money(payload.amount)}.`,
+        : payload.kind === 'pay_later'
+          ? `Cần trả ${money(payload.amount)} trước hạn.`
+          : `Trả tối thiểu ${money(payload.amount)}.`,
     body: 'Trả xong, hãy ghi nhận khoản trả ở trang Nợ.',
     bodyAlone: 'Trả xong, hãy ghi nhận ở trang Nợ của FinTrack.',
     button: 'Xem khoản nợ',

@@ -44,6 +44,8 @@ describe('the email of a notification', () => {
   it.each([
     ['credit_card', 'Trả đủ 6.420.000 ₫ để không bị tính lãi.'],
     ['installment', 'Trả tối thiểu 6.420.000 ₫.'],
+    // A Trả sau has no minimum to name (ADR-076).
+    ['pay_later', 'Cần trả 6.420.000 ₫ trước hạn.'],
   ] as const)('tells what a %s asks for', (kind, words) => {
     const message = buildNotificationEmail(
       'a@example.com',

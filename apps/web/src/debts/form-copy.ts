@@ -24,6 +24,9 @@ export const FORM_COPY = {
   cardWallet: 'Ví của thẻ',
   newWallet: 'Ví thẻ mới',
   walletName: 'Tên ví thẻ',
+  laterWallet: 'Ví trả sau',
+  newLaterWallet: 'Ví trả sau mới',
+  laterWalletName: 'Tên ví trả sau',
   creditLimit: 'Hạn mức thẻ',
   lender: 'Bên cho vay',
   lenderOptional: 'Người cho vay (không bắt buộc)',
@@ -60,6 +63,7 @@ export const KIND_LABELS: Record<DebtKind, string> = {
   credit_card: 'Thẻ tín dụng',
   installment: 'Vay trả góp',
   personal: 'Vay cá nhân',
+  pay_later: 'Trả sau',
 };
 
 /** "Thẻ tín dụng · ưu tiên #1 theo Avalanche", under the name of one debt. */
@@ -103,6 +107,8 @@ export const PAYMENT_COPY = {
   categoryEmpty: 'Chọn danh mục',
   cardHint:
     'Ghi lúc này thành một lần chuyển vào ví thẻ. Sửa được ở trang Giao dịch.',
+  laterHint:
+    'Ghi lúc này thành một lần chuyển vào ví trả sau. Sửa được ở trang Giao dịch.',
   loanHint: 'Ghi lúc này thành một khoản chi. Sửa được ở trang Giao dịch.',
   noWallet: 'Bạn cần một ví không phải thẻ tín dụng để trả nợ.',
   submit: 'Ghi nhận',

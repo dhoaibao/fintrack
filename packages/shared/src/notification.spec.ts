@@ -112,6 +112,15 @@ describe('the debt reminder', () => {
     expect(amountDue('personal', 2_000_000n, null)).toBe(2_000_000n);
   });
 
+  it('asks a Trả sau for its next row, else its minimum, else all it owes (ADR-076)', () => {
+    expect(amountDue('pay_later', 1_158_619n, null, { left: 941_700n })).toBe(
+      941_700n,
+    );
+    expect(amountDue('pay_later', 1_158_619n, 300_000n)).toBe(300_000n);
+    expect(amountDue('pay_later', 200_000n, 300_000n)).toBe(200_000n);
+    expect(amountDue('pay_later', 1_158_619n, null)).toBe(1_158_619n);
+  });
+
   it('asks a scheduled debt for what is left on its next row, capped at owed', () => {
     const row = { left: 941_700n };
     expect(amountDue('credit_card', 1_158_619n, 941_700n, row)).toBe(941_700n);

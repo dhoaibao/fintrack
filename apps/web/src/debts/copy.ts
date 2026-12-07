@@ -2,6 +2,7 @@
 import {
   amountDue,
   formatVnd,
+  isWalletDebt,
   monthlyInterest,
   nextScheduleRow,
   simulatedDebtOf,
@@ -200,26 +201,33 @@ export function orderChip(debt: Debt, place: number): string {
   return `${place}. ${debt.name}`;
 }
 
+/** A Trả sau with no limit has no share to show (ADR-076). */
+export function hasShare(debt: Debt): boolean {
+  return !(debt.kind === 'pay_later' && debt.creditLimit === null);
+}
+
 export function usedLine(debt: Debt): string {
-  return debt.kind === 'credit_card'
+  if (!hasShare(debt)) return '—';
+  return isWalletDebt(debt.kind)
     ? `Đã dùng ${debt.percent}% hạn mức`
     : `Đã trả ${debt.percent}%`;
 }
 
 export function detailUsedLine(debt: Debt): string {
-  const whole = debt.kind === 'credit_card' ? debt.creditLimit : debt.principal;
+  const whole = isWalletDebt(debt.kind) ? debt.creditLimit : debt.principal;
   if (whole === null) return usedLine(debt);
-  return debt.kind === 'credit_card'
+  return isWalletDebt(debt.kind)
     ? `${usedLine(debt)} ${money(whole)}`
     : `${usedLine(debt)} của ${money(whole)}`;
 }
 
 /** What names a debt under its title: its kind, and its limit or lender. */
 export function sourceLine(debt: Debt): string {
-  if (debt.kind === 'credit_card') {
+  if (isWalletDebt(debt.kind)) {
+    const kind = debt.kind === 'pay_later' ? 'Trả sau' : 'Thẻ tín dụng';
     return debt.creditLimit === null
-      ? 'Thẻ tín dụng'
-      : `Thẻ tín dụng · hạn mức ${shortMoney(debt.creditLimit)}`;
+      ? kind
+      : `${kind} · hạn mức ${shortMoney(debt.creditLimit)}`;
   }
   const kind =
     debt.kind === 'installment' ? 'Trả góp' : DEBTS_COPY.personalLoan;
@@ -323,6 +331,9 @@ export function dueText(debt: Debt): string {
     return debt.aprBps > 0
       ? `Trả đủ ${money(debt.owed)} để không bị tính lãi ${aprPerYear(debt.aprBps)}.`
       : `Trả đủ ${money(debt.owed)}.`;
+  }
+  if (debt.kind === 'pay_later') {
+    return `Cần trả ${money(amountDue(debt.kind, debt.owed, debt.minPayment))} trước hạn.`;
   }
   if (debt.minPayment === null) return `Còn nợ ${money(debt.owed)}.`;
   const minimum = debt.minPayment < debt.owed ? debt.minPayment : debt.owed;

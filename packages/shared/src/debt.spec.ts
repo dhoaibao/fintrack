@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   coverSchedule,
   debtPercent,
+  isWalletDebt,
   monthlyInterest,
   nextDueOn,
   nextScheduleRow,
@@ -13,6 +14,7 @@ import {
   type SimulatedDebt,
 } from './debt.js';
 import {
+  createDebtInputSchema,
   debtScheduleInputSchema,
   MAX_SCHEDULE_ENTRIES,
 } from './schemas/debt.js';
@@ -546,5 +548,61 @@ describe('the bar of a debt', () => {
     ['credit_card', -5n, 2_000_000n, 0],
   ] as const)('of a %s owing %s of %s is %i', (kind, owed, whole, percent) => {
     expect(debtPercent(kind, owed, whole)).toBe(percent);
+  });
+});
+
+describe('the Trả sau kind (ADR-076)', () => {
+  const owner = '11111111-1111-4111-8111-111111111111';
+  const base = {
+    kind: 'pay_later',
+    name: 'Shopee SPayLater',
+    icon: 'card',
+    aprBps: 0,
+    owed: '1158619',
+  };
+
+  it('keeps its debt on a wallet, as a card does', () => {
+    expect(isWalletDebt('pay_later')).toBe(true);
+    expect(isWalletDebt('credit_card')).toBe(true);
+    expect(isWalletDebt('installment')).toBe(false);
+    expect(isWalletDebt('personal')).toBe(false);
+    // The used part of a limit, as for a card.
+    expect(debtPercent('pay_later', 2_500_000n, 10_000_000n)).toBe(25);
+  });
+
+  it('charges no interest in a month that clears it, as a card', () => {
+    const later = debt('later', 1_000_000n, 2400, 1_000_000n, 'pay_later');
+    const loan = debt('loan', 1_000_000n, 2400, 1_000_000n, 'installment');
+
+    expect(simulate([later])).toMatchObject({ months: 1, totalInterest: 0n });
+    // The loan pays 20.000 of interest, then 400 on the 20.000 left.
+    expect(simulate([loan]).totalInterest).toBe(20_400n);
+  });
+
+  it('takes a free wallet or a new one by name, with no minimum or due day', () => {
+    for (const body of [
+      { ...base, newWallet: { name: 'SPayLater' } },
+      { ...base, walletId: owner },
+      { ...base, walletId: owner, minPayment: '941700', dueDay: 10 },
+    ]) {
+      expect(createDebtInputSchema.safeParse(body).success).toBe(true);
+    }
+  });
+
+  it('refuses the fields it does not have, a minimum of 0, and a wallet choice that is not one', () => {
+    for (const body of [
+      { ...base, walletId: owner, statementDay: 14 },
+      { ...base, walletId: owner, lender: 'Shopee' },
+      { ...base, walletId: owner, principal: '1000000' },
+      {
+        ...base,
+        newWallet: { name: 'SPayLater', creditLimit: '20000000' },
+      },
+      { ...base, walletId: owner, minPayment: '0' },
+      { ...base, walletId: owner, newWallet: { name: 'SPayLater' } },
+      { ...base },
+    ]) {
+      expect(createDebtInputSchema.safeParse(body).success).toBe(false);
+    }
   });
 });

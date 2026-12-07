@@ -711,3 +711,49 @@ describe('the payment schedule (ADR-074, AC-7)', () => {
     expect(screen.queryByRole('button', { name: 'Sửa lịch' })).toBeNull();
   });
 });
+
+describe('a Trả sau with no limit (ADR-076)', () => {
+  const later = card({
+    id: id(699),
+    kind: 'pay_later',
+    name: 'Shopee SPayLater',
+    walletId: id(9),
+    creditLimit: null,
+    owed: 1_158_619n,
+    aprBps: 0,
+    minPayment: null,
+    statementDay: null,
+    dueDay: null,
+    nextDueOn: null,
+    percent: 0,
+    rank: 1,
+    lastPayment: null,
+  });
+
+  it('names its kind and draws no bar on its page', async () => {
+    open({
+      path: `/debts/${id(699)}`,
+      view: sampleView({ debts: [later] }),
+    });
+    await screen.findByRole('heading', { level: 1, name: 'Shopee SPayLater' });
+
+    expect(pageText()).toContain('Trả sau · ưu tiên #1 theo Avalanche');
+    expect(
+      screen.queryByRole('progressbar', { name: /Shopee SPayLater/ }),
+    ).toBeNull();
+    expect(pageText()).not.toContain('hạn mức');
+  });
+
+  it('draws no bar in the list, while a card keeps its own', async () => {
+    open({ view: sampleView({ debts: [later, card()] }) });
+    const list = await debtList();
+
+    expect(
+      screen.queryByRole('progressbar', { name: /Shopee SPayLater/ }),
+    ).toBeNull();
+    expect(
+      screen.getAllByRole('progressbar', { name: /Thẻ tín dụng VIB/ }).length,
+    ).toBeGreaterThan(0);
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+  });
+});

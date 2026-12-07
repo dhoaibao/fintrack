@@ -16,6 +16,8 @@ import {
   priorityOf,
   savingLine,
   sourceLine,
+  detailUsedLine,
+  usedLine,
 } from './copy.js';
 import { card, debt, friend, laptop, sampleView } from './test-data.js';
 
@@ -308,5 +310,48 @@ describe('the words of S06', () => {
       6 / 9,
       8 / 9,
     ]);
+  });
+});
+
+describe('the words of a Trả sau (ADR-076)', () => {
+  const later = (changes: Parameters<typeof card>[0] = {}) =>
+    card({
+      kind: 'pay_later',
+      name: 'Shopee SPayLater',
+      creditLimit: null,
+      owed: 1_158_619n,
+      aprBps: 0,
+      minPayment: null,
+      statementDay: null,
+      dueDay: null,
+      nextDueOn: null,
+      percent: 0,
+      ...changes,
+    });
+
+  it('has no share without a limit, and a card share with one', () => {
+    expect(usedLine(later())).toBe('—');
+    expect(detailUsedLine(later())).toBe('—');
+    expect(sourceLine(later())).toBe('Trả sau');
+    const limited = later({ creditLimit: 20_000_000n, percent: 5 });
+    expect(usedLine(limited)).toBe('Đã dùng 5% hạn mức');
+    expect(detailUsedLine(limited)).toBe('Đã dùng 5% hạn mức 20.000.000 ₫');
+    expect(sourceLine(limited)).toBe('Trả sau · hạn mức 20 tr');
+  });
+
+  it('asks for its minimum, or all it owes, before the due date', () => {
+    expect(dueText(later({ dueDay: 10, nextDueOn: '2026-12-10' }))).toBe(
+      'Cần trả 1.158.619 ₫ trước hạn.',
+    );
+    expect(
+      dueText(
+        later({ minPayment: 300_000n, dueDay: 10, nextDueOn: '2026-12-10' }),
+      ),
+    ).toBe('Cần trả 300.000 ₫ trước hạn.');
+  });
+
+  it('keeps the words of a card', () => {
+    expect(usedLine(card())).toBe('Đã dùng 21% hạn mức');
+    expect(sourceLine(card())).toBe('Thẻ tín dụng · hạn mức 30 tr');
   });
 });

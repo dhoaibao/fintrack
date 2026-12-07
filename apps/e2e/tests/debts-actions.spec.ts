@@ -306,3 +306,89 @@ test('the owner gives a debt a payment schedule at both widths', async ({
     await shot('list');
   }
 });
+
+/** A Trả sau (ADR-076) against the real API, at 1280 and 375px. */
+test('the owner adds a Trả sau and enters its schedule at both widths', async ({
+  page,
+  request,
+}, testInfo) => {
+  const layouts = [
+    {
+      name: 'desktop',
+      viewport: { width: 1280, height: 900 },
+      ip: '198.51.100.135',
+    },
+    {
+      name: 'mobile',
+      viewport: { width: 375, height: 812 },
+      ip: '198.51.100.136',
+    },
+  ];
+
+  for (const [index, { name, viewport, ip }] of layouts.entries()) {
+    if (index > 0) await page.context().clearCookies();
+    await page.setExtraHTTPHeaders({ 'x-forwarded-for': ip });
+    await signUp(page, request);
+    await page.setViewportSize(viewport);
+    const phone = viewport.width < 600;
+
+    const form = page.getByRole('dialog');
+    const press = (label: string, within: Locator = page.locator('body')) =>
+      activate(
+        within.getByRole('button', { name: label, exact: true }).first(),
+        viewport,
+      );
+    const shot = (what: string) =>
+      page.screenshot({
+        path: testInfo.outputPath(`${name}-later-${what}.png`),
+        animations: 'disabled',
+        fullPage: true,
+      });
+
+    await page.goto('/debts');
+    await press('Thêm khoản nợ');
+    await activate(form.getByRole('radio', { name: 'Trả sau' }), viewport);
+    await expect(form.getByLabel('Lãi suất (%/năm)')).toHaveValue('0');
+    await expect(form.getByLabel('Hạn mức thẻ')).toHaveCount(0);
+    await expect(form.getByLabel('Ngày sao kê')).toHaveCount(0);
+    await form.getByLabel('Tên khoản nợ').fill('Shopee SPayLater');
+    await form.getByLabel('Tên ví trả sau').fill('SPayLater');
+    await form.getByLabel('Dư nợ hiện tại').fill('1.158.619');
+    await shot('form');
+    await expectNoSidewaysScroll(page);
+    await press('Lưu', form);
+
+    // The same overlay asks for the schedule of the new debt.
+    await expect(
+      page.getByRole('dialog', { name: 'Sửa lịch trả · Shopee SPayLater' }),
+    ).toBeVisible();
+    await press('Thêm kỳ', form);
+    const line = form.getByRole('group', { name: 'Kỳ 1' });
+    await activate(line.getByRole('button', { name: /^Ngày trả/ }), viewport);
+    await activate(
+      page.getByRole('button', { name: 'Hôm nay', exact: true }),
+      viewport,
+    );
+    if (phone) {
+      await activate(
+        page.getByRole('button', { name: /^Chọn \d\d\/\d\d$/ }),
+        viewport,
+      );
+    }
+    await line.getByLabel('Số tiền').fill('941.700');
+    await shot('schedule');
+    await expectNoSidewaysScroll(page);
+    await press('Lưu lịch', form);
+    await expect(form).toHaveCount(0);
+
+    const list = page.getByRole('list', { name: 'Các khoản nợ' });
+    await expect(
+      list.getByRole('link', { name: 'Shopee SPayLater' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('progressbar', { name: /Shopee SPayLater/ }),
+    ).toHaveCount(0);
+    await expectNoSidewaysScroll(page);
+    await shot('list');
+  }
+});
