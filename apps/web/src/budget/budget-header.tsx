@@ -5,7 +5,6 @@ import type { ReactNode } from 'react';
 import { NARROW_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { BellButton } from '../notifications/bell.js';
 import { AddTransactionButton } from '../shell/add-transaction-button.js';
-import { SearchField } from '../shell/search-field.js';
 import { useShell } from '../shell/shell-context.js';
 import { BUDGET_COPY } from './copy.js';
 
@@ -67,7 +66,6 @@ export function BudgetHeader({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {switcher}
-        <SearchField />
         {narrow ? <AddTransactionButton /> : null}
         {action}
       </div>

@@ -226,7 +226,7 @@ afterEach(() => {
 });
 
 describe('the header of /budget', () => {
-  it('holds the title, the period, the switch, and the search (AC-1)', async () => {
+  it('holds the title, the period, and the switch, and leaves search to the side (AC-1)', async () => {
     page();
     await loaded();
     expect(
@@ -238,9 +238,10 @@ describe('the header of /budget', () => {
         .getByRole('button', { name: '6 chiếc lọ' })
         .getAttribute('aria-pressed'),
     ).toBe('true');
-    expect(main().getByRole('button', { name: /^Tìm kiếm/ })).toBeTruthy();
+    expect(main().queryByRole('button', { name: /^Tìm kiếm/ })).toBeNull();
     expect(main().queryByRole('button', { name: 'Thêm giao dịch' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Thông báo/ })).toBeNull();
+    // Search and the bell are the side's from 768px (ADR-084).
+    expect(main().queryByRole('button', { name: /^Thông báo/ })).toBeNull();
   });
 
   it('adds a transaction below 1024px (AC-1)', async () => {
@@ -308,7 +309,7 @@ describe('the header of /budget', () => {
       'Không tải được ngân sách. Vui lòng thử lại.',
     );
     const title = main().getByRole('heading', { level: 1 });
-    expect(main().getByRole('button', { name: /^Tìm kiếm/ })).toBeTruthy();
+    expect(main().queryByRole('button', { name: /^Tìm kiếm/ })).toBeNull();
 
     state.down.budget = false;
     await user().click(main().getByRole('button', { name: 'Thử lại' }));

@@ -6,7 +6,6 @@ import { Check, ChevronLeft, ChevronRight, Pencil } from 'lucide-react';
 import { money } from '../goals/copy.js';
 import { getTodayIsoDate } from '../lib/date.js';
 import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
-import { SearchField } from '../shell/search-field.js';
 import {
   dayText,
   DEBTS_COPY,
@@ -158,7 +157,6 @@ function Header({
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <SearchField />
         {writing ? (
           <>
             <Button

@@ -26,7 +26,6 @@ import {
   useCategoriesQuery,
   useWalletsQuery,
 } from '../lib/workspace.js';
-import { SearchField } from '../shell/search-field.js';
 import {
   getCategoryIcon,
   getCategoryTint,
@@ -116,7 +115,6 @@ function PageHeader({
         <p className="text-body text-text-muted">{RECURRING_COPY.subtitle}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <SearchField />
         {add ? (
           <Button disabled={!add.onAdd} onClick={add.onAdd}>
             <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />

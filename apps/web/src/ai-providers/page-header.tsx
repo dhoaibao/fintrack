@@ -3,7 +3,6 @@ import { Button } from '@fintrack/ui';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { NARROW_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { AddTransactionButton } from '../shell/add-transaction-button.js';
-import { SearchField } from '../shell/search-field.js';
 import { PAGE } from './copy.js';
 
 export interface AddProvider {
@@ -67,7 +66,6 @@ export function AiHeader({
       </div>
       <div className="flex flex-col items-end gap-1.5">
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <SearchField />
           {narrow ? <AddTransactionButton /> : null}
           <Button disabled={add.disabled} onClick={add.onAdd}>
             <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />

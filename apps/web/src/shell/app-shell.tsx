@@ -205,22 +205,23 @@ function AppShellContent() {
         <CommandPalette onClose={() => setSearching(false)} />
       ) : null}
       {notifications.overlay}
-      {phone ? null : <Sidebar current={current} />}
+      {/* The side holds search and the bell from 768px (ADR-084). */}
+      <ShellContext value={actions}>
+        {phone ? null : <Sidebar current={current} />}
 
-      <div className="min-w-0 md:flex-1">
-        {/* A screen pads itself on a phone, where a band of it may reach the
-            edges. */}
-        <main
-          className={cn(
-            'mx-auto w-full max-w-[1200px] md:px-8 md:pt-7 md:pb-12',
-            subPage ? 'pb-8' : 'pb-32',
-          )}
-        >
-          <ShellContext value={actions}>
+        <div className="min-w-0 md:flex-1">
+          {/* A screen pads itself on a phone, where a band of it may reach the
+              edges. */}
+          <main
+            className={cn(
+              'mx-auto w-full max-w-[1200px] md:px-8 md:pt-7 md:pb-12',
+              subPage ? 'pb-8' : 'pb-32',
+            )}
+          >
             <Outlet />
-          </ShellContext>
-        </main>
-      </div>
+          </main>
+        </div>
+      </ShellContext>
 
       {subPage ? null : (
         <BottomBar section={current} addHandlers={addButtonHandlers} />

@@ -21,7 +21,6 @@ import {
 import { NOTIFICATION_SETTINGS_PATH } from '../notifications/path.js';
 import { THEME_OPTIONS } from '../shell/account-menu.js';
 import { AddTransactionButton } from '../shell/add-transaction-button.js';
-import { SearchField } from '../shell/search-field.js';
 import { SETTINGS_PAGE as COPY } from './copy.js';
 
 const FOCUS = 'outline-hidden focus-visible:shadow-halo-button';
@@ -128,7 +127,6 @@ function Header({ phone }: { phone: boolean }): ReactNode {
     <header className="flex flex-wrap items-end justify-between gap-4">
       <h1 className="text-h1 text-text">{COPY.title}</h1>
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <SearchField />
         {narrow ? <AddTransactionButton /> : null}
       </div>
     </header>

@@ -629,12 +629,13 @@ describe('S03 filters, widths, and states', () => {
 
     expect(await screen.findByText('Không tải được giao dịch')).toBeTruthy();
     expect(screen.queryByText('Thu tháng 11')).toBeNull();
-    expect(button('Tìm kiếm')).toBeTruthy();
+    // Without a list card the header no longer takes search (ADR-084).
+    expect(main().queryByRole('button', { name: 'Tìm kiếm' })).toBeNull();
 
     fail = false;
     await user.click(button('Thử lại'));
     expect(await screen.findByText('Chưa có giao dịch nào')).toBeTruthy();
-    expect(button('Tìm kiếm')).toBeTruthy();
+    expect(main().queryByRole('button', { name: 'Tìm kiếm' })).toBeNull();
   });
 
   it.each([

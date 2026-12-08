@@ -133,7 +133,6 @@ function PageHeader({
   monthKey,
   today,
   counts,
-  listed,
   onMonth,
 }: {
   phone: boolean;
@@ -141,8 +140,6 @@ function PageHeader({
   today: string;
   /** Left out until the rows are read, and in a month without any. */
   counts: string | null;
-  /** The list card or its placeholder holds the search field from 768px. */
-  listed: boolean;
   onMonth: (month: string) => void;
 }) {
   const shell = useShell();
@@ -202,7 +199,6 @@ function PageHeader({
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {listed ? null : <SearchField />}
         <RecurringRulesLink phone={false} />
         {picker}
         {/* Without a bottom bar to hold, this button takes the hold. */}
@@ -971,7 +967,6 @@ export function TransactionsPage() {
             ? `${summary.totalCount} giao dịch trên ${pickableWallets(wallets).length} ví`
             : null
         }
-        listed={isLoading || ready}
         onMonth={changeMonth}
       />
       {isLoading ? (

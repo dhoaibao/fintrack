@@ -182,8 +182,9 @@ describe('S07, the list', () => {
     expect(
       main.getByRole('heading', { level: 1, name: 'Nhà cung cấp AI' }),
     ).toBeTruthy();
-    expect(main.getByRole('button', { name: /^Tìm kiếm/ })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Thông báo/ })).toBeNull();
+    // Search and the bell are the side's from 768px (ADR-084).
+    expect(main.queryByRole('button', { name: /^Tìm kiếm/ })).toBeNull();
+    expect(main.queryByRole('button', { name: /^Thông báo/ })).toBeNull();
     expect(screen.queryByRole('navigation', { name: 'Cài đặt' })).toBeNull();
     expect(screen.getByRole('main').textContent).toContain('Google Gemini.');
   });

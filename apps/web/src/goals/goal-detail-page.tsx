@@ -5,7 +5,6 @@ import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight, Pencil, Plus } from 'lucide-react';
 import { getTodayIsoDate, toFormDateTimeParts } from '../lib/date.js';
 import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
-import { SearchField } from '../shell/search-field.js';
 import {
   behindText,
   GOALS_COPY,
@@ -168,7 +167,6 @@ function Header({
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <SearchField />
         {writing ? (
           <>
             <Button

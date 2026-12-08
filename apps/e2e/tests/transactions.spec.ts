@@ -33,10 +33,8 @@ async function add(
 }
 
 async function searchActs(page: Page) {
-  await page
-    .getByRole('main')
-    .getByRole('button', { name: 'Tìm kiếm' })
-    .click();
+  // The side's search from 768px (ADR-084), the header's on a phone.
+  await page.getByRole('button', { name: 'Tìm kiếm' }).first().click();
   await expect(page.getByRole('dialog', { name: 'Tìm nhanh' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Tìm nhanh' })).toBeHidden();

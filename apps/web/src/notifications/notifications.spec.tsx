@@ -417,8 +417,9 @@ describe('the notification settings (AC-4)', () => {
     expect(
       main.getByRole('heading', { level: 1, name: 'Thông báo' }),
     ).toBeTruthy();
-    expect(main.getByRole('button', { name: /^Tìm kiếm/ })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Thông báo/ })).toBeNull();
+    // Search and the bell are the side's from 768px (ADR-084).
+    expect(main.queryByRole('button', { name: /^Tìm kiếm/ })).toBeNull();
+    expect(main.queryByRole('button', { name: /^Thông báo/ })).toBeNull();
     expect(screen.queryByRole('navigation', { name: 'Cài đặt' })).toBeNull();
     expect(screen.queryByText(/chưa được xác thực/)).toBeNull();
   });

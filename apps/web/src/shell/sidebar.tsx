@@ -1,8 +1,9 @@
 import { cn } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useMediaQuery, WIDE_QUERY } from '../lib/use-media-query.js';
+import { BellButton } from '../notifications/bell.js';
 import { AccountMenu, Avatar, useAccount } from './account-menu.js';
 import {
   dailyItems,
@@ -10,6 +11,8 @@ import {
   SETTINGS_ITEM,
   type NavItem,
 } from './nav-items.js';
+import { SearchField } from './search-field.js';
+import { useShell } from './shell-context.js';
 import { WorkspaceBox } from './workspace-box.js';
 
 export const SIDEBAR_KEY = 'fintrack.sidebar';
@@ -120,6 +123,47 @@ function NavGroup({
   );
 }
 
+/** Search and the bell, above the entries and outside their landmark. */
+function SideTools() {
+  const shell = useShell();
+  return (
+    <div className="flex flex-none items-center gap-2 pt-3">
+      <SearchField className="h-9 w-auto min-w-0 flex-1" />
+      <BellButton
+        look="sidebar"
+        unread={shell.unread}
+        onClick={shell.openNotifications}
+      />
+    </div>
+  );
+}
+
+function RailTools() {
+  const shell = useShell();
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Tìm kiếm"
+        title="Tìm kiếm"
+        onClick={shell.openSearch}
+        className={cn(
+          'flex h-10 w-11 flex-none cursor-pointer items-center justify-center rounded-control text-text-2 hover:bg-surface-2',
+          FOCUS,
+        )}
+      >
+        <Search aria-hidden="true" className="size-[19px]" strokeWidth={2} />
+      </button>
+      <BellButton
+        look="rail"
+        unread={shell.unread}
+        onClick={shell.openNotifications}
+      />
+      <span aria-hidden="true" className="my-1 h-px w-8 flex-none bg-border" />
+    </>
+  );
+}
+
 function FullSidebar({
   current,
   onCollapse,
@@ -145,6 +189,7 @@ function FullSidebar({
         </button>
       </div>
       <WorkspaceBox />
+      <SideTools />
       {/* Cài đặt stands at the foot and still in the landmark, which holds
           every entry (ADR-084). */}
       <nav aria-label="Điều hướng" className="flex flex-1 flex-col gap-0.5">
@@ -219,6 +264,7 @@ function Rail({
           <ChevronRight aria-hidden="true" className="size-4" strokeWidth={2} />
         </button>
       ) : null}
+      <RailTools />
       <nav
         aria-label="Điều hướng"
         className="flex flex-1 flex-col items-center gap-1.5"

@@ -25,7 +25,6 @@ import {
 } from '../lib/use-media-query.js';
 import { useActiveWorkspace } from '../lib/workspace.js';
 import { AddTransactionButton } from '../shell/add-transaction-button.js';
-import { SearchField } from '../shell/search-field.js';
 import { SETTINGS_PATH } from '../settings/path.js';
 import { SETTINGS_COPY, TYPE_COPY } from './copy.js';
 import {
@@ -79,7 +78,6 @@ export function NotificationSettingsPage() {
             <p className="text-body text-text-muted">{SETTINGS_COPY.intro}</p>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <SearchField />
             {narrow ? <AddTransactionButton /> : null}
           </div>
         </header>

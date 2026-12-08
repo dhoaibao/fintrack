@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAiServer, profile } from '../ai-providers/test-api.js';
 import { App } from '../app.js';
 import { createAppRouter } from '../routes.js';
+import { BellButton, type BellLook } from '../notifications/bell.js';
 import { placeAfterSwitch } from './app-shell.js';
 import { SIDEBAR_KEY } from './sidebar.js';
 
@@ -272,13 +273,131 @@ describe('the rail from 768 to 1279px', () => {
     renderAt('/debts', 1024);
     await sideNav();
 
-    const header = screen
-      .getByRole('button', { name: 'Tìm kiếm' })
-      .closest('header')!;
+    const header = screen.getByRole('main').querySelector('header')!;
     expect(
       within(header).queryByRole('button', { name: 'Thêm giao dịch' }),
     ).toBeNull();
   });
+});
+
+/** Whether b comes after a in the page. */
+const follows = (a: Element, b: Element) =>
+  Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+const sideTools = async () => {
+  const nav = await sideNav();
+  const side = nav.closest('aside')!;
+  return {
+    nav,
+    search: within(side).getByRole('button', { name: 'Tìm kiếm' }),
+    bell: within(side).getByRole('button', { name: /^Thông báo/ }),
+  };
+};
+
+describe('search and the bell of the side (ADR-084)', () => {
+  it('stand in one row above the entries of the sidebar, outside them', async () => {
+    renderAt('/budget');
+    const { nav, search, bell } = await sideTools();
+
+    expect(search.textContent).toContain('Tìm kiếm');
+    expect(search.querySelector('kbd')).not.toBeNull();
+    expect(search.querySelector('svg')!.getAttribute('class')).toContain(
+      'size-4',
+    );
+    expect(bell.className.split(' ')).toEqual(
+      expect.arrayContaining(['size-9', 'border', 'border-border']),
+    );
+    expect(search.parentElement).toBe(bell.parentElement);
+    expect(follows(search, bell)).toBe(true);
+    expect(follows(bell, nav)).toBe(true);
+    expect(nav.contains(search) || nav.contains(bell)).toBe(false);
+    expect(names(nav)).toEqual(ENTRIES);
+  });
+
+  it.each([768, 1024, 1279])(
+    'are named icons above a line of the rail at %ipx',
+    async (width) => {
+      renderAt('/debts', width);
+      const { nav, search, bell } = await sideTools();
+
+      for (const button of [search, bell]) {
+        expect(button.textContent).toBe('');
+        expect(button.getAttribute('title')).toBe(
+          button.getAttribute('aria-label'),
+        );
+        expect(button.className.split(' ')).toEqual(
+          expect.arrayContaining(['h-10', 'w-11']),
+        );
+      }
+      const line = bell.nextElementSibling!;
+      expect(line.className.split(' ')).toEqual(
+        expect.arrayContaining(['h-px', 'bg-border']),
+      );
+      expect(follows(search, bell)).toBe(true);
+      expect(follows(line, nav)).toBe(true);
+      expect(names(nav)).toEqual(ENTRIES);
+    },
+  );
+
+  it('are icons of the rail once the sidebar is folded', async () => {
+    const { user } = renderAt('/');
+    await user.click(
+      await screen.findByRole('button', { name: 'Thu gọn thanh bên' }),
+    );
+
+    const { search, bell } = await sideTools();
+
+    expect(search.getAttribute('title')).toBe('Tìm kiếm');
+    expect(bell.getAttribute('title')).toBe('Thông báo');
+  });
+
+  const PLACES = [
+    '/',
+    '/transactions',
+    '/transactions/recurring',
+    '/budget',
+    GOAL,
+    DEBT,
+    '/settings',
+    '/settings/ai-providers',
+    '/settings/notifications',
+  ];
+
+  it.each([1440, 1024].flatMap((width) => PLACES.map((path) => [path, width])))(
+    'open the palette and the notifications on %s at %ipx',
+    async (path, width) => {
+      const { user } = renderAt(path as string, width as number);
+
+      await user.click((await sideTools()).search);
+      expect(
+        await screen.findByRole('dialog', { name: 'Tìm nhanh' }),
+      ).toBeTruthy();
+      await user.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'Tìm nhanh' })).toBeNull(),
+      );
+
+      await user.click((await sideTools()).bell);
+      expect(
+        await screen.findByRole('dialog', { name: 'Thông báo' }),
+      ).toBeTruthy();
+    },
+  );
+
+  it.each<BellLook>(['sidebar', 'rail'])(
+    'gives the %s bell a dot and a count only while anything is unread',
+    (look) => {
+      const { rerender } = render(
+        <BellButton look={look} unread={2} onClick={() => {}} />,
+      );
+      const bell = screen.getByRole('button');
+      expect(bell.getAttribute('aria-label')).toBe('Thông báo, 2 chưa đọc');
+      expect(bell.querySelector('.bg-warning')).not.toBeNull();
+
+      rerender(<BellButton look={look} unread={0} onClick={() => {}} />);
+      expect(bell.getAttribute('aria-label')).toBe('Thông báo');
+      expect(bell.querySelector('.bg-warning')).toBeNull();
+    },
+  );
 });
 
 describe('the phone shell below 768px', () => {
@@ -612,13 +731,24 @@ describe('the page beside the shell', () => {
     ['/settings/ai-providers/', true],
     ['/settings/notifications', true],
     ['/settings/notifications/', true],
-  ])('leaves search to the screen on %s: %s', async (path, own) => {
-    renderAt(path);
+  ])(
+    'keeps search and the bell out of the header on %s: %s',
+    async (path, side) => {
+      renderAt(path);
+      const tools = await sideTools();
 
-    const search = await screen.findByRole('button', { name: 'Tìm kiếm' });
-
-    expect(screen.getByRole('main').contains(search)).toBe(own);
-  });
+      expect(screen.getByRole('main').contains(tools.search)).toBe(!side);
+      const header = screen.getByRole('main').querySelector('header');
+      if (header) {
+        expect(
+          within(header).queryByRole('button', { name: /^Tìm kiếm/ }),
+        ).toBeNull();
+        expect(
+          within(header).queryByRole('button', { name: /^Thông báo/ }),
+        ).toBeNull();
+      }
+    },
+  );
 
   it('keeps 32px beside the sidebar, and leaves a phone to the screen', async () => {
     renderAt('/settings/notifications');

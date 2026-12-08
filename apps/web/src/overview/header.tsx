@@ -12,7 +12,6 @@ import {
   Sparkle,
   type LucideIcon,
 } from 'lucide-react';
-import { isApplePlatform } from '../lib/platform.js';
 import { BellButton } from '../notifications/bell.js';
 import { RECURRING_RULES_PATH } from '../recurring/path.js';
 import { AccountMenu, Avatar, useAccount } from '../shell/account-menu.js';
@@ -35,7 +34,6 @@ export function OverviewHeader({
   month: string;
   onCustomize: () => void;
 }) {
-  const shell = useShell();
   const { openAddTransaction, openQuickAdd } = useTransactionModal();
 
   return (
@@ -52,24 +50,6 @@ export function OverviewHeader({
           <Pencil aria-hidden="true" className="size-4" strokeWidth={2.2} />
           {OVERVIEW_COPY.customize}
         </Button>
-        <button
-          type="button"
-          onClick={shell.openSearch}
-          className={cn(
-            'flex h-9.5 w-50 cursor-text items-center gap-2 rounded-control border border-border bg-surface pr-2 pl-3 text-small text-text-muted',
-            FOCUS,
-          )}
-        >
-          <Search aria-hidden="true" className="size-4" strokeWidth={2} />
-          <span className="flex-1 text-left">{OVERVIEW_COPY.search}</span>
-          <kbd
-            aria-hidden="true"
-            className="inline-flex h-5.5 items-center rounded-kbd bg-surface-2 px-1.5 font-sans text-overline tracking-normal"
-          >
-            {isApplePlatform() ? '⌘K' : 'Ctrl K'}
-          </kbd>
-        </button>
-        <BellButton unread={shell.unread} onClick={shell.openNotifications} />
         <Button variant="secondary" onClick={() => openQuickAdd()}>
           <Sparkle aria-hidden="true" className="size-4" strokeWidth={2.2} />
           {OVERVIEW_COPY.quickAdd}
@@ -163,7 +143,7 @@ export function PhoneBand({
             />
           </button>
           <BellButton
-            band
+            look="band"
             unread={shell.unread}
             onClick={shell.openNotifications}
           />

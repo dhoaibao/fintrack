@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { signUp } from './sign-up.js';
 
 // AC-3 of docs/specs/ui-redesign.md: every route sits in the shell at the three
@@ -34,16 +34,12 @@ async function closeWithEscape(page: Page, name: string) {
   await expect(page.getByRole('dialog', { name })).toBeHidden();
 }
 
-async function useSearchAndBell(page: Page, bell: boolean) {
-  await page.getByRole('button', { name: 'Tìm kiếm' }).click();
+/** Search and the bell of a place: the side from 768px, a phone header below. */
+async function useSearchAndBell(page: Page, place: Locator) {
+  await place.getByRole('button', { name: 'Tìm kiếm' }).click();
   await expect(page.getByRole('dialog', { name: 'Tìm nhanh' })).toBeVisible();
   await closeWithEscape(page, 'Tìm nhanh');
-  const button = page.getByRole('button', { name: /^Thông báo/ });
-  if (!bell) {
-    await expect(button).toHaveCount(0);
-    return;
-  }
-  await button.click();
+  await place.getByRole('button', { name: /^Thông báo/ }).click();
   await expect(page.getByRole('dialog', { name: 'Thông báo' })).toBeVisible();
   await closeWithEscape(page, 'Thông báo');
 }
@@ -83,11 +79,23 @@ test('every route sits in the shell at 1440, 1024, and 390px', async ({
           await expect(marked).toHaveAccessibleName(entry);
         }
 
-        // Every screen draws a header of its own (ADR-048 to ADR-055): from
-        // 768px only the overview has the bell, and on a phone only the
-        // overview holds the account.
+        // From 768px search and the bell are the side's on every screen, and
+        // no screen header holds them (ADR-084). On a phone each screen draws
+        // its own header (ADR-048 to ADR-055), and only the overview holds
+        // the account.
         const overview = path === '/';
-        if (headed && search) await useSearchAndBell(page, phone || overview);
+        if (!phone) {
+          await useSearchAndBell(page, page.locator('aside'));
+          const header = page.getByRole('main').locator('header');
+          await expect(
+            header.getByRole('button', { name: /^Thông báo/ }),
+          ).toHaveCount(0);
+          await expect(
+            header.getByRole('button', { name: /^Tìm kiếm/ }),
+          ).toHaveCount(0);
+        } else if (headed && search) {
+          await useSearchAndBell(page, page.getByRole('main'));
+        }
         await expect(
           page.getByRole('button', { name: 'Tài khoản' }),
         ).toHaveCount(headed && (!phone || overview) ? 1 : 0);

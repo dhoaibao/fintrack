@@ -4,7 +4,6 @@ import { Plus, Search } from 'lucide-react';
 import { NARROW_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { BellButton } from '../notifications/bell.js';
 import { AddTransactionButton } from '../shell/add-transaction-button.js';
-import { SearchField } from '../shell/search-field.js';
 import { useShell } from '../shell/shell-context.js';
 import { GOALS_COPY, GOALS_PAGE } from './copy.js';
 import { ACTION_COPY } from './form-copy.js';
@@ -63,7 +62,6 @@ export function GoalsHeader({
         <p className="min-h-5 text-body text-text-muted">{line}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <SearchField />
         {narrow ? <AddTransactionButton /> : null}
         {create ? (
           <Button disabled={!create.onCreate} onClick={create.onCreate}>

@@ -124,9 +124,12 @@ describe('S01 on a desktop', () => {
     const header = within(
       screen.getByRole('heading', { level: 1 }).closest('header')!,
     );
-    for (const name of ['Tùy chỉnh', 'Tìm kiếm', 'Nhập AI', 'Thêm giao dịch']) {
+    for (const name of ['Tùy chỉnh', 'Nhập AI', 'Thêm giao dịch']) {
       expect(header.getByRole('button', { name })).toBeTruthy();
     }
+    // Search and the bell are the side's from 768px (ADR-084).
+    expect(header.queryByRole('button', { name: /^Tìm kiếm/ })).toBeNull();
+    expect(header.queryByRole('button', { name: /^Thông báo/ })).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Tìm kiếm' })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: /^Thông báo/ })).toHaveLength(
       1,

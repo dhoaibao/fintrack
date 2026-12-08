@@ -89,18 +89,22 @@ test('toasts keep off the buttons of a sheet, and the keys are named for the dev
     await expect.poll(spaceBelowToasts).toBe(24);
   });
 
-  await test.step('the palette key fits the header at 1024px', async () => {
-    await page.setViewportSize({ width: 1024, height: 800 });
-    const search = page.getByRole('button', { name: 'Tìm kiếm' });
+  await test.step('the palette key fits the sidebar at 1440px', async () => {
+    // Search and the bell are the side's from 768px (ADR-084).
+    await page.setViewportSize({ width: 1440, height: 800 });
+    const side = page.locator('aside');
+    const search = side.getByRole('button', { name: 'Tìm kiếm' });
+    const bell = side.getByRole('button', { name: /^Thông báo/ });
     await expect(search.locator('kbd')).toHaveText(PALETTE_KEYS);
+    await expectApart(search, bell);
     await expectApart(
       search,
       page.getByRole('navigation', { name: 'Điều hướng', exact: true }),
     );
-    // From 768px only the overview draws the bell beside its search.
-    await page.goto('/');
-    await expect(search.locator('kbd')).toHaveText(PALETTE_KEYS);
-    await expectApart(search, page.getByRole('button', { name: /^Thông báo/ }));
+    // The rail names it without a key.
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await expect(search.locator('kbd')).toHaveCount(0);
+    await expectApart(search, bell);
   });
 
   await test.step('the parse key fits one line at 320px', async () => {

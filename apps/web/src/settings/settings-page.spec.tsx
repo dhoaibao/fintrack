@@ -138,14 +138,14 @@ describe('the page "Cài đặt"', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
   });
 
-  it('has search in its wide header', async () => {
+  it('leaves search to the side from 768px', async () => {
     renderAt('/settings');
     await rows();
 
     expect(
-      within(screen.getByRole('main')).getByRole('button', {
+      within(screen.getByRole('main')).queryByRole('button', {
         name: /^Tìm kiếm/,
       }),
-    ).toBeTruthy();
+    ).toBeNull();
   });
 });

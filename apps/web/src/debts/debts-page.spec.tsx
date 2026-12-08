@@ -165,12 +165,13 @@ describe('S06 from 768px', () => {
     expect(server.writes).toEqual([]);
   });
 
-  it('holds its own header: search, no bell, and no add from 1024px', async () => {
+  it('holds its own header: no search, no bell, and no add from 1024px', async () => {
     open();
     await debtList();
 
-    expect(main().getByRole('button', { name: /^Tìm kiếm/ })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Thông báo/ })).toBeNull();
+    // Search and the bell are the side's from 768px (ADR-084).
+    expect(main().queryByRole('button', { name: /^Tìm kiếm/ })).toBeNull();
+    expect(main().queryByRole('button', { name: /^Thông báo/ })).toBeNull();
     expect(main().queryByRole('button', { name: 'Thêm giao dịch' })).toBeNull();
   });
 

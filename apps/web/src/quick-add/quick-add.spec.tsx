@@ -1386,7 +1386,9 @@ const ruleReads = () =>
 const settle = () => act(() => new Promise((done) => setTimeout(done, 50)));
 
 async function openPalette(user: UserEvent) {
-  await user.click(await screen.findByRole('button', { name: 'Tìm kiếm' }));
+  // The side's search comes first; the transactions list card has another.
+  const [search] = await screen.findAllByRole('button', { name: 'Tìm kiếm' });
+  await user.click(search!);
   await screen.findByRole('dialog', { name: 'Tìm nhanh' });
 }
 

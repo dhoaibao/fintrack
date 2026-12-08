@@ -41,3 +41,11 @@ Given by the user on 2026-12-08, in the approval round of run 1.
 | 1 | clarify | D8: the row Giao diện of `/settings` | Shown only while `FEATURES.themeChoice` is on | - | b-planner |
 | 1 | verify | Two unit test files outside the run's scope (`provider-form.spec.tsx`, `quick-add.spec.tsx`) test the old menu and palette | Added to the scope, tests updated; spec and criteria unchanged | Stop the run | User |
 | 1 | verify | The approval again refused a tree holding the run's own work | Stashed, approved on the clean tree, restored at once | Approve without commit, which breaks the chain | User |
+| 2 | clarify | D9: the field "Tìm kiếm" of the transactions list card, which opens the palette ([ADR-049](../decisions/ADR-049-redesign-transactions.md)) where the spec says it filters the rows | Kept as it is; run 3 corrects the spec's words | Remove it; make it filter the rows | b-planner |
+| 2 | clarify | D10: where search and the bell stand in the side | In the aside between the workspace box (rail: the logo and the expand button) and the landmark "Điều hướng", outside it | Inside the landmark | b-planner |
+| 2 | clarify | D11: sizes of the sidebar row | The bell 36px, as the spec says; search fills the rest of the row at 36px high, in the look of the search field | A 38px search beside a 36px bell; a 38px bell | b-planner |
+| 2 | clarify | D12: look and names of the rail search and bell | The look of the rail entries (44 by 40px, `radius-control`, `text-2`, 19px icon); the name as label and title, the bell's with the unread count; no key hint | Stroked squares; a title without the count | b-planner |
+| 2 | clarify | D13: how the side reaches the shell's actions | `ShellContext` wraps the sidebar as well as the screen | Props on `Sidebar` | b-planner |
+| 2 | clarify | D14: one bell for every place | `BellButton` takes a `look` (header, band, sidebar, rail) in place of `band` | A separate bell for the side | b-planner |
+| 2 | clarify | D15: the wide transactions header in an empty or failed month | No longer takes the search field; its `listed` prop goes | Keep moving it into the header | b-planner |
+| 2 | clarify | D16: `docs/DESIGN.md` F07 and the header texts that still name search and the bell | Unchanged until run 3, as D7 | Update them now | b-planner |
