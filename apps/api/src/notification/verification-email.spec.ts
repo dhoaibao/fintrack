@@ -25,6 +25,15 @@ describe('buildVerificationEmail', () => {
     expect(message.html).not.toContain('"<b>');
   });
 
+  it('names its kind over the heading', () => {
+    expect(message.html).toContain('>Xác thực tài khoản</p>');
+  });
+
+  it('greets once, in the layout', () => {
+    expect(message.html.match(/Xin chào/g)).toHaveLength(1);
+    expect(message.text.match(/Xin chào/g)).toHaveLength(1);
+  });
+
   it('shows the logo that the origin serves', () => {
     expect(message.html).toContain(
       '<img src="http://localhost:3000/icon-192.png"',

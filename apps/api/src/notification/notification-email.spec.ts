@@ -34,19 +34,69 @@ describe('the email of a notification', () => {
 
     expect(message.to).toBe('a@example.com');
     expect(message.subject).toBe('FinTrack: Lọ Thiết yếu đã dùng 90%');
+    expect(message.html).toContain('>Ngân sách</p>');
     expect(message.html).toContain('Lọ Thiết yếu đã dùng 90% hạn mức</h1>');
     expect(message.text).toContain(
-      'Đã chi 15.840.000 ₫ / 17.600.000 ₫ trong kỳ 01/11–30/11.',
+      [
+        'Đã chi: 15.840.000 ₫',
+        'Hạn mức: 17.600.000 ₫',
+        'Còn lại: 1.760.000 ₫',
+        'Kỳ: 01/11–30/11',
+      ].join('\n'),
+    );
+    expect(message.html).toContain(
+      '<td width="90%" height="6" bgcolor="#c2410c"',
     );
     expect(message.text).toContain('cho mục “Lọ dùng quá 85%”');
   });
 
+  it('tells a jar over its limit what it went over by, in danger', () => {
+    const message = buildNotificationEmail(
+      'a@example.com',
+      { ...JAR_ALERT, spent: 19_360_000n, percent: 110 },
+      ORIGIN,
+    );
+
+    expect(message.text).toContain('Vượt: 1.760.000 ₫');
+    expect(message.text).not.toContain('Còn lại');
+    expect(message.html).toContain(
+      '<td width="100%" height="6" bgcolor="#b91c1c"',
+    );
+  });
+
+  it('puts a jar at its limit in danger, with nothing left', () => {
+    const message = buildNotificationEmail(
+      'a@example.com',
+      { ...JAR_ALERT, spent: JAR_ALERT.limit, percent: 100 },
+      ORIGIN,
+    );
+
+    expect(message.text).toContain('Còn lại: 0 ₫');
+    expect(message.html).toContain('bgcolor="#b91c1c"');
+  });
+
   it.each([
-    ['credit_card', 'Trả đủ 6.420.000 ₫ để không bị tính lãi.'],
-    ['installment', 'Trả tối thiểu 6.420.000 ₫.'],
+    [
+      'credit_card',
+      'Trả đủ 6.420.000 ₫ để không bị tính lãi.',
+      'VIB · Thẻ tín dụng',
+      'Cần trả',
+    ],
+    [
+      'installment',
+      'Trả tối thiểu 6.420.000 ₫.',
+      'VIB · Vay trả góp',
+      'Trả tối thiểu',
+    ],
+    [
+      'personal',
+      'Trả tối thiểu 6.420.000 ₫.',
+      'VIB · Vay cá nhân',
+      'Trả tối thiểu',
+    ],
     // A Trả sau has no minimum to name (ADR-076).
-    ['pay_later', 'Cần trả 6.420.000 ₫ trước hạn.'],
-  ] as const)('tells what a %s asks for', (kind, words) => {
+    ['pay_later', 'Cần trả 6.420.000 ₫ trước hạn.', 'VIB · Trả sau', 'Cần trả'],
+  ] as const)('tells what a %s asks for', (kind, words, debt, ask) => {
     const message = buildNotificationEmail(
       'a@example.com',
       { ...DEBT_DUE, kind },
@@ -54,8 +104,15 @@ describe('the email of a notification', () => {
     );
 
     expect(message.subject).toBe('FinTrack: VIB đến hạn 05/12');
+    expect(message.html).toContain('>Nhắc hạn trả nợ</p>');
     expect(message.text).toContain(words);
     expect(message.html).toContain(words);
+    expect(message.text).toContain(
+      [`Khoản nợ: ${debt}`, 'Hạn trả: 05/12/2026', `${ask}: 6.420.000 ₫`].join(
+        '\n',
+      ),
+    );
+    expect(message.html).not.toContain('height="6"');
     expect(message.text).toContain('cho mục “Nhắc hạn trả nợ”');
   });
 
@@ -70,6 +127,10 @@ describe('the email of a notification', () => {
     expect(message.html.split(`href="${url}"`)).toHaveLength(3);
     expect(message.html).toContain(`>${url}</a>`);
     expect(message.text.split('\n')).toContain(url);
+    const settings = `${ORIGIN}/settings/notifications`;
+    expect(message.html).toContain(`href="${settings}"`);
+    expect(message.html).toContain('>Quản lý thông báo</a>');
+    expect(message.text.split('\n')).toContain(settings);
   });
 
   it.each([

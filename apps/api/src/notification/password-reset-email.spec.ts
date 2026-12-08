@@ -27,6 +27,10 @@ describe('buildPasswordResetEmail', () => {
     expect(message.html).toContain('&lt;b&gt;</a>');
   });
 
+  it('names its kind over the heading', () => {
+    expect(message.html).toContain('>Bảo mật tài khoản</p>');
+  });
+
   it('shows the logo that the origin serves', () => {
     expect(message.html).toContain(
       '<img src="http://localhost:3000/icon-192.png"',

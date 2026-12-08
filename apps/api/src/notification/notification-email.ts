@@ -1,6 +1,10 @@
-/** The email of each notification, in Vietnamese (ADR-038, ADR-070). */
-import { formatVnd, type NotificationPayload } from '@fintrack/shared';
-import { renderEmail } from './email-layout.js';
+/** The email of each notification, in Vietnamese (ADR-038, ADR-070, ADR-080). */
+import {
+  formatVnd,
+  type DebtKind,
+  type NotificationPayload,
+} from '@fintrack/shared';
+import { renderEmail, type EmailContent } from './email-layout.js';
 import type { EmailMessage } from './email-sender.js';
 
 /** `YYYY-MM-DD` as "05/12". */
@@ -9,12 +13,27 @@ function dayText(day: string): string {
   return `${date}/${month}`;
 }
 
+/** `YYYY-MM-DD` as "05/12/2026". */
+function dateText(day: string): string {
+  const [year] = day.split('-');
+  return `${dayText(day)}/${year}`;
+}
+
 const money = (amount: bigint) => `${formatVnd(amount)} ₫`;
 
-interface Words {
+/** The names of the debt form (`KIND_LABELS` in `apps/web/src/debts`). */
+const KIND_NAMES: Record<DebtKind, string> = {
+  credit_card: 'Thẻ tín dụng',
+  installment: 'Vay trả góp',
+  personal: 'Vay cá nhân',
+  pay_later: 'Trả sau',
+};
+
+/** The web page of the settings that send these emails. */
+const SETTINGS_PATH = '/settings/notifications';
+
+type Words = Pick<EmailContent, 'label' | 'heading' | 'meter' | 'rows'> & {
   title: string;
-  heading: string;
-  notice: string;
   /** What to do, above the button. */
   body: string;
   /** What to do where the email has no button. */
@@ -24,15 +43,31 @@ interface Words {
   path: string;
   /** The name of the setting that sends this email. */
   setting: string;
-}
+};
 
 function wordsOf(payload: NotificationPayload): Words {
   if (payload.type === 'jar_alert') {
+    const { spent, limit } = payload;
     const title = `Lọ ${payload.bucketName} đã dùng ${payload.percent}%`;
     return {
       title,
+      label: 'Ngân sách',
       heading: `${title} hạn mức`,
-      notice: `Đã chi ${money(payload.spent)} / ${money(payload.limit)} trong kỳ ${dayText(payload.periodStart)}–${dayText(payload.periodEnd)}.`,
+      meter: {
+        percent: payload.percent,
+        tone: spent >= limit ? 'danger' : 'warning',
+      },
+      rows: [
+        { label: 'Đã chi', value: money(spent), strong: true },
+        { label: 'Hạn mức', value: money(limit) },
+        spent > limit
+          ? { label: 'Vượt', value: money(spent - limit) }
+          : { label: 'Còn lại', value: money(limit - spent) },
+        {
+          label: 'Kỳ',
+          value: `${dayText(payload.periodStart)}–${dayText(payload.periodEnd)}`,
+        },
+      ],
       body: 'Xem chi tiết ở trang Ngân sách.',
       bodyAlone: 'Mở trang Ngân sách của FinTrack để xem chi tiết.',
       button: 'Xem ngân sách',
@@ -41,17 +76,32 @@ function wordsOf(payload: NotificationPayload): Words {
     };
   }
   const title = `${payload.debtName} đến hạn ${dayText(payload.dueOn)}`;
+  // A loan names its minimum; a card or a Trả sau what clears the bill.
+  const minimum = payload.kind === 'installment' || payload.kind === 'personal';
+  const ask =
+    payload.kind === 'credit_card'
+      ? `Trả đủ ${money(payload.amount)} để không bị tính lãi.`
+      : payload.kind === 'pay_later'
+        ? `Cần trả ${money(payload.amount)} trước hạn.`
+        : `Trả tối thiểu ${money(payload.amount)}.`;
   return {
     title,
+    label: 'Nhắc hạn trả nợ',
     heading: title,
-    notice:
-      payload.kind === 'credit_card'
-        ? `Trả đủ ${money(payload.amount)} để không bị tính lãi.`
-        : payload.kind === 'pay_later'
-          ? `Cần trả ${money(payload.amount)} trước hạn.`
-          : `Trả tối thiểu ${money(payload.amount)}.`,
-    body: 'Trả xong, hãy ghi nhận khoản trả ở trang Nợ.',
-    bodyAlone: 'Trả xong, hãy ghi nhận ở trang Nợ của FinTrack.',
+    rows: [
+      {
+        label: 'Khoản nợ',
+        value: `${payload.debtName} · ${KIND_NAMES[payload.kind]}`,
+      },
+      { label: 'Hạn trả', value: dateText(payload.dueOn) },
+      {
+        label: minimum ? 'Trả tối thiểu' : 'Cần trả',
+        value: money(payload.amount),
+        strong: true,
+      },
+    ],
+    body: `${ask} Trả xong, hãy ghi nhận khoản trả ở trang Nợ.`,
+    bodyAlone: `${ask} Trả xong, hãy ghi nhận ở trang Nợ của FinTrack.`,
     button: 'Xem khoản nợ',
     path: `/debts/${payload.debtId}`,
     setting: 'Nhắc hạn trả nợ',
@@ -64,18 +114,24 @@ export function buildNotificationEmail(
   payload: NotificationPayload,
   origin: string | null,
 ): EmailMessage {
-  const words = wordsOf(payload);
+  const { title, body, bodyAlone, button, path, setting, ...shown } =
+    wordsOf(payload);
   return renderEmail({
     to,
     // A name typed by a user must not break the subject line.
-    subject: `FinTrack: ${words.title.replace(/\s+/g, ' ')}`,
+    subject: `FinTrack: ${title.replace(/\s+/g, ' ')}`,
     origin,
-    heading: words.heading,
-    notice: words.notice,
-    body: origin === null ? words.bodyAlone : words.body,
+    ...shown,
+    body: origin === null ? bodyAlone : body,
     ...(origin === null
       ? {}
-      : { action: { label: words.button, url: `${origin}${words.path}` } }),
-    footer: `Bạn nhận được email này vì đã bật thông báo qua email cho mục “${words.setting}” trong FinTrack. Bạn có thể tắt ở Cài đặt › Thông báo.`,
+      : {
+          action: { label: button, url: `${origin}${path}` },
+          manage: {
+            label: 'Quản lý thông báo',
+            url: `${origin}${SETTINGS_PATH}`,
+          },
+        }),
+    footer: `Bạn nhận được email này vì đã bật thông báo qua email cho mục “${setting}” trong FinTrack. Bạn có thể tắt ở Cài đặt › Thông báo.`,
   });
 }

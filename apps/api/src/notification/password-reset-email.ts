@@ -9,6 +9,7 @@ export function buildPasswordResetEmail(
   return renderEmail({
     to,
     origin,
+    label: 'Bảo mật tài khoản',
     subject: 'Đặt lại mật khẩu FinTrack',
     heading: 'Đặt lại mật khẩu',
     body: 'Chúng tôi nhận được yêu cầu đặt mật khẩu mới cho tài khoản FinTrack của bạn. Nhấn nút bên dưới để tiếp tục.',
