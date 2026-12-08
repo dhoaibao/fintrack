@@ -25,13 +25,11 @@ Build the eleven items of parts 13 and 14 of the [UI redesign](ui-redesign.md), 
 
 ## Where the program stands
 
-The user stopped the program on 2026-12-04, after run 8. Runs 1 to 8 are committed on `main` and pushed. Items 9 and 10 of the [spec](ui-redesign-backend.md) are left, in runs 9 and 10.
+The user stopped the program on 2026-12-04, after run 8. Runs 1 to 8 are committed on `main` and pushed. On 2026-12-08 the user approved run 9 again as a run of its own, as the chain of run 8 was gone. Item 10 of the [spec](ui-redesign-backend.md) is left, in run 10.
 
 ### Run 9: `redesign-workspaces`
 
-- Builds [item 9](ui-redesign-backend.md#9-create-and-switch-workspaces), AC-13 and AC-14.
-- Settled in run 1: creating and switching only, with no rename, delete, or invitation; a name of 1 to 100 characters; at most 5 workspaces a user, the personal one included; the default wallet and categories, the creator as owner; the choice kept on the device for each user, the personal one without a usable choice; routes keep their names; a switch resets the open forms, the budget page, quick add, the command palette, and the notification list.
-- Needs an independent review: permissions and isolation.
+- Builds [item 9](ui-redesign-backend.md#9-create-and-switch-workspaces), AC-13 and AC-14, as [ADR-082](../decisions/ADR-082-redesign-workspaces.md) records.
 
 ### Run 10: `redesign-getting-started`
 
@@ -51,9 +49,9 @@ The user stopped the program on 2026-12-04, after run 8. Runs 1 to 8 are committ
 
 ### To go on
 
-- Run `/b-flow auto resume` in this repository. The next run is `redesign-workspaces`, approved from the chain of run `20261203-redesign-overview-changes`.
-- The run folders under `.b-agentic/runs/` are local and not committed. Without them the program needs a new approval.
-- Browser specs use client addresses up to 198.51.100.218. Picture scripts have used up to 198.51.100.254, so a later one takes another documentation range, such as 203.0.113.0/24.
+- The next run is `redesign-getting-started`. It needs a new approval: the chain of run 8 is gone, and run 9 was approved alone.
+- The run folders under `.b-agentic/runs/` are local and not committed.
+- Browser specs use client addresses up to 198.51.100.218 and 203.0.113.1 to 2. Picture scripts have used up to 198.51.100.254. Integration specs use up to 198.19.7.
 
 ## Standing approval
 
@@ -260,3 +258,13 @@ Values that no question settled. The user approved them as part of the [spec](ui
 | 8 | clarify | How is run 7's follow-up R1-2 closed | The cash-flow line keeps the device's day inside the API's month, its first or last day | Reading the day from the API, a new field for a moment past midnight | Recommended by b-planner |
 | 8 | clarify | How are the decisions and R1-1 recorded | ADR-069, with marks in ADR-065, ADR-043, ADR-048, and ADR-039; DESIGN.md F03, F06, S01, and S10; AGENTS.md; the phase 3 spec left | Amending those ADRs in place | Recommended by b-planner |
 | 8 | clarify | Which tests, client addresses, and worker steps | New cases in `overview-insights.int-spec.ts`; `overview.spec.ts` on 198.51.100.217 and 218 with an injected total change; pictures on 249 to 254; no worker step | A new spec file | Recommended by b-planner |
+| 9 | user | How run 9 is approved | A new full run, approved by the user on 2026-12-08, as the chain of run 8 was no longer in the checkout | Resume the chain | User |
+| 9 | clarify | Where the switcher is reachable | The sidebar box opens a menu, and the account menu lists the same workspaces, for the rail and a phone | The sidebar only; a tile in the phone header | User |
+| 9 | clarify | How a switch resets | The shell remounts its content and a toast stack of its own, keyed by the switch count; a goal or debt goes to its list; `tx` and `provider` are dropped | A reset in each module; a reload | User |
+| 9 | clarify | What follows a create | The new workspace becomes current at once, with a toast | Staying where one was | User |
+| 9 | clarify | What a usable choice is | A stored id that the user's list has; else the personal one; other tabs follow after a reload | Following other tabs live | Recommended by b-planner, taken by the user |
+| 9 | clarify | How the personal workspace is known | The API adds `personal` to each summary, optional on the web | The oldest workspace | Recommended by b-planner, taken by the user |
+| 9 | clarify | Where the limit of 5 holds | In the create: a lock per user, a count of owned rows, 409 | A trigger; a count without a lock | Recommended by b-planner, taken by the user |
+| 9 | clarify | Whether names may repeat | Yes | Unique per owner | Recommended by b-planner, taken by the user |
+| 9 | clarify | Which tests and client addresses | `workspaces.int-spec.ts` on 198.19.7; `workspaces.spec.ts` on 203.0.113.1; no worker step | Cases in `shell.spec.ts` | Recommended by b-planner, taken by the user |
+| 9 | clarify | How the decisions are recorded | ADR-082, which departs from the rule that a new route sits behind the guard; marks in ADR-012, ADR-013, and ADR-047; DESIGN.md; AGENTS.md | Amending ADR-012 alone | Recommended by b-planner, taken by the user |

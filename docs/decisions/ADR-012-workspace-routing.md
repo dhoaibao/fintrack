@@ -17,6 +17,7 @@ All routes are under the global `api` prefix (`GLOBAL_PREFIX` in `apps/api/src/b
 | Route under `/api` | Methods | Access |
 | --- | --- | --- |
 | `/workspaces` | GET | Session |
+| `/workspaces` | POST | Session ([ADR-082](ADR-082-redesign-workspaces.md)) |
 | `/workspaces/:workspaceId` | GET | Session and `WorkspaceGuard` |
 | `/workspaces/:workspaceId/wallets` | GET, POST | Session and `WorkspaceGuard` |
 | `/workspaces/:workspaceId/categories` | GET | Session and `WorkspaceGuard` |
@@ -34,7 +35,8 @@ All routes are under the global `api` prefix (`GLOBAL_PREFIX` in `apps/api/src/b
 | `/workspaces/:workspaceId/ai-providers/test` | POST | Session and `WorkspaceGuard`, then the limit of quick-add parses |
 | `/workspaces/:workspaceId/ai-providers/:providerId/test` | POST | Session and `WorkspaceGuard`, then the limit of quick-add parses |
 
-- **Discovery:** `GET /api/workspaces` returns `{ workspaces }`: the workspaces the caller is a member of, each with the caller's `role`, oldest workspace first (`WorkspaceService.listForUser`). If there are none, it first creates the personal workspace (`WorkspaceService.listForUserWithEnsure`), which also covers a failed sign-up hook ([ADR-009](ADR-009-transactional-email-brevo.md)).
+- **Discovery:** `GET /api/workspaces` returns `{ workspaces }`: the workspaces the caller is a member of, each with the caller's `role`, oldest workspace first (`WorkspaceService.listForUser`). If there are none, it first creates the personal workspace (`WorkspaceService.listForUserWithEnsure`), which also covers a failed sign-up hook ([ADR-009](ADR-009-transactional-email-brevo.md)). Each summary carries `personal` ([ADR-082](ADR-082-redesign-workspaces.md)).
+- **Create:** `POST /api/workspaces` creates a workspace owned by the caller and answers 201 with its summary; it names no workspace, so no guard applies ([ADR-082](ADR-082-redesign-workspaces.md)).
 - **Guard:** the wallet, category (with the merchant rules), transaction, overview, quick-add, and AI provider controllers put `@UseGuards(WorkspaceGuard)` on the class. `WorkspaceController` puts it on `getOne` only. The guard takes the user from the session and `workspaceId` from the path, and asks `WorkspaceAccessService.isMember`.
 - **Web client:** `apps/web/src/lib/api.ts` calls `GET /api/workspaces` and builds the routes below `/api/workspaces/:workspaceId/`.
 
@@ -56,6 +58,8 @@ The checks on a matched route run in this order, and the first failure answers: 
 | A user's quick-add parse or connection test request after 30 of them in the last 60 seconds. Requests that fail validation count; refused ones do not. The counts are kept in the memory of the API process | 429 `RATE_LIMITED` |
 | An AI provider id in the path that is malformed, unknown, or of another workspace | 404 `NOT_FOUND` |
 | A sixth AI provider in a workspace | 409 `CONFLICT` |
+| A workspace name that is missing, blank, or longer than 100 characters, or another field in the create | 400 `VALIDATION_FAILED` |
+| A create by a user who owns 5 workspaces, the personal one included | 409 `CONFLICT`, and nothing is created |
 | A new provider, a change that sends a key, or a connection test, on a server without a valid master key ([ADR-016](ADR-016-ai-master-key-and-internal-providers.md)) | 409 `AI_KEYS_UNAVAILABLE`, and nothing is stored |
 | A new order of providers that does not name every provider of the workspace exactly once, also with another workspace's id | 400 `VALIDATION_FAILED`, with a `details` path of `ids` |
 
@@ -69,6 +73,7 @@ For a request without a session, the 401 is expected to come from the global aut
 - `apps/api/test/integration/workspace-bootstrap.int-spec.ts`: a member can read the workspace; foreign, unknown, and malformed ids get 403; a missing personal workspace is created on `GET /api/workspaces`.
 - `apps/api/test/integration/transaction-isolation.int-spec.ts`: another user gets 403 under `/api/workspaces/:workspaceId/` for wallets, categories, transactions, and overview, and 404 when using the first user's transaction id under their own workspace (GET, PUT, DELETE, undo). The same for the quick-add routes: 403, 404 for the first user's parse id (save, undo), and 400 for the first user's wallet or category in a save.
 - `apps/api/test/integration/ai-providers.int-spec.ts`: the 400, 404, and 409 outcomes of the AI provider routes, their order and limit under concurrent requests, that no answer, log line, or query holds a key or a provider's answer, and the connection test with its refusals, against servers on the test machine. `transaction-isolation.int-spec.ts` also covers these routes for another user, and the merchant rules route.
+- `apps/api/test/integration/workspaces.int-spec.ts`: the create, its 400 and 409 under parallel requests, and 403 to a non-member on every registered route under `/workspaces/:workspaceId`.
 - `apps/api/test/integration/bookkeeping.int-spec.ts`: unknown and foreign wallet and category references get 400.
 - `apps/api/test/integration/quick-add.int-spec.ts`: the 404, 409, and 429 of the quick-add routes, the undo outcomes, and the 409 of the transaction undo route.
 
@@ -81,6 +86,6 @@ For a request without a session, the 401 is expected to come from the global aut
 Known gaps, recorded here without a code change:
 
 - The guard sets `request.workspaceId`, but nothing in `apps/api/src` reads it. Controllers take the id from the path parameter.
-- **Roles are not enforced.** `workspace_members.role` allows `owner` and `member` (`workspaceRoles`), and the workspace routes return it, but no code limits what a role may do: any member can use every route above, including the writes. Today the only code that adds a member is the personal workspace bootstrap, which adds an `owner`. What each role may do has to be decided before another member can be added.
+- **Roles are not enforced.** `workspace_members.role` allows `owner` and `member` (`workspaceRoles`), and the workspace routes return it, but no code limits what a role may do: any member can use every route above, including the writes. Today the only code that adds a member is the personal workspace bootstrap and the create of [ADR-082](ADR-082-redesign-workspaces.md), each of which adds an `owner`. What each role may do has to be decided before another member can be added.
 - `GET /api/workspaces/:workspaceId` checks membership twice: in the guard, and again in the query of `WorkspaceService.getForMember`, which also answers 403 when it finds no membership. This is harmless.
 - The automatic `workspace_id` scoping that [ADR-002](ADR-002-money-and-tenancy.md) describes is not built. See [ADR-013](ADR-013-workspace-isolation-rls.md).

@@ -19,7 +19,7 @@ Part 3 of the [redesign](../specs/ui-redesign.md) builds the shell: a sidebar, a
 | Below 768px | Bottom bar of four tabs around a raised add button |
 
 - The folded sidebar is the rail with a button that opens it again. The device keeps the choice.
-- The workspace is a label with its real name and initial, without the chevron: switching and creating are part 13.
+- The workspace is a label with its real name and initial, without the chevron: switching and creating are part 13 (superseded by [ADR-082](ADR-082-redesign-workspaces.md), which makes it the switcher).
 - No count stands beside "Nợ": no board says what it counts.
 - "Đăng xuất" and "Cài đặt" (the AI providers) are in the account menu.
 - Only the shell stands in `RedesignScope`. A screen keeps its look and its layout until its part, so from 768 to 1023px it shows its phone layout beside the rail. The ground behind the screens stays theirs; in Dark it is `bg`.
