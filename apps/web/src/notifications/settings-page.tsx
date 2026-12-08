@@ -26,6 +26,7 @@ import {
 import { useActiveWorkspace } from '../lib/workspace.js';
 import { AddTransactionButton } from '../shell/add-transaction-button.js';
 import { SearchField } from '../shell/search-field.js';
+import { SETTINGS_PATH } from '../settings/path.js';
 import { SETTINGS_COPY, TYPE_COPY } from './copy.js';
 import {
   notificationSettingsQueryKey,
@@ -54,7 +55,7 @@ export function NotificationSettingsPage() {
             aria-label={SETTINGS_COPY.back}
             onClick={() => {
               if (router.history.canGoBack()) router.history.back();
-              else void navigate({ to: '/' });
+              else void navigate({ to: SETTINGS_PATH });
             }}
             className="shrink-0 [&_svg]:size-[17px]"
           >

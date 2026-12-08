@@ -1,29 +1,27 @@
 import {
   ArrowLeftRight,
-  Bell,
   CreditCard,
-  Cpu,
   LayoutGrid,
   PieChart,
-  Repeat,
+  Settings,
   Target,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react';
-import { AI_PROVIDERS_PATH } from '../ai-providers/path.js';
 import { DEBTS_PATH } from '../debts/path.js';
 import { GOALS_PATH } from '../goals/path.js';
-import { NOTIFICATION_SETTINGS_PATH } from '../notifications/path.js';
-import { RECURRING_RULES_PATH } from '../recurring/path.js';
+import { FEATURES } from '../lib/features.js';
+import { SETTINGS_PATH } from '../settings/path.js';
+import { WALLETS_PATH } from '../wallets/path.js';
 
 export type NavPath =
   | '/'
   | '/transactions'
   | '/budget'
+  | typeof WALLETS_PATH
   | typeof GOALS_PATH
   | typeof DEBTS_PATH
-  | typeof RECURRING_RULES_PATH
-  | typeof AI_PROVIDERS_PATH
-  | typeof NOTIFICATION_SETTINGS_PATH;
+  | typeof SETTINGS_PATH;
 
 export interface NavItem {
   to: NavPath;
@@ -40,21 +38,31 @@ const TRANSACTIONS: NavItem = {
 const BUDGET: NavItem = { to: '/budget', label: 'Ngân sách', icon: PieChart };
 const GOALS: NavItem = { to: GOALS_PATH, label: 'Mục tiêu', icon: Target };
 
-/** "Tài chính" of the sidebar, and all that the rail shows. */
-export const FINANCE_ITEMS: readonly NavItem[] = [
-  OVERVIEW,
-  TRANSACTIONS,
+const WALLETS: NavItem = { to: WALLETS_PATH, label: 'Ví', icon: Wallet };
+
+/**
+ * The entries of daily use, without a heading (ADR-084). Read at each render,
+ * as Ví follows the flag of the wallets.
+ */
+export function dailyItems(): readonly NavItem[] {
+  return FEATURES.walletManagement
+    ? [OVERVIEW, TRANSACTIONS, WALLETS]
+    : [OVERVIEW, TRANSACTIONS];
+}
+
+/** "Kế hoạch" of the sidebar and the rail. */
+export const PLAN_ITEMS: readonly NavItem[] = [
   BUDGET,
   GOALS,
   { to: DEBTS_PATH, label: 'Nợ', icon: CreditCard },
-  { to: RECURRING_RULES_PATH, label: 'Định kỳ', icon: Repeat },
 ];
 
-/** "Cài đặt" of the sidebar. */
-export const SETTINGS_ITEMS: readonly NavItem[] = [
-  { to: AI_PROVIDERS_PATH, label: 'Nhà cung cấp AI', icon: Cpu },
-  { to: NOTIFICATION_SETTINGS_PATH, label: 'Thông báo', icon: Bell },
-];
+/** The one entry at the foot, which opens the page "Cài đặt". */
+export const SETTINGS_ITEM: NavItem = {
+  to: SETTINGS_PATH,
+  label: 'Cài đặt',
+  icon: Settings,
+};
 
 /** The tabs of a phone, two on each side of the add button. */
 export const BOTTOM_ITEMS = {

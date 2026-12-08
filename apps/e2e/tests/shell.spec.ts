@@ -2,16 +2,20 @@ import { expect, test, type Page } from '@playwright/test';
 import { signUp } from './sign-up.js';
 
 // AC-3 of docs/specs/ui-redesign.md: every route sits in the shell at the three
-// widths, and the controls of the shell act (ADR-047).
+// widths, and the controls of the shell act (ADR-047). From 768px each marks
+// the one entry of the navigation spec (ADR-084).
 const ROUTES = [
-  { path: '/', subPage: false },
-  { path: '/transactions', subPage: false },
-  { path: '/transactions/recurring', subPage: true },
-  { path: '/budget', subPage: false },
-  { path: '/goals', subPage: false },
-  { path: '/debts', subPage: false },
-  { path: '/settings/ai-providers', subPage: true },
-  { path: '/settings/notifications', subPage: true },
+  { path: '/', subPage: false, entry: 'Tổng quan' },
+  { path: '/transactions', subPage: false, entry: 'Giao dịch' },
+  { path: '/transactions/recurring', subPage: true, entry: 'Giao dịch' },
+  // The wallets have no search in their header.
+  { path: '/wallets', subPage: true, entry: 'Ví', search: false },
+  { path: '/budget', subPage: false, entry: 'Ngân sách' },
+  { path: '/goals', subPage: false, entry: 'Mục tiêu' },
+  { path: '/debts', subPage: false, entry: 'Nợ' },
+  { path: '/settings', subPage: true, entry: 'Cài đặt' },
+  { path: '/settings/ai-providers', subPage: true, entry: 'Cài đặt' },
+  { path: '/settings/notifications', subPage: true, entry: 'Cài đặt' },
 ];
 
 const sideNav = (page: Page) =>
@@ -62,7 +66,7 @@ test('every route sits in the shell at 1440, 1024, and 390px', async ({
   for (const width of [1440, 1024, 390]) {
     await page.setViewportSize({ width, height: 900 });
     const phone = width < 768;
-    for (const { path, subPage } of ROUTES) {
+    for (const { path, subPage, entry, search = true } of ROUTES) {
       await test.step(`${path} at ${width}px`, async () => {
         await page.goto(path);
         await expect(page.getByRole('main')).toBeVisible();
@@ -74,16 +78,16 @@ test('every route sits in the shell at 1440, 1024, and 390px', async ({
         } else {
           await expect(sideNav(page)).toBeVisible();
           await expect(bottomNav(page)).toBeHidden();
-          await expect(
-            sideNav(page).locator('[aria-current="page"]'),
-          ).toHaveCount(width < 1280 && path.startsWith('/settings') ? 0 : 1);
+          const marked = sideNav(page).locator('[aria-current="page"]');
+          await expect(marked).toHaveCount(1);
+          await expect(marked).toHaveAccessibleName(entry);
         }
 
         // Every screen draws a header of its own (ADR-048 to ADR-055): from
         // 768px only the overview has the bell, and on a phone only the
         // overview holds the account.
         const overview = path === '/';
-        if (headed) await useSearchAndBell(page, phone || overview);
+        if (headed && search) await useSearchAndBell(page, phone || overview);
         await expect(
           page.getByRole('button', { name: 'Tài khoản' }),
         ).toHaveCount(headed && (!phone || overview) ? 1 : 0);
@@ -126,6 +130,7 @@ test('every route sits in the shell at 1440, 1024, and 390px', async ({
     for (const path of [
       '/debts',
       '/goals',
+      '/settings',
       '/settings/ai-providers',
       '/settings/notifications',
       '/budget',

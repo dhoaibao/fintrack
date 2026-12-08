@@ -1,20 +1,18 @@
-import { SegmentedControl, cn } from '@fintrack/ui';
+import { cn } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useId, useState } from 'react';
-import { FEATURES } from '../lib/features.js';
-import { useTheme, type Theme } from '../lib/theme.js';
 import { useMediaQuery, WIDE_QUERY } from '../lib/use-media-query.js';
 import { AccountMenu, Avatar, useAccount } from './account-menu.js';
-import { FINANCE_ITEMS, SETTINGS_ITEMS, type NavItem } from './nav-items.js';
+import {
+  dailyItems,
+  PLAN_ITEMS,
+  SETTINGS_ITEM,
+  type NavItem,
+} from './nav-items.js';
 import { WorkspaceBox } from './workspace-box.js';
 
 export const SIDEBAR_KEY = 'fintrack.sidebar';
-
-const SIDEBAR_THEMES = [
-  { value: 'light', label: 'Sáng' },
-  { value: 'dark', label: 'Tối' },
-];
 
 const FOCUS = 'outline-hidden focus-visible:shadow-halo-button';
 const CHEVRON_BUTTON = `flex size-7 flex-none cursor-pointer items-center justify-center rounded-icon-sm text-text-muted hover:bg-surface-2 ${FOCUS}`;
@@ -122,26 +120,6 @@ function NavGroup({
   );
 }
 
-function ThemeRow() {
-  const { theme, choose } = useTheme();
-  return (
-    <div className="flex items-center justify-between gap-2 px-1">
-      <span
-        aria-hidden="true"
-        className="text-caption font-medium text-text-muted"
-      >
-        Giao diện
-      </span>
-      <SegmentedControl
-        label="Giao diện"
-        options={SIDEBAR_THEMES}
-        value={theme}
-        onValueChange={(value) => choose(value as Theme)}
-      />
-    </div>
-  );
-}
-
 function FullSidebar({
   current,
   onCollapse,
@@ -167,13 +145,24 @@ function FullSidebar({
         </button>
       </div>
       <WorkspaceBox />
-      <nav aria-label="Điều hướng" className="flex flex-col gap-0.5">
-        <NavGroup title="Tài chính" items={FINANCE_ITEMS} current={current} />
-        <NavGroup title="Cài đặt" items={SETTINGS_ITEMS} current={current} />
+      {/* Cài đặt stands at the foot and still in the landmark, which holds
+          every entry (ADR-084). */}
+      <nav aria-label="Điều hướng" className="flex flex-1 flex-col gap-0.5">
+        <div className="flex flex-col gap-0.5 pt-4.5">
+          {dailyItems().map((item) => (
+            <NavLink key={item.to} item={item} current={current === item.to} />
+          ))}
+        </div>
+        <NavGroup title="Kế hoạch" items={PLAN_ITEMS} current={current} />
+        <div className="min-h-6 flex-1" />
+        <div className="flex flex-col border-t border-border pt-3">
+          <NavLink
+            item={SETTINGS_ITEM}
+            current={current === SETTINGS_ITEM.to}
+          />
+        </div>
       </nav>
-      <div className="min-h-6 flex-1" />
-      <div className="flex flex-none flex-col gap-2 border-t border-border pt-3">
-        {FEATURES.themeChoice ? <ThemeRow /> : null}
+      <div className="flex flex-none flex-col pt-2">
         <AccountMenu
           trigger={
             <button
@@ -232,9 +221,9 @@ function Rail({
       ) : null}
       <nav
         aria-label="Điều hướng"
-        className="flex flex-col items-center gap-1.5"
+        className="flex flex-1 flex-col items-center gap-1.5"
       >
-        {FINANCE_ITEMS.map((item) => (
+        {dailyItems().map((item) => (
           <NavLink
             key={item.to}
             item={item}
@@ -242,8 +231,22 @@ function Rail({
             rail
           />
         ))}
+        <span aria-hidden="true" className="my-1 h-px w-8 bg-border" />
+        {PLAN_ITEMS.map((item) => (
+          <NavLink
+            key={item.to}
+            item={item}
+            current={current === item.to}
+            rail
+          />
+        ))}
+        <div className="min-h-6 flex-1" />
+        <NavLink
+          item={SETTINGS_ITEM}
+          current={current === SETTINGS_ITEM.to}
+          rail
+        />
       </nav>
-      <div className="min-h-6 flex-1" />
       <AccountMenu
         trigger={
           <button

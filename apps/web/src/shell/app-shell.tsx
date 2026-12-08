@@ -2,15 +2,14 @@ import { cn, ToastProvider } from '@fintrack/ui';
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AI_PROVIDERS_PATH } from '../ai-providers/path.js';
 import { DEBTS_PATH } from '../debts/path.js';
 import { GOALS_PATH } from '../goals/path.js';
 import { useAppliedTheme } from '../lib/theme.js';
 import { useWorkspaceSwitchCount } from '../lib/workspace.js';
 import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { useNotificationCenter } from '../notifications/bell.js';
-import { NOTIFICATION_SETTINGS_PATH } from '../notifications/path.js';
 import { RECURRING_RULES_PATH } from '../recurring/path.js';
+import { SETTINGS_PATH } from '../settings/path.js';
 import { WALLETS_PATH } from '../wallets/path.js';
 import {
   AddTransactionProvider,
@@ -173,19 +172,24 @@ function AppShellContent() {
   const detailOf = [GOALS_PATH, DEBTS_PATH].find((list) =>
     path.startsWith(`${list}/`),
   );
+  const inSettings =
+    path === SETTINGS_PATH || path.startsWith(`${SETTINGS_PATH}/`);
   // On a phone, a settings screen has a header of its own and no bottom bar
   // (S-AI-Mobile.dc.html). The rule screen, a goal, a debt, and the wallets do
   // the same (ADR-035, ADR-036, ADR-037, ADR-065).
   const subPage =
-    path === AI_PROVIDERS_PATH ||
-    path === NOTIFICATION_SETTINGS_PATH ||
+    inSettings ||
     path === RECURRING_RULES_PATH ||
     path === WALLETS_PATH ||
     detailOf !== undefined;
-  // The sidebar has its own entry for the rule screen; a detail is of its list,
-  // and the wallets are of the overview.
-  const current = path === WALLETS_PATH ? '/' : (detailOf ?? path);
-  const section = path === RECURRING_RULES_PATH ? '/transactions' : current;
+  // The one entry each screen marks (ADR-084): the rules are of the
+  // transactions, a detail of its list, and every setting of "Cài đặt".
+  const current =
+    path === RECURRING_RULES_PATH
+      ? '/transactions'
+      : inSettings
+        ? SETTINGS_PATH
+        : (detailOf ?? path);
   const actions = useMemo(
     () => ({
       openSearch: openPalette,
@@ -219,7 +223,7 @@ function AppShellContent() {
       </div>
 
       {subPage ? null : (
-        <BottomBar section={section} addHandlers={addButtonHandlers} />
+        <BottomBar section={current} addHandlers={addButtonHandlers} />
       )}
     </div>
   );

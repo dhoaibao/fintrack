@@ -62,11 +62,16 @@ test('provider profiles are added, reordered, and deleted', async ({
   });
   const nothing = page.getByRole('heading', { name: 'Chưa kết nối AI' });
 
-  await test.step('the account menu opens S07', async () => {
+  await test.step('the account menu opens S07 through "Cài đặt"', async () => {
     await page.getByRole('button', { name: 'Tài khoản' }).click();
     await page
       .getByRole('dialog', { name: 'Tài khoản' })
       .getByRole('button', { name: 'Cài đặt' })
+      .click();
+    await expect(page).toHaveURL('/settings');
+    await page
+      .getByRole('main')
+      .getByRole('link', { name: /^Nhà cung cấp AI/ })
       .click();
     await expect(page).toHaveURL('/settings/ai-providers');
     await expect(nothing).toBeVisible();
@@ -214,7 +219,14 @@ test('provider profiles are added, reordered, and deleted', async ({
   });
 
   await test.step('both are deleted after a confirmation', async () => {
-    await page.getByRole('link', { name: 'Nhà cung cấp AI' }).click();
+    await page
+      .getByRole('navigation', { name: 'Điều hướng', exact: true })
+      .getByRole('link', { name: 'Cài đặt' })
+      .click();
+    await page
+      .getByRole('main')
+      .getByRole('link', { name: /^Nhà cung cấp AI/ })
+      .click();
     for (const name of ['Hồ sơ Một', 'Hồ sơ Hai']) {
       await page.getByRole('button', { name: `Sửa ${name}` }).click();
       await page.getByRole('button', { name: 'Xóa nhà cung cấp' }).click();

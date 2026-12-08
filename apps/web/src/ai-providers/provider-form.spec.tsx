@@ -596,6 +596,10 @@ async function openFromBudget() {
   render(<App router={router} />);
   await user.click(await screen.findByRole('button', { name: 'Tài khoản' }));
   await user.click(await screen.findByRole('button', { name: 'Cài đặt' }));
+  // "Cài đặt" lists the settings; S07 is one of them (ADR-084).
+  await user.click(
+    await screen.findByRole('link', { name: /^Nhà cung cấp AI/ }),
+  );
   await user.click(await screen.findByRole('button', { name: 'Sửa Claude' }));
   return { user, router };
 }

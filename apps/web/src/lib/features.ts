@@ -8,7 +8,10 @@ export const FEATURES: {
    * paint, so closing the choice again also takes that script out (ADR-059).
    */
   readonly themeChoice: boolean;
-  /** "Quản lý ví" of the account menu, which leads to S10 (ADR-065). */
+  /**
+   * The way to S10: Ví of the sidebar, the rail, and the palette, and "Quản lý
+   * ví" of the account menu on a phone (ADR-065, ADR-084).
+   */
   readonly walletManagement: boolean;
 } = {
   themeChoice: true,

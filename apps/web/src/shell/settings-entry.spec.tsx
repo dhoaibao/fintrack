@@ -55,15 +55,76 @@ describe('the ways into the settings', () => {
     ['the avatar of the rail', '/debts', 1024],
     // The other screens with a phone header of their own leave the avatar out.
     ['the avatar of the overview on a phone', '/', 390],
-  ])('opens S07 from %s', async (_where, path, width) => {
+  ])('opens "Cài đặt", then S07, from %s', async (_where, path, width) => {
     const user = userEvent.setup();
     const router = renderAt(path, width);
 
     await user.click(await screen.findByRole('button', { name: 'Tài khoản' }));
     await user.click(await screen.findByRole('button', { name: 'Cài đặt' }));
 
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/settings'),
+    );
+    await user.click(
+      await screen.findByRole('link', { name: /^Nhà cung cấp AI/ }),
+    );
     expect(await profiles()).toBeTruthy();
     expect(router.state.location.pathname).toBe('/settings/ai-providers');
+  });
+
+  it.each([1440, 1024])(
+    'leaves "Quản lý ví" to the sidebar at %ipx',
+    async (width) => {
+      const user = userEvent.setup();
+      renderAt('/debts', width);
+      // The open menu hides the rest of the page from the tree.
+      expect(
+        within(
+          await screen.findByRole('navigation', { name: 'Điều hướng' }),
+        ).getByRole('link', { name: 'Ví' }),
+      ).toBeTruthy();
+
+      await user.click(
+        await screen.findByRole('button', { name: 'Tài khoản' }),
+      );
+      const menu = await screen.findByRole('dialog', { name: 'Tài khoản' });
+
+      expect(
+        within(menu).getByRole('button', { name: 'Cài đặt' }),
+      ).toBeTruthy();
+      expect(
+        within(menu).queryByRole('button', { name: 'Quản lý ví' }),
+      ).toBeNull();
+    },
+  );
+
+  it('keeps "Quản lý ví" in the menu of a phone', async () => {
+    const user = userEvent.setup();
+    renderAt('/', 390);
+
+    await user.click(await screen.findByRole('button', { name: 'Tài khoản' }));
+
+    expect(
+      await screen.findByRole('button', { name: 'Quản lý ví' }),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    [1440, 'Cài đặt'],
+    [1024, 'Cài đặt'],
+  ])('opens "Cài đặt" from its entry at %ipx', async (width, name) => {
+    const user = userEvent.setup();
+    const router = renderAt('/debts', width);
+
+    await user.click(
+      within(
+        await screen.findByRole('navigation', { name: 'Điều hướng' }),
+      ).getByRole('link', { name }),
+    );
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/settings'),
+    );
   });
 
   it('keeps the way to sign out in the same menu', async () => {

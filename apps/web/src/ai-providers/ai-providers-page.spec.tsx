@@ -1024,12 +1024,14 @@ describe('S07 on a phone', () => {
     expect(screen.getByRole('heading', { name: 'Đã thêm · 1/5' })).toBeTruthy();
   });
 
-  it('goes to the first screen when there is nothing to go back to', async () => {
+  it('goes to "Cài đặt" when there is nothing to go back to', async () => {
     const user = userEvent.setup();
     const router = await open();
 
     await user.click(screen.getByRole('button', { name: 'Quay lại' }));
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/settings'),
+    );
   });
 });

@@ -18,6 +18,7 @@ import {
 } from '../lib/api.js';
 import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { useActiveWorkspace } from '../lib/workspace.js';
+import { SETTINGS_PATH } from '../settings/path.js';
 import { Chain, ChainNote } from './chain.js';
 import { describeNextInLine, GONE, PAGE } from './copy.js';
 import { describeOrderError, describeRowError } from './errors.js';
@@ -145,7 +146,7 @@ function useBack() {
   const navigate = useNavigate();
   return () => {
     if (router.history.canGoBack()) router.history.back();
-    else void navigate({ to: '/' });
+    else void navigate({ to: SETTINGS_PATH });
   };
 }
 

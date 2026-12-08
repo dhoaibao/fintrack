@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAiServer, profile } from '../ai-providers/test-api.js';
 import { App } from '../app.js';
 import { createAppRouter } from '../routes.js';
+import { placeAfterSwitch } from './app-shell.js';
 import { SIDEBAR_KEY } from './sidebar.js';
 
 const signOutMock = vi.fn();
@@ -42,6 +43,8 @@ vi.mock('../lib/auth-client.js', () => ({
 const GOAL = '/goals/abcdef00-0000-4000-8000-000000000901';
 const DEBT = '/debts/abcdef00-0000-4000-8000-000000000601';
 const SUB_PAGES = [
+  '/settings',
+  '/settings/',
   '/settings/ai-providers',
   '/settings/notifications',
   '/transactions/recurring',
@@ -84,14 +87,10 @@ const names = (nav: HTMLElement) =>
     .getAllByRole('link')
     .map((link) => link.getAttribute('aria-label') ?? link.textContent);
 
-const FINANCE = [
-  'Tổng quan',
-  'Giao dịch',
-  'Ngân sách',
-  'Mục tiêu',
-  'Nợ',
-  'Định kỳ',
-];
+const PLAN = ['Ngân sách', 'Mục tiêu', 'Nợ'];
+/** The entries of the side with the wallets' flag off, then on (ADR-084). */
+const ENTRIES = ['Tổng quan', 'Giao dịch', ...PLAN, 'Cài đặt'];
+const WITH_WALLETS = ['Tổng quan', 'Giao dịch', 'Ví', ...PLAN, 'Cài đặt'];
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -113,13 +112,18 @@ afterEach(() => {
 });
 
 describe('the sidebar from 1280px', () => {
-  it('shows the logo, the workspace, both groups, and the user', async () => {
+  it('shows the logo, the workspace, the entries by task, and the user', async () => {
     renderAt('/debts');
     const nav = await sideNav();
 
-    expect(names(nav)).toEqual([...FINANCE, 'Nhà cung cấp AI', 'Thông báo']);
-    expect(within(nav).getByRole('group', { name: 'Tài chính' })).toBeTruthy();
-    expect(within(nav).getByRole('group', { name: 'Cài đặt' })).toBeTruthy();
+    expect(names(nav)).toEqual(ENTRIES);
+    expect(
+      within(within(nav).getByRole('group', { name: 'Kế hoạch' }))
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(PLAN);
+    expect(within(nav).queryByRole('group', { name: 'Tài chính' })).toBeNull();
+    expect(within(nav).queryByRole('group', { name: 'Cài đặt' })).toBeNull();
     expect(current(nav)).toEqual(['Nợ']);
 
     const side = nav.closest('aside')!;
@@ -134,18 +138,37 @@ describe('the sidebar from 1280px', () => {
     expect(noBottomNav()?.className.split(' ')).toContain('md:hidden');
   });
 
-  it.each([
+  it('lists Ví after Giao dịch while the wallets are open', async () => {
+    flags.walletManagement = true;
+    renderAt('/');
+
+    expect(names(await sideNav())).toEqual(WITH_WALLETS);
+  });
+
+  const MARKS = [
     ['/', 'Tổng quan'],
     ['/transactions', 'Giao dịch'],
-    ['/transactions/recurring', 'Định kỳ'],
-    ['/transactions/recurring/', 'Định kỳ'],
+    ['/transactions/recurring', 'Giao dịch'],
+    ['/transactions/recurring/', 'Giao dịch'],
+    ['/wallets', 'Ví'],
+    ['/budget', 'Ngân sách'],
+    ['/goals', 'Mục tiêu'],
     [GOAL, 'Mục tiêu'],
     ['/debts', 'Nợ'],
     [DEBT, 'Nợ'],
-    ['/settings/ai-providers', 'Nhà cung cấp AI'],
-    ['/settings/notifications', 'Thông báo'],
-  ])('marks %s as %s alone', async (path, label) => {
-    renderAt(path);
+    ['/settings', 'Cài đặt'],
+    ['/settings/', 'Cài đặt'],
+    ['/settings/ai-providers', 'Cài đặt'],
+    ['/settings/notifications', 'Cài đặt'],
+  ] as const;
+
+  it.each(
+    [1440, 1024].flatMap((width) =>
+      MARKS.map(([path, label]) => [path, label, width] as const),
+    ),
+  )('marks %s as %s alone at %ipx', async (path, label, width) => {
+    flags.walletManagement = true;
+    renderAt(path, width);
 
     expect(current(await sideNav())).toEqual([label]);
   });
@@ -166,27 +189,32 @@ describe('the sidebar from 1280px', () => {
       await screen.findByRole('button', { name: 'Thu gọn thanh bên' }),
     );
 
-    expect(names(await sideNav())).toEqual(FINANCE);
+    const folded = await sideNav();
+    expect(names(folded)).toEqual(ENTRIES);
+    expect(within(folded).queryByRole('group')).toBeNull();
     expect(window.localStorage.getItem(SIDEBAR_KEY)).toBe('collapsed');
     first.view.unmount();
 
     const second = renderAt('/');
-    expect(names(await sideNav())).toEqual(FINANCE);
+    expect(names(await sideNav())).toEqual(ENTRIES);
     await second.user.click(
       screen.getByRole('button', { name: 'Mở rộng thanh bên' }),
     );
-    expect(names(await sideNav())).toHaveLength(8);
+    expect(
+      within(await sideNav()).getByRole('group', { name: 'Kế hoạch' }),
+    ).toBeTruthy();
   });
 });
 
 describe('the rail from 768 to 1279px', () => {
   it.each([768, 1024, 1279])(
-    'shows six named links and the avatar at %ipx',
+    'shows the seven entries by name and the avatar at %ipx',
     async (width) => {
+      flags.walletManagement = true;
       renderAt('/debts', width);
       const nav = await sideNav();
 
-      expect(names(nav)).toEqual(FINANCE);
+      expect(names(nav)).toEqual(WITH_WALLETS);
       expect(current(nav)).toEqual(['Nợ']);
       for (const link of within(nav).getAllByRole('link')) {
         expect(link.textContent).toBe('');
@@ -325,6 +353,8 @@ describe('the account menu', () => {
   it.each([1440, 1024])(
     'shows the user, the settings, and the way out at %ipx',
     async (width) => {
+      // The sidebar has Ví, so the menu leaves it out from 768px.
+      flags.walletManagement = true;
       const { router, user } = renderAt('/debts', width);
       await user.click(await account());
       const menu = await screen.findByRole('menu', { name: 'Tài khoản' });
@@ -345,7 +375,7 @@ describe('the account menu', () => {
 
       await user.click(within(menu).getByRole('menuitem', { name: 'Cài đặt' }));
       await waitFor(() =>
-        expect(router.state.location.pathname).toBe('/settings/ai-providers'),
+        expect(router.state.location.pathname).toBe('/settings'),
       );
     },
   );
@@ -390,18 +420,13 @@ describe('the parts behind flags', () => {
     expect(document.documentElement.dataset.theme).toBeUndefined();
   });
 
-  it('chooses the theme from the sidebar and the menu once open', async () => {
+  it('chooses the theme from the menu once open, and not from the sidebar', async () => {
     flags.themeChoice = true;
     const { user } = renderAt('/');
-    const group = await screen.findByRole('radiogroup', { name: 'Giao diện' });
+    const side = (await sideNav()).closest('aside')!;
     expect(
-      within(group)
-        .getAllByRole('radio')
-        .map((radio) => radio.textContent),
-    ).toEqual(['Sáng', 'Tối']);
-
-    await user.click(within(group).getByRole('radio', { name: 'Tối' }));
-    expect(document.documentElement.dataset.theme).toBe('dark');
+      within(side).queryByRole('radiogroup', { name: 'Giao diện' }),
+    ).toBeNull();
 
     await user.click(await account());
     // A popover of buttons: a menu element may not hold the control.
@@ -413,6 +438,8 @@ describe('the parts behind flags', () => {
         .getAllByRole('radio')
         .map((radio) => radio.textContent),
     ).toEqual(['Sáng', 'Tối', 'Hệ thống']);
+    await user.click(within(menu).getByRole('radio', { name: 'Tối' }));
+    expect(document.documentElement.dataset.theme).toBe('dark');
     await user.click(within(menu).getByRole('radio', { name: 'Sáng' }));
     expect(document.documentElement.dataset.theme).toBe('light');
     expect(window.localStorage.getItem('fintrack.theme')).toBe('light');
@@ -422,14 +449,15 @@ describe('the parts behind flags', () => {
     [null, 'Sáng', 'light'],
     ['dark', 'Tối', 'dark'],
   ])(
-    'marks the theme in effect with %s kept on the device',
+    'marks the theme chosen with %s kept on the device',
     async (kept, label, theme) => {
       flags.themeChoice = true;
       if (kept) window.localStorage.setItem('fintrack.theme', kept);
-      renderAt('/');
-      const group = await screen.findByRole('radiogroup', {
-        name: 'Giao diện',
-      });
+      const { user } = renderAt('/');
+      await user.click(await account());
+      const group = within(
+        await screen.findByRole('dialog', { name: 'Tài khoản' }),
+      ).getByRole('radiogroup', { name: 'Giao diện' });
 
       expect(
         within(group)
@@ -440,14 +468,12 @@ describe('the parts behind flags', () => {
     },
   );
 
-  it('leads to the wallets from "Quản lý ví"', async () => {
+  it('leads a phone to the wallets from "Quản lý ví"', async () => {
     flags.walletManagement = true;
-    const { router, user } = renderAt('/');
+    const { router, user } = renderAt('/', 390);
     await user.click(await account());
 
-    await user.click(
-      await screen.findByRole('menuitem', { name: 'Quản lý ví' }),
-    );
+    await user.click(await screen.findByRole('button', { name: 'Quản lý ví' }));
 
     await waitFor(() =>
       expect(router.state.location.pathname).toBe('/wallets'),
@@ -494,6 +520,66 @@ describe('search', () => {
     },
   );
 
+  const SCREENS = [
+    'Tổng quan',
+    'Giao dịch',
+    'Định kỳ',
+    'Ví',
+    'Ngân sách',
+    'Mục tiêu',
+    'Nợ',
+    'Cài đặt',
+    'Nhà cung cấp AI',
+    'Cài đặt thông báo',
+  ];
+  const openPalette = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole('button', { name: 'Tìm kiếm' }));
+    return screen.findByRole('dialog', { name: 'Tìm nhanh' });
+  };
+  const screenNames = (palette: HTMLElement) =>
+    within(within(palette).getByRole('group', { name: 'Màn hình' }))
+      .getAllByRole('option')
+      .map((option) => option.textContent ?? '');
+
+  it('lists every screen of the navigation, in its order', async () => {
+    flags.walletManagement = true;
+    const { user } = renderAt('/');
+
+    const shown = screenNames(await openPalette(user));
+
+    expect(shown).toHaveLength(SCREENS.length);
+    shown.forEach((name, index) => expect(name).toMatch(SCREENS[index]!));
+  });
+
+  it('leaves Ví out while the wallets are closed', async () => {
+    const { user } = renderAt('/');
+
+    const shown = screenNames(await openPalette(user));
+
+    expect(shown).toHaveLength(SCREENS.length - 1);
+    expect(shown.some((name) => name.startsWith('Ví'))).toBe(false);
+  });
+
+  it.each([
+    ['dinh ky', 'Định kỳ', '/transactions/recurring'],
+    ['vi', 'Ví', '/wallets'],
+  ])('finds %s and opens %s', async (typed, label, path) => {
+    flags.walletManagement = true;
+    const { router, user } = renderAt('/');
+    const palette = await openPalette(user);
+
+    await user.type(
+      within(palette).getByRole('combobox', {
+        name: 'Tìm màn hình hoặc gõ khoản chi',
+      }),
+      typed,
+    );
+    expect(screenNames(palette)).toEqual([label]);
+    await user.click(within(palette).getByRole('option', { name: label }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(path));
+  });
+
   it.each([
     [768, true],
     [767, false],
@@ -521,6 +607,7 @@ describe('the page beside the shell', () => {
     ['/debts', true],
     ['/debts/', true],
     [DEBT, true],
+    ['/settings', true],
     ['/settings/ai-providers', true],
     ['/settings/ai-providers/', true],
     ['/settings/notifications', true],
@@ -543,4 +630,13 @@ describe('the page beside the shell', () => {
     );
     expect(classes).not.toContain('px-4');
   });
+});
+
+describe('a switch of workspace', () => {
+  it.each(['/settings', '/settings/ai-providers', '/transactions/recurring'])(
+    'keeps the place on %s',
+    (path) => {
+      expect(placeAfterSwitch(path, {})).toBeNull();
+    },
+  );
 });

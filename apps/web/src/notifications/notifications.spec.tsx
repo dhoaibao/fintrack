@@ -423,6 +423,16 @@ describe('the notification settings (AC-4)', () => {
     expect(screen.queryByText(/chưa được xác thực/)).toBeNull();
   });
 
+  it('goes to "Cài đặt" on a phone when there is nothing to go back to', async () => {
+    const { router, user } = open({ path, phone: true });
+
+    await user.click(await screen.findByRole('button', { name: 'Quay lại' }));
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/settings'),
+    );
+  });
+
   it('adds a transaction from its header below 1024px', async () => {
     vi.stubGlobal('innerWidth', 900);
     open({ path });

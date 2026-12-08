@@ -1441,6 +1441,20 @@ describe('command palette: preview and screens (AC-2, AC-7)', () => {
     );
   });
 
+  // The screens of the palette, in the order of the navigation (ADR-084).
+  const SCREENS = [
+    'Tổng quan',
+    'Giao dịchGT',
+    'Định kỳ',
+    'Ví',
+    'Ngân sách',
+    'Mục tiêu',
+    'Nợ',
+    'Cài đặt',
+    'Nhà cung cấp AI',
+    'Cài đặt thông báo',
+  ];
+
   it('previews what the rules read, and sends nothing while typing', async () => {
     const user = userEvent.setup();
     renderApp();
@@ -1456,28 +1470,18 @@ describe('command palette: preview and screens (AC-2, AC-7)', () => {
     expect(preview.textContent).toContain('VíMoMo');
     expect(preview.textContent).toContain('NgàyHôm nay');
     expect(preview.getAttribute('aria-selected')).toBe('true');
-    expect(options().slice(1)).toEqual([
-      'Tổng quan',
-      'Giao dịchGT',
-      'Nhà cung cấp AI',
-    ]);
+    expect(options().slice(1)).toEqual(SCREENS);
     expect(preview.textContent).not.toMatch(/\bAI\b/);
     await settle();
     expect(posts()).toEqual([]);
   });
 
-  it('lists the built screens and the actions, and nothing else', async () => {
+  it('lists every screen of the navigation and the actions, and nothing else', async () => {
     const user = userEvent.setup();
     renderApp();
     await openPalette(user);
 
-    expect(options()).toEqual([
-      'Tổng quan',
-      'Giao dịchGT',
-      'Nhà cung cấp AI',
-      'Thêm giao dịch',
-      'Nhập AI',
-    ]);
+    expect(options()).toEqual([...SCREENS, 'Thêm giao dịch', 'Nhập AI']);
   });
 
   it.each<[string, string[]]>([
@@ -1488,7 +1492,8 @@ describe('command palette: preview and screens (AC-2, AC-7)', () => {
     ['nhap ai', ['Nhập AI']],
     ['nha cung cap', ['Nhà cung cấp AI']],
     [',', []],
-    ['ngan sach', []],
+    ['ngan sach', ['Ngân sách']],
+    ['dinh ky', ['Định kỳ']],
   ])('matches "%s" without regard to marks or case', async (typed, shown) => {
     const user = userEvent.setup();
     renderApp();

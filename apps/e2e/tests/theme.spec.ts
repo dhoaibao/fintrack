@@ -22,6 +22,7 @@ const ROUTES = [
   { path: `/goals/${randomUUID()}`, subPage: true },
   { path: '/debts', subPage: false },
   { path: `/debts/${randomUUID()}`, subPage: true },
+  { path: '/settings', subPage: true },
   { path: '/settings/ai-providers', subPage: true },
   { path: '/settings/notifications', subPage: true },
 ];
@@ -93,7 +94,7 @@ test('the deployment policy runs the theme script, and only by its hash', async 
   await expect(html(page)).not.toHaveAttribute('data-theme');
 });
 
-test('a choice in the sidebar or the account menu holds over a reload', async ({
+test('a choice on "Cài đặt" or in the account menu holds over a reload', async ({
   page,
   request,
 }) => {
@@ -101,18 +102,26 @@ test('a choice in the sidebar or the account menu holds over a reload', async ({
   await signUp(page, request);
   const isTheme = (theme: string) =>
     expect(html(page)).toHaveAttribute('data-theme', theme);
-  const sidebar = page.getByRole('radiogroup', { name: 'Giao diện' });
+  // The page "Cài đặt" holds the choice, not the sidebar (ADR-084).
+  const settings = page
+    .getByRole('main')
+    .getByRole('radiogroup', { name: 'Giao diện' });
   const menu = page.getByRole('dialog', { name: 'Tài khoản' });
   const openMenu = () =>
     page.getByRole('button', { name: 'Tài khoản' }).click();
 
-  await test.step('the sidebar', async () => {
+  await test.step('the page "Cài đặt"', async () => {
     await isTheme('light');
-    await expect(sidebar.getByRole('radio', { name: 'Sáng' })).toBeChecked();
-    await sidebar.getByRole('radio', { name: 'Tối' }).click();
+    await page
+      .getByRole('navigation', { name: 'Điều hướng', exact: true })
+      .getByRole('link', { name: 'Cài đặt' })
+      .click();
+    await expect(page).toHaveURL('/settings');
+    await expect(settings.getByRole('radio', { name: 'Sáng' })).toBeChecked();
+    await settings.getByRole('radio', { name: 'Tối' }).click();
     await isTheme('dark');
     await page.reload();
-    await expect(sidebar.getByRole('radio', { name: 'Tối' })).toBeChecked();
+    await expect(settings.getByRole('radio', { name: 'Tối' })).toBeChecked();
     await isTheme('dark');
   });
 

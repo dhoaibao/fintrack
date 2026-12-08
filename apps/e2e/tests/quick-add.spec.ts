@@ -24,16 +24,24 @@ test('quick add saves a sentence, marks the row, and undoes it', async ({
   const overview = page
     .getByRole('navigation', { name: 'Điều hướng', exact: true })
     .getByRole('link', { name: 'Tổng quan' });
-  const settings = page
-    .getByRole('navigation', { name: 'Điều hướng', exact: true })
-    .getByRole('link', { name: 'Nhà cung cấp AI' });
+  /** S07 through "Cài đặt" of the sidebar, without a reload (ADR-084). */
+  const toProviders = async () => {
+    await page
+      .getByRole('navigation', { name: 'Điều hướng', exact: true })
+      .getByRole('link', { name: 'Cài đặt' })
+      .click();
+    await page
+      .getByRole('main')
+      .getByRole('link', { name: /^Nhà cung cấp AI/ })
+      .click();
+  };
   /** The number and the line under it of each card of the month, in order. */
   const figures = page
     .getByRole('region', { name: 'Số liệu trong tháng' })
     .locator('p');
 
   await test.step('the month starts without figures', async () => {
-    await settings.click();
+    await toProviders();
     await expect(figures).toHaveText([
       '0',
       '0 lượt tạo giao dịch thành công',
@@ -161,7 +169,7 @@ test('quick add saves a sentence, marks the row, and undoes it', async ({
 
   // Without a reload from here on, so what the screen held must be read again.
   await test.step('the figures count the parses and the undone saves', async () => {
-    await settings.click();
+    await toProviders();
     // Three parses; of the two saved, the first one got a category by hand.
     await expect(figures).toHaveText([
       '3',

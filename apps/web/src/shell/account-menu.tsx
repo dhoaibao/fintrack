@@ -3,14 +3,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { ArrowLeft, SlidersHorizontal, Wallet } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
-import { AI_PROVIDERS_PATH } from '../ai-providers/path.js';
 import { authClient } from '../lib/auth-client.js';
 import { FEATURES } from '../lib/features.js';
 import { useTheme, type ThemeChoice } from '../lib/theme.js';
+import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
+import { SETTINGS_PATH } from '../settings/path.js';
 import { WALLETS_PATH } from '../wallets/path.js';
 import { useWorkspaceMenuItems } from './workspace-box.js';
 
-const THEMES = [
+/** The theme choices, as the account menu and the page "Cài đặt" offer them. */
+export const THEME_OPTIONS = [
   { value: 'light', label: 'Sáng' },
   { value: 'dark', label: 'Tối' },
   { value: 'system', label: 'Hệ thống' },
@@ -93,16 +95,20 @@ export function AccountMenu({ trigger }: { trigger: ReactElement }) {
   // The switcher of every width: the rail and a phone have no workspace box.
   const workspaceItems = useWorkspaceMenuItems();
 
-  const wallets: MenuItem[] = FEATURES.walletManagement
-    ? [
-        {
-          key: 'wallets',
-          label: 'Quản lý ví',
-          icon: <Wallet />,
-          onSelect: () => void navigate({ to: WALLETS_PATH }),
-        },
-      ]
-    : [];
+  // From 768px the sidebar and the rail have Ví; a phone keeps this way to it
+  // until its own page of the account (navigation program, D2).
+  const phone = useMediaQuery(PHONE_QUERY);
+  const wallets: MenuItem[] =
+    FEATURES.walletManagement && phone
+      ? [
+          {
+            key: 'wallets',
+            label: 'Quản lý ví',
+            icon: <Wallet />,
+            onSelect: () => void navigate({ to: WALLETS_PATH }),
+          },
+        ]
+      : [];
 
   return (
     <Menu
@@ -134,7 +140,7 @@ export function AccountMenu({ trigger }: { trigger: ReactElement }) {
           label: 'Cài đặt',
           icon: <SlidersHorizontal />,
           separatorBefore: workspaceItems.length > 0 && wallets.length === 0,
-          onSelect: () => void navigate({ to: AI_PROVIDERS_PATH, search: {} }),
+          onSelect: () => void navigate({ to: SETTINGS_PATH }),
         },
         {
           key: 'sign-out',
@@ -153,7 +159,7 @@ export function AccountMenu({ trigger }: { trigger: ReactElement }) {
               control: (
                 <SegmentedControl
                   label="Giao diện"
-                  options={THEMES}
+                  options={THEME_OPTIONS}
                   value={choice}
                   onValueChange={(value) => choose(value as ThemeChoice)}
                 />

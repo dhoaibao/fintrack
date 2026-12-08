@@ -1,0 +1,43 @@
+# Navigation redesign: automatic runs
+
+Status: draft
+
+The record of the program `navigation-program`. It grants no approval of its own.
+
+## Goal
+
+Build the approved [navigation spec](navigation-redesign.md) ([ADR-084](../decisions/ADR-084-navigation-by-task.md)) in three runs, as the user chose on 2026-12-08: the spec has twelve criteria, more than one run holds.
+
+## Runs
+
+| Order | Run | What | Spec criteria |
+| --- | --- | --- | --- |
+| 1 | `nav-desktop-shell` | From 768px: the sidebar and rail entries and groups, the current entry of each path, the account menu, the page `/settings`, the back of the two settings screens, the ten screens of the palette, and this record | AC-1 and AC-11 from 768px, AC-2 without search and the bell, AC-3, AC-7, AC-9, AC-10 |
+| 2 | `nav-search-bell` | Search and the bell at the top of the sidebar and the rail; the search field and the bell leave the wide screen headers | AC-2, AC-3, AC-4 |
+| 3 | `nav-phone-and-docs` | The phone bar with Kế hoạch and Tài khoản, the plan switch, `/account`, the tabs Giao dịch and Định kỳ, `docs/DESIGN.md` and the superseded ADRs, the spec marked implemented | AC-1 and AC-11 below 768px, AC-5, AC-6, AC-8, AC-12 |
+
+## Standing approval
+
+Given by the user on 2026-12-08, in the approval round of run 1.
+
+- **Commits:** on the current branch, `main`, after the checks, the review when one is due, and the acceptance of each run. Nothing is pushed: a push to `main` deploys production.
+- **Paths a later run may change:** `apps/web/src/**`, `apps/e2e/tests/**`, `docs/DESIGN.md`, `docs/decisions/**`, `docs/specs/navigation-redesign.md`, `docs/specs/navigation-program.md`, `AGENTS.md`.
+- **A run stops and asks before:** a push or pull request; a path outside the list, a protected path, or a likely-secret file; a new dependency or a lockfile change; a run outside the table, or one that has to be split; a change to an approved acceptance criterion, or to behavior of an earlier run that the answers do not cover; a refusal to chain a run to the one before; a question without one recommended answer, or one that is the user's; a tree with changes, or `main` behind or diverged from `origin`; any time stop; three failed checks, three reviews that need fixes, three failed acceptances, or a blocked acceptance.
+- **Criteria:** the acceptance criteria of runs 2 and 3 are approved without being read first.
+
+## Decisions
+
+| Run | Phase | Question | Chosen (recommended) | Alternatives | Basis |
+| --- | --- | --- | --- | --- | --- |
+| 1 | clarify | How the spec is delivered | Three runs, the later two automatic on recommended choices | Three runs each approved; one run | User |
+| 1 | clarify | Commits | Yes, on `main`, never pushed | A new branch; no commit | User |
+| 1 | clarify | D1: the phone back of `/settings` before `/account` exists | To `/`, the overview whose avatar opens the account menu; run 3 makes it `/account` | Back in history, else `/` | User |
+| 1 | clarify | D2: "Quản lý ví" in the account menu | Gone from 768px, where the sidebar has Ví; kept on a phone until run 3 | Gone at every width, leaving a phone only the getting-started card | User |
+| 1 | clarify | D3: the wide header of `/settings` | "Cài đặt", the search field, and below 1024px "Thêm giao dịch", as the other settings screens; run 2 removes the search field with the rest | No search field from the start | b-planner |
+| 1 | clarify | D4: icons of the rows of `/settings` | `Cpu` and `Bell`, those of the removed sidebar entries, and `SunMoon` for Giao diện, which has no line and no chevron | - | b-planner |
+| 1 | clarify | D5: Ví in the palette | Hidden while `FEATURES.walletManagement` is off, as the sidebar entry | - | b-planner |
+| 1 | clarify | D6: lines of the rail | Drawn now; run 2 puts search and the bell above the first | - | b-planner |
+| 1 | clarify | D7: `docs/DESIGN.md` F07 | Unchanged until run 3, which updates it for the whole program; an accepted gap against ADR-084's "with the build" | - | b-planner |
+| 1 | clarify | D8: the row Giao diện of `/settings` | Shown only while `FEATURES.themeChoice` is on | - | b-planner |
+| 1 | verify | Two unit test files outside the run's scope (`provider-form.spec.tsx`, `quick-add.spec.tsx`) test the old menu and palette | Added to the scope, tests updated; spec and criteria unchanged | Stop the run | User |
+| 1 | verify | The approval again refused a tree holding the run's own work | Stashed, approved on the clean tree, restored at once | Approve without commit, which breaks the chain | User |

@@ -17,12 +17,19 @@ import {
 import { useNavigate } from '@tanstack/react-router';
 import {
   ArrowLeftRight,
+  Bell,
   ChevronRight,
   Cpu,
+  CreditCard,
   LayoutGrid,
+  PieChart,
   Plus,
+  Repeat,
   Search,
+  Settings,
   Sparkle,
+  Target,
+  Wallet as WalletIcon,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -34,6 +41,13 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import { AI_PROVIDERS_PATH } from '../ai-providers/path.js';
+import { DEBTS_PATH } from '../debts/path.js';
+import { GOALS_PATH } from '../goals/path.js';
+import { FEATURES } from '../lib/features.js';
+import { NOTIFICATION_SETTINGS_PATH } from '../notifications/path.js';
+import { RECURRING_RULES_PATH } from '../recurring/path.js';
+import { SETTINGS_PATH } from '../settings/path.js';
+import { WALLETS_PATH } from '../wallets/path.js';
 import { addDaysToIsoDate, getTodayIsoDate } from '../lib/date.js';
 import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import {
@@ -64,7 +78,8 @@ const SEQUENCE_MS = 1000;
 
 const UNREAD = 'Chưa rõ';
 
-// Only the screens that are built. A shortcut is one the canvas shows.
+// Every screen of the navigation, in its order (ADR-084). The one shortcut is
+// the one the canvas shows (ADR-018).
 const SCREENS = [
   { to: '/', label: 'Tổng quan', icon: LayoutGrid, keys: [] },
   {
@@ -73,14 +88,27 @@ const SCREENS = [
     icon: ArrowLeftRight,
     keys: ['G', 'T'],
   },
-  // The canvas draws no shortcut for it (ADR-018).
+  { to: RECURRING_RULES_PATH, label: 'Định kỳ', icon: Repeat, keys: [] },
+  { to: WALLETS_PATH, label: 'Ví', icon: WalletIcon, keys: [] },
+  { to: '/budget', label: 'Ngân sách', icon: PieChart, keys: [] },
+  { to: GOALS_PATH, label: 'Mục tiêu', icon: Target, keys: [] },
+  { to: DEBTS_PATH, label: 'Nợ', icon: CreditCard, keys: [] },
+  { to: SETTINGS_PATH, label: 'Cài đặt', icon: Settings, keys: [] },
+  { to: AI_PROVIDERS_PATH, label: 'Nhà cung cấp AI', icon: Cpu, keys: [] },
   {
-    to: AI_PROVIDERS_PATH,
-    label: 'Nhà cung cấp AI',
-    icon: Cpu,
+    to: NOTIFICATION_SETTINGS_PATH,
+    label: 'Cài đặt thông báo',
+    icon: Bell,
     keys: [],
   },
 ] as const;
+
+/** The screens that are open: Ví follows the flag of the wallets. */
+function openScreens() {
+  return SCREENS.filter(
+    (screen) => screen.to !== WALLETS_PATH || FEATURES.walletManagement,
+  );
+}
 
 const ACTIONS = [
   { action: 'add', label: 'Thêm giao dịch', icon: Plus, keys: [] },
@@ -328,10 +356,10 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     toSearchKey(command.label).includes(key);
   const screens =
     reading.type === 'commands'
-      ? SCREENS.filter(matches)
+      ? openScreens().filter(matches)
       : // The canvas keeps the screens under a preview.
         reading.type === 'preview'
-        ? SCREENS
+        ? openScreens()
         : [];
   const actions = reading.type === 'commands' ? ACTIONS.filter(matches) : [];
   const commands: Command[] = [...screens, ...actions];
