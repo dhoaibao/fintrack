@@ -1,6 +1,6 @@
 # ADR-080: Email as a letter, with the figures in rows
 
-- Status: Accepted
+- Status: Accepted; its letter is superseded by [ADR-081](ADR-081-email-receipt-layout.md), the receipt
 - Date: 2026-12-08
 - Supersedes: in [ADR-079](ADR-079-email-logo-and-header.md), the layout: the centered header with the 40px icon, the 3px top bar, the centered card with its full-width button, and the centered footer. In [ADR-070](ADR-070-email-templates.md), the notice on the warning ground. The hosted app icon of ADR-079 stays, at 32px, and so do the tokens, the links from the worker, and the subjects of ADR-070.
 
