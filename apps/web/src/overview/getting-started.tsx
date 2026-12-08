@@ -15,6 +15,7 @@ import {
   Wallet as WalletIcon,
   type LucideIcon,
 } from 'lucide-react';
+import { useId } from 'react';
 import { AI_PROVIDERS_PATH } from '../ai-providers/path.js';
 import { useTransactionModal } from '../transactions/add-transaction-context.js';
 import { WALLETS_PATH } from '../wallets/path.js';
@@ -66,19 +67,25 @@ const FOCUS = 'outline-hidden focus-visible:shadow-halo-button';
 const ROW =
   'flex min-h-14 min-w-0 items-center gap-3 rounded-control border border-border px-3 py-2.5 text-left';
 
-function StepFace({
-  icon: Icon,
-  title,
-  line,
-  done,
-  optional,
-}: {
+interface Face {
+  /** Prefixes the ids that name and describe the step's control. */
+  id: string;
   icon: LucideIcon;
   title: string;
   line: string;
   done: boolean;
   optional?: boolean;
-}) {
+}
+
+/** An open step's control is named by its title; the rest describes it. */
+function labelsOf({ id, optional }: Face) {
+  return {
+    'aria-labelledby': `${id}-title`,
+    'aria-describedby': optional ? `${id}-line ${id}-badge` : `${id}-line`,
+  };
+}
+
+function StepFace({ id, icon: Icon, title, line, done, optional }: Face) {
   return (
     <>
       <span
@@ -98,14 +105,27 @@ function StepFace({
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <span className="text-body font-semibold text-text">{title}</span>
+          <span
+            id={`${id}-title`}
+            className="text-body font-semibold text-text"
+          >
+            {title}
+          </span>
           {optional ? (
-            <span className="inline-flex items-center rounded-badge bg-surface-2 px-2 py-0.5 text-caption font-semibold text-text-2">
+            <span
+              id={`${id}-badge`}
+              className="inline-flex items-center rounded-badge bg-surface-2 px-2 py-0.5 text-caption font-semibold text-text-2"
+            >
               {COPY.optional}
             </span>
           ) : null}
         </span>
-        <span className="text-caption font-medium text-text-muted">{line}</span>
+        <span
+          id={`${id}-line`}
+          className="text-caption font-medium text-text-muted"
+        >
+          {line}
+        </span>
       </span>
       {done ? (
         <span className="flex-none text-caption font-semibold text-success">
@@ -124,15 +144,12 @@ function StepFace({
 
 export function GettingStartedCard({ steps }: { steps: GettingStartedSteps }) {
   const { openAddTransaction } = useTransactionModal();
+  const id = useId();
   const doneCount = [steps.wallet, steps.transaction, steps.budget].filter(
     Boolean,
   ).length;
 
-  const link = (
-    to: string,
-    face: Parameters<typeof StepFace>[0],
-    search?: Record<string, never>,
-  ) =>
+  const link = (to: string, face: Face, search?: Record<string, never>) =>
     face.done ? (
       <li className={ROW}>
         <StepFace {...face} />
@@ -142,6 +159,7 @@ export function GettingStartedCard({ steps }: { steps: GettingStartedSteps }) {
         <Link
           to={to}
           search={search}
+          {...labelsOf(face)}
           className={cn(ROW, 'flex-1 hover:bg-surface-2', FOCUS)}
         >
           <StepFace {...face} />
@@ -150,6 +168,7 @@ export function GettingStartedCard({ steps }: { steps: GettingStartedSteps }) {
     );
 
   const transactionFace = {
+    id: `${id}-transaction`,
     icon: ArrowLeftRight,
     title: COPY.transaction,
     line: COPY.transactionLine,
@@ -160,6 +179,7 @@ export function GettingStartedCard({ steps }: { steps: GettingStartedSteps }) {
     <BlockCard title={COPY.title} subtitle={COPY.progress(doneCount)}>
       <ul className="mt-3 grid gap-2.5 lg:grid-cols-2">
         {link(WALLETS_PATH, {
+          id: `${id}-wallet`,
           icon: WalletIcon,
           title: COPY.wallet,
           line: COPY.walletLine,
@@ -174,6 +194,7 @@ export function GettingStartedCard({ steps }: { steps: GettingStartedSteps }) {
             <button
               type="button"
               onClick={() => openAddTransaction()}
+              {...labelsOf(transactionFace)}
               className={cn(
                 ROW,
                 'flex-1 cursor-pointer hover:bg-surface-2',
@@ -185,6 +206,7 @@ export function GettingStartedCard({ steps }: { steps: GettingStartedSteps }) {
           </li>
         )}
         {link('/budget', {
+          id: `${id}-budget`,
           icon: PieChart,
           title: COPY.budget,
           line: COPY.budgetLine,
@@ -193,6 +215,7 @@ export function GettingStartedCard({ steps }: { steps: GettingStartedSteps }) {
         {link(
           AI_PROVIDERS_PATH,
           {
+            id: `${id}-ai`,
             icon: Sparkles,
             title: COPY.ai,
             line: COPY.aiLine,

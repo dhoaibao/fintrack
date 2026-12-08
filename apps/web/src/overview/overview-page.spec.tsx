@@ -1532,16 +1532,36 @@ describe('the getting-started card (ADR-083)', () => {
   ])('leads %s to %s (AC-4)', async (name, path) => {
     const { router } = open(NEW_WORKSPACE);
     const scope = await card();
-    await user().click(
-      within(scope).getByRole('link', { name: new RegExp(`^${name}`) }),
-    );
+    await user().click(within(scope).getByRole('link', { name }));
     await waitFor(() => expect(router.state.location.pathname).toBe(path));
+  });
+
+  it('names an open step by its title alone, and describes it by its line (ADR-083)', async () => {
+    open({ ...NEW_WORKSPACE, wallets: { wallets: [] } });
+    const scope = await card();
+    const steps = [
+      ['link', 'Tạo ví', 'Ví mặc định cũng được tính.'],
+      [
+        'button',
+        'Ghi giao dịch đầu tiên',
+        'Một khoản thu, chi hoặc chuyển ví.',
+      ],
+      [
+        'link',
+        'Chọn phương pháp ngân sách',
+        'Chia thu nhập theo cách hợp với bạn.',
+      ],
+      ['link', 'Kết nối AI', 'Nhập nhanh bằng câu tự nhiên. Không bắt buộc'],
+    ] as const;
+    for (const [role, name, description] of steps) {
+      expect(within(scope).getByRole(role, { name, description })).toBeTruthy();
+    }
   });
 
   it('leads an undone wallet step to the wallets (AC-4)', async () => {
     const { router } = open({ ...NEW_WORKSPACE, wallets: { wallets: [] } });
     const scope = await card();
-    await user().click(within(scope).getByRole('link', { name: /^Tạo ví/ }));
+    await user().click(within(scope).getByRole('link', { name: 'Tạo ví' }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe('/wallets'),
     );
@@ -1550,9 +1570,9 @@ describe('the getting-started card (ADR-083)', () => {
   it('opens the add form from the transaction step, and a done step has no action (AC-4)', async () => {
     open(NEW_WORKSPACE);
     const scope = await card();
-    expect(within(scope).queryByRole('link', { name: /^Tạo ví/ })).toBeNull();
+    expect(within(scope).queryByRole('link', { name: 'Tạo ví' })).toBeNull();
     await user().click(
-      within(scope).getByRole('button', { name: /^Ghi giao dịch đầu tiên/ }),
+      within(scope).getByRole('button', { name: 'Ghi giao dịch đầu tiên' }),
     );
     expect(
       await screen.findByRole('dialog', { name: 'Thêm giao dịch' }),
@@ -1592,7 +1612,7 @@ describe('the getting-started card (ADR-083)', () => {
     const scope = await card();
     const actions = user();
     await actions.click(
-      within(scope).getByRole('button', { name: /^Ghi giao dịch đầu tiên/ }),
+      within(scope).getByRole('button', { name: 'Ghi giao dịch đầu tiên' }),
     );
     await screen.findByRole('dialog', { name: 'Thêm giao dịch' });
     await actions.type(screen.getByRole('textbox', { name: 'Số tiền' }), '52k');
