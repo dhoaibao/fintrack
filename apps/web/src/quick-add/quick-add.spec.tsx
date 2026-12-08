@@ -1486,6 +1486,38 @@ describe('command palette: preview and screens (AC-2, AC-7)', () => {
     expect(options()).toEqual([...SCREENS, 'Thêm giao dịch', 'Nhập AI']);
   });
 
+  it('scrolls the option the keys select into view, past either end', async () => {
+    // jsdom has no scrollIntoView, so there is nothing to spy on.
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    try {
+      const user = userEvent.setup();
+      renderApp();
+      await openPalette(user);
+      const selectedOption = () =>
+        within(dialog())
+          .getAllByRole('option')
+          .find((option) => option.getAttribute('aria-selected') === 'true');
+
+      await user.keyboard('{ArrowUp}');
+      expect(selectedOption()?.textContent).toBe('Nhập AI');
+      expect(scrolled).toHaveBeenLastCalledWith({ block: 'nearest' });
+      expect(scrolled.mock.contexts.at(-1)).toBe(selectedOption());
+
+      await user.keyboard('{ArrowDown}{ArrowDown}');
+      expect(selectedOption()?.textContent).toBe('Giao dịchGT');
+      expect(scrolled.mock.contexts.at(-1)).toBe(selectedOption());
+
+      await user.type(searchField(), 'cf 35k momo');
+      await user.keyboard('{ArrowUp}{ArrowDown}');
+      const preview = within(dialog()).getAllByRole('option')[0]!;
+      expect(preview.getAttribute('aria-selected')).toBe('true');
+      expect(scrolled.mock.contexts.at(-1)).toBe(preview);
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
+  });
+
   it.each<[string, string[]]>([
     ['giao dich', ['Giao dịchGT', 'Thêm giao dịch']],
     ['  GIAO   DỊCH ', ['Giao dịchGT', 'Thêm giao dịch']],

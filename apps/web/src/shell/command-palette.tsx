@@ -228,6 +228,15 @@ export function usePaletteShortcuts(onOpen: () => void) {
   }, [navigate, onOpen]);
 }
 
+/**
+ * A ref for the selected option: the list scrolls in a low window, and the
+ * focus stays in the field, so nothing else brings the option into view. Not
+ * every DOM has scrollIntoView.
+ */
+function keepInView(option: HTMLElement | null): void {
+  option?.scrollIntoView?.({ block: 'nearest' });
+}
+
 const KEY_CAP =
   'inline-flex h-5.5 min-w-5.5 flex-none items-center justify-center rounded-kbd border border-border bg-surface-2 px-1.5 font-sans text-overline tracking-normal text-text-muted';
 
@@ -254,6 +263,7 @@ function CommandRow({
   const Icon: LucideIcon = command.icon;
   return (
     <div
+      ref={active ? keepInView : undefined}
       role="option"
       aria-selected={active}
       className={cn(
@@ -542,6 +552,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           >
             {drafts ? (
               <div
+                ref={active === 0 ? keepInView : undefined}
                 id={optionId(0)}
                 role="option"
                 aria-selected={active === 0}
