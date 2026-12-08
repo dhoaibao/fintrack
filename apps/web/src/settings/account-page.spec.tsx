@@ -133,12 +133,37 @@ describe('the page "Tài khoản" (ADR-084)', () => {
     expect(main().getByText('Minh Anh')).toBeTruthy();
     expect(main().getByText('anh@example.com')).toBeTruthy();
     expect(
-      spaces.getAllByRole('button').map((button) => button.textContent),
+      // The label, without the initial of the icon box.
+      spaces
+        .getAllByRole('button')
+        .map((button) => button.lastElementChild!.textContent),
     ).toEqual(['Cá nhân (đang dùng)', 'Gia đình', 'Tạo không gian mới']);
     expect(main().getByRole('link', { name: 'Ví' })).toBeTruthy();
     expect(main().getByRole('link', { name: 'Cài đặt' })).toBeTruthy();
     expect(main().getByRole('button', { name: 'Đăng xuất' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Quay lại/ })).toBeNull();
+  });
+
+  it('marks the current workspace, and shows the others by their initial', async () => {
+    serve();
+    renderAt('/account');
+    const spaces = await workspaces();
+    const box = (name: string | RegExp) =>
+      spaces
+        .getByRole('button', { name })
+        .querySelector('[aria-hidden="true"]')!;
+
+    const current = box('Cá nhân (đang dùng)');
+    expect(current.className.split(' ')).toContain('bg-primary-soft');
+    expect(current.querySelector('svg')!.getAttribute('class')).toContain(
+      'lucide-check',
+    );
+    const other = box('Gia đình');
+    expect(other.className.split(' ')).toContain('bg-surface-2');
+    expect(other.textContent).toBe('G');
+    const create = box('Tạo không gian mới');
+    expect(create.className.split(' ')).toContain('bg-primary-soft');
+    expect(create.querySelector('svg')).not.toBeNull();
   });
 
   it('leaves Ví out while the wallets are closed', async () => {

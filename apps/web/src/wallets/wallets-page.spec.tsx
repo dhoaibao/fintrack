@@ -298,7 +298,26 @@ describe('S10, the wallets', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Quay lại' }));
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    // Nothing to go back to: "Tài khoản", the phone's way here (ADR-084).
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/account'),
+    );
+  });
+
+  it('goes back to where it was opened from on a phone', async () => {
+    vi.stubGlobal('matchMedia', phoneMedia());
+    const { user, router } = open();
+    await loaded();
+    await act(() => router.navigate({ to: '/account' }));
+    await act(() => router.navigate({ to: '/wallets' }));
+    await loaded();
+
+    await user.click(screen.getByRole('button', { name: 'Quay lại' }));
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/account'),
+    );
+    expect(router.history.canGoBack()).toBe(true);
   });
 });
 

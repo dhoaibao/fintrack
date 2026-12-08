@@ -18,12 +18,11 @@ Build the approved [navigation spec](navigation-redesign.md) ([ADR-084](../decis
 
 ## Outcome
 
-The three runs were built and committed on `main` on 2026-12-08: run 1 in `580cbf4`, run 2 in `c3ff4cc`, and run 3 in the commit that marks this record implemented. Nothing was pushed. Open follow-ups:
+The three runs were built and committed on `main` on 2026-12-08: run 1 in `580cbf4`, run 2 in `c3ff4cc`, and run 3 in the commit that marks this record implemented. Nothing was pushed. After the program, the run `nav-followups` of the same day closed two of its follow-ups: run 3 R1-1, the empty tinted icon boxes of the workspaces on `/account`, and D26, the phone back of `/wallets`, which now goes back, else to "Tài khoản". Open follow-ups:
 
 - R1-1: with ten screens, the selected row of the palette may scroll out of view in a low window; nothing scrolls it into view (inferred, not checked in a browser).
 - R1-2: while `FEATURES.walletManagement` is off, `/wallets` marks no entry; the flag is on in the build.
 - R1-3: spec AC-6 names `app-shell.spec.tsx` for "G" then "T", which `quick-add.spec.tsx` tests.
-- D26: the phone back of `/wallets` still leads to the overview, not to "Tài khoản".
 
 ## Standing approval
 
@@ -72,3 +71,5 @@ Given by the user on 2026-12-08, in the approval round of run 1.
 | 3 | clarify | D28: where DESIGN.md describes `/settings` and `/account`, and which ADRs are marked | Both in S07; Status lines of ADR-035, ADR-047 to ADR-055, and ADR-065 | `/account` in F07; only the seven the spec names | b-planner |
 | 3 | clarify | D29: run 2 D9 and this record | The spec says the list-card field opens the palette; the spec, ADR-084, AGENTS.md, and this record say implemented | Leave this record draft | b-planner |
 | 3 | clarify | D30: where `/account` lives in the code | `apps/web/src/settings`, beside `/settings`, whose rows it shares; the run stays within 15 scope paths, and the spec's evidence path follows | Its own folder `apps/web/src/account`, which needs a split | Main session |
+| follow-up | clarify | Run 3 R1-1: the workspaces that are not current on `/account` showed an empty tinted box | Each shows its initial on a `surface-2` box; the current one keeps `Check` on `primary-soft` | Hide the box; one neutral box for all | User |
+| follow-up | clarify | D26: the phone back of `/wallets` | Back in history, else "Tài khoản", as the settings pages go back, else "Cài đặt" | Keep the overview | User |

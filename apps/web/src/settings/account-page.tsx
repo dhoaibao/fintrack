@@ -3,8 +3,9 @@
  * wallets, the settings, and the way out (ADR-084).
  */
 import { Card, cn } from '@fintrack/ui';
-import { ArrowLeft, Settings, Wallet } from 'lucide-react';
+import { ArrowLeft, Check, Settings, Wallet } from 'lucide-react';
 import { FEATURES } from '../lib/features.js';
+import { useActiveWorkspace } from '../lib/workspace.js';
 import {
   NARROW_QUERY,
   PHONE_QUERY,
@@ -24,7 +25,8 @@ const BUTTON_ROW = cn(
   FOCUS,
 );
 const ICON_BOX =
-  'flex size-9 flex-none items-center justify-center rounded-icon bg-primary-soft text-primary [&_svg]:size-[17px]';
+  'flex size-9 flex-none items-center justify-center rounded-icon [&_svg]:size-[17px]';
+const PRIMARY_BOX = cn(ICON_BOX, 'bg-primary-soft text-primary');
 
 function Header({ phone }: { phone: boolean }) {
   // Below the old wide layout, the screen keeps the add of a transaction.
@@ -46,10 +48,42 @@ function Header({ phone }: { phone: boolean }) {
   );
 }
 
+function initialOf(name: string): string {
+  return Array.from(name.trim())[0]?.toUpperCase() ?? '';
+}
+
 /** The workspaces and "Tạo không gian mới", as the switcher holds them. */
 function Workspaces() {
   const items = useWorkspaceMenuItems();
+  const { workspaces, workspaceId } = useActiveWorkspace();
   if (items.length === 0) return null;
+
+  // The menu's blank spacer would be an empty tinted box here: a workspace
+  // that is not current shows its initial on a neutral box instead.
+  const boxOf = (key: string) => {
+    if (key === `workspace:${workspaceId}`) {
+      return (
+        <span aria-hidden="true" className={PRIMARY_BOX}>
+          <Check />
+        </span>
+      );
+    }
+    const other = workspaces.find((each) => key === `workspace:${each.id}`);
+    if (other) {
+      return (
+        <span
+          aria-hidden="true"
+          className={cn(
+            ICON_BOX,
+            'bg-surface-2 text-small font-bold text-text-2',
+          )}
+        >
+          {initialOf(other.name)}
+        </span>
+      );
+    }
+    return null;
+  };
   return (
     <section
       aria-labelledby="account-workspaces"
@@ -71,9 +105,11 @@ function Workspaces() {
                 onClick={item.onSelect}
                 className={BUTTON_ROW}
               >
-                <span aria-hidden="true" className={ICON_BOX}>
-                  {item.icon}
-                </span>
+                {boxOf(item.key) ?? (
+                  <span aria-hidden="true" className={PRIMARY_BOX}>
+                    {item.icon}
+                  </span>
+                )}
                 <span className="min-w-0 flex-1 truncate text-body font-semibold">
                   {item.label}
                 </span>
@@ -120,7 +156,7 @@ export function AccountPage() {
                 onClick={() => void signOut()}
                 className={BUTTON_ROW}
               >
-                <span aria-hidden="true" className={ICON_BOX}>
+                <span aria-hidden="true" className={PRIMARY_BOX}>
                   <ArrowLeft />
                 </span>
                 <span className="flex-1 text-body font-semibold">

@@ -1,7 +1,7 @@
 /** Screen S10, the wallets of the workspace (ADR-065, ADR-066). */
 import type { Wallet } from '@fintrack/shared';
 import { AmountText, Button, Card, Skeleton, useToast } from '@fintrack/ui';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { ArrowLeftRight, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { moveId } from '../ai-providers/order.js';
@@ -17,6 +17,7 @@ import {
 import { getCurrentYearMonth } from '../lib/date.js';
 import { totalLabel } from '../overview/figures.js';
 import { TotalChange, type Change } from '../overview/total-change.js';
+import { ACCOUNT_PATH } from '../settings/path.js';
 import { movesOf, type Moves } from '../overview/wallets.js';
 import { useTransactionModal } from '../transactions/add-transaction-context.js';
 import { ArchiveDialog } from './archive-dialog.js';
@@ -156,6 +157,7 @@ function PageHeader({
   onTransfer?: () => void;
 }) {
   const navigate = useNavigate();
+  const router = useRouter();
 
   if (phone) {
     return (
@@ -164,7 +166,12 @@ function PageHeader({
           variant="secondary"
           size="icon-lg"
           aria-label={WALLETS_COPY.back}
-          onClick={() => void navigate({ to: '/' })}
+          // Back where the person came from, else "Tài khoản", the phone's way
+          // here (ADR-084).
+          onClick={() => {
+            if (router.history.canGoBack()) router.history.back();
+            else void navigate({ to: ACCOUNT_PATH });
+          }}
           className="[&_svg]:size-[17px]"
         >
           <ChevronLeft aria-hidden="true" strokeWidth={2} />

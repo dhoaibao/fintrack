@@ -20,6 +20,7 @@ The user found the navigation unclear. A read of the shell on 2026-12-08 found s
 - **Search and the bell belong to the shell** from 768px, at the top of the sidebar and the rail, on every screen. The wide headers drop them. A phone keeps them in its headers.
 - **Phone bar:** Tổng quan, Giao dịch, add, Kế hoạch, Tài khoản. "Kế hoạch" carries a three-way switch between its screens. "Tài khoản" opens a new page `/account` with the account, the workspaces, Ví, Cài đặt, and "Đăng xuất".
 - **The palette lists every screen.**
+- **The back of a phone sub-page** leads to the previous screen, else to the screen that holds the way to it: "Cài đặt" for its two pages, "Tài khoản" for `/settings` and the wallets.
 - No path of an existing screen changes, and nothing in the backend changes.
 
 The details, the acceptance criteria, and the settled open questions are in the [spec](../specs/navigation-redesign.md).
