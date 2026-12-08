@@ -385,6 +385,9 @@ export interface Answers {
   transactions?: Answer;
   debts?: Answer;
   wallets?: Answer;
+  /** The getting-started read; by default the workspace has a transaction. */
+  gettingStarted?: Answer;
+  aiProviders?: Answer;
 }
 
 export const WALLETS = {
@@ -422,6 +425,9 @@ export function overviewFetch(answers: Answers = {}) {
     transactions: EARLIER,
     debts: sampleView(),
     wallets: WALLETS,
+    // With the plan of BUDGET these keep the getting-started card away.
+    gettingStarted: { transaction: true },
+    aiProviders: { providers: [] },
     ...answers,
   };
   const reply = (answer: Answer) =>
@@ -451,6 +457,10 @@ export function overviewFetch(answers: Answers = {}) {
     }
     if (url === `${base}/overview`) return reply(all.overview);
     if (url === `${base}/overview/insights`) return reply(all.insights);
+    if (url === `${base}/overview/getting-started`) {
+      return reply(all.gettingStarted);
+    }
+    if (url === `${base}/ai-providers`) return reply(all.aiProviders);
     if (url.startsWith(`${base}/budget`)) return reply(all.budget);
     if (url === `${base}/goals`) return reply(all.goals);
     if (url === `${base}/debts`) return reply(all.debts);

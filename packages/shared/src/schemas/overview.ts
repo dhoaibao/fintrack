@@ -18,6 +18,17 @@ export const overviewSchema = z.object({
 export type Overview = z.output<typeof overviewSchema>;
 export type OverviewWire = z.input<typeof overviewSchema>;
 
+/**
+ * What the getting-started card cannot learn from the reads the overview
+ * already makes (ADR-083).
+ */
+export const gettingStartedSchema = z.object({
+  /** Whether the workspace has a transaction that is not deleted. */
+  transaction: z.boolean(),
+});
+
+export type GettingStarted = z.output<typeof gettingStartedSchema>;
+
 /** What one parent category, with its children, adds up to. */
 export const overviewCategorySchema = z.object({
   categoryId: idSchema,

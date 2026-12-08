@@ -13,6 +13,7 @@ import {
   Target,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useAiProvidersQuery } from '../ai-providers/queries.js';
 import { useBudgetQuery } from '../budget/queries.js';
 import { useDebtsQuery } from '../debts/queries.js';
 import { useGoalsQuery } from '../goals/queries.js';
@@ -29,6 +30,7 @@ import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import {
   useActiveWorkspace,
   useCategoriesQuery,
+  useGettingStartedQuery,
   useOverviewInsightsQuery,
   useOverviewQuery,
   useRecentTransactionsQuery,
@@ -36,6 +38,10 @@ import {
 } from '../lib/workspace.js';
 import { pickableWallets } from '../lib/wallets.js';
 import { CashFlowCard } from '../overview/assets-chart.js';
+import {
+  GettingStartedCard,
+  gettingStartedSteps,
+} from '../overview/getting-started.js';
 import {
   BlockCard,
   BlockError,
@@ -170,6 +176,8 @@ export function OverviewPage() {
     currentMonth,
   );
   const debtsQuery = useDebtsQuery(userId, phone ? null : workspaceId);
+  const gettingStartedQuery = useGettingStartedQuery(workspaceId);
+  const providersQuery = useAiProvidersQuery(workspaceId);
 
   const today = getTodayIsoDate(timezone);
   const hour = Number(
@@ -189,6 +197,14 @@ export function OverviewPage() {
   // The total counts only these, and so does its label (ADR-065).
   const counted = active?.filter((wallet) => wallet.includeInNetWorth).length;
   const walletBlock = { ...blockData(walletsQuery), data: active };
+  // Shown only from reads that have landed; a failed one hides it (ADR-083).
+  const steps = gettingStartedSteps({
+    wallets: active,
+    transaction: gettingStartedQuery.data?.transaction,
+    budget: budgetQuery.data,
+    providers: providersQuery.data,
+  });
+  const gettingStarted = steps ? <GettingStartedCard steps={steps} /> : null;
 
   const walletById = useMemo(
     () => new Map((walletsQuery.data ?? []).map((w) => [w.id, w])),
@@ -402,6 +418,7 @@ export function OverviewPage() {
     return (
       <>
         <WalletBlock wallets={walletBlock} moves={moves} phone />
+        {gettingStarted ? <div className="px-4">{gettingStarted}</div> : null}
         <div className="flex flex-col gap-3 px-4">
           {overviewLoading ? (
             <MonthSkeleton />
@@ -498,6 +515,7 @@ export function OverviewPage() {
 
     return (
       <>
+        {gettingStarted}
         <div className="flex flex-col gap-3.5">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="min-w-0 flex-1">

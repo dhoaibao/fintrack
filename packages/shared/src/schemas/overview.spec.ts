@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { overviewSchema } from './overview.js';
+import { gettingStartedSchema, overviewSchema } from './overview.js';
 
 const WALLET = '3f0c8a52-6b1e-4d2a-9c77-0a1b2c3d4e5f';
 const CATEGORY = '5c2e9b14-8d3a-4f76-b0e2-1a9c8d7e6f50';
@@ -45,5 +45,20 @@ describe('overviewSchema', () => {
         todayTransactions: [],
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('gettingStartedSchema', () => {
+  it('carries whether the workspace has a transaction, and nothing else', () => {
+    expect(z.encode(gettingStartedSchema, { transaction: true })).toEqual({
+      transaction: true,
+    });
+    expect(gettingStartedSchema.parse({ transaction: false })).toEqual({
+      transaction: false,
+    });
+    expect(gettingStartedSchema.safeParse({}).success).toBe(false);
+    expect(gettingStartedSchema.safeParse({ transaction: 'yes' }).success).toBe(
+      false,
+    );
   });
 });

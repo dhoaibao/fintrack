@@ -11,6 +11,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../app.js';
+import { profile } from '../ai-providers/test-api.js';
 import { sampleView } from '../debts/test-data.js';
 import { createAppRouter } from '../routes.js';
 import { layoutStorageKey } from './layout-store.js';
@@ -1403,5 +1404,208 @@ describe('S01 after a write elsewhere', () => {
 
     expect(await screen.findByLabelText('Đang tải tổng quan')).toBeTruthy();
     expect(screen.queryByText('Highlands Coffee')).toBeNull();
+  });
+});
+
+describe('the getting-started card (ADR-083)', () => {
+  const CARD = 'Bắt đầu với FinTrack';
+  const NEW_WORKSPACE: Answers = {
+    gettingStarted: { transaction: false },
+    budget: NO_PLAN,
+    aiProviders: { providers: [] },
+  };
+  const card = () => region(CARD);
+  const stepRows = (scope: HTMLElement) =>
+    within(scope)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
+
+  it.each([false, true])(
+    'shows the true state of the four steps (AC-2, phone %s)',
+    async (phone) => {
+      if (phone) vi.stubGlobal('matchMedia', phoneMedia());
+      open(NEW_WORKSPACE);
+      const scope = await card();
+
+      expect(scope.textContent).toContain('Đã xong 1/3 bước cần thiết');
+      const rows = stepRows(scope);
+      expect(rows).toHaveLength(4);
+      expect(rows[0]).toContain('Tạo ví');
+      expect(rows[0]).toContain('Đã xong');
+      for (const index of [1, 2, 3])
+        expect(rows[index]).not.toContain('Đã xong');
+      expect(rows[3]).toContain('Không bắt buộc');
+    },
+  );
+
+  it('counts only wallets that are not archived, and only enabled providers (AC-2)', async () => {
+    open({
+      ...NEW_WORKSPACE,
+      wallets: {
+        wallets: WALLETS.wallets.map((wallet) => ({
+          ...wallet,
+          archivedAt: '2026-11-01T00:00:00.000Z',
+        })),
+      },
+      aiProviders: { providers: [profile(1, { enabled: false })] },
+    });
+    const scope = await card();
+
+    expect(scope.textContent).toContain('Đã xong 0/3 bước cần thiết');
+    const rows = stepRows(scope);
+    expect(rows[0]).not.toContain('Đã xong');
+    expect(rows[3]).not.toContain('Đã xong');
+  });
+
+  it('leaves no empty wrapper on a phone once the required steps are done (R1-1)', async () => {
+    vi.stubGlobal('matchMedia', phoneMedia());
+    const { reads } = open();
+    await screen.findByText('Tháng này');
+    await waitFor(() =>
+      expect(reads('overview/getting-started')).toBeGreaterThan(0),
+    );
+    await waitFor(() => expect(reads('ai-providers')).toBeGreaterThan(0));
+    await waitFor(() =>
+      expect(document.querySelectorAll('main div.px-4:empty')).toHaveLength(0),
+    );
+    noRegion(CARD);
+  });
+
+  it('marks the AI step done with an enabled provider', async () => {
+    open({ ...NEW_WORKSPACE, aiProviders: { providers: [profile(1)] } });
+    const rows = stepRows(await card());
+    expect(rows[3]).toContain('Đã xong');
+  });
+
+  it.each([
+    ['without AI', { providers: [] }],
+    ['with AI', { providers: [profile(1)] }],
+  ])(
+    'is gone once the three required steps are done, %s (AC-3)',
+    async (_label, providers) => {
+      const { reads } = open({ aiProviders: providers });
+      await loaded();
+      await waitFor(() => expect(reads('ai-providers')).toBeGreaterThan(0));
+      await waitFor(() =>
+        expect(reads('overview/getting-started')).toBeGreaterThan(0),
+      );
+      noRegion(CARD);
+    },
+  );
+
+  it.each([
+    ['loading', pending],
+    ['failed', broken],
+  ])(
+    'stays away while its read is %s, and the other blocks stand (AC-3)',
+    async (_label, answer) => {
+      open({ ...NEW_WORKSPACE, gettingStarted: answer });
+      await region(BUDGET_TITLE).catch(() => undefined);
+      await screen.findByText('Lương tháng 11');
+      noRegion(CARD);
+    },
+  );
+
+  it('is not among the blocks of Tùy chỉnh (AC-3)', async () => {
+    open(NEW_WORKSPACE);
+    const scope = await card();
+    // Its only button is the transaction step: nothing closes or hides it.
+    expect(
+      within(scope)
+        .getAllByRole('button')
+        .map((each) => each.textContent),
+    ).toEqual([expect.stringMatching(/^Ghi giao dịch đầu tiên/)]);
+    const actions = user();
+    await actions.click(screen.getByRole('button', { name: 'Tùy chỉnh' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Tùy chỉnh Tổng quan',
+    });
+    expect(within(dialog).queryByText(/Bắt đầu/)).toBeNull();
+  });
+
+  it.each([
+    ['Chọn phương pháp ngân sách', '/budget'],
+    ['Kết nối AI', '/settings/ai-providers'],
+  ])('leads %s to %s (AC-4)', async (name, path) => {
+    const { router } = open(NEW_WORKSPACE);
+    const scope = await card();
+    await user().click(
+      within(scope).getByRole('link', { name: new RegExp(`^${name}`) }),
+    );
+    await waitFor(() => expect(router.state.location.pathname).toBe(path));
+  });
+
+  it('leads an undone wallet step to the wallets (AC-4)', async () => {
+    const { router } = open({ ...NEW_WORKSPACE, wallets: { wallets: [] } });
+    const scope = await card();
+    await user().click(within(scope).getByRole('link', { name: /^Tạo ví/ }));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/wallets'),
+    );
+  });
+
+  it('opens the add form from the transaction step, and a done step has no action (AC-4)', async () => {
+    open(NEW_WORKSPACE);
+    const scope = await card();
+    expect(within(scope).queryByRole('link', { name: /^Tạo ví/ })).toBeNull();
+    await user().click(
+      within(scope).getByRole('button', { name: /^Ghi giao dịch đầu tiên/ }),
+    );
+    expect(
+      await screen.findByRole('dialog', { name: 'Thêm giao dịch' }),
+    ).toBeTruthy();
+  });
+
+  it('reads the step again after a save, without a reload (AC-5)', async () => {
+    let saved = false;
+    const inner = overviewFetch({
+      ...NEW_WORKSPACE,
+      gettingStarted: () => json({ transaction: saved }),
+    });
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (
+          init?.method === 'POST' &&
+          String(input) === `/api/workspaces/${WS_ID}/transactions`
+        ) {
+          saved = true;
+          return json(row(90, { title: 'Bữa trưa' }), 201);
+        }
+        return inner(input);
+      },
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const router = createAppRouter(
+      createMemoryHistory({ initialEntries: ['/'] }),
+    );
+    render(
+      <App
+        router={router}
+        queryClient={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      />,
+    );
+    const scope = await card();
+    const actions = user();
+    await actions.click(
+      within(scope).getByRole('button', { name: /^Ghi giao dịch đầu tiên/ }),
+    );
+    await screen.findByRole('dialog', { name: 'Thêm giao dịch' });
+    await actions.type(screen.getByRole('textbox', { name: 'Số tiền' }), '52k');
+    await actions.type(
+      screen.getByRole('textbox', { name: 'Tên giao dịch' }),
+      'Bữa trưa',
+    );
+    await actions.click(screen.getByRole('button', { name: 'Lưu giao dịch' }));
+
+    await waitFor(() =>
+      expect(stepRows(screen.getByRole('region', { name: CARD }))[1]).toContain(
+        'Đã xong',
+      ),
+    );
+    expect(screen.getByRole('region', { name: CARD }).textContent).toContain(
+      'Đã xong 2/3 bước cần thiết',
+    );
   });
 });

@@ -30,6 +30,7 @@ import {
   createWorkspace,
   discardPendingItem,
   fetchCategories,
+  fetchGettingStarted,
   fetchMerchantRules,
   fetchOverview,
   fetchOverviewInsights,
@@ -97,6 +98,15 @@ export const queryKeys = {
     ] as const,
   overviewRecent: (userId: string, workspaceId: string) =>
     ['user', userId, 'workspaces', workspaceId, 'overview', 'recent'] as const,
+  gettingStarted: (userId: string, workspaceId: string) =>
+    [
+      'user',
+      userId,
+      'workspaces',
+      workspaceId,
+      'overview',
+      'getting-started',
+    ] as const,
   merchantRules: (userId: string, workspaceId: string) =>
     ['user', userId, 'workspaces', workspaceId, 'merchant-rules'] as const,
   pendingItems: (userId: string, workspaceId: string) =>
@@ -1161,6 +1171,19 @@ export function useOverviewQuery(
   });
 }
 
+/** Whether the workspace has a transaction, for the getting-started card. */
+export function useGettingStartedQuery(workspaceId: string | null) {
+  const userId = useSessionUserId();
+  return useQuery({
+    queryKey:
+      userId && workspaceId
+        ? queryKeys.gettingStarted(userId, workspaceId)
+        : ['getting-started', 'idle'],
+    queryFn: ({ signal }) => fetchGettingStarted(workspaceId!, { signal }),
+    enabled: userId !== null && workspaceId !== null,
+  });
+}
+
 export function useOverviewInsightsQuery(workspaceId: string | null) {
   const userId = useSessionUserId();
   return useQuery({
@@ -1228,6 +1251,7 @@ function useBookkeepingSync(workspaceId: string) {
     for (const queryKey of [
       queryKeys.overviewInsights(userId, workspaceId),
       queryKeys.overviewRecent(userId, workspaceId),
+      queryKeys.gettingStarted(userId, workspaceId),
       budgetQueryKey(workspaceId),
       goalsQueryKey(userId, workspaceId),
     ]) {

@@ -21,6 +21,7 @@ import {
   debtScheduleInputSchema,
   debtsViewSchema,
   goalContributionInputSchema,
+  gettingStartedSchema,
   goalsViewSchema,
   idSchema,
   merchantRulesResponseSchema,
@@ -75,6 +76,7 @@ import {
   type DebtScheduleInput,
   type DebtsView,
   type GoalContributionInput,
+  type GettingStarted,
   type GoalsView,
   type MerchantRule,
   type NotificationList,
@@ -461,6 +463,16 @@ export async function fetchOverview(
     schema: overviewSchema,
     signal: options.signal,
   });
+}
+
+export async function fetchGettingStarted(
+  workspaceId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<GettingStarted> {
+  return requestJson(
+    `/api/workspaces/${workspaceId}/overview/getting-started`,
+    { schema: gettingStartedSchema, signal: options.signal },
+  );
 }
 
 export async function fetchOverviewInsights(

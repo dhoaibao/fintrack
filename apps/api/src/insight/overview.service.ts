@@ -1,4 +1,4 @@
-import { idSchema, type Overview } from '@fintrack/shared';
+import { idSchema, type GettingStarted, type Overview } from '@fintrack/shared';
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { DB } from '../database/tokens.js';
@@ -24,6 +24,13 @@ export class OverviewService {
     private readonly ledger: TransactionLedgerService,
     private readonly transactionService: TransactionService,
   ) {}
+
+  /** What the getting-started card needs from the server (ADR-083). */
+  async getGettingStarted(workspaceId: string): Promise<GettingStarted> {
+    return {
+      transaction: await this.transactionService.hasAny(workspaceId),
+    };
+  }
 
   async getOverview(
     workspaceId: string,

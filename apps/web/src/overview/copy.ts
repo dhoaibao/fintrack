@@ -123,6 +123,22 @@ export const OVERVIEW_COPY = {
   customizeReset: 'Khôi phục mặc định',
 } as const;
 
+/** The card of a workspace that is not set up yet (ADR-083). */
+export const GETTING_STARTED_COPY = {
+  title: 'Bắt đầu với FinTrack',
+  progress: (done: number) => `Đã xong ${done}/3 bước cần thiết`,
+  done: 'Đã xong',
+  optional: 'Không bắt buộc',
+  wallet: 'Tạo ví',
+  walletLine: 'Ví mặc định cũng được tính.',
+  transaction: 'Ghi giao dịch đầu tiên',
+  transactionLine: 'Một khoản thu, chi hoặc chuyển ví.',
+  budget: 'Chọn phương pháp ngân sách',
+  budgetLine: 'Chia thu nhập theo cách hợp với bạn.',
+  ai: 'Kết nối AI',
+  aiLine: 'Nhập nhanh bằng câu tự nhiên.',
+} as const;
+
 export const WALLET_TYPE_LABELS = {
   cash: 'Tiền mặt',
   bank: 'Ngân hàng',

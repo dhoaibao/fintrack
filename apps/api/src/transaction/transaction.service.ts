@@ -674,6 +674,22 @@ export class TransactionService {
       );
   }
 
+  /** Whether the workspace has a transaction that is not deleted, of any kind. */
+  async hasAny(workspaceId: string): Promise<boolean> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const [row] = await this.db
+      .select({ id: transactions.id })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.workspaceId, validWorkspaceId),
+          isNull(transactions.deletedAt),
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
+  }
+
   async get(workspaceId: string, transactionId: string): Promise<Transaction> {
     const validWorkspaceId = idSchema.parse(workspaceId);
     const validTxId = this.parseTransactionId(transactionId);
