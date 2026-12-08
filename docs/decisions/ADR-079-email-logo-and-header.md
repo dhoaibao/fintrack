@@ -1,6 +1,6 @@
 # ADR-079: The app icon in email, and a branded layout
 
-- Status: Accepted
+- Status: Accepted; its layout is superseded by [ADR-080](ADR-080-email-letter-layout.md), the hosted icon stands
 - Date: 2026-12-08
 - Supersedes: in [ADR-070](ADR-070-email-templates.md), "no image" and the `primary` tile with "F" beside the name, and the arrangement of the one layout: the name at the left, a card of 20px padding, a button sized to its label, and only the reason under the card. The tokens, the links from the worker, the text part, the subjects, and the wording of ADR-070 stand.
 
@@ -28,6 +28,6 @@ ADR-070 gave the three emails (address verification, password reset, and notific
 ## Consequences
 
 - A client that blocks remote images (Outlook desktop by default) shows the name without the icon until the reader allows images.
-- On a development machine and in the browser tests, `BETTER_AUTH_URL` is the API on port 3000, which does not serve the icon, so the image is broken there, as the notification button is ([ADR-070](ADR-070-email-templates.md#links-from-the-worker)).
+- On a development machine and in the browser tests, `BETTER_AUTH_URL` is the API (port 3000, or 3100 in the browser tests), which does not serve the icon, so the image is broken there, as the notification button is ([ADR-070](ADR-070-email-templates.md#links-from-the-worker)).
 - Renaming or removing `apps/web/public/icon-192.png` breaks the logo in email; `email-layout.ts` names the path.
 - The tests check the HTML, not how a real mail client draws it.
