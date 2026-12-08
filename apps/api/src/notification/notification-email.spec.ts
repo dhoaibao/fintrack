@@ -8,6 +8,8 @@ import { NotificationModule } from './notification.module.js';
 
 const ORIGIN = 'https://fintrack.test';
 const DEBT_ID = 'abcdef00-0000-4000-8000-000000000001';
+// 09:00 on 28/11/2026 in Vietnam, a week before DEBT_DUE.
+const NOW = new Date('2026-11-28T02:00:00Z');
 
 const JAR_ALERT = {
   type: 'jar_alert',
@@ -29,21 +31,32 @@ const DEBT_DUE = {
 } as const;
 
 describe('the email of a notification', () => {
-  it('tells a jar alert in Vietnamese', () => {
-    const message = buildNotificationEmail('a@example.com', JAR_ALERT, ORIGIN);
+  it('tells a jar alert as a receipt', () => {
+    const message = buildNotificationEmail(
+      'a@example.com',
+      JAR_ALERT,
+      ORIGIN,
+      NOW,
+    );
 
     expect(message.to).toBe('a@example.com');
     expect(message.subject).toBe('FinTrack: Lọ Thiết yếu đã dùng 90%');
-    expect(message.html).toContain('>Ngân sách</p>');
+    expect(message.html).toContain('>Cảnh báo ngân sách</p>');
+    expect(message.html).toContain('>09:00, 28/11/2026</p>');
     expect(message.html).toContain('Lọ Thiết yếu đã dùng 90% hạn mức</h1>');
     expect(message.text).toContain(
+      'Đã chi trong kỳ: 15.840.000 ₫\nHạn mức 17.600.000 ₫ · 90% hạn mức',
+    );
+    expect(message.text).toContain(
       [
-        'Đã chi: 15.840.000 ₫',
+        'Lọ: Thiết yếu',
+        'Kỳ: 01/11/2026 – 30/11/2026',
         'Hạn mức: 17.600.000 ₫',
+        'Đã chi: 15.840.000 ₫',
         'Còn lại: 1.760.000 ₫',
-        'Kỳ: 01/11–30/11',
       ].join('\n'),
     );
+    expect(message.html).toContain('background-color:#fff4ec;');
     expect(message.html).toContain(
       '<td width="90%" height="6" bgcolor="#c2410c"',
     );
@@ -55,10 +68,13 @@ describe('the email of a notification', () => {
       'a@example.com',
       { ...JAR_ALERT, spent: 19_360_000n, percent: 110 },
       ORIGIN,
+      NOW,
     );
 
     expect(message.text).toContain('Vượt: 1.760.000 ₫');
     expect(message.text).not.toContain('Còn lại');
+    expect(message.text).toContain('· 110% hạn mức');
+    expect(message.html).toContain('background-color:#fee2e2;');
     expect(message.html).toContain(
       '<td width="100%" height="6" bgcolor="#b91c1c"',
     );
@@ -69,6 +85,7 @@ describe('the email of a notification', () => {
       'a@example.com',
       { ...JAR_ALERT, spent: JAR_ALERT.limit, percent: 100 },
       ORIGIN,
+      NOW,
     );
 
     expect(message.text).toContain('Còn lại: 0 ₫');
@@ -79,41 +96,77 @@ describe('the email of a notification', () => {
     [
       'credit_card',
       'Trả đủ 6.420.000 ₫ để không bị tính lãi.',
-      'VIB · Thẻ tín dụng',
+      'Thẻ tín dụng',
+      'Số tiền cần trả',
       'Cần trả',
     ],
     [
       'installment',
       'Trả tối thiểu 6.420.000 ₫.',
-      'VIB · Vay trả góp',
+      'Vay trả góp',
+      'Trả tối thiểu',
       'Trả tối thiểu',
     ],
     [
       'personal',
       'Trả tối thiểu 6.420.000 ₫.',
-      'VIB · Vay cá nhân',
+      'Vay cá nhân',
+      'Trả tối thiểu',
       'Trả tối thiểu',
     ],
     // A Trả sau has no minimum to name (ADR-076).
-    ['pay_later', 'Cần trả 6.420.000 ₫ trước hạn.', 'VIB · Trả sau', 'Cần trả'],
-  ] as const)('tells what a %s asks for', (kind, words, debt, ask) => {
+    [
+      'pay_later',
+      'Cần trả 6.420.000 ₫ trước hạn.',
+      'Trả sau',
+      'Số tiền cần trả',
+      'Cần trả',
+    ],
+  ] as const)(
+    'tells what a %s asks for',
+    (kind, words, kindName, lead, ask) => {
+      const message = buildNotificationEmail(
+        'a@example.com',
+        { ...DEBT_DUE, kind },
+        ORIGIN,
+        NOW,
+      );
+
+      expect(message.subject).toBe('FinTrack: VIB đến hạn 05/12');
+      expect(message.html).toContain('>Nhắc hạn trả nợ</p>');
+      expect(message.text).toContain(words);
+      expect(message.html).toContain(words);
+      expect(message.text).toContain(
+        `${lead}: 6.420.000 ₫\nHạn trả 05/12/2026 · Còn 7 ngày`,
+      );
+      expect(message.text).toContain(
+        [
+          'Khoản nợ: VIB',
+          `Loại: ${kindName}`,
+          'Hạn trả: 05/12/2026',
+          `${ask}: 6.420.000 ₫`,
+        ].join('\n'),
+      );
+      expect(message.html).not.toContain('height="6"');
+      expect(message.text).toContain('cho mục “Nhắc hạn trả nợ”');
+    },
+  );
+
+  it.each([
+    // 2026-12-04 17:30 in UTC is already the due day in Vietnam.
+    ['2026-12-04T17:30:00Z', 'Hạn hôm nay', '#fff4ec'],
+    ['2026-12-04T16:30:00Z', 'Còn 1 ngày', '#fff4ec'],
+    ['2026-12-07T03:00:00Z', 'Quá hạn 2 ngày', '#fee2e2'],
+  ] as const)('marks a debt sent at %s with %s', (sent, badge, ground) => {
     const message = buildNotificationEmail(
       'a@example.com',
-      { ...DEBT_DUE, kind },
+      DEBT_DUE,
       ORIGIN,
+      new Date(sent),
     );
 
-    expect(message.subject).toBe('FinTrack: VIB đến hạn 05/12');
-    expect(message.html).toContain('>Nhắc hạn trả nợ</p>');
-    expect(message.text).toContain(words);
-    expect(message.html).toContain(words);
-    expect(message.text).toContain(
-      [`Khoản nợ: ${debt}`, 'Hạn trả: 05/12/2026', `${ask}: 6.420.000 ₫`].join(
-        '\n',
-      ),
-    );
-    expect(message.html).not.toContain('height="6"');
-    expect(message.text).toContain('cho mục “Nhắc hạn trả nợ”');
+    expect(message.html).toContain(`>${badge}</span>`);
+    expect(message.html).toContain(`background-color:${ground};`);
   });
 
   it.each([

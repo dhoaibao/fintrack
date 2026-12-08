@@ -1,19 +1,30 @@
 /**
- * The one look of every email (ADR-070, ADR-079, ADR-080): a letter. The logo
- * and the name, then a card that reads from the top left like a letter, and
- * why the email arrived. Mail clients are the reason for tables and inline
- * styles. The only image is the app icon, served by the app itself.
+ * The one look of every email (ADR-070, ADR-079, ADR-081): a receipt. A card
+ * whose header names the kind of email and when it was sent, the amount the
+ * email is about, its figures in a box that ends in a total, and a button;
+ * under the card, why the email arrived. Mail clients are the reason for
+ * tables and inline styles. The only image is the app icon, served by the app.
  */
 import type { EmailMessage } from './email-sender.js';
 import { EMAIL_TOKENS as token } from './email-theme.js';
 import { escapeHtml } from './escape-html.js';
 
+type Tone = 'warning' | 'danger';
+
 /** A figure of the email: a label at the left, its value at the right. */
 export interface EmailRow {
   label: string;
   value: string;
-  /** The figure the email is about, set in the color of titles. */
-  strong?: boolean;
+}
+
+/** The amount that a notification is about, set large above the heading. */
+export interface EmailAmount {
+  label: string;
+  /** The number as `formatVnd` writes it, without the ₫. */
+  value: string;
+  /** A line under the amount, such as the due date. */
+  caption: string;
+  badge: { text: string; tone: Tone };
 }
 
 export interface EmailContent {
@@ -24,28 +35,29 @@ export interface EmailContent {
    * the header then shows the name alone.
    */
   origin: string | null;
-  /** The kind of email, over the heading. */
+  /** The kind of email, in the header of the card. */
   label: string;
+  amount?: EmailAmount;
+  /** A bar of the share used, 0 to 100, under the amount. */
+  meter?: { percent: number; tone: Tone };
   heading: string;
   body: string;
-  /** A bar of the share used, 0 to 100; `danger` once a limit is reached. */
-  meter?: { percent: number; tone: 'warning' | 'danger' };
   rows?: EmailRow[];
+  /** The row that the figures add up to, under a stronger rule. */
+  total?: EmailRow;
   action?: { label: string; url: string };
-  /** A line under the button. */
-  note?: string;
   /** Why the email arrived. */
   footer: string;
   /** A link after the reason, to the setting that sends the email. */
   manage?: { label: string; url: string };
 }
 
-const GREETING = 'Xin chào,';
-const SIGN_OFF = ['Trân trọng,', 'Đội ngũ FinTrack'] as const;
 const FALLBACK = 'Nếu nút không mở được, hãy dán liên kết sau vào trình duyệt:';
 
 /** The PNG export of the app icon in `apps/web/public`. */
 const LOGO_PATH = '/icon-192.png';
+
+const VIETNAM = 'Asia/Ho_Chi_Minh';
 
 // Without quotes, because the stack goes into a quoted attribute.
 const FONT = token['font-sans'].replaceAll('"', '');
@@ -55,9 +67,17 @@ function type(size: number, line: number, weight: number, color: string) {
   return `font-family:${FONT};font-size:${size}px;line-height:${line}px;font-weight:${weight};color:${color}`;
 }
 
+// Figures line up in their columns, as money does in the app.
+const FIGURES = 'font-variant-numeric:tabular-nums';
 const BODY = type(14, 21, 500, token['text-2']);
 const NOTE = type(13, 19, 500, token['text-muted']);
 const SMALL = type(12, 17, 500, token['text-muted']);
+const OVERLINE = `letter-spacing:0.06em;text-transform:uppercase;${type(11, 14, 600, token['text-muted'])}`;
+
+const SOFT: Record<Tone, string> = {
+  warning: token['warning-soft'],
+  danger: token['danger-soft'],
+};
 
 function paragraph(style: string, margin: string, value: string) {
   return `<p style="margin:${margin};${style}">${escapeHtml(value)}</p>`;
@@ -71,12 +91,37 @@ function link(url: string, label: string, color: string) {
   return `<a href="${escapeHtml(url)}" style="color:${color};text-decoration:underline">${escapeHtml(label)}</a>`;
 }
 
-/** The copyright year, in Vietnam where the users are. */
-function yearOf(now: Date) {
-  return new Intl.DateTimeFormat('en', {
-    timeZone: 'Asia/Ho_Chi_Minh',
+function partsOf(now: Date) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: VIETNAM,
     year: 'numeric',
-  }).format(now);
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now);
+  const part = (name: Intl.DateTimeFormatPartTypes) =>
+    parts.find((each) => each.type === name)!.value;
+  return {
+    year: part('year'),
+    month: part('month'),
+    day: part('day'),
+    hour: part('hour'),
+    minute: part('minute'),
+  };
+}
+
+/** The day in Vietnam, as `YYYY-MM-DD`. */
+export function vietnamDay(now: Date): string {
+  const { year, month, day } = partsOf(now);
+  return `${year}-${month}-${day}`;
+}
+
+/** The time in Vietnam, as "09:20, 08/12/2026". */
+export function vietnamTime(now: Date): string {
+  const { year, month, day, hour, minute } = partsOf(now);
+  return `${hour}:${minute}, ${day}/${month}/${year}`;
 }
 
 /**
@@ -84,13 +129,38 @@ function yearOf(now: Date) {
  * alt because the name beside it already says it, so a client that blocks
  * images shows the name once.
  */
-function header(origin: string | null) {
+function brand(origin: string | null) {
   const name = `<td valign="middle" style="letter-spacing:-0.02em;${type(16, 23, 700, token.text)}">FinTrack</td>`;
   if (origin === null) return table('', `<tr>${name}</tr>`);
   const logo = `<img src="${escapeHtml(origin + LOGO_PATH)}" width="32" height="32" alt="" style="display:block;width:32px;height:32px;border:0">`;
   return table(
     '',
     `<tr><td valign="middle" style="padding-right:12px">${logo}</td>${name}</tr>`,
+  );
+}
+
+function header(origin: string | null, label: string, now: Date) {
+  return table(
+    'width="100%" style="width:100%"',
+    `<tr><td valign="middle">${brand(origin)}</td>` +
+      `<td align="right" valign="middle" style="text-align:right">` +
+      paragraph(OVERLINE, '0 0 4px', label) +
+      paragraph(`${SMALL};${FIGURES}`, '0', vietnamTime(now)) +
+      '</td></tr>',
+  );
+}
+
+function badge({ text, tone }: EmailAmount['badge']) {
+  return `<span style="display:inline-block;padding:2px 6px;background-color:${SOFT[tone]};border-radius:${token['radius-badge']};${type(12, 16, 600, token[tone])}">${escapeHtml(text)}</span>`;
+}
+
+/** The ₫ is muted and smaller than the number, as `AmountText` sets it. */
+function amountBlock({ label, value, caption, badge: mark }: EmailAmount) {
+  return (
+    paragraph(NOTE, '0 0 4px', label) +
+    `<p style="margin:0"><span style="letter-spacing:-0.03em;${type(30, 44, 700, token.text)};${FIGURES}">${escapeHtml(value)}</span>` +
+    `<span style="${type(18, 26, 700, token['text-muted'])}"> ₫</span></p>` +
+    `<p style="margin:4px 0 0;${NOTE};${FIGURES}">${escapeHtml(caption)}&nbsp;&nbsp;${badge(mark)}</p>`
   );
 }
 
@@ -105,17 +175,32 @@ function meter({ percent, tone }: NonNullable<EmailContent['meter']>) {
   );
 }
 
-function rowTable(rows: EmailRow[]) {
-  const line = `border-bottom:1px solid ${token.border}`;
+/** A label keeps its line on a phone; the value beside it wraps instead. */
+function details(rows: EmailRow[], total: EmailRow | undefined) {
+  const cells = (row: EmailRow, rule: string, label: string, value: string) =>
+    `<tr><td valign="top" style="padding:12px 16px 12px 0;white-space:nowrap;${rule}${label}">${escapeHtml(row.label)}</td>` +
+    `<td align="right" valign="top" style="padding:12px 0;text-align:right;${rule}${value};${FIGURES}">${escapeHtml(row.value)}</td></tr>`;
+  const lines = rows.map((row, index) =>
+    cells(
+      row,
+      index === 0 ? '' : `border-top:1px solid ${token.border};`,
+      NOTE,
+      type(14, 20, 600, token['text-2']),
+    ),
+  );
+  if (total) {
+    lines.push(
+      cells(
+        total,
+        rows.length ? `border-top:1px solid ${token['border-strong']};` : '',
+        type(14, 20, 700, token.text),
+        `letter-spacing:-0.02em;${type(18, 26, 700, token.text)}`,
+      ),
+    );
+  }
   return table(
-    `width="100%" style="width:100%;margin:16px 0 0;border-top:1px solid ${token.border}"`,
-    rows
-      .map(
-        ({ label, value, strong }) =>
-          `<tr><td valign="top" style="padding:12px 16px 12px 0;${line};${NOTE}">${escapeHtml(label)}</td>` +
-          `<td align="right" valign="top" style="padding:12px 0;text-align:right;${line};${type(14, 20, strong ? 700 : 600, strong ? token.text : token['text-2'])}">${escapeHtml(value)}</td></tr>`,
-      )
-      .join(''),
+    `width="100%" bgcolor="${token['surface-2']}" style="width:100%;margin:20px 0 0;background-color:${token['surface-2']};border-radius:${token['radius-notice']}"`,
+    `<tr><td style="padding:8px 20px">${table('width="100%" style="width:100%"', lines.join(''))}</td></tr>`,
   );
 }
 
@@ -128,42 +213,43 @@ function button({ label, url }: { label: string; url: string }) {
   );
 }
 
-/** The link in plain sight, for when the button does not open, under a rule. */
+/** The link in plain sight, for when the button does not open. */
 function fallback(url: string) {
   return (
-    `<div style="margin:32px 0 0;padding:24px 0 0;border-top:1px solid ${token.border}">` +
-    paragraph(SMALL, '0 0 4px', FALLBACK) +
+    paragraph(SMALL, '24px 0 4px', FALLBACK) +
     // Only the link may break anywhere: words of the sentence must not.
-    `<p style="margin:0;word-break:break-all;${SMALL}">${link(url, url, token.primary)}</p>` +
-    '</div>'
+    `<p style="margin:0;word-break:break-all;${SMALL}">${link(url, url, token.primary)}</p>`
   );
 }
 
 function htmlOf(content: EmailContent, now: Date) {
-  const { subject, origin, label, heading, body, meter: share } = content;
-  const { rows, action, note, footer, manage } = content;
-  const card = [
-    `<p style="margin:0 0 12px;letter-spacing:0.06em;text-transform:uppercase;${type(11, 14, 600, token.primary)}">${escapeHtml(label)}</p>`,
-    `<h1 style="margin:0 0 16px;letter-spacing:-0.025em;${type(24, 30, 700, token.text)}">${escapeHtml(heading)}</h1>`,
-    paragraph(BODY, '0 0 12px', GREETING),
+  const { subject, origin, label, amount, meter: share, heading } = content;
+  const { body, rows = [], total, action, footer, manage } = content;
+  const lead = amount
+    ? amountBlock(amount) +
+      (share ? meter(share) : '') +
+      `<h1 style="margin:24px 0 8px;${type(16, 23, 700, token.text)}">${escapeHtml(heading)}</h1>`
+    : `<h1 style="margin:0 0 8px;letter-spacing:-0.025em;${type(24, 30, 700, token.text)}">${escapeHtml(heading)}</h1>`;
+  const inner = [
+    lead,
     paragraph(BODY, '0', body),
-    share ? meter(share) : '',
-    rows?.length ? rowTable(rows) : '',
-    action ? button(action) : '',
-    note ? paragraph(NOTE, '16px 0 0', note) : '',
-    `<p style="margin:32px 0 0;${BODY}">${escapeHtml(SIGN_OFF[0])}<br><span style="font-weight:700;color:${token.text}">${escapeHtml(SIGN_OFF[1])}</span></p>`,
-    action ? fallback(action.url) : '',
+    rows.length || total ? details(rows, total) : '',
+    action ? button(action) + fallback(action.url) : '',
   ].join('');
   const reason =
     escapeHtml(footer) +
     (manage ? ` ${link(manage.url, manage.label, token['text-muted'])}` : '');
+  const card = table(
+    'width="100%" style="width:100%"',
+    `<tr><td style="padding:20px 32px;border-bottom:1px solid ${token.border}">${header(origin, label, now)}</td></tr>` +
+      `<tr><td style="padding:32px;word-break:break-word">${inner}</td></tr>`,
+  );
   const column = table(
     'width="600" style="width:100%;max-width:600px"',
-    `<tr><td style="padding:0 0 24px">${header(origin)}</td></tr>` +
-      `<tr><td bgcolor="${token.surface}" style="padding:32px;word-break:break-word;background-color:${token.surface};border:1px solid ${token.border};border-radius:${token['radius-card']}">${card}</td></tr>` +
-      `<tr><td style="padding:24px 8px 0;word-break:break-word">` +
+    `<tr><td bgcolor="${token.surface}" style="background-color:${token.surface};border:1px solid ${token.border};border-radius:${token['radius-card']}">${card}</td></tr>` +
+      `<tr><td style="padding:20px 8px 0;word-break:break-word">` +
       `<p style="margin:0 0 8px;${SMALL}">${reason}</p>` +
-      paragraph(SMALL, '0', `© ${yearOf(now)} FinTrack`) +
+      paragraph(SMALL, '0', `© ${partsOf(now).year} FinTrack`) +
       '</td></tr>',
   );
   return [
@@ -188,15 +274,17 @@ function htmlOf(content: EmailContent, now: Date) {
 
 /** A link stands alone on its line, so that every client and test finds it. */
 function textOf(content: EmailContent) {
-  const { heading, body, rows, action, note, footer, manage } = content;
+  const { amount, heading, body, rows = [], total, action } = content;
+  const { footer, manage } = content;
   return [
+    amount &&
+      `${amount.label}: ${amount.value} ₫\n${amount.caption} · ${amount.badge.text}`,
     heading,
-    GREETING,
     body,
-    rows?.map((row) => `${row.label}: ${row.value}`).join('\n'),
+    [...rows, ...(total ? [total] : [])]
+      .map((row) => `${row.label}: ${row.value}`)
+      .join('\n'),
     action && `${action.label}:\n${action.url}`,
-    note,
-    SIGN_OFF.join('\n'),
     footer,
     manage && `${manage.label}:\n${manage.url}`,
   ]

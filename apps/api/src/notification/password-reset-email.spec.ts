@@ -9,6 +9,7 @@ describe('buildPasswordResetEmail', () => {
     'bao@example.com',
     URL,
     'http://localhost:3000',
+    new Date('2026-12-08T02:20:00Z'),
   );
 
   it('names the reset, how long the link lives, and that it works once', () => {
@@ -29,6 +30,17 @@ describe('buildPasswordResetEmail', () => {
 
   it('names its kind over the heading', () => {
     expect(message.html).toContain('>Bảo mật tài khoản</p>');
+  });
+
+  it('names the account and the time of the request', () => {
+    expect(message.text).toContain(
+      [
+        'Tài khoản: bao@example.com',
+        'Thời gian yêu cầu: 09:20, 08/12/2026',
+        'Hiệu lực: 30 phút, chỉ dùng được một lần',
+      ].join('\n'),
+    );
+    expect(message.html).toContain('>bao@example.com</td>');
   });
 
   it('shows the logo that the origin serves', () => {

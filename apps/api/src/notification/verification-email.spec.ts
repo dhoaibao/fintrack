@@ -11,6 +11,7 @@ describe('buildVerificationEmail', () => {
     'bao@example.com',
     URL,
     'http://localhost:3000',
+    new Date('2026-12-08T02:20:00Z'),
   );
 
   it('keeps its subject', () => {
@@ -29,9 +30,14 @@ describe('buildVerificationEmail', () => {
     expect(message.html).toContain('>Xác thực tài khoản</p>');
   });
 
-  it('greets once, in the layout', () => {
-    expect(message.html.match(/Xin chào/g)).toHaveLength(1);
-    expect(message.text.match(/Xin chào/g)).toHaveLength(1);
+  it('names the account and the time of the request', () => {
+    expect(message.text).toContain(
+      [
+        'Tài khoản: bao@example.com',
+        'Thời gian yêu cầu: 09:20, 08/12/2026',
+      ].join('\n'),
+    );
+    expect(message.html).toContain('>bao@example.com</td>');
   });
 
   it('shows the logo that the origin serves', () => {
