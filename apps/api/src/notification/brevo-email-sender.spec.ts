@@ -28,6 +28,7 @@ describe('BrevoEmailSender', () => {
     const message = buildVerificationEmail(
       'bao@example.com',
       'http://localhost:3000/api/auth/verify-email?token=tok_123&callbackURL=/',
+      'http://localhost:3000',
     );
     await sender.send(message);
 

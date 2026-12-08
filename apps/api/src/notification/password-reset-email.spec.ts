@@ -5,7 +5,11 @@ const URL =
   'http://localhost:3000/api/auth/reset-password/tok_123?callbackURL=%2Freset-password&x="<b>';
 
 describe('buildPasswordResetEmail', () => {
-  const message = buildPasswordResetEmail('bao@example.com', URL);
+  const message = buildPasswordResetEmail(
+    'bao@example.com',
+    URL,
+    'http://localhost:3000',
+  );
 
   it('names the reset, how long the link lives, and that it works once', () => {
     expect(message.to).toBe('bao@example.com');
@@ -21,6 +25,12 @@ describe('buildPasswordResetEmail', () => {
     expect(message.html).toContain('>Đặt mật khẩu mới</a>');
     expect(message.html.match(/href="http/g)).toHaveLength(2);
     expect(message.html).toContain('&lt;b&gt;</a>');
+  });
+
+  it('shows the logo that the origin serves', () => {
+    expect(message.html).toContain(
+      '<img src="http://localhost:3000/icon-192.png"',
+    );
   });
 
   it('puts the link alone on its line in the text', () => {

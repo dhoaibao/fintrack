@@ -86,7 +86,9 @@ export function createAuth({
       sendResetPassword: ({ user, url }) => {
         void (async () => {
           try {
-            await emailSender.send(buildPasswordResetEmail(user.email, url));
+            await emailSender.send(
+              buildPasswordResetEmail(user.email, url, env.BETTER_AUTH_URL),
+            );
           } catch (error) {
             // Described without its message, which could quote the link.
             logger.error(describeForLog(error));
@@ -100,7 +102,9 @@ export function createAuth({
       autoSignInAfterVerification: true,
       sendVerificationEmail: async ({ user, url }) => {
         try {
-          await emailSender.send(buildVerificationEmail(user.email, url));
+          await emailSender.send(
+            buildVerificationEmail(user.email, url, env.BETTER_AUTH_URL),
+          );
         } catch (error) {
           logger.error(describeForLog(error));
         }

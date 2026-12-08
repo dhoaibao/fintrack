@@ -65,6 +65,7 @@ describe('the email of a notification', () => {
   ] as const)('opens the page of a $type', (payload, label, url) => {
     const message = buildNotificationEmail('a@example.com', payload, ORIGIN);
 
+    expect(message.html).toContain(`<img src="${ORIGIN}/icon-192.png"`);
     expect(message.html).toContain(`>${label}</a>`);
     expect(message.html.split(`href="${url}"`)).toHaveLength(3);
     expect(message.html).toContain(`>${url}</a>`);
@@ -78,6 +79,7 @@ describe('the email of a notification', () => {
     const message = buildNotificationEmail('a@example.com', payload, null);
 
     expect(message.html).not.toContain('<a ');
+    expect(message.html).not.toContain('<img');
     expect(message.html).toContain(words);
     expect(message.text).toContain(words);
     expect(message.text).not.toMatch(/https?:|\/budget|\/debts/);

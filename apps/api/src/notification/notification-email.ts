@@ -69,6 +69,7 @@ export function buildNotificationEmail(
     to,
     // A name typed by a user must not break the subject line.
     subject: `FinTrack: ${words.title.replace(/\s+/g, ' ')}`,
+    origin,
     heading: words.heading,
     notice: words.notice,
     body: origin === null ? words.bodyAlone : words.body,

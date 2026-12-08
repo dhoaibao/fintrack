@@ -4,9 +4,11 @@ import type { EmailMessage } from './email-sender.js';
 export function buildVerificationEmail(
   to: string,
   verificationUrl: string,
+  origin: string,
 ): EmailMessage {
   return renderEmail({
     to,
+    origin,
     subject: 'Xác thực email tài khoản FinTrack',
     heading: 'Xác thực địa chỉ email',
     body: 'Xin chào, cảm ơn bạn đã đăng ký FinTrack. Nhấn nút bên dưới để xác thực địa chỉ email và bắt đầu dùng tài khoản.',

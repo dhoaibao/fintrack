@@ -4,9 +4,11 @@ import type { EmailMessage } from './email-sender.js';
 export function buildPasswordResetEmail(
   to: string,
   resetUrl: string,
+  origin: string,
 ): EmailMessage {
   return renderEmail({
     to,
+    origin,
     subject: 'Đặt lại mật khẩu FinTrack',
     heading: 'Đặt lại mật khẩu',
     body: 'Chúng tôi nhận được yêu cầu đặt mật khẩu mới cho tài khoản FinTrack của bạn. Nhấn nút bên dưới để tiếp tục.',
