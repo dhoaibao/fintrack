@@ -26,7 +26,7 @@ Item 10 of the [backend spec](../specs/ui-redesign-backend.md#10-getting-started
 
 ### Loading and failure
 
-The card shows only once the four reads have landed, and not at all while one runs or after one fails. It has no placeholder and no error of its own: the wallets and the budget already show theirs, and a card that came and went would flash on a workspace that is set up.
+The card shows only once the first read of all four has landed, and not at all while one of them runs or after one of them fails. A later read that fails keeps the last answer, as every block of the overview keeps its last read. It has no placeholder and no error of its own: the wallets and the budget already show theirs, and a card that came and went would flash on a workspace that is set up.
 
 ### The look and the place
 

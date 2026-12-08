@@ -197,7 +197,8 @@ export function OverviewPage() {
   // The total counts only these, and so does its label (ADR-065).
   const counted = active?.filter((wallet) => wallet.includeInNetWorth).length;
   const walletBlock = { ...blockData(walletsQuery), data: active };
-  // Shown only from reads that have landed; a failed one hides it (ADR-083).
+  // Shown once the first read of all four has landed; a failed first read
+  // hides it, and a later failed read keeps the last answer (ADR-083).
   const steps = gettingStartedSteps({
     wallets: active,
     transaction: gettingStartedQuery.data?.transaction,

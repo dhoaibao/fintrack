@@ -45,6 +45,8 @@ The user stopped the program on 2026-12-04, after run 8. Runs 1 to 8 are committ
 | Runs 6 and 8 | An amount of 999.999.999.999 is cut in a figure card at 1280px and on a phone, and in the wide transaction table | A smaller figure or a wider column |
 | Run 7 | The implemented [phase 3 spec](phase-3-financial-planning.md) still describes the chart of total assets | Leave it, or mark it |
 | Runs 4 and 8 | Two timing tests of `apps/eval` can fail while the machine is busy, and pass alone | Done: their limits were raised by the [debt follow-ups](debt-followups.md) |
+| Run 10 review, R1-1 | An open step of the getting-started card was named by its title and its line, where ADR-083 names it by its title | Done: the title names it and the line describes it, run `nav-cleanup` |
+| Run 10 review, R1-2 | A later failed read of the card keeps its last answer, where ADR-083 hid it after any failed read | Done: ADR-083 now says a failed first read hides it and a later one keeps the last answer, as every overview block does, run `nav-cleanup` |
 
 ### For later work
 

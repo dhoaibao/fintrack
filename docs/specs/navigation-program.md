@@ -18,11 +18,11 @@ Build the approved [navigation spec](navigation-redesign.md) ([ADR-084](../decis
 
 ## Outcome
 
-The three runs were built and committed on `main` on 2026-12-08: run 1 in `580cbf4`, run 2 in `c3ff4cc`, and run 3 in the commit that marks this record implemented. Nothing was pushed. After the program, the run `nav-followups` of the same day closed two of its follow-ups: run 3 R1-1, the empty tinted icon boxes of the workspaces on `/account`, and D26, the phone back of `/wallets`, which now goes back, else to "Tài khoản". Open follow-ups:
+The three runs were built and committed on `main` on 2026-12-08: run 1 in `580cbf4`, run 2 in `c3ff4cc`, and run 3 in the commit that marks this record implemented. Nothing was pushed. After the program, the run `nav-followups` of the same day closed two of its follow-ups: run 3 R1-1, the empty tinted icon boxes of the workspaces on `/account`, and D26, the phone back of `/wallets`, which now goes back, else to "Tài khoản". The run `nav-cleanup` of the same day closed the other three, and no follow-up is open:
 
-- R1-1: with ten screens, the selected row of the palette may scroll out of view in a low window; nothing scrolls it into view (inferred, not checked in a browser).
-- R1-2: while `FEATURES.walletManagement` is off, `/wallets` marks no entry; the flag is on in the build.
-- R1-3: spec AC-6 names `app-shell.spec.tsx` for "G" then "T", which `quick-add.spec.tsx` tests.
+- R1-1, fixed: with ten screens, the selected row of the palette could scroll out of view in a low window. The option the keys select, the preview included, now scrolls into view.
+- R1-2, closed as unreachable: while `FEATURES.walletManagement` is off, `/wallets` marks no entry, but the flag is on in the build.
+- R1-3, closed as not real: spec AC-6 is about `/account` and names no file for "G" then "T". AC-9 names the palette cases of `app-shell.spec.tsx`, which exist, and `quick-add.spec.tsx` tests "G" then "T".
 
 ## Standing approval
 
@@ -73,3 +73,6 @@ Given by the user on 2026-12-08, in the approval round of run 1.
 | 3 | clarify | D30: where `/account` lives in the code | `apps/web/src/settings`, beside `/settings`, whose rows it shares; the run stays within 15 scope paths, and the spec's evidence path follows | Its own folder `apps/web/src/account`, which needs a split | Main session |
 | follow-up | clarify | Run 3 R1-1: the workspaces that are not current on `/account` showed an empty tinted box | Each shows its initial on a `surface-2` box; the current one keeps `Check` on `primary-soft` | Hide the box; one neutral box for all | User |
 | follow-up | clarify | D26: the phone back of `/wallets` | Back in history, else "Tài khoản", as the settings pages go back, else "Cài đặt" | Keep the overview | User |
+| cleanup | clarify | R1-1: the palette row out of view | A ref on the selected option scrolls it into view, as Select and Combobox do, in the palette's own file | Export `keepInView` from `@fintrack/ui` | b-planner |
+| cleanup | clarify | R1-2: `/wallets` with the flag off | Closed as unreachable while the flag is on in the build | Mark an entry; retire the flag | User |
+| cleanup | clarify | R1-3: the test file of AC-6 | Closed as not real | Edit the spec | b-planner |
