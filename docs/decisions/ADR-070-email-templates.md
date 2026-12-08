@@ -12,12 +12,12 @@ The three emails (address verification, password reset, and notification) were b
 
 ### One layout
 
-- `apps/api/src/notification/email-layout.ts` renders all three: the name, a card with a heading, an optional notice on the warning ground for the figures of a notification, a text, a button, an optional line under it, the link in plain sight, and under the card why the email arrived.
-- It uses tables and inline styles, because mail clients support little else. It has no image, web font, stylesheet, script, or remote resource. The text part says the same, with each link alone on its line.
-- In place of the app icon, which a client may block as an image, a 32px `primary` tile with "F" and `radius-control` stands beside the name. It is not the icon, and is used only in email.
+- `apps/api/src/notification/email-layout.ts` renders all three: the name, a card with a heading, an optional notice on the warning ground for the figures of a notification, a text, a button, an optional line under it, the link in plain sight, and under the card why the email arrived. [ADR-079](ADR-079-email-logo-and-header.md) puts the app icon beside the name, centers the layout, and adds a copyright line.
+- It uses tables and inline styles, because mail clients support little else. It has no web font, stylesheet, or script, and no image or remote resource except the app icon of [ADR-079](ADR-079-email-logo-and-header.md). The text part says the same, with each link alone on its line.
+- A 32px `primary` tile with "F" stood beside the name in place of the app icon. Since [ADR-079](ADR-079-email-logo-and-header.md) it is the app icon itself.
 - Email is Light only. It declares so, but some clients change colors anyway.
 - The subjects are unchanged. The wording inside was rewritten.
-- The column is at most 600px wide, the usual width of email, which `docs/DESIGN.md` has no value for. The font is the `font-sans` stack, so a client without Inter shows its own. Type sizes are rows of `docs/DESIGN.md`: 18/26 heading, 16/23 name, 14/21 text, 14/20 button, 12/16 notes. The button is 44px tall.
+- The column is at most 600px wide, the usual width of email, which `docs/DESIGN.md` has no value for. The font is the `font-sans` stack, so a client without Inter shows its own. Type sizes are rows of `docs/DESIGN.md`: 18/26 heading, 20/29 name ([ADR-079](ADR-079-email-logo-and-header.md)), 14/21 text, 14/20 button, 12/16 notes. The button is 44px tall.
 
 ### The tokens
 

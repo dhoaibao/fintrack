@@ -8,7 +8,7 @@ A [UI redesign](specs/ui-redesign.md) replaced the screens part by part ([ADR-04
 
 Design has two sources, both in the repository ([ADR-042](decisions/ADR-042-design-md-source.md)):
 
-- [`packages/ui/src/theme.css`](../packages/ui/src/theme.css) is the only file that holds token values, and it wins for them. The exceptions are the app icon, whose files carry its colors, the Google logo on the Google sign-in button, whose colors are Google's ([ADR-073](decisions/ADR-073-google-logo.md)), and email, which copies the Light values it uses into [`email-theme.ts`](../apps/api/src/notification/email-theme.ts), checked by a test ([ADR-070](decisions/ADR-070-email-templates.md)).
+- [`packages/ui/src/theme.css`](../packages/ui/src/theme.css) is the only file that holds token values, and it wins for them. The exceptions are the app icon, whose files carry its colors, the Google logo on the Google sign-in button, whose colors are Google's ([ADR-073](decisions/ADR-073-google-logo.md)), and email, which copies the Light values it uses into [`email-theme.ts`](../apps/api/src/notification/email-theme.ts), checked by a test ([ADR-070](decisions/ADR-070-email-templates.md)). Email shows the app icon from `{origin}/icon-192.png` beside the name ([ADR-079](decisions/ADR-079-email-logo-and-header.md)).
 - This document holds everything else: rules, component patterns, screen layouts, and the font sizes and radii outside the token scales.
 
 How to use and change them:
