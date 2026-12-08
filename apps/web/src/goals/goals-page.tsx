@@ -23,7 +23,7 @@ import {
   TransfersCard,
 } from './goal-parts.js';
 import { GoalsHeader } from './goals-header.js';
-import { GoalsSectionSwitch } from './section-switch.js';
+import { PlanSwitch } from './section-switch.js';
 import { ListLoading, LoadError } from './states.js';
 import { useGoalActions, type GoalActions } from './use-goal-actions.js';
 import { useGoalsScreen } from './use-goals-screen.js';
@@ -58,7 +58,7 @@ export function GoalsPage() {
           member ? null : { onCreate: owner && (() => owner.create('sinking')) }
         }
       />
-      <GoalsSectionSwitch current="goals" />
+      <PlanSwitch current="goals" />
       {!view ? (
         screen.failed ? (
           <LoadError onRetry={screen.retry} />

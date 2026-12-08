@@ -1,6 +1,6 @@
 # ADR-054: Redesign of AI quick add and the AI providers
 
-- Status: Accepted
+- Status: Accepted; [ADR-084](ADR-084-navigation-by-task.md) moves search of the wide header into the side and leads the account menu's "Cài đặt" to the page "Cài đặt".
 - Date: 2026-12-03
 - Supersedes: the layout of S02 in [ADR-017](ADR-017-quick-add-screen-deviations.md) and [ADR-023](ADR-023-quick-add-ai-states.md); the layout and the form of S07 in [ADR-020](ADR-020-ai-providers-screen.md); the shell row of [ADR-047](ADR-047-redesign-app-shell.md#search-and-the-bell-until-a-screen-draws-them) on the AI providers. The behavior and the words of those ADRs stand, except as listed.
 

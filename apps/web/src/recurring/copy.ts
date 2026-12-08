@@ -6,12 +6,10 @@ import type {
 
 /** Every Vietnamese string of the rule screen, as ADR-035 words them. */
 export const RECURRING_COPY = {
-  entry: 'Định kỳ',
   entryLabel: 'Giao dịch định kỳ',
   title: 'Giao dịch định kỳ',
   subtitle: 'Tự ghi các khoản thu, chi lặp lại vào ngày đến hạn.',
   add: 'Thêm lịch định kỳ',
-  back: 'Quay lại giao dịch',
   listLabel: 'Lịch định kỳ',
   loading: 'Đang tải lịch định kỳ',
   loadError: 'Không tải được lịch định kỳ. Vui lòng thử lại.',

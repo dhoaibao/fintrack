@@ -5,7 +5,6 @@ import {
   Chip,
   MonthPicker,
   Skeleton,
-  buttonVariants,
   cn,
   useToast,
 } from '@fintrack/ui';
@@ -17,8 +16,8 @@ import {
   type Wallet,
 } from '@fintrack/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { Plus, Repeat, Search } from 'lucide-react';
+import { useNavigate, useSearch } from '@tanstack/react-router';
+import { Plus, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiRequestError } from '../lib/api.js';
 import {
@@ -51,13 +50,12 @@ import {
 import { pickableWallets } from '../lib/wallets.js';
 import { BellButton } from '../notifications/bell.js';
 import { walletLook } from '../overview/visuals.js';
-import { RECURRING_COPY } from '../recurring/copy.js';
-import { RECURRING_RULES_PATH } from '../recurring/path.js';
 import { RuleFormSheet } from '../recurring/rule-form-sheet.js';
 import type { TransactionsSearch } from '../routes.js';
 import { AddTransactionButton } from '../shell/add-transaction-button.js';
 import { SearchField } from '../shell/search-field.js';
 import { useShell } from '../shell/shell-context.js';
+import { TransactionTabs } from '../shell/link-tabs.js';
 import { useTransactionModal } from '../transactions/add-transaction-context.js';
 import {
   amountKindOf,
@@ -111,20 +109,6 @@ const KIND_FILTERS: readonly {
 function monthWithYear(monthKey: string): string {
   const [year, month] = monthKey.split('-');
   return `Tháng ${Number(month)}/${year}`;
-}
-
-/** Not on the artboard: the way to the rule screen (ADR-035). */
-function RecurringRulesLink({ phone }: { phone: boolean }) {
-  return (
-    <Link
-      to={RECURRING_RULES_PATH}
-      aria-label={phone ? RECURRING_COPY.entryLabel : undefined}
-      className={cn(buttonVariants({ variant: 'secondary' }), 'max-md:h-11')}
-    >
-      <Repeat aria-hidden="true" className="size-4" strokeWidth={2.2} />
-      {RECURRING_COPY.entry}
-    </Link>
-  );
 }
 
 /** The month with its counts, once the month is read. */
@@ -182,36 +166,38 @@ function PageHeader({
             />
           </div>
         </header>
+        <TransactionTabs current="transactions" />
         <div className="flex flex-wrap items-center justify-between gap-3">
           {picker}
-          <RecurringRulesLink phone />
         </div>
       </>
     );
   }
 
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4">
-      <div className="flex min-w-0 flex-col gap-1">
-        <h1 className="text-h1 text-text">Giao dịch</h1>
-        <p className="text-body text-text-muted">
-          {counts ? `${month} · ${counts}` : month}
-        </p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <RecurringRulesLink phone={false} />
-        {picker}
-        {/* Without a bottom bar to hold, this button takes the hold. */}
-        {narrow ? (
-          <AddTransactionButton />
-        ) : (
-          <Button onClick={() => openAddTransaction()}>
-            <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
-            Thêm giao dịch
-          </Button>
-        )}
-      </div>
-    </header>
+    <>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1 className="text-h1 text-text">Giao dịch</h1>
+          <p className="text-body text-text-muted">
+            {counts ? `${month} · ${counts}` : month}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {picker}
+          {/* Without a bottom bar to hold, this button takes the hold. */}
+          {narrow ? (
+            <AddTransactionButton />
+          ) : (
+            <Button onClick={() => openAddTransaction()}>
+              <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
+              Thêm giao dịch
+            </Button>
+          )}
+        </div>
+      </header>
+      <TransactionTabs current="transactions" />
+    </>
   );
 }
 

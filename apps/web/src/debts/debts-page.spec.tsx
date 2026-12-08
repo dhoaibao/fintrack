@@ -224,9 +224,12 @@ describe('S06 on a phone', () => {
       expect(main().getByRole('button', { name })).toBeTruthy();
     }
     expect(screen.queryByRole('button', { name: 'Tài khoản' })).toBeNull();
-    const sections = main().getByRole('navigation', {
-      name: 'Mục tiêu hay nợ',
-    });
+    const sections = main().getByRole('navigation', { name: 'Kế hoạch' });
+    expect(
+      within(sections)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Ngân sách', 'Mục tiêu', 'Nợ']);
     const current = within(sections).getByRole('link', { current: 'page' });
     expect(current.textContent).toBe('Nợ');
     expect(current.className).toContain('after:-inset-y-1.25');
@@ -509,13 +512,13 @@ describe('the shell around a debt (AC-5)', () => {
     },
   );
 
-  it('marks Mục tiêu on the phone bar of the list', async () => {
+  it('marks Kế hoạch on the phone bar of the list', async () => {
     open({ path: '/debts', phone: true });
     const bar = await screen.findByRole('navigation', {
       name: 'Điều hướng dưới',
     });
 
-    expect(marked(bar, 'Mục tiêu')).toBe('page');
+    expect(marked(bar, 'Kế hoạch')).toBe('page');
   });
 
   it('hides the bottom bar on a debt only', async () => {

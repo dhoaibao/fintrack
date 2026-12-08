@@ -10,17 +10,11 @@ import {
   Skeleton,
   useToast,
 } from '@fintrack/ui';
-import { Link, useNavigate } from '@tanstack/react-router';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Info,
-  Plus,
-  Repeat,
-  Tag,
-} from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+import { ChevronRight, Info, Plus, Repeat, Tag } from 'lucide-react';
 import { createElement, useMemo, useState, type ReactNode } from 'react';
 import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
+import { TransactionTabs } from '../shell/link-tabs.js';
 import {
   useActiveWorkspace,
   useCategoriesQuery,
@@ -60,69 +54,64 @@ function PageHeader({
   /** Null for a member, who cannot add. */
   add: AddAction | null;
 }) {
-  const navigate = useNavigate();
-
   if (phone) {
     return (
-      <header className="flex items-center gap-2.5">
-        <Button
-          variant="secondary"
-          size="icon-lg"
-          aria-label={RECURRING_COPY.back}
-          onClick={() => void navigate({ to: '/transactions' })}
-          className="[&_svg]:size-[17px]"
-        >
-          <ChevronLeft aria-hidden="true" strokeWidth={2} />
-        </Button>
-        <h1 className="min-w-0 flex-1 text-[17px] leading-6 font-bold text-text">
-          {RECURRING_COPY.title}
-        </h1>
-        {add ? (
-          <Button
-            size="icon-lg"
-            aria-label={RECURRING_COPY.add}
-            disabled={!add.onAdd}
-            onClick={add.onAdd}
-            className="[&_svg]:size-[17px]"
-          >
-            <Plus aria-hidden="true" strokeWidth={2.2} />
-          </Button>
-        ) : null}
-      </header>
+      <>
+        <header className="flex min-h-11 items-center gap-2.5">
+          <h1 className="min-w-0 flex-1 text-[17px] leading-6 font-bold text-text">
+            {RECURRING_COPY.title}
+          </h1>
+          {add ? (
+            <Button
+              size="icon-lg"
+              aria-label={RECURRING_COPY.add}
+              disabled={!add.onAdd}
+              onClick={add.onAdd}
+              className="[&_svg]:size-[17px]"
+            >
+              <Plus aria-hidden="true" strokeWidth={2.2} />
+            </Button>
+          ) : null}
+        </header>
+        <TransactionTabs current="recurring" />
+      </>
     );
   }
 
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4">
-      <div className="flex min-w-0 flex-col gap-1">
-        <nav
-          aria-label={RECURRING_COPY.crumbs}
-          className="flex items-center gap-1.5 text-small leading-[19px] text-text-muted"
-        >
-          <Link
-            to="/transactions"
-            search={{}}
-            className="rounded-badge outline-hidden hover:underline focus-visible:shadow-halo-button"
+    <>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          <nav
+            aria-label={RECURRING_COPY.crumbs}
+            className="flex items-center gap-1.5 text-small leading-[19px] text-text-muted"
           >
-            {RECURRING_COPY.crumbParent}
-          </Link>
-          <ChevronRight aria-hidden="true" className="size-3.5" />
-          <span aria-current="page" className="font-semibold text-text-2">
-            {RECURRING_COPY.title}
-          </span>
-        </nav>
-        <h1 className="text-h1 text-text">{RECURRING_COPY.title}</h1>
-        <p className="text-body text-text-muted">{RECURRING_COPY.subtitle}</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {add ? (
-          <Button disabled={!add.onAdd} onClick={add.onAdd}>
-            <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
-            {RECURRING_COPY.add}
-          </Button>
-        ) : null}
-      </div>
-    </header>
+            <Link
+              to="/transactions"
+              search={{}}
+              className="rounded-badge outline-hidden hover:underline focus-visible:shadow-halo-button"
+            >
+              {RECURRING_COPY.crumbParent}
+            </Link>
+            <ChevronRight aria-hidden="true" className="size-3.5" />
+            <span aria-current="page" className="font-semibold text-text-2">
+              {RECURRING_COPY.title}
+            </span>
+          </nav>
+          <h1 className="text-h1 text-text">{RECURRING_COPY.title}</h1>
+          <p className="text-body text-text-muted">{RECURRING_COPY.subtitle}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {add ? (
+            <Button disabled={!add.onAdd} onClick={add.onAdd}>
+              <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
+              {RECURRING_COPY.add}
+            </Button>
+          ) : null}
+        </div>
+      </header>
+      <TransactionTabs current="recurring" />
+    </>
   );
 }
 

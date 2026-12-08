@@ -335,9 +335,9 @@ describe('S03 TransactionsPage', () => {
   });
 
   it.each([
-    ['a wide screen', false, 'Định kỳ'],
-    ['a phone', true, 'Giao dịch định kỳ'],
-  ])('links to the rule screen on %s', async (_where, phone, name) => {
+    ['a wide screen', false],
+    ['a phone', true],
+  ])('leads to the rule screen by its tab on %s', async (_where, phone) => {
     setupApiMock();
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: phone && query.startsWith('(max-width'),
@@ -358,11 +358,27 @@ describe('S03 TransactionsPage', () => {
       />,
     );
 
-    // The sidebar has a "Định kỳ" too.
-    const link = await within(await screen.findByRole('main')).findByRole(
-      'link',
-      { name },
+    // The tabs of ADR-084, at every width; the header has no other way.
+    const tabs = within(
+      await within(await screen.findByRole('main')).findByRole('navigation', {
+        name: 'Giao dịch',
+      }),
     );
+    expect(tabs.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Giao dịch',
+      'Định kỳ',
+    ]);
+    expect(
+      tabs
+        .getByRole('link', { name: 'Giao dịch' })
+        .getAttribute('aria-current'),
+    ).toBe('page');
+    expect(
+      within(screen.getByRole('main')).queryByRole('link', {
+        name: 'Giao dịch định kỳ',
+      }),
+    ).toBeNull();
+    const link = tabs.getByRole('link', { name: 'Định kỳ' });
     expect(link.getAttribute('href')).toBe('/transactions/recurring');
     await user.click(link);
 

@@ -11,3 +11,11 @@ export const SETTINGS_PAGE = {
   },
   theme: 'Giao diện',
 } as const;
+
+export const ACCOUNT_PAGE = {
+  title: 'Tài khoản',
+  workspaces: 'Không gian',
+  wallets: 'Ví',
+  settings: 'Cài đặt',
+  signOut: 'Đăng xuất',
+} as const;

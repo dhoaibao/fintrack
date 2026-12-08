@@ -1,10 +1,10 @@
 # Navigation redesign
 
-Status: approved
+Status: implemented
 
 ## Goal
 
-Make the navigation of the app shell (F07) follow what the person is doing, with one place for each screen, so that every width reaches every screen in the same way. The decision is [ADR-084](../decisions/ADR-084-navigation-by-task.md). On 2026-12-08 the user chose the grouping by task, the phone tabs "Kế hoạch" and "Tài khoản", search and the bell at the top of the sidebar, and this spec before any code; the same day they approved it as proposed, which settled its two open questions as written below.
+Make the navigation of the app shell (F07) follow what the person is doing, with one place for each screen, so that every width reaches every screen in the same way. The decision is [ADR-084](../decisions/ADR-084-navigation-by-task.md). On 2026-12-08 the user chose the grouping by task, the phone tabs "Kế hoạch" and "Tài khoản", search and the bell at the top of the sidebar, and this spec before any code; the same day they approved it as proposed, which settled its two open questions as written below. The [navigation program](navigation-program.md) built it in three runs on 2026-12-08; its Decisions table records the choices the spec left open.
 
 ## Problems found
 
@@ -93,7 +93,7 @@ From 768px no entry leads to it; opened there, it shows the same page and the si
 
 ### Search and the bell in the screens
 
-- From 768px, the screen headers no longer hold the search field that opens the palette (`shell/search-field.tsx`, today in the overview, transactions, rules, budget, goals and one goal, debts and one debt, AI providers, and notification settings) or the bell: the sidebar and the rail hold them on every screen. The search field inside the list card of "Giao dịch", which filters the rows, stays.
+- From 768px, the screen headers no longer hold the search field that opens the palette (`shell/search-field.tsx`, today in the overview, transactions, rules, budget, goals and one goal, debts and one debt, AI providers, and notification settings) or the bell: the sidebar and the rail hold them on every screen. The search field inside the list card of "Giao dịch", which opens the palette ([ADR-049](../decisions/ADR-049-redesign-transactions.md)), stays.
 - Below 768px nothing changes: the main screens keep search and the bell in their headers, and the avatar of the overview band still opens the account menu.
 
 ### Command palette
@@ -111,7 +111,7 @@ The run that builds this updates F07 and "Layout" in `docs/DESIGN.md`, the S03 h
 - AC-3: WHEN the rail shows THEN it reaches search, the bell, all seven entries, and the avatar. Evidence: automated, `app-shell.spec.tsx`.
 - AC-4: WHEN the search button or the bell of the sidebar or the rail is pressed on any screen from 768px THEN the palette or the notification list opens, and no screen header from 768px holds a search field that opens the palette or a bell. Evidence: automated, `app-shell.spec.tsx` and the header cases of the spec file of each screen that imports `SearchField` or `BellButton` today, found with `rg`.
 - AC-5: WHEN a phone opens "Kế hoạch" THEN the last plan screen of the session opens, or Ngân sách; the switch reaches the other two. Evidence: automated, `app-shell.spec.tsx`; browser, `shell.spec.ts`.
-- AC-6: WHEN a phone opens "Tài khoản" THEN `/account` shows the account, the workspaces with "Tạo không gian mới", "Ví", "Cài đặt", and "Đăng xuất", and each works as in the account menu. Evidence: automated, a new `apps/web/src/account/account-page.spec.tsx`; browser, `workspaces.spec.ts`.
+- AC-6: WHEN a phone opens "Tài khoản" THEN `/account` shows the account, the workspaces with "Tạo không gian mới", "Ví", "Cài đặt", and "Đăng xuất", and each works as in the account menu. Evidence: automated, a new `apps/web/src/settings/account-page.spec.tsx`; browser, `workspaces.spec.ts`.
 - AC-7: WHEN `/settings` opens THEN it lists "Nhà cung cấp AI", "Thông báo", and "Giao diện"; the first two lead to their screens and the theme choice applies at once. Evidence: automated, a new `apps/web/src/settings/settings-page.spec.tsx`; browser, `theme.spec.ts`.
 - AC-8: WHEN "Giao dịch" or "Định kỳ" is open THEN the two tabs show and switch between the two paths; on a phone the rule screen has the bottom bar and no back button. Evidence: automated, `transactions-page.spec.tsx` and `recurring-rules-page.spec.tsx`; browser, `recurring-rules.spec.ts`.
 - AC-9: WHEN the palette is opened with no text THEN "Màn hình" lists the ten screens of the requirement, and typing "dinh ky" or "vi" finds "Định kỳ" or "Ví". Evidence: automated, the palette cases of `app-shell.spec.tsx`.

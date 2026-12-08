@@ -31,7 +31,8 @@ import { OverviewPage } from './pages/overview-page.js';
 import { TransactionsPage } from './pages/transactions-page.js';
 import { RECURRING_RULES_PATH } from './recurring/path.js';
 import { RecurringRulesPage } from './recurring/recurring-rules-page.js';
-import { SETTINGS_PATH } from './settings/path.js';
+import { AccountPage } from './settings/account-page.js';
+import { ACCOUNT_PATH, SETTINGS_PATH } from './settings/path.js';
 import { SettingsPage } from './settings/settings-page.js';
 import { AppShell } from './shell/app-shell.js';
 import { WALLETS_PATH } from './wallets/path.js';
@@ -130,6 +131,12 @@ const settingsRoute = createRoute({
   component: SettingsPage,
 });
 
+const accountRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: ACCOUNT_PATH,
+  component: AccountPage,
+});
+
 const notificationSettingsRoute = createRoute({
   getParentRoute: () => appShellRoute,
   path: NOTIFICATION_SETTINGS_PATH,
@@ -189,6 +196,7 @@ const routeTree = rootRoute.addChildren([
       goalDetailRoute,
       debtsRoute,
       debtDetailRoute,
+      accountRoute,
       settingsRoute,
       aiProvidersRoute,
       notificationSettingsRoute,

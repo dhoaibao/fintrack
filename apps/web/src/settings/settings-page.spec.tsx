@@ -125,7 +125,7 @@ describe('the page "Cài đặt"', () => {
     expect(within(list).queryByRole('radiogroup')).toBeNull();
   });
 
-  it('is a sub-page on a phone whose back leads to the overview', async () => {
+  it('is a sub-page on a phone whose back leads to "Tài khoản"', async () => {
     const { router, user } = renderAt('/settings', 390);
     await rows();
 
@@ -135,7 +135,9 @@ describe('the page "Cài đặt"', () => {
 
     await user.click(screen.getByRole('button', { name: 'Quay lại' }));
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/account'),
+    );
   });
 
   it('leaves search to the side from 768px', async () => {

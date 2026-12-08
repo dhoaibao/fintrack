@@ -1,6 +1,6 @@
 # ADR-065: Wallets of one's own: the screen, the form, and the order
 
-- Status: Accepted
+- Status: Accepted; [ADR-084](ADR-084-navigation-by-task.md) takes "Quản lý ví" out of the account menu: Ví of the side and of "Tài khoản" lead to the wallets, which mark Ví.
 - Date: 2026-12-04
 - Supersedes: in [ADR-048](ADR-048-redesign-overview.md#what-is-shown-in-place-of-what-the-boards-draw), that a wallet card takes the color of its type, that its digits are not shown, and that "Quản lý ví" and "Thêm ví" are hidden; in [ADR-047](ADR-047-redesign-app-shell.md), that "Quản lý ví" is closed; in [ADR-026](ADR-026-provider-empty-wallet.md) and [section 3 of the phase 2 spec](../specs/phase-2-ai-quick-add.md#3-parsing-quick-add-input), that the default wallet is the oldest
 

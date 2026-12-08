@@ -1,5 +1,6 @@
 import { createMemoryHistory } from '@tanstack/react-router';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -48,8 +49,6 @@ const SUB_PAGES = [
   '/settings/',
   '/settings/ai-providers',
   '/settings/notifications',
-  '/transactions/recurring',
-  '/transactions/recurring/',
   '/wallets',
   GOAL,
   `${GOAL}/`,
@@ -137,6 +136,12 @@ describe('the sidebar from 1280px', () => {
     expect((await account()).textContent).toContain('Minh Anh');
     expect((await account()).textContent).toContain('anh@example.com');
     expect(noBottomNav()?.className.split(' ')).toContain('md:hidden');
+  });
+
+  it.each([1440, 1024])('marks no entry on /account at %ipx', async (width) => {
+    renderAt('/account', width);
+
+    expect(current(await sideNav())).toEqual([]);
   });
 
   it('lists Ví after Giao dịch while the wallets are open', async () => {
@@ -408,9 +413,14 @@ describe('the phone shell below 768px', () => {
     expect(names(bar)).toEqual([
       'Tổng quan',
       'Giao dịch',
-      'Ngân sách',
-      'Mục tiêu',
+      'Kế hoạch',
+      'Tài khoản',
     ]);
+    expect(
+      within(bar)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Thêm giao dịch']);
     expect(current(bar)).toEqual(['Tổng quan']);
     expect(screen.queryByRole('navigation', { name: 'Điều hướng' })).toBeNull();
     const header = (await account()).closest('header')!;
@@ -421,14 +431,47 @@ describe('the phone shell below 768px', () => {
       within(header).getByRole('button', { name: /^Thông báo/ }),
     ).toBeTruthy();
 
-    await user.click(within(bar).getByRole('link', { name: 'Ngân sách' }));
+    // A new session has opened no plan screen: Kế hoạch is the budget.
+    await user.click(within(bar).getByRole('link', { name: 'Kế hoạch' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/budget'));
   });
 
-  it.each(['/debts', '/goals'])('keeps the goals tab on %s', async (path) => {
+  it.each([
+    ['/', 'Tổng quan'],
+    ['/transactions', 'Giao dịch'],
+    ['/transactions/recurring', 'Giao dịch'],
+    ['/transactions/recurring/', 'Giao dịch'],
+    ['/budget', 'Kế hoạch'],
+    ['/goals', 'Kế hoạch'],
+    ['/debts', 'Kế hoạch'],
+    ['/account', 'Tài khoản'],
+  ])('marks %s as %s alone on the bar', async (path, label) => {
     renderAt(path, 390);
 
-    expect(current(await bottomNav())).toEqual(['Mục tiêu']);
+    expect(current(await bottomNav())).toEqual([label]);
+  });
+
+  it.each([
+    ['/goals', '/goals'],
+    [DEBT, '/debts'],
+    ['/budget', '/budget'],
+  ])('returns Kế hoạch to the plan screen of %s', async (opened, plan) => {
+    const { router, user } = renderAt(opened, 390);
+    await screen.findByRole('main');
+    await act(() => router.navigate({ to: '/' }));
+    const bar = await bottomNav();
+
+    await user.click(within(bar).getByRole('link', { name: 'Kế hoạch' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(plan));
+    expect(current(await bottomNav())).toEqual(['Kế hoạch']);
+  });
+
+  it('keeps the bar on the rule screen, with no back button', async () => {
+    renderAt('/transactions/recurring', 390);
+
+    expect(current(await bottomNav())).toEqual(['Giao dịch']);
+    expect(screen.queryByRole('button', { name: /^Quay lại/ })).toBeNull();
   });
 
   it('opens the form on a tap of the add button', async () => {
@@ -587,16 +630,16 @@ describe('the parts behind flags', () => {
     },
   );
 
-  it('leads a phone to the wallets from "Quản lý ví"', async () => {
+  it('leaves the wallets to "Tài khoản" on a phone', async () => {
     flags.walletManagement = true;
-    const { router, user } = renderAt('/', 390);
+    const { user } = renderAt('/', 390);
     await user.click(await account());
 
-    await user.click(await screen.findByRole('button', { name: 'Quản lý ví' }));
-
-    await waitFor(() =>
-      expect(router.state.location.pathname).toBe('/wallets'),
-    );
+    const sheet = await screen.findByRole('dialog', { name: 'Tài khoản' });
+    expect(within(sheet).getByRole('button', { name: 'Cài đặt' })).toBeTruthy();
+    expect(
+      within(sheet).queryByRole('button', { name: 'Quản lý ví' }),
+    ).toBeNull();
   });
 });
 
@@ -763,10 +806,12 @@ describe('the page beside the shell', () => {
 });
 
 describe('a switch of workspace', () => {
-  it.each(['/settings', '/settings/ai-providers', '/transactions/recurring'])(
-    'keeps the place on %s',
-    (path) => {
-      expect(placeAfterSwitch(path, {})).toBeNull();
-    },
-  );
+  it.each([
+    '/settings',
+    '/settings/ai-providers',
+    '/transactions/recurring',
+    '/account',
+  ])('keeps the place on %s', (path) => {
+    expect(placeAfterSwitch(path, {})).toBeNull();
+  });
 });

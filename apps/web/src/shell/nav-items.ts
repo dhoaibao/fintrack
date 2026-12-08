@@ -1,5 +1,7 @@
 import {
   ArrowLeftRight,
+  CircleUser,
+  ClipboardList,
   CreditCard,
   LayoutGrid,
   PieChart,
@@ -11,7 +13,7 @@ import {
 import { DEBTS_PATH } from '../debts/path.js';
 import { GOALS_PATH } from '../goals/path.js';
 import { FEATURES } from '../lib/features.js';
-import { SETTINGS_PATH } from '../settings/path.js';
+import { ACCOUNT_PATH, SETTINGS_PATH } from '../settings/path.js';
 import { WALLETS_PATH } from '../wallets/path.js';
 
 export type NavPath =
@@ -21,7 +23,23 @@ export type NavPath =
   | typeof WALLETS_PATH
   | typeof GOALS_PATH
   | typeof DEBTS_PATH
-  | typeof SETTINGS_PATH;
+  | typeof SETTINGS_PATH
+  | typeof ACCOUNT_PATH;
+
+/** The screens of "Kế hoạch", the plan tab of a phone. */
+export type PlanPath = '/budget' | typeof GOALS_PATH | typeof DEBTS_PATH;
+
+/**
+ * The plan screen a path belongs to, if any: a goal or a debt counts as its
+ * list (ADR-084).
+ */
+export function planOf(path: string): PlanPath | null {
+  if (path === '/budget') return '/budget';
+  for (const list of [GOALS_PATH, DEBTS_PATH] as const) {
+    if (path === list || path.startsWith(`${list}/`)) return list;
+  }
+  return null;
+}
 
 export interface NavItem {
   to: NavPath;
@@ -64,8 +82,15 @@ export const SETTINGS_ITEM: NavItem = {
   icon: Settings,
 };
 
-/** The tabs of a phone, two on each side of the add button. */
-export const BOTTOM_ITEMS = {
-  before: [OVERVIEW, TRANSACTIONS],
-  after: [BUDGET, GOALS],
-} as const;
+/** The tabs of a phone before the add button. */
+export const BOTTOM_BEFORE: readonly NavItem[] = [OVERVIEW, TRANSACTIONS];
+
+/** The plan tab, which leads to the plan screen last opened. */
+export const PLAN_TAB = { label: 'Kế hoạch', icon: ClipboardList } as const;
+
+/** The account tab, which opens the page "Tài khoản". */
+export const ACCOUNT_TAB: NavItem = {
+  to: ACCOUNT_PATH,
+  label: 'Tài khoản',
+  icon: CircleUser,
+};

@@ -1,14 +1,12 @@
-import { Menu, SegmentedControl, cn, type MenuItem } from '@fintrack/ui';
+import { Menu, SegmentedControl, cn } from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { ArrowLeft, SlidersHorizontal, Wallet } from 'lucide-react';
+import { ArrowLeft, Settings } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { authClient } from '../lib/auth-client.js';
 import { FEATURES } from '../lib/features.js';
 import { useTheme, type ThemeChoice } from '../lib/theme.js';
-import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { SETTINGS_PATH } from '../settings/path.js';
-import { WALLETS_PATH } from '../wallets/path.js';
 import { useWorkspaceMenuItems } from './workspace-box.js';
 
 /** The theme choices, as the account menu and the page "Cài đặt" offer them. */
@@ -72,12 +70,10 @@ export function Avatar({
   );
 }
 
-/** The menu of the account, opened by the user block or an avatar (FND-09). */
-export function AccountMenu({ trigger }: { trigger: ReactElement }) {
+/** Signing out, as the account menu and the page "Tài khoản" do it. */
+export function useSignOut() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { name, email, initials } = useAccount();
-  const { choice, choose } = useTheme();
   const [signingOut, setSigningOut] = useState(false);
 
   async function signOut() {
@@ -92,23 +88,18 @@ export function AccountMenu({ trigger }: { trigger: ReactElement }) {
     }
   }
 
+  return { signingOut, signOut };
+}
+
+/** The menu of the account, opened by the user block or an avatar (FND-09). */
+export function AccountMenu({ trigger }: { trigger: ReactElement }) {
+  const navigate = useNavigate();
+  const { name, email, initials } = useAccount();
+  const { choice, choose } = useTheme();
+  const { signingOut, signOut } = useSignOut();
+
   // The switcher of every width: the rail and a phone have no workspace box.
   const workspaceItems = useWorkspaceMenuItems();
-
-  // From 768px the sidebar and the rail have Ví; a phone keeps this way to it
-  // until its own page of the account (navigation program, D2).
-  const phone = useMediaQuery(PHONE_QUERY);
-  const wallets: MenuItem[] =
-    FEATURES.walletManagement && phone
-      ? [
-          {
-            key: 'wallets',
-            label: 'Quản lý ví',
-            icon: <Wallet />,
-            onSelect: () => void navigate({ to: WALLETS_PATH }),
-          },
-        ]
-      : [];
 
   return (
     <Menu
@@ -131,15 +122,11 @@ export function AccountMenu({ trigger }: { trigger: ReactElement }) {
       }
       items={[
         ...workspaceItems,
-        ...wallets.map((item) => ({
-          ...item,
-          separatorBefore: workspaceItems.length > 0,
-        })),
         {
           key: 'settings',
           label: 'Cài đặt',
-          icon: <SlidersHorizontal />,
-          separatorBefore: workspaceItems.length > 0 && wallets.length === 0,
+          icon: <Settings />,
+          separatorBefore: workspaceItems.length > 0,
           onSelect: () => void navigate({ to: SETTINGS_PATH }),
         },
         {

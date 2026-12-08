@@ -1,6 +1,6 @@
 # ADR-055: Redesign of the notifications
 
-- Status: Accepted
+- Status: Accepted; [ADR-084](ADR-084-navigation-by-task.md) moves search of the wide header into the side and gives the bell a place in the side on every screen from 768px.
 - Date: 2026-12-03
 - Supersedes: the layout of the list behind the bell and of the notification settings in [ADR-038](ADR-038-notifications.md); the shell row of [ADR-047](ADR-047-redesign-app-shell.md#search-and-the-bell-until-a-screen-draws-them) on the notification settings, its last screen. The rules of ADR-038 stand.
 

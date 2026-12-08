@@ -1,14 +1,7 @@
 /** The page "Cài đặt": one way to every setting (ADR-084). */
 import { Button, Card, SegmentedControl, cn } from '@fintrack/ui';
-import { Link, useNavigate } from '@tanstack/react-router';
-import {
-  Bell,
-  ChevronLeft,
-  ChevronRight,
-  Cpu,
-  SunMoon,
-  type LucideIcon,
-} from 'lucide-react';
+import { useNavigate } from '@tanstack/react-router';
+import { Bell, ChevronLeft, Cpu, SunMoon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { AI_PROVIDERS_PATH } from '../ai-providers/path.js';
 import { FEATURES } from '../lib/features.js';
@@ -22,67 +15,8 @@ import { NOTIFICATION_SETTINGS_PATH } from '../notifications/path.js';
 import { THEME_OPTIONS } from '../shell/account-menu.js';
 import { AddTransactionButton } from '../shell/add-transaction-button.js';
 import { SETTINGS_PAGE as COPY } from './copy.js';
-
-const FOCUS = 'outline-hidden focus-visible:shadow-halo-button';
-const ROW = 'flex min-h-14 items-center gap-3 px-4 py-2.5';
-
-function RowFace({
-  icon: Icon,
-  title,
-  line,
-}: {
-  icon: LucideIcon;
-  title: string;
-  line?: string;
-}) {
-  return (
-    <>
-      <span
-        aria-hidden="true"
-        className="flex size-9 flex-none items-center justify-center rounded-icon bg-primary-soft text-primary"
-      >
-        <Icon className="size-[17px]" strokeWidth={2} />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-body font-semibold text-text">{title}</span>
-        {line ? (
-          <span className="text-caption font-medium text-text-muted">
-            {line}
-          </span>
-        ) : null}
-      </span>
-    </>
-  );
-}
-
-function LinkRow({
-  to,
-  icon,
-  title,
-  line,
-}: {
-  to: typeof AI_PROVIDERS_PATH | typeof NOTIFICATION_SETTINGS_PATH;
-  icon: LucideIcon;
-  title: string;
-  line: string;
-}) {
-  return (
-    <li>
-      <Link
-        to={to}
-        search={{}}
-        className={cn(ROW, 'text-left hover:bg-surface-2', FOCUS)}
-      >
-        <RowFace icon={icon} title={title} line={line} />
-        <ChevronRight
-          aria-hidden="true"
-          className="size-4 flex-none text-text-muted"
-          strokeWidth={2}
-        />
-      </Link>
-    </li>
-  );
-}
+import { ACCOUNT_PATH } from './path.js';
+import { LinkRow, ROW, RowFace } from './rows.js';
 
 function ThemeRow() {
   const { choice, choose } = useTheme();
@@ -110,9 +44,8 @@ function Header({ phone }: { phone: boolean }): ReactNode {
           variant="secondary"
           size="icon-lg"
           aria-label={COPY.back}
-          // The overview, whose avatar opens the account menu, until the page
-          // "Tài khoản" exists (navigation program, D1).
-          onClick={() => void navigate({ to: '/' })}
+          // "Cài đặt" is reached from "Tài khoản" on a phone (ADR-084).
+          onClick={() => void navigate({ to: ACCOUNT_PATH })}
           className="shrink-0 [&_svg]:size-[17px]"
         >
           <ChevronLeft aria-hidden="true" strokeWidth={2.2} />

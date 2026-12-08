@@ -308,9 +308,14 @@ describe('S05 on a phone', () => {
       expect(main().getByRole('button', { name })).toBeTruthy();
     }
     expect(screen.queryByRole('button', { name: 'Tài khoản' })).toBeNull();
-    const nav = main().getByRole('navigation', { name: 'Mục tiêu hay nợ' });
+    const nav = main().getByRole('navigation', { name: 'Kế hoạch' });
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Ngân sách', 'Mục tiêu', 'Nợ']);
     const current = within(nav).getByRole('link', { current: 'page' });
-    expect(current.textContent).toBe('Mục tiêu & quỹ');
+    expect(current.textContent).toBe('Mục tiêu');
     // 34px, and 44px to touch.
     expect(current.className).toContain('after:-inset-y-1.25');
     expect(main().getByRole('button', { name: 'Góp thêm' })).toBeTruthy();
@@ -633,14 +638,14 @@ describe('the shell around S05 and S06 (AC-5)', () => {
     within(nav).getByRole('link', { name }).getAttribute('aria-current');
 
   it.each(['/goals', '/debts'])(
-    'keeps the goals tab of the phone active on %s',
+    'keeps the plan tab of the phone active on %s',
     async (path) => {
       open({ path, phone: true });
       const bar = await screen.findByRole('navigation', {
         name: 'Điều hướng dưới',
       });
 
-      expect(marked(bar, 'Mục tiêu')).toBe('page');
+      expect(marked(bar, 'Kế hoạch')).toBe('page');
     },
   );
 

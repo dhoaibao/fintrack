@@ -2,6 +2,7 @@
 import { Button } from '@fintrack/ui';
 import { Search } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { PlanSwitch } from '../goals/section-switch.js';
 import { NARROW_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { BellButton } from '../notifications/bell.js';
 import { AddTransactionButton } from '../shell/add-transaction-button.js';
@@ -53,6 +54,7 @@ export function BudgetHeader({
             />
           </div>
         </header>
+        <PlanSwitch current="budget" />
         {switcher}
       </>
     );

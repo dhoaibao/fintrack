@@ -1,6 +1,6 @@
 # Navigation redesign: automatic runs
 
-Status: draft
+Status: implemented
 
 The record of the program `navigation-program`. It grants no approval of its own.
 
@@ -15,6 +15,15 @@ Build the approved [navigation spec](navigation-redesign.md) ([ADR-084](../decis
 | 1 | `nav-desktop-shell` | From 768px: the sidebar and rail entries and groups, the current entry of each path, the account menu, the page `/settings`, the back of the two settings screens, the ten screens of the palette, and this record | AC-1 and AC-11 from 768px, AC-2 without search and the bell, AC-3, AC-7, AC-9, AC-10 |
 | 2 | `nav-search-bell` | Search and the bell at the top of the sidebar and the rail; the search field and the bell leave the wide screen headers | AC-2, AC-3, AC-4 |
 | 3 | `nav-phone-and-docs` | The phone bar with Kế hoạch and Tài khoản, the plan switch, `/account`, the tabs Giao dịch and Định kỳ, `docs/DESIGN.md` and the superseded ADRs, the spec marked implemented | AC-1 and AC-11 below 768px, AC-5, AC-6, AC-8, AC-12 |
+
+## Outcome
+
+The three runs were built and committed on `main` on 2026-12-08: run 1 in `580cbf4`, run 2 in `c3ff4cc`, and run 3 in the commit that marks this record implemented. Nothing was pushed. Open follow-ups:
+
+- R1-1: with ten screens, the selected row of the palette may scroll out of view in a low window; nothing scrolls it into view (inferred, not checked in a browser).
+- R1-2: while `FEATURES.walletManagement` is off, `/wallets` marks no entry; the flag is on in the build.
+- R1-3: spec AC-6 names `app-shell.spec.tsx` for "G" then "T", which `quick-add.spec.tsx` tests.
+- D26: the phone back of `/wallets` still leads to the overview, not to "Tài khoản".
 
 ## Standing approval
 
@@ -49,3 +58,17 @@ Given by the user on 2026-12-08, in the approval round of run 1.
 | 2 | clarify | D14: one bell for every place | `BellButton` takes a `look` (header, band, sidebar, rail) in place of `band` | A separate bell for the side | b-planner |
 | 2 | clarify | D15: the wide transactions header in an empty or failed month | No longer takes the search field; its `listed` prop goes | Keep moving it into the header | b-planner |
 | 2 | clarify | D16: `docs/DESIGN.md` F07 and the header texts that still name search and the bell | Unchanged until run 3, as D7 | Update them now | b-planner |
+| 3 | clarify | D17: where "Kế hoạch" keeps the last plan screen | State of the shell, outside what a switch of workspace remounts; a goal or a debt counts as its list; nothing stored | A module variable; `sessionStorage` | b-planner |
+| 3 | clarify | D18: one look for the plan switch and the transaction tabs | `LinkTabs` in `shell/link-tabs.tsx`, the pill look of the old switch; `goals/section-switch.tsx` becomes `PlanSwitch`, kept and not deleted | Two copies of the look; deleting the file | b-planner |
+| 3 | clarify | D19: names of the switch and the tabs | "Ngân sách", "Mục tiêu", "Nợ" in a navigation "Kế hoạch"; "Giao dịch", "Định kỳ" in a navigation "Giao dịch" | Keeping "Mục tiêu & quỹ"; new names | b-planner |
+| 3 | clarify | D20: where the switch and the tabs stand | Right under the header: the plan switch on a phone (on the budget before the method switch); the tabs at every width (on a phone before the month row) | Inside the month row; above the header | b-planner |
+| 3 | clarify | D21: headers of the rule screen | A phone keeps the 17px title and add, without back, search, or bell; from 768px the breadcrumb stays | A 24px header with search and bell; no breadcrumb | b-planner |
+| 3 | clarify | D22: header of `/account` | On a phone the 17px title alone; from 768px `text-h1` and below 1024px "Thêm giao dịch", as `/settings` | A back button; search and bell | b-planner |
+| 3 | clarify | D23: content of `/account` | A card with a 40px avatar, name, email; "Không gian" over 56px rows of the switcher's items; "Ví" and "Cài đặt" in the rows of `/settings`; "Đăng xuất" last over a line, one sign-out shared with the menu | The menu inline; new lines | b-planner |
+| 3 | clarify | D24: run 1 D2, "Quản lý ví" in the account menu | Gone at every width; a phone reaches the wallets by Tài khoản, Ví; the overview keeps its link | Keep it on a phone | b-planner |
+| 3 | clarify | D25: R1-4, the icon of "Cài đặt" in the account menu | `Settings`, as the side, the palette, and `/account` | `SlidersHorizontal` everywhere | b-planner |
+| 3 | clarify | D26: the phone back of `/wallets` | Unchanged, to the overview; the spec says nothing of it; a follow-up | Back in history, else `/account` | b-planner |
+| 3 | clarify | D27: R1-1 (palette scroll) and R1-2 (`/wallets` with the flag off) | Out of scope, left open | Fix them here | b-planner |
+| 3 | clarify | D28: where DESIGN.md describes `/settings` and `/account`, and which ADRs are marked | Both in S07; Status lines of ADR-035, ADR-047 to ADR-055, and ADR-065 | `/account` in F07; only the seven the spec names | b-planner |
+| 3 | clarify | D29: run 2 D9 and this record | The spec says the list-card field opens the palette; the spec, ADR-084, AGENTS.md, and this record say implemented | Leave this record draft | b-planner |
+| 3 | clarify | D30: where `/account` lives in the code | `apps/web/src/settings`, beside `/settings`, whose rows it shares; the run stays within 15 scope paths, and the spec's evidence path follows | Its own folder `apps/web/src/account`, which needs a split | Main session |

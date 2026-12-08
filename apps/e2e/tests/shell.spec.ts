@@ -7,7 +7,13 @@ import { signUp } from './sign-up.js';
 const ROUTES = [
   { path: '/', subPage: false, entry: 'Tổng quan' },
   { path: '/transactions', subPage: false, entry: 'Giao dịch' },
-  { path: '/transactions/recurring', subPage: true, entry: 'Giao dịch' },
+  // A tab of Giao dịch with the bar; its phone header has no search (ADR-084).
+  {
+    path: '/transactions/recurring',
+    subPage: false,
+    entry: 'Giao dịch',
+    search: false,
+  },
   // The wallets have no search in their header.
   { path: '/wallets', subPage: true, entry: 'Ví', search: false },
   { path: '/budget', subPage: false, entry: 'Ngân sách' },
@@ -16,7 +22,20 @@ const ROUTES = [
   { path: '/settings', subPage: true, entry: 'Cài đặt' },
   { path: '/settings/ai-providers', subPage: true, entry: 'Cài đặt' },
   { path: '/settings/notifications', subPage: true, entry: 'Cài đặt' },
+  // The phone tab of the account; from 768px no entry leads to it.
+  { path: '/account', subPage: false, entry: null, search: false },
 ];
+
+/** The one tab of the phone bar each screen with the bar marks (ADR-084). */
+const TABS: Record<string, string> = {
+  '/': 'Tổng quan',
+  '/transactions': 'Giao dịch',
+  '/transactions/recurring': 'Giao dịch',
+  '/budget': 'Kế hoạch',
+  '/goals': 'Kế hoạch',
+  '/debts': 'Kế hoạch',
+  '/account': 'Tài khoản',
+};
 
 const sideNav = (page: Page) =>
   page.getByRole('navigation', { name: 'Điều hướng', exact: true });
@@ -71,12 +90,17 @@ test('every route sits in the shell at 1440, 1024, and 390px', async ({
         if (phone) {
           await expect(sideNav(page)).toHaveCount(0);
           await expect(bottomNav(page)).toHaveCount(subPage ? 0 : 1);
+          if (!subPage) {
+            const tab = bottomNav(page).locator('[aria-current="page"]');
+            await expect(tab).toHaveCount(1);
+            await expect(tab).toHaveAccessibleName(TABS[path]!);
+          }
         } else {
           await expect(sideNav(page)).toBeVisible();
           await expect(bottomNav(page)).toBeHidden();
           const marked = sideNav(page).locator('[aria-current="page"]');
-          await expect(marked).toHaveCount(1);
-          await expect(marked).toHaveAccessibleName(entry);
+          await expect(marked).toHaveCount(entry ? 1 : 0);
+          if (entry) await expect(marked).toHaveAccessibleName(entry);
         }
 
         // From 768px search and the bell are the side's on every screen, and
@@ -103,6 +127,22 @@ test('every route sits in the shell at 1440, 1024, and 390px', async ({
       });
     }
   }
+
+  await test.step('Kế hoạch returns to the last plan screen on a phone', async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/goals');
+    const plan = page
+      .getByRole('main')
+      .getByRole('navigation', { name: 'Kế hoạch' });
+    await expect(plan.locator('[aria-current="page"]')).toHaveText('Mục tiêu');
+    await bottomNav(page).getByRole('link', { name: 'Tổng quan' }).click();
+    await expect(page).toHaveURL('/');
+    await bottomNav(page).getByRole('link', { name: 'Kế hoạch' }).click();
+    await expect(page).toHaveURL('/goals');
+    await plan.getByRole('link', { name: 'Nợ' }).click();
+    await expect(page).toHaveURL('/debts');
+    await expect(plan.locator('[aria-current="page"]')).toHaveText('Nợ');
+  });
 
   await test.step('the sidebar folds and stays folded', async () => {
     await page.setViewportSize({ width: 1440, height: 900 });

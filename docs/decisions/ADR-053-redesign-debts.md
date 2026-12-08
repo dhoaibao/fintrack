@@ -1,6 +1,6 @@
 # ADR-053: Redesign of the debts
 
-- Status: Accepted
+- Status: Accepted; [ADR-084](ADR-084-navigation-by-task.md) moves search of the wide headers into the side and replaces the goals and debts switch with the plan switch.
 - Date: 2026-12-03
 - Supersedes: the layout and the forms of S06 in [ADR-037](ADR-037-debts.md); the shell row of [ADR-047](ADR-047-redesign-app-shell.md#search-and-the-bell-until-a-screen-draws-them) on the debts and one debt. The rules of ADR-037 stand.
 

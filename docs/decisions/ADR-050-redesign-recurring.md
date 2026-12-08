@@ -1,6 +1,6 @@
 # ADR-050: Redesign of the recurring rules
 
-- Status: Accepted; [ADR-058](ADR-058-redesign-followups.md) gives a titled rule its category back.
+- Status: Accepted; [ADR-058](ADR-058-redesign-followups.md) gives a titled rule its category back. [ADR-084](ADR-084-navigation-by-task.md) replaces the phone back button of the rule screen with the tabs and the phone bar, and moves search of the wide header into the side.
 - Date: 2026-12-03
 - Supersedes: the layout and the form of [ADR-035](ADR-035-recurring-rules-screen.md) on `/transactions/recurring`; the shell row of [ADR-047](ADR-047-redesign-app-shell.md#search-and-the-bell-until-a-screen-draws-them) there.
 

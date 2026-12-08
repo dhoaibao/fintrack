@@ -173,5 +173,20 @@ test('a user creates a workspace and switches at 1440 and 390px', async ({
         .getByRole('dialog', { name: 'Tài khoản' })
         .getByRole('button', { name: 'Cá nhân (đang dùng)' }),
     ).toBeVisible();
+    await page.keyboard.press('Escape');
+  });
+
+  await test.step('at 390px, switch from the page "Tài khoản"', async () => {
+    await page
+      .getByRole('navigation', { name: 'Điều hướng dưới' })
+      .getByRole('link', { name: 'Tài khoản' })
+      .click();
+    await expect(page).toHaveURL('/account');
+    const spaces = page.getByRole('region', { name: 'Không gian' });
+    await spaces.getByRole('button', { name: 'Gia đình', exact: true }).click();
+    await expect(
+      spaces.getByRole('button', { name: 'Gia đình (đang dùng)' }),
+    ).toBeVisible();
+    await expect(page).toHaveURL('/account');
   });
 });

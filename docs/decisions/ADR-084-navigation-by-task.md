@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-08
-- Supersedes, once built: in [ADR-047](ADR-047-redesign-app-shell.md), the groups "Tài chính" and "Cài đặt" of the sidebar, the six entries of the rail, the four tabs of the phone bar, "Cài đặt" of the account menu leading to the AI providers, and the bell on the overview only from 768px; the search field and the bell in the wide screen headers of [ADR-048](ADR-048-redesign-overview.md) to [ADR-055](ADR-055-redesign-notifications.md) (`SearchField` in every screen that has it); the rule screen as a sub-page in [ADR-035](ADR-035-recurring-rules-screen.md) and [ADR-050](ADR-050-redesign-recurring.md); the goals and debts switch of ADR-052 and ADR-053; "Quản lý ví" in the account menu and the wallets marking "Tổng quan" in [ADR-065](ADR-065-redesign-wallets.md).
+- Supersedes, built on 2026-12-08 by the [navigation program](../specs/navigation-program.md): in [ADR-047](ADR-047-redesign-app-shell.md), the groups "Tài chính" and "Cài đặt" of the sidebar, the six entries of the rail, the four tabs of the phone bar, "Cài đặt" of the account menu leading to the AI providers, and the bell on the overview only from 768px; the search field and the bell in the wide screen headers of [ADR-048](ADR-048-redesign-overview.md) to [ADR-055](ADR-055-redesign-notifications.md) (`SearchField` in every screen that has it); the rule screen as a sub-page in [ADR-035](ADR-035-recurring-rules-screen.md) and [ADR-050](ADR-050-redesign-recurring.md); the goals and debts switch of ADR-052 and ADR-053; "Quản lý ví" in the account menu and the wallets marking "Tổng quan" in [ADR-065](ADR-065-redesign-wallets.md).
 
 ## Context
 

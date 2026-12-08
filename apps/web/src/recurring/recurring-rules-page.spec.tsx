@@ -735,7 +735,7 @@ describe('the recurring rule screen', () => {
     ]);
   });
 
-  it('gives a phone its own header with back and add', async () => {
+  it('gives a phone a header with add, the tabs, and the bar', async () => {
     onAPhone();
     const user = userEvent.setup();
     const router = open(createServer([rule(1)]));
@@ -745,12 +745,18 @@ describe('the recurring rule screen', () => {
       screen.getByRole('button', { name: 'Thêm lịch định kỳ' }),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Tài khoản' })).toBeNull();
+    // A tab of Giao dịch now, not a sub-page (ADR-084).
+    expect(screen.queryByRole('button', { name: /^Quay lại/ })).toBeNull();
     expect(
-      screen.queryByRole('navigation', { name: 'Điều hướng dưới' }),
-    ).toBeNull();
-    await user.click(
-      screen.getByRole('button', { name: 'Quay lại giao dịch' }),
-    );
+      screen.getByRole('navigation', { name: 'Điều hướng dưới' }),
+    ).toBeTruthy();
+    const tabs = within(screen.getByRole('main')).getByRole('navigation', {
+      name: 'Giao dịch',
+    });
+    expect(
+      within(tabs).getByRole('link', { current: 'page' }).textContent,
+    ).toBe('Định kỳ');
+    await user.click(within(tabs).getByRole('link', { name: 'Giao dịch' }));
 
     await waitFor(() =>
       expect(router.state.location.pathname).toBe('/transactions'),

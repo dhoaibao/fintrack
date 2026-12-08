@@ -42,9 +42,10 @@ export const GOALS_COPY = {
   notFound: 'Không tìm thấy mục tiêu này.',
   backToList: 'Về danh sách mục tiêu',
   back: 'Quay lại mục tiêu',
-  switchGoals: 'Mục tiêu & quỹ',
-  switchDebts: 'Nợ',
-  switchLabel: 'Mục tiêu hay nợ',
+  planLabel: 'Kế hoạch',
+  planBudget: 'Ngân sách',
+  planGoals: 'Mục tiêu',
+  planDebts: 'Nợ',
 } as const;
 
 export const STATUS_LABELS: Record<GoalStatus, string> = {

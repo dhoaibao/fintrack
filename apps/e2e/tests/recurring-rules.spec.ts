@@ -161,7 +161,8 @@ test('the owner manages a recurring rule at three widths', async ({
   const layouts = [
     { name: 'desktop', viewport: DESKTOP, entry: 'Định kỳ', ip: '91' },
     { name: 'tablet', viewport: TABLET, entry: 'Định kỳ', ip: '95' },
-    { name: 'mobile', viewport: MOBILE, entry: 'Giao dịch định kỳ', ip: '92' },
+    // The tab of every width (ADR-084).
+    { name: 'mobile', viewport: MOBILE, entry: 'Định kỳ', ip: '92' },
   ];
 
   for (const [index, { name, viewport, entry, ip }] of layouts.entries()) {
@@ -286,10 +287,13 @@ test('the owner manages a recurring rule at three widths', async ({
     await expect(page.getByText('Chưa có lịch định kỳ')).toBeVisible();
     expect(await rulesOf(page, workspaceId)).toEqual([]);
 
-    // The way back: the breadcrumb, or the arrow of the sub page.
+    // The way back: the breadcrumb, or the tab on a phone (ADR-084).
     await activate(
       viewport.width < 600
-        ? page.getByRole('button', { name: 'Quay lại giao dịch' })
+        ? page
+            .getByRole('main')
+            .getByRole('navigation', { name: 'Giao dịch', exact: true })
+            .getByRole('link', { name: 'Giao dịch', exact: true })
         : page
             .getByRole('navigation', { name: 'Đường dẫn' })
             .getByRole('link', { name: 'Giao dịch' }),

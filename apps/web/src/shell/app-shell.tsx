@@ -9,14 +9,21 @@ import { useWorkspaceSwitchCount } from '../lib/workspace.js';
 import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { useNotificationCenter } from '../notifications/bell.js';
 import { RECURRING_RULES_PATH } from '../recurring/path.js';
-import { SETTINGS_PATH } from '../settings/path.js';
+import { ACCOUNT_PATH, SETTINGS_PATH } from '../settings/path.js';
 import { WALLETS_PATH } from '../wallets/path.js';
 import {
   AddTransactionProvider,
   useTransactionModal,
 } from '../transactions/add-transaction-context.js';
 import { CommandPalette, usePaletteShortcuts } from './command-palette.js';
-import { BOTTOM_ITEMS, type NavItem } from './nav-items.js';
+import {
+  ACCOUNT_TAB,
+  BOTTOM_BEFORE,
+  PLAN_TAB,
+  planOf,
+  type NavItem,
+  type PlanPath,
+} from './nav-items.js';
 import { ShellContext } from './shell-context.js';
 import { Sidebar } from './sidebar.js';
 import { useLongPress } from './use-long-press.js';
@@ -56,6 +63,11 @@ export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const [settled, setSettled] = useState(switchCount);
+  // "Kế hoạch" returns to the plan screen last opened in this session. It
+  // lives here, above what a switch of workspace remounts (ADR-084).
+  const [lastPlan, setLastPlan] = useState<PlanPath>('/budget');
+  const plan = planOf(location.pathname.replace(/(?<=.)\/$/, ''));
+  if (plan !== null && plan !== lastPlan) setLastPlan(plan);
   const place =
     settled === switchCount
       ? null
@@ -83,7 +95,7 @@ export function AppShell() {
       {settled === switchCount ? (
         <ToastProvider key={switchCount}>
           <AddTransactionProvider>
-            <AppShellContent />
+            <AppShellContent lastPlan={lastPlan} />
           </AddTransactionProvider>
         </ToastProvider>
       ) : null}
@@ -110,31 +122,40 @@ function BarLink({ item, current }: { item: NavItem; current: boolean }) {
   );
 }
 
+/** The tab of a phone that a path marks (ADR-084). */
+function tabOf(path: string): string {
+  if (path === RECURRING_RULES_PATH) return '/transactions';
+  if (planOf(path) !== null) return 'plan';
+  if (
+    path === ACCOUNT_PATH ||
+    path === WALLETS_PATH ||
+    path === SETTINGS_PATH ||
+    path.startsWith(`${SETTINGS_PATH}/`)
+  ) {
+    return ACCOUNT_PATH;
+  }
+  return path;
+}
+
 /** The navigation of a phone, with the add button raised in its middle. */
 function BottomBar({
-  section,
+  tab,
+  lastPlan,
   addHandlers,
 }: {
-  section: string;
+  tab: string;
+  lastPlan: PlanPath;
   addHandlers: AddHandlers;
 }) {
   const link = (item: NavItem) => (
-    <BarLink
-      key={item.to}
-      item={item}
-      // Goals and debts share a tab on a phone.
-      current={
-        section === item.to ||
-        (item.to === GOALS_PATH && section === DEBTS_PATH)
-      }
-    />
+    <BarLink key={item.to} item={item} current={tab === item.to} />
   );
   return (
     <nav
       aria-label="Điều hướng dưới"
       className="fixed inset-x-0 bottom-0 z-40 flex items-center border-t border-border bg-surface px-2 pt-2 pb-7 md:hidden"
     >
-      {BOTTOM_ITEMS.before.map(link)}
+      {BOTTOM_BEFORE.map(link)}
       <button
         type="button"
         aria-label="Thêm giao dịch"
@@ -147,12 +168,13 @@ function BottomBar({
       >
         <Plus aria-hidden="true" className="size-6" strokeWidth={2.4} />
       </button>
-      {BOTTOM_ITEMS.after.map(link)}
+      <BarLink item={{ ...PLAN_TAB, to: lastPlan }} current={tab === 'plan'} />
+      {link(ACCOUNT_TAB)}
     </nav>
   );
 }
 
-function AppShellContent() {
+function AppShellContent({ lastPlan }: { lastPlan: PlanPath }) {
   const location = useLocation();
   const phone = useMediaQuery(PHONE_QUERY);
   const { openAddTransaction, openQuickAdd } = useTransactionModal();
@@ -175,13 +197,10 @@ function AppShellContent() {
   const inSettings =
     path === SETTINGS_PATH || path.startsWith(`${SETTINGS_PATH}/`);
   // On a phone, a settings screen has a header of its own and no bottom bar
-  // (S-AI-Mobile.dc.html). The rule screen, a goal, a debt, and the wallets do
-  // the same (ADR-035, ADR-036, ADR-037, ADR-065).
-  const subPage =
-    inSettings ||
-    path === RECURRING_RULES_PATH ||
-    path === WALLETS_PATH ||
-    detailOf !== undefined;
+  // (S-AI-Mobile.dc.html). A goal, a debt, and the wallets do the same
+  // (ADR-036, ADR-037, ADR-065); the rule screen and "Tài khoản" keep the bar
+  // (ADR-084).
+  const subPage = inSettings || path === WALLETS_PATH || detailOf !== undefined;
   // The one entry each screen marks (ADR-084): the rules are of the
   // transactions, a detail of its list, and every setting of "Cài đặt".
   const current =
@@ -224,7 +243,11 @@ function AppShellContent() {
       </ShellContext>
 
       {subPage ? null : (
-        <BottomBar section={current} addHandlers={addButtonHandlers} />
+        <BottomBar
+          tab={tabOf(path)}
+          lastPlan={lastPlan}
+          addHandlers={addButtonHandlers}
+        />
       )}
     </div>
   );

@@ -1,6 +1,6 @@
 # ADR-049: Redesign of the transactions
 
-- Status: Accepted
+- Status: Accepted; [ADR-084](ADR-084-navigation-by-task.md) moves search out of the wide header into the side, and replaces the button "Định kỳ" with the tabs Giao dịch and Định kỳ.
 - Date: 2026-12-03
 - Supersedes: the layout of S03 and of the empty month of S08; the shell row of [ADR-047](ADR-047-redesign-app-shell.md#search-and-the-bell-until-a-screen-draws-them) on `/transactions`.
 

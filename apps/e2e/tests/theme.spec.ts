@@ -16,13 +16,14 @@ const DARK_GROUND = 'rgb(11, 12, 26)';
 const ROUTES = [
   { path: '/', subPage: false },
   { path: '/transactions', subPage: false },
-  { path: '/transactions/recurring', subPage: true },
+  { path: '/transactions/recurring', subPage: false },
   { path: '/budget', subPage: false },
   { path: '/goals', subPage: false },
   { path: `/goals/${randomUUID()}`, subPage: true },
   { path: '/debts', subPage: false },
   { path: `/debts/${randomUUID()}`, subPage: true },
   { path: '/settings', subPage: true },
+  { path: '/account', subPage: false },
   { path: '/settings/ai-providers', subPage: true },
   { path: '/settings/notifications', subPage: true },
 ];

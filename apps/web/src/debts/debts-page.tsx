@@ -2,7 +2,7 @@
 import { debtKindSchema, type DebtsView } from '@fintrack/shared';
 import { Button, Card } from '@fintrack/ui';
 import { CreditCard, Plus } from 'lucide-react';
-import { GoalsSectionSwitch } from '../goals/section-switch.js';
+import { PlanSwitch } from '../goals/section-switch.js';
 import { getTodayIsoDate } from '../lib/date.js';
 import {
   NARROW_QUERY,
@@ -48,7 +48,7 @@ export function DebtsPage() {
         }
         create={member ? null : { onCreate: owner && (() => owner.create()) }}
       />
-      <GoalsSectionSwitch current="debts" />
+      <PlanSwitch current="debts" />
       {!view ? (
         screen.failed ? (
           <LoadError onRetry={screen.retry} />

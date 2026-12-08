@@ -98,16 +98,29 @@ describe('the ways into the settings', () => {
     },
   );
 
-  it('keeps "Quản lý ví" in the menu of a phone', async () => {
-    const user = userEvent.setup();
-    renderAt('/', 390);
+  it.each([1440, 1024, 390])(
+    'leaves "Quản lý ví" out at %ipx and marks Cài đặt with its icon',
+    async (width) => {
+      const user = userEvent.setup();
+      renderAt('/', width);
 
-    await user.click(await screen.findByRole('button', { name: 'Tài khoản' }));
+      await user.click(
+        await screen.findByRole('button', { name: 'Tài khoản' }),
+      );
+      const menu = await screen.findByRole('dialog', { name: 'Tài khoản' });
 
-    expect(
-      await screen.findByRole('button', { name: 'Quản lý ví' }),
-    ).toBeTruthy();
-  });
+      expect(
+        within(menu).queryByRole('button', { name: 'Quản lý ví' }),
+      ).toBeNull();
+      // The icon of the sidebar, the rail, and the palette (ADR-084).
+      expect(
+        within(menu)
+          .getByRole('button', { name: 'Cài đặt' })
+          .querySelector('svg')!
+          .getAttribute('class'),
+      ).toContain('lucide-settings');
+    },
+  );
 
   it.each([
     [1440, 'Cài đặt'],
