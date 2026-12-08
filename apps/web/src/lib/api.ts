@@ -13,6 +13,7 @@ import {
   createRecurringRuleInputSchema,
   createTransactionInputSchema,
   createWalletInputSchema,
+  createWorkspaceInputSchema,
   updateWalletInputSchema,
   debtPaymentInputSchema,
   debtPlanInputSchema,
@@ -67,6 +68,7 @@ import {
   type CreateRecurringRuleInput,
   type CreateTransactionInput,
   type CreateWalletInput,
+  type CreateWorkspaceInput,
   type DebtPaymentInput,
   type DebtPlanInput,
   type DebtPurchaseInput,
@@ -109,6 +111,8 @@ export const workspaceSummarySchema = z.object({
   timezone: z.string(),
   monthStartDay: z.number(),
   role: z.string(),
+  /** Set by the API since ADR-082; absent reads as not personal. */
+  personal: z.boolean().optional(),
 });
 
 export type WorkspaceSummary = z.output<typeof workspaceSummarySchema>;
@@ -237,6 +241,16 @@ export async function fetchWorkspaces(
     signal: options.signal,
   });
   return data.workspaces;
+}
+
+export async function createWorkspace(
+  input: CreateWorkspaceInput,
+): Promise<WorkspaceSummary> {
+  return requestJson('/api/workspaces', {
+    method: 'POST',
+    body: z.encode(createWorkspaceInputSchema, input),
+    schema: workspaceSummarySchema,
+  });
 }
 
 export async function fetchWallets(

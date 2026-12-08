@@ -1,11 +1,12 @@
-import { cn } from '@fintrack/ui';
-import { Link, Outlet, useLocation } from '@tanstack/react-router';
+import { cn, ToastProvider } from '@fintrack/ui';
+import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AI_PROVIDERS_PATH } from '../ai-providers/path.js';
 import { DEBTS_PATH } from '../debts/path.js';
 import { GOALS_PATH } from '../goals/path.js';
 import { useAppliedTheme } from '../lib/theme.js';
+import { useWorkspaceSwitchCount } from '../lib/workspace.js';
 import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { useNotificationCenter } from '../notifications/bell.js';
 import { NOTIFICATION_SETTINGS_PATH } from '../notifications/path.js';
@@ -20,16 +21,74 @@ import { BOTTOM_ITEMS, type NavItem } from './nav-items.js';
 import { ShellContext } from './shell-context.js';
 import { Sidebar } from './sidebar.js';
 import { useLongPress } from './use-long-press.js';
+import { WorkspaceCreateProvider } from './workspace-create.js';
 
 const FOCUS = 'outline-hidden focus-visible:shadow-halo-button';
 
 type AddHandlers = ReturnType<typeof useLongPress>;
 
+/**
+ * Where a switch of workspace leaves the user: the same screen, except a goal
+ * or a debt of the former one goes to its list, and a picked transaction or
+ * provider is dropped. Null when the place is fine as it is.
+ */
+export function placeAfterSwitch(
+  pathname: string,
+  search: Record<string, unknown>,
+): { to: string; search: Record<string, unknown> } | null {
+  const path = pathname.replace(/(?<=.)\/$/, '');
+  const list = [GOALS_PATH, DEBTS_PATH].find((each) =>
+    path.startsWith(`${each}/`),
+  );
+  if (list) return { to: list, search: {} };
+  const picked = ['tx', 'provider'];
+  // A route's search may hold a picked key as undefined, which is no pick.
+  if (!picked.some((key) => search[key] !== undefined)) return null;
+  return {
+    to: path,
+    search: Object.fromEntries(
+      Object.entries(search).filter(([key]) => !picked.includes(key)),
+    ),
+  };
+}
+
 export function AppShell() {
+  const switchCount = useWorkspaceSwitchCount();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [settled, setSettled] = useState(switchCount);
+  const place =
+    settled === switchCount
+      ? null
+      : placeAfterSwitch(
+          location.pathname,
+          location.search as Record<string, unknown>,
+        );
+  // Already in a place of the new workspace: nothing to wait for.
+  if (settled !== switchCount && place === null) setSettled(switchCount);
+
+  // A string, so that the place of each render is one value.
+  const placeKey = place === null ? null : JSON.stringify(place);
+  useEffect(() => {
+    if (placeKey === null) return;
+    const next = JSON.parse(placeKey) as NonNullable<typeof place>;
+    void navigate({ to: next.to, search: next.search, replace: true });
+  }, [navigate, placeKey]);
+
   return (
-    <AddTransactionProvider>
-      <AppShellContent />
-    </AddTransactionProvider>
+    <WorkspaceCreateProvider>
+      {/* A switch remounts what belongs to the former workspace: forms, quick
+          add, the palette, the notifications, the screen, and toasts whose
+          undo would write to it (ADR-082). Nothing shows until the place is
+          one of the new workspace. */}
+      {settled === switchCount ? (
+        <ToastProvider key={switchCount}>
+          <AddTransactionProvider>
+            <AppShellContent />
+          </AddTransactionProvider>
+        </ToastProvider>
+      ) : null}
+    </WorkspaceCreateProvider>
   );
 }
 

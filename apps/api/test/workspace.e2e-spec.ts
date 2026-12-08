@@ -54,6 +54,7 @@ describe('Auth and Workspace HTTP boundary (no database)', () => {
   });
 
   it.each<[string, 'get' | 'post' | 'put' | 'delete', string]>([
+    ['POST workspaces', 'post', '/api/workspaces'],
     [
       'GET wallets',
       'get',

@@ -8,6 +8,7 @@ import { authClient } from '../lib/auth-client.js';
 import { FEATURES } from '../lib/features.js';
 import { useTheme, type ThemeChoice } from '../lib/theme.js';
 import { WALLETS_PATH } from '../wallets/path.js';
+import { useWorkspaceMenuItems } from './workspace-box.js';
 
 const THEMES = [
   { value: 'light', label: 'Sáng' },
@@ -89,6 +90,9 @@ export function AccountMenu({ trigger }: { trigger: ReactElement }) {
     }
   }
 
+  // The switcher of every width: the rail and a phone have no workspace box.
+  const workspaceItems = useWorkspaceMenuItems();
+
   const wallets: MenuItem[] = FEATURES.walletManagement
     ? [
         {
@@ -120,11 +124,16 @@ export function AccountMenu({ trigger }: { trigger: ReactElement }) {
         </div>
       }
       items={[
-        ...wallets,
+        ...workspaceItems,
+        ...wallets.map((item) => ({
+          ...item,
+          separatorBefore: workspaceItems.length > 0,
+        })),
         {
           key: 'settings',
           label: 'Cài đặt',
           icon: <SlidersHorizontal />,
+          separatorBefore: workspaceItems.length > 0 && wallets.length === 0,
           onSelect: () => void navigate({ to: AI_PROVIDERS_PATH, search: {} }),
         },
         {

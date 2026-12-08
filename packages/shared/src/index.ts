@@ -62,3 +62,4 @@ export * from './schemas/quick-add.js';
 export * from './schemas/recurring-rule.js';
 export * from './schemas/transaction.js';
 export * from './schemas/wallet.js';
+export * from './schemas/workspace.js';

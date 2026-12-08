@@ -335,7 +335,12 @@ describe('the account menu', () => {
         within(menu)
           .getAllByRole('menuitem')
           .map((item) => item.textContent),
-      ).toEqual(['Cài đặt', 'Đăng xuất']);
+      ).toEqual([
+        'Cá nhân (đang dùng)',
+        'Tạo không gian mới',
+        'Cài đặt',
+        'Đăng xuất',
+      ]);
       expect(within(menu).queryByText('Giao diện')).toBeNull();
 
       await user.click(within(menu).getByRole('menuitem', { name: 'Cài đặt' }));

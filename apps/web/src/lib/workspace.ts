@@ -4,6 +4,7 @@ import type {
   CreateCategoryInput,
   CreateTransactionInput,
   CreateWalletInput,
+  CreateWorkspaceInput,
   SaveQuickAddInput,
   Transaction,
   TransactionList,
@@ -18,7 +19,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
-import { useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import { useRefreshAiFigures } from '../ai-providers/queries.js';
 import {
   archiveWallet,
@@ -26,6 +27,7 @@ import {
   createCategory,
   createTransaction,
   createWallet,
+  createWorkspace,
   discardPendingItem,
   fetchCategories,
   fetchMerchantRules,
@@ -44,6 +46,7 @@ import {
   undoQuickAdd,
   undoTransaction,
   updateWallet,
+  type WorkspaceSummary,
 } from './api.js';
 import { authClient } from './auth-client.js';
 import {
@@ -51,6 +54,13 @@ import {
   getTodayIsoDate,
   toFormDateTimeParts,
 } from './date.js';
+import {
+  chooseWorkspace,
+  getWorkspaceSwitchCount,
+  pickWorkspace,
+  readWorkspaceChoice,
+  subscribeWorkspaceChoice,
+} from './workspace-choice.js';
 import { budgetQueryKey } from '../budget/queries.js';
 import { goalsQueryKey } from '../goals/queries.js';
 
@@ -481,15 +491,68 @@ export function useActiveWorkspace() {
     staleTime: 5 * 60_000,
   });
 
-  const workspace = query.data?.[0] ?? null;
+  // Read again on every switch of this tab.
+  useSyncExternalStore(
+    subscribeWorkspaceChoice,
+    getWorkspaceSwitchCount,
+    getWorkspaceSwitchCount,
+  );
+  const workspaces = query.data ?? EMPTY_WORKSPACES;
+  const workspace = userId
+    ? pickWorkspace(workspaces, readWorkspaceChoice(userId))
+    : null;
+
+  const switchTo = useCallback(
+    (workspaceId: string) => {
+      if (!userId || workspaceId === workspace?.id) return;
+      chooseWorkspace(userId, workspaceId);
+    },
+    [userId, workspace?.id],
+  );
 
   return {
     ...query,
     userId,
+    workspaces,
     workspace,
     workspaceId: workspace?.id ?? null,
     timezone: workspace?.timezone ?? DEFAULT_TIMEZONE,
+    ownedCount: workspaces.filter((each) => each.role === 'owner').length,
+    switchTo,
   };
+}
+
+const EMPTY_WORKSPACES: WorkspaceSummary[] = [];
+
+/** The switch count of this tab, which keys what a switch must remount. */
+export function useWorkspaceSwitchCount(): number {
+  return useSyncExternalStore(
+    subscribeWorkspaceChoice,
+    getWorkspaceSwitchCount,
+    getWorkspaceSwitchCount,
+  );
+}
+
+/** Creates a workspace and makes it the current one (ADR-082). */
+export function useCreateWorkspaceMutation() {
+  const userId = useSessionUserId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateWorkspaceInput) => createWorkspace(input),
+    onSuccess: (created) => {
+      if (!userId) return;
+      const queryKey = queryKeys.workspaces(userId);
+      // In the list before the switch, or the switch would fall back to the
+      // personal workspace until the list is read again.
+      queryClient.setQueryData<WorkspaceSummary[]>(queryKey, (cached) =>
+        cached && !cached.some((each) => each.id === created.id)
+          ? [...cached, created]
+          : cached,
+      );
+      chooseWorkspace(userId, created.id);
+      void queryClient.invalidateQueries({ queryKey, exact: true });
+    },
+  });
 }
 
 export function useWalletsQuery(workspaceId: string | null) {
