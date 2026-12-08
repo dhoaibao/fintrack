@@ -375,8 +375,11 @@ S01 to S10 describe the screens.
 
 Rules: [ADR-048](decisions/ADR-048-redesign-overview.md). Each block loads and fails by itself ([ADR-039](decisions/ADR-039-overview.md)), saying "Đang tải…", or "Không tải được khối này" with "Thử lại", under its title. Blocks are cards with a 15px title and a line under it.
 
+**The getting-started card** ([ADR-083](decisions/ADR-083-redesign-getting-started.md)): "Bắt đầu với FinTrack" over "Đã xong {n}/3 bước cần thiết", shown only once its reads have landed and until a wallet, a transaction, and a budget plan exist; no placeholder, no error, no dismiss, and no switch in "Tùy chỉnh". Four rows, two to a row from 1024px, each at least 56px, `radius-control` with a `border` stroke: a 36px `radius-icon` box, `success-soft` with a `success` check when done or `primary-soft` with the step's icon in `primary`; the title in `text-body` 600 over its line in `text-caption` `text-muted`; a chevron, or "Đã xong" in `success`. "Tạo ví", "Ghi giao dịch đầu tiên", "Chọn phương pháp ngân sách", and "Kết nối AI" with a `surface-2` badge "Không bắt buộc".
+
 **From 768px**
 - Header: the date over the greeting (`text-h1`); the current month, "Tùy chỉnh", the search field, the bell, "Nhập AI", primary "Thêm giao dịch".
+- The getting-started card, full width, when it shows.
 - "Tổng tài sản · N ví" (the counted wallets), the total (`text-display`), and its change: a pill with an arrow and the percent, then "+X ₫ so với dd/MM" in `text-caption` `text-muted` ([ADR-069](decisions/ADR-069-redesign-overview-changes.md)); at the end of that row "Quản lý ví", a `primary` link with a chevron, a line, and a 34px secondary "Thêm ví" ([ADR-065](decisions/ADR-065-redesign-wallets.md)). A card for each wallet, 148px, two to a row or four from 1280px, with placeholders of the same size while they load: the wallet card of F03.
 - Four figure cards, two to a row or four from 1280px: label and a 28px icon box, the figure (`text-amount`) with its trend line, and under them: for "Thu" and "Chi" the comparison "so với T{m}", or the sources and the share of income where nothing compares; for "Ngân sách còn lại" the pace; for "Nợ còn lại" the comparison and the count. "Thu", "Chi", "Ngân sách còn lại", "Nợ còn lại". When the overview cannot be read, "Thu" and "Chi" keep their labels and show its error with "Thử lại", and the other two keep showing from their own reads.
 - Loading placeholders stand in the loaded order at both widths, also while the workspace is read.
@@ -386,6 +389,7 @@ Rules: [ADR-048](decisions/ADR-048-redesign-overview.md). Each block loads and f
 **Below 768px**
 - The band on `band` with 28px lower corners: the avatar (account menu), greeting over name, 44px search and bell; the total and its change, on `band-good-soft` or `band-fill` (placeholders on `band-fill` while they load); "Nhập AI", "Chuyển ví", "Định kỳ" on 52px tiles.
 - Wallet cards of 248 by 136px, swiped, with dots, overlapping the band by 44px.
+- The getting-started card, when it shows.
 - "Tháng này" with the month, the two month cards; the suggestion; the budget card ("Cả 6 lọ"); today's rows; "Xem thêm" rows for categories (with the bar, and the remark when opened), goals, and upcoming that open in place; "Chọn mục hiện trên Tổng quan". A phone draws no chart and no trend line.
 
 "Tùy chỉnh" is a 460px dialog from 768px, with "Khôi phục mặc định" and "Xong", and a bottom sheet below. It switches six blocks: budget, transactions, suggestion, categories, goals, upcoming. With nothing in the side column, the main one takes the width.

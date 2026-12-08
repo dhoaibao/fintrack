@@ -1,8 +1,8 @@
 # UI redesign: the parts that need a backend
 
-Status: approved
+Status: implemented
 
-Approved by the user on 2026-12-03.
+Approved by the user on 2026-12-03. Its eleven items are built, the last by run 10 on 2026-12-08 ([ADR-083](../decisions/ADR-083-redesign-getting-started.md)).
 
 ## Goal
 

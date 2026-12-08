@@ -25,6 +25,7 @@ All routes are under the global `api` prefix (`GLOBAL_PREFIX` in `apps/api/src/b
 | `/workspaces/:workspaceId/transactions/:transactionId` | GET, PUT, DELETE | Session and `WorkspaceGuard` |
 | `/workspaces/:workspaceId/transactions/:transactionId/undo` | POST | Session and `WorkspaceGuard` |
 | `/workspaces/:workspaceId/overview` | GET | Session and `WorkspaceGuard` |
+| `/workspaces/:workspaceId/overview/getting-started` | GET | Session and `WorkspaceGuard` ([ADR-083](ADR-083-redesign-getting-started.md)) |
 | `/workspaces/:workspaceId/quick-add/parses` | POST | Session and `WorkspaceGuard`, then 30 requests per user per minute (`QuickAddRateLimitGuard`) |
 | `/workspaces/:workspaceId/quick-add/parses/:parseId/save` | POST | Session and `WorkspaceGuard` |
 | `/workspaces/:workspaceId/quick-add/parses/:parseId/undo` | POST | Session and `WorkspaceGuard` |
@@ -74,6 +75,7 @@ For a request without a session, the 401 is expected to come from the global aut
 - `apps/api/test/integration/transaction-isolation.int-spec.ts`: another user gets 403 under `/api/workspaces/:workspaceId/` for wallets, categories, transactions, and overview, and 404 when using the first user's transaction id under their own workspace (GET, PUT, DELETE, undo). The same for the quick-add routes: 403, 404 for the first user's parse id (save, undo), and 400 for the first user's wallet or category in a save.
 - `apps/api/test/integration/ai-providers.int-spec.ts`: the 400, 404, and 409 outcomes of the AI provider routes, their order and limit under concurrent requests, that no answer, log line, or query holds a key or a provider's answer, and the connection test with its refusals, against servers on the test machine. `transaction-isolation.int-spec.ts` also covers these routes for another user, and the merchant rules route.
 - `apps/api/test/integration/workspaces.int-spec.ts`: the create, its 400 and 409 under parallel requests, and 403 to a non-member on every registered route under `/workspaces/:workspaceId`.
+- `apps/api/test/integration/getting-started.int-spec.ts`: the getting-started answer of a workspace, and 403 to a non-member.
 - `apps/api/test/integration/bookkeeping.int-spec.ts`: unknown and foreign wallet and category references get 400.
 - `apps/api/test/integration/quick-add.int-spec.ts`: the 404, 409, and 429 of the quick-add routes, the undo outcomes, and the 409 of the transaction undo route.
 

@@ -1,6 +1,6 @@
 # UI redesign: automatic runs of the backend parts
 
-Status: draft
+Status: implemented
 
 The record of the program `ui-redesign-backend-runs`. It grants no approval of its own.
 
@@ -25,7 +25,7 @@ Build the eleven items of parts 13 and 14 of the [UI redesign](ui-redesign.md), 
 
 ## Where the program stands
 
-The user stopped the program on 2026-12-04, after run 8. Runs 1 to 8 are committed on `main` and pushed. On 2026-12-08 the user approved run 9 again as a run of its own, as the chain of run 8 was gone. Item 10 of the [spec](ui-redesign-backend.md) is left, in run 10.
+The user stopped the program on 2026-12-04, after run 8. Runs 1 to 8 are committed on `main` and pushed. On 2026-12-08 the user approved run 9 again as a run of its own, as the chain of run 8 was gone, and then run 10 the same way. Both are committed on `main`, and the program is closed: every item of the [spec](ui-redesign-backend.md) is built. The items carried over below stay open as known follow-ups.
 
 ### Run 9: `redesign-workspaces`
 
@@ -33,8 +33,7 @@ The user stopped the program on 2026-12-04, after run 8. Runs 1 to 8 are committ
 
 ### Run 10: `redesign-getting-started`
 
-- Builds [item 10](ui-redesign-backend.md#10-getting-started-card), AC-15: "Bắt đầu với FinTrack" on the overview until a wallet (the default one counts), a first transaction, and a budget method are there, with "Kết nối AI" as an optional fourth step; read from existing data, nothing stored, no dismiss.
-- Closes the program: marks the spec and this record implemented.
+- Builds [item 10](ui-redesign-backend.md#10-getting-started-card), AC-15, as [ADR-083](../decisions/ADR-083-redesign-getting-started.md) records, and closes the program.
 
 ### Carried over
 
@@ -47,11 +46,11 @@ The user stopped the program on 2026-12-04, after run 8. Runs 1 to 8 are committ
 | Run 7 | The implemented [phase 3 spec](phase-3-financial-planning.md) still describes the chart of total assets | Leave it, or mark it |
 | Runs 4 and 8 | Two timing tests of `apps/eval` can fail while the machine is busy, and pass alone | Done: their limits were raised by the [debt follow-ups](debt-followups.md) |
 
-### To go on
+### For later work
 
-- The next run is `redesign-getting-started`. It needs a new approval: the chain of run 8 is gone, and run 9 was approved alone.
+- No run is left. A follow-up above needs its own request and approval.
 - The run folders under `.b-agentic/runs/` are local and not committed.
-- Browser specs use client addresses up to 198.51.100.218 and 203.0.113.1 to 2. Picture scripts have used up to 198.51.100.254. Integration specs use up to 198.19.7.
+- Browser specs use client addresses up to 198.51.100.220 and 203.0.113.1 to 2. Picture scripts have used up to 198.51.100.254. Integration specs use up to 198.19.8.
 
 ## Standing approval
 
@@ -268,3 +267,10 @@ Values that no question settled. The user approved them as part of the [spec](ui
 | 9 | clarify | Whether names may repeat | Yes | Unique per owner | Recommended by b-planner, taken by the user |
 | 9 | clarify | Which tests and client addresses | `workspaces.int-spec.ts` on 198.19.7; `workspaces.spec.ts` on 203.0.113.1; no worker step | Cases in `shell.spec.ts` | Recommended by b-planner, taken by the user |
 | 9 | clarify | How the decisions are recorded | ADR-082, which departs from the rule that a new route sits behind the guard; marks in ADR-012, ADR-013, and ADR-047; DESIGN.md; AGENTS.md | Amending ADR-012 alone | Recommended by b-planner, taken by the user |
+| 10 | user | How run 10 is approved | A new full run, approved by the user on 2026-12-08 | Resume the chain | User |
+| 10 | clarify | How the step of a first transaction is read | A guarded `GET overview/getting-started` answering `transaction`, one select with `limit 1` | Inferring it on the client; a field on `/overview` | User |
+| 10 | clarify | What counts as done | A wallet not archived; any live transaction, adjustments included; a plan, draft or active; a provider that is on | Stricter; looser | User |
+| 10 | clarify | Where the card stands and how it looks | A full-width block card at the top from 768px and after the wallet cards on a phone; four rows, two to a row from 1024px | The main column; a stepper on `primary-soft` | User |
+| 10 | clarify | What shows while a read runs or fails | Nothing: the card waits for its four reads | A placeholder and an error block | Recommended by b-planner, taken by the user |
+| 10 | clarify | Which tests and client addresses | `getting-started.int-spec.ts` on 198.19.8; `getting-started.spec.ts` on 198.51.100.219 and 220; pictures from the e2e servers | Cases in `overview.spec.ts` | Recommended by b-planner, taken by the user |
+| 10 | clarify | How the program is closed | ADR-083; the spec, this record, and `ui-redesign.md` implemented; a closing line in `ui-redesign-remaining-runs.md`; AGENTS.md | Only the spec and this record | Recommended by b-planner, taken by the user |

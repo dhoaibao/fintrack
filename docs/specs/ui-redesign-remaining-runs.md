@@ -2,6 +2,8 @@
 
 Status: draft
 
+Closed on 2026-12-08: runs 11 to 13 and parts 13 and 14 are built, the last two as the [program record](ui-redesign-backend-runs.md) says. The rest of this note is kept as written.
+
 A note for later, written on 2026-12-03 at commit `714bf9d`. It records what is left of the [UI redesign](ui-redesign.md): three of its [automatic runs](ui-redesign-runs.md), then parts 13 and 14. It approves nothing: each run still needs its plan approved.
 
 ## Goal

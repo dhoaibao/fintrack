@@ -1,8 +1,8 @@
 # UI redesign
 
-Status: approved
+Status: implemented
 
-Approved by the user on 2026-12-02. The user added part 14 on the same day.
+Approved by the user on 2026-12-02. The user added part 14 on the same day. Every part is built; the last runs of parts 13 and 14 ended on 2026-12-08 ([program record](ui-redesign-backend-runs.md)).
 
 ## Goal
 

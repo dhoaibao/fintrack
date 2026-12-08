@@ -29,7 +29,7 @@ Part 4 of the [redesign](../specs/ui-redesign.md) rebuilds S01 and "Tùy chỉnh
 | Suggestion actions that write or filter, "Nhắc tôi sau" | The product's button to the subject and "Để sau" |
 | "Góp mục tiêu" | Nothing: it needs a goal chosen first |
 
-Hidden until they have data or rules: "Quản lý ví", "Thêm ví", "Lịch", "Chi tiết", the drag handles of "Tùy chỉnh", the comparison of each category with the month before, and the card of a new account ("Quản lý ví" and "Thêm ví" are superseded by [ADR-065](ADR-065-redesign-wallets.md), the comparison of each category by [ADR-068](ADR-068-redesign-overview-cash-flow.md#the-remark), which draws it as one remark).
+Hidden until they have data or rules: "Quản lý ví", "Thêm ví", "Lịch", "Chi tiết", the drag handles of "Tùy chỉnh", the comparison of each category with the month before, and the card of a new account ("Quản lý ví" and "Thêm ví" are superseded by [ADR-065](ADR-065-redesign-wallets.md), the comparison of each category by [ADR-068](ADR-068-redesign-overview-cash-flow.md#the-remark), which draws it as one remark, and the card of a new account by [ADR-083](ADR-083-redesign-getting-started.md)).
 
 ### What changes in how the product shows things
 
