@@ -38,6 +38,22 @@ describe('migrations', () => {
     };
   }
 
+  it('keeps the title of a merchant rule in a nullable text column', async () => {
+    const { columns } = await describeSchema();
+
+    expect(
+      columns.find(
+        (column) =>
+          column.table_name === 'merchant_rules' &&
+          column.column_name === 'title',
+      ),
+    ).toMatchObject({
+      udt_name: 'text',
+      is_nullable: 'YES',
+      column_default: null,
+    });
+  });
+
   it('creates the tables on an empty database', async () => {
     const { columns } = await describeSchema();
 

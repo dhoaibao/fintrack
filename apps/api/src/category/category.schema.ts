@@ -64,6 +64,8 @@ export const merchantRules = pgTable(
     pattern: text('pattern').notNull(),
     categoryId: uuid('category_id').notNull(),
     walletId: uuid('wallet_id'),
+    // The title the user saved; null keeps the words that were typed.
+    title: text('title'),
     ...timestamps(),
   },
   (table) => [

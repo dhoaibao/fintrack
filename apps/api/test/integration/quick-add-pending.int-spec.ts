@@ -324,6 +324,40 @@ describe('Pending quick-add items', () => {
     expect(await off.examples()).toEqual([]);
   });
 
+  it('sets the title of a rule when a confirm changes only the title (AC-5)', async () => {
+    const member = await createMember();
+    // A rule for "lẩu" that holds the typed words as its title.
+    const taught = await member.parse('lẩu 100k');
+    await member.save(taught.id, {
+      items: [member.item(taught, 0, { categoryId: member.foodId })],
+    });
+    const parse = await member.parse('cf 35k, lẩu 420k chia 4');
+    expect(parse.items[1]!.parsed.categoryId).toBe(member.foodId);
+    await member
+      .save(parse.id, {
+        learn: true,
+        items: [member.item(parse, 0, { categoryId: member.foodId })],
+        pending: [member.item(parse, 1)],
+      })
+      .expect(201);
+    const examples = (await member.examples()).length;
+
+    await member
+      .confirm(parse.id, 1, member.item(parse, 1, { title: 'Lẩu' }, 0))
+      .expect(201);
+
+    const rules = await member.rules();
+    expect(
+      rules.map(({ pattern, categoryId, title }) => [
+        pattern,
+        categoryId,
+        title,
+      ]),
+    ).toContainEqual(['lẩu', member.foodId, 'Lẩu']);
+    // The title is no correction.
+    expect(await member.examples()).toHaveLength(examples);
+  });
+
   it('discards an item without a transaction, once (AC-4)', async () => {
     const member = await createMember();
     const { parse } = await partialSave(member);

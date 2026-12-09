@@ -75,7 +75,7 @@ References:
   - **wallet:** a wallet name found in the item (null when more than one is found); with none, the wallet of the matched merchant rule; otherwise the workspace's oldest wallet.
   - **category:** the words left after the amount, split, date, and wallet words must equal a merchant rule pattern of the workspace. Otherwise the category is null.
   - **kind:** the kind of the category; `expense` without one.
-  - **merchant:** the left-over words; null when there are none or they are longer than 100 characters.
+  - **merchant:** the title of the matched merchant rule when it has one ([ADR-085](../decisions/ADR-085-merchant-rule-title.md)); otherwise the left-over words, or null when there are none or they are longer than 100 characters.
   - An item is **certain** when amount, category, and wallet are known and no question is open. Its confidence is 1.
 - **Processing order:**
   1. The rule engine runs first. A certain item is never sent to a provider.
@@ -133,7 +133,7 @@ References:
 ### 7. Learning from corrections
 
 - When a save succeeds, the parse result is compared with the saved version.
-- Setting or changing the category or wallet of an item creates or updates the merchant rule for its left-over words (as the rule engine finds them), for example "cf" → "Cà phê" (coffee), "grab" → "Di chuyển" (transport). An item with no left-over words creates no rule.
+- Setting or changing the category or wallet of an item creates or updates the merchant rule for its left-over words (as the rule engine finds them), for example "cf" → "Cà phê" (coffee), "grab" → "Di chuyển" (transport). An item with no left-over words creates no rule. The rule also keeps the title that was saved, and a change of the title alone sets the title of an existing rule ([ADR-085](../decisions/ADR-085-merchant-rule-title.md)).
 - For each corrected item, the pair (item text, corrected result) is stored as an example for later calls.
 - "Ghi nhớ cách tôi sửa" (remember my corrections) is on by default. When it is off, no rule and no example is written.
 - Undo does not remove what was learned.

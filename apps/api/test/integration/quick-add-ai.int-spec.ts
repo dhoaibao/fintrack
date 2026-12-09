@@ -759,10 +759,14 @@ describe('Quick add with AI providers', () => {
 
       expect(
         await db
-          .select({ pattern: merchantRules.pattern })
+          .select({
+            pattern: merchantRules.pattern,
+            title: merchantRules.title,
+          })
           .from(merchantRules)
           .where(eq(merchantRules.workspaceId, member.workspaceId)),
-      ).toEqual([{ pattern: 'grab' }]);
+        // The title that the provider gave and the user saved (ADR-085).
+      ).toEqual([{ pattern: 'grab', title: 'read by p1' }]);
       expect(await member.examples()).toMatchObject([
         {
           itemText: 'grab 52k',
@@ -770,11 +774,13 @@ describe('Quick add with AI providers', () => {
         },
       ]);
 
-      // So the next one is certain, and no provider is needed.
+      // So the next one is certain, with that title, and no provider is needed.
       requests.length = 0;
       const next = await member.parse('grab 30k');
       expect(requests).toEqual([]);
+      expect(next.provider).toBeNull();
       expect(next.items[0]!.parsed).toMatchObject({
+        merchant: 'read by p1',
         categoryId: member.otherCategoryId,
         confidence: 1,
       });

@@ -40,7 +40,24 @@ interface ReviewedItem {
   saved: SaveQuickAddItem;
   source: ParseRecordItem;
   changes: ReturnType<typeof compareWithBaseline>;
+  /**
+   * Whether the saved title is not the one the parse gave. It is no correction,
+   * so `changes` leaves it out; only a rule's title learns from it.
+   */
+  titleChanged: boolean;
 }
+
+/** What learning writes to a merchant rule. */
+type RuleWrite =
+  | {
+      titleOnly: false;
+      pattern: string;
+      categoryId: string;
+      walletId?: string;
+      title: string | null;
+      createdBy: string;
+    }
+  | { titleOnly: true; pattern: string; title: string | null };
 
 /** Without the fields that only say which parse item and option it is. */
 function toSavedItem(item: SaveQuickAddItem): SavedItem {
@@ -89,6 +106,7 @@ function review(
       saved: item,
       source,
       changes: compareWithBaseline(item, baseline),
+      titleChanged: item.title !== baseline.merchant,
     };
   });
 }
@@ -425,6 +443,7 @@ export class QuickAddService {
             saved: item,
             source: source!,
             changes: compareWithBaseline(item, baseline),
+            titleChanged: item.title !== baseline.merchant,
           },
         ];
         transactions = await this.transactionService.createFromQuickAdd(
@@ -469,26 +488,53 @@ export class QuickAddService {
       await tx.insert(correctionExamples).values(examples);
     }
 
-    // An item without words for a rule to match creates no rule.
-    const rules = reviewed.flatMap(({ saved, source, changes }) =>
-      (changes.category || changes.wallet) && source.pattern !== null
-        ? [
+    // An item without words for a rule to match creates no rule. A rule is
+    // written when the category or wallet changed, and keeps the saved title; a
+    // change of the title alone only sets the title of a rule that exists
+    // (ADR-085), as an unreviewed category must not become certain.
+    const writes = reviewed.flatMap(
+      ({ saved, source, changes, titleChanged }): RuleWrite[] => {
+        if (source.pattern === null) return [];
+        if (changes.category || changes.wallet) {
+          return [
             {
               pattern: source.pattern,
               categoryId: saved.categoryId,
               walletId: changes.wallet ? saved.walletId : undefined,
+              title: saved.title,
               createdBy: userId,
+              titleOnly: false,
             },
-          ]
-        : [],
+          ];
+        }
+        return titleChanged
+          ? [
+              {
+                pattern: source.pattern,
+                title: saved.title,
+                titleOnly: true,
+              },
+            ]
+          : [];
+      },
     );
-    // In pattern order, as `upsertMerchantRule` asks. The sort is stable, so of
-    // two items with the same words, the later one still wins.
-    rules.sort((a, b) =>
+    // In pattern order, as `upsertMerchantRule` asks, for both kinds of write.
+    // The sort is stable, so of two items with the same words, the later one
+    // still wins.
+    writes.sort((a, b) =>
       a.pattern < b.pattern ? -1 : a.pattern > b.pattern ? 1 : 0,
     );
-    for (const rule of rules) {
-      await this.categoryService.upsertMerchantRule(tx, workspaceId, rule);
+    for (const write of writes) {
+      if (write.titleOnly) {
+        await this.categoryService.setMerchantRuleTitle(
+          tx,
+          workspaceId,
+          write.pattern,
+          write.title,
+        );
+      } else {
+        await this.categoryService.upsertMerchantRule(tx, workspaceId, write);
+      }
     }
   }
 

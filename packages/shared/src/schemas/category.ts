@@ -56,6 +56,8 @@ export const merchantRuleSchema = z.object({
   pattern: z.string().min(1),
   categoryId: idSchema,
   walletId: idSchema.nullable(),
+  /** What quick add gives as the title of an item that this rule matches. */
+  title: z.string().min(1).nullable(),
 });
 
 export const merchantRulesResponseSchema = z.object({

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { parseWithRules, type RuleContext } from './rule-engine.js';
+import {
+  parseItemsWithRules,
+  parseWithRules,
+  type RuleContext,
+} from './rule-engine.js';
 import { parsedTxSchema, type ParsedTx } from './schemas/parsed-tx.js';
 import { createTransactionInputSchema } from './schemas/transaction.js';
 
@@ -369,6 +373,45 @@ describe('parseWithRules', () => {
     it('keeps up to 100 characters and drops anything longer', () => {
       expect(parseOne(`${'a'.repeat(100)} 35k`).merchant).toHaveLength(100);
       expect(parseOne(`${'a'.repeat(101)} 35k`).merchant).toBeNull();
+    });
+
+    describe('title of a rule', () => {
+      const rules = (title?: string | null): RuleContext['merchantRules'] => [
+        { pattern: 'bun rieu', categoryId: coffee.id, walletId: null, title },
+      ];
+
+      it('is the merchant of a certain item that the rule matches', () => {
+        const item = parseOne('bun rieu 35k', {
+          merchantRules: rules('Bún riêu'),
+        });
+        expect(item).toMatchObject({
+          merchant: 'Bún riêu',
+          confidence: 1,
+          categoryId: coffee.id,
+        });
+        const [read] = parseItemsWithRules('bun rieu 35k', {
+          ...context,
+          merchantRules: rules('Bún riêu'),
+        });
+        expect(read?.pattern).toBe('bun rieu');
+      });
+
+      it.each([
+        ['null', null],
+        ['absent', undefined],
+        ['blank', '  '],
+        ['over 100 characters', 'b'.repeat(101)],
+      ])('leaves the typed words when it is %s', (_name, title) => {
+        expect(
+          parseOne('bun rieu 35k', { merchantRules: rules(title) }),
+        ).toMatchObject({ merchant: 'bun rieu', confidence: 1 });
+      });
+
+      it('is not used for words that no rule matches', () => {
+        expect(
+          parseOne('bun bo 35k', { merchantRules: rules('Bún riêu') }),
+        ).toMatchObject({ merchant: 'bun bo', categoryId: null });
+      });
     });
 
     it('may be missing from an item that a manual transaction accepts', () => {

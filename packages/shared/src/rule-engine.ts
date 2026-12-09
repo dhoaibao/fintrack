@@ -14,6 +14,11 @@ export interface RuleContext {
     pattern: string;
     categoryId: string;
     walletId: string | null;
+    /**
+     * The title the user saved with the rule. Typed words may lack diacritics, so
+     * a rule that has one gives it as the merchant of the items it matches.
+     */
+    title?: string | null;
   }[];
 }
 
@@ -202,14 +207,21 @@ function parseItem(text: string, context: RuleContext): RuleItem {
         : (context.wallets[0]?.id ?? null);
   }
 
+  const ruleTitle = rule?.title?.trim() ?? '';
+  const typedMerchant =
+    leftOver === '' || leftOver.length > MAX_MERCHANT ? null : leftOver;
+  const merchant =
+    ruleTitle !== '' && ruleTitle.length <= MAX_MERCHANT
+      ? ruleTitle
+      : typedMerchant;
+
   const [peopleCount] = splits.length === 1 ? splits : [];
   const splitAmount = peopleCount !== undefined && amount !== null;
   const item = applySplitRules({
     kind,
     // Only an expense can be split, so a shared income is left to the user.
     amount: splitAmount && kind === 'income' ? null : amount,
-    merchant:
-      leftOver === '' || leftOver.length > MAX_MERCHANT ? null : leftOver,
+    merchant,
     categoryId: category?.id ?? null,
     walletId,
     occurredAt,

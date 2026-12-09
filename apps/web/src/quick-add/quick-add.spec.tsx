@@ -121,7 +121,7 @@ function createServer() {
     /** The profiles that a parse says it tried. */
     attempts: [] as QuickAddAttempt[],
     /** The learned words. */
-    rules: [{ pattern: 'cf', categoryId: COFFEE, walletId: null }],
+    rules: [{ pattern: 'cf', categoryId: COFFEE, walletId: null, title: null }],
     /** Every request, as its method and path. */
     requests: [] as string[],
     /** The items that wait, as the pending list answers them. */
@@ -1748,7 +1748,7 @@ describe('command palette: ↵ on a preview (AC-3, AC-4)', () => {
       'category',
       () => {
         server.rules = [
-          { pattern: 'cf', categoryId: TRANSPORT, walletId: null },
+          { pattern: 'cf', categoryId: TRANSPORT, walletId: null, title: null },
         ];
       },
     ],

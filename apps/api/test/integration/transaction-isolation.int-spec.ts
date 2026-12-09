@@ -388,7 +388,12 @@ describe('Bookkeeping workspace isolation (AC-5)', () => {
       .get(`/api/workspaces/${userA.workspaceId}/merchant-rules`)
       .expect(200, {
         rules: [
-          { pattern: 'cf', categoryId: userA.categoryId, walletId: null },
+          {
+            pattern: 'cf',
+            categoryId: userA.categoryId,
+            walletId: null,
+            title: 'cf',
+          },
         ],
       });
     await userB.agent

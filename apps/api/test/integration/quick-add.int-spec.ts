@@ -136,6 +136,18 @@ describe('Quick add without AI', () => {
           .orderBy(asc(merchantRules.pattern));
       },
 
+      /** Apart from `rules`, so that those expectations hold what they did. */
+      titles() {
+        return db
+          .select({
+            pattern: merchantRules.pattern,
+            title: merchantRules.title,
+          })
+          .from(merchantRules)
+          .where(eq(merchantRules.workspaceId, workspaceId))
+          .orderBy(asc(merchantRules.pattern));
+      },
+
       examples() {
         return db
           .select()
@@ -317,6 +329,94 @@ describe('Quick add without AI', () => {
     await teach(member, '35k', { categoryId: member.foodId });
     expect(await member.rules()).toEqual([]);
     expect(await member.examples()).toHaveLength(1);
+  });
+
+  it('keeps the saved title in a rule, replacing it each time (AC-4)', async () => {
+    const member = await createMember();
+
+    await teach(member, 'bun rieu 35k', {
+      categoryId: member.foodId,
+      title: 'Bún riêu',
+    });
+    expect(await member.titles()).toEqual([
+      { pattern: 'bun rieu', title: 'Bún riêu' },
+    ]);
+    const again = await member.parse('bun rieu 30k');
+    expect(again.provider).toBeNull();
+    expect(again.items[0]!.parsed).toMatchObject({
+      merchant: 'Bún riêu',
+      categoryId: member.foodId,
+      confidence: 1,
+    });
+
+    await teach(member, 'bun rieu 20k', {
+      categoryId: member.otherId,
+      title: null,
+    });
+    expect(await member.titles()).toEqual([
+      { pattern: 'bun rieu', title: null },
+    ]);
+    const typed = await member.parse('bun rieu 10k');
+    expect(typed.items[0]!.parsed).toMatchObject({
+      merchant: 'bun rieu',
+      confidence: 1,
+    });
+  });
+
+  it('sets the title of an existing rule when only the title changes (AC-5)', async () => {
+    const member = await createMember();
+    await teach(member, 'bun rieu 35k', { categoryId: member.foodId });
+    expect(await member.titles()).toEqual([
+      { pattern: 'bun rieu', title: 'bun rieu' },
+    ]);
+    // The state of a rule from before titles were kept.
+    await db
+      .update(merchantRules)
+      .set({ title: null })
+      .where(eq(merchantRules.workspaceId, member.workspaceId));
+
+    const parse = await member.parse('bun rieu 30k');
+    expect(parse.items[0]!.parsed.confidence).toBe(1);
+    await member
+      .save(parse.id, [saved(parse, 0, { title: 'Bún riêu' })])
+      .expect(201);
+
+    expect(await member.titles()).toEqual([
+      { pattern: 'bun rieu', title: 'Bún riêu' },
+    ]);
+    expect(await member.rules()).toEqual([
+      { pattern: 'bun rieu', categoryId: member.foodId, walletId: null },
+    ]);
+    // No correction: no example, and the parse was right the first time.
+    expect(await member.examples()).toHaveLength(1);
+    expect((await member.record(parse.id)).correctFirstTry).toBe(true);
+    const next = await member.parse('bun rieu 25k');
+    expect(next.items[0]!.parsed.merchant).toBe('Bún riêu');
+  });
+
+  it('learns no title when told not to, or for words without a rule (AC-5)', async () => {
+    const member = await createMember();
+    await teach(member, 'bun rieu 35k', {
+      categoryId: member.foodId,
+      title: 'Bún riêu',
+    });
+
+    await teach(member, 'bun rieu 30k', { title: 'Bún bò' }, false);
+    expect(await member.titles()).toEqual([
+      { pattern: 'bun rieu', title: 'Bún riêu' },
+    ]);
+
+    // Words without a rule get one, with the saved title, from a changed category.
+    const parse = await member.parse('bun bo 30k');
+    await member
+      .save(parse.id, [
+        saved(parse, 0, { categoryId: member.foodId, title: 'Bún bò' }),
+      ])
+      .expect(201);
+    expect(await member.titles()).toEqual([
+      { pattern: 'bun bo', title: 'Bún bò' },
+      { pattern: 'bun rieu', title: 'Bún riêu' },
+    ]);
   });
 
   it('gives one rule to two items with the same words, the later winning (AC-2)', async () => {

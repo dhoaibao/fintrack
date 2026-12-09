@@ -91,7 +91,7 @@ Modules call each other only through exported services and never access another 
 | `notification_settings` | workspace_id, user_id, type, in_app, email |
 | `ai_providers` | protocol, name, base_url, model, api_key_enc, key_last4, key_version, priority, temperature, timeout_ms, enabled |
 | `ai_parses` | input_text, provider_id, latency_ms, status, result, corrections |
-| `merchant_rules` | pattern, category_id, wallet_id, hit_count |
+| `merchant_rules` | pattern, category_id, wallet_id, title, hit_count |
 | `audit_logs` | actor, action, target, created_at |
 
 ### Security, backup, monitoring
