@@ -290,6 +290,72 @@ it.each([
   },
 );
 
+const disable = (userId: string) =>
+  db.update(users).set({ banned: true }).where(eq(users.id, userId));
+
+const sessionsOf = (userId: string) =>
+  db.select().from(sessions).where(eq(sessions.userId, userId));
+
+it('refuses Google sign-in to a disabled user who had linked it (ADR-087)', async () => {
+  const profile = identity();
+  await callback(profile);
+  const owner = (await userByEmail(profile.email))!;
+  await db.delete(sessions).where(eq(sessions.userId, owner.id));
+  await disable(owner.id);
+
+  const { client, response } = await callback(profile);
+
+  expect(response.headers.location).toBe(`${APP_ORIGIN}/sign-up?google=failed`);
+  expect(await sessionsOf(owner.id)).toEqual([]);
+  await client.get('/api/workspaces').expect(401);
+});
+
+it('links no Google account to a disabled user (ADR-087)', async () => {
+  const profile = identity();
+  const owner = await passwordUser(profile.email, true);
+  await disable(owner.id);
+
+  const { response } = await callback(profile);
+
+  expect(response.headers.location).toBe(`${APP_ORIGIN}/sign-up?google=failed`);
+  expect(await googleAccounts(profile.sub)).toEqual([]);
+  expect(await sessionsOf(owner.id)).toEqual([]);
+});
+
+it('gives a Google-only account a password sign-in through the reset', async () => {
+  const profile = identity();
+  await callback(profile);
+  const send = vi
+    .spyOn(BrevoEmailSender.prototype, 'send')
+    .mockResolvedValue(undefined);
+  send.mockClear();
+  const server = request(app.getHttpServer());
+  const password = 'Another456?';
+  const signIn = () =>
+    server
+      .post('/api/auth/sign-in/email')
+      .set('x-forwarded-for', ip())
+      .send({ email: profile.email, password });
+  await signIn().expect(401);
+
+  await server
+    .post('/api/auth/request-password-reset')
+    .set('x-forwarded-for', ip())
+    .send({ email: profile.email, redirectTo: '/reset-password' })
+    .expect(200);
+  await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+  const token = send.mock.calls[0]![0].text.match(
+    /\/api\/auth\/reset-password\/([^?\s]+)/,
+  )![1]!;
+  await server
+    .post('/api/auth/reset-password')
+    .set('x-forwarded-for', ip())
+    .send({ token, newPassword: password })
+    .expect(200);
+
+  await signIn().expect(200);
+});
+
 it('rejects other origins, missing state, direct ID tokens and the manual linking and unlinking paths without calling Google', async () => {
   const fetch = vi.fn(() => {
     throw new Error('Unexpected external request in Google test');

@@ -11,7 +11,10 @@ An admin can disable an account ([admin portal spec](../specs/admin-portal.md)).
 ## Decision
 
 - Disabling signs the user out everywhere and blocks every sign-in method. It deletes nothing.
-- The auth module leaves a disabled user out of the addresses it gives for email, so no notification email is sent to them. Their notification rows are still written.
+- A disabled user gets no email at all (the user's choice on 2026-12-10). The auth module leaves them out of the addresses it gives for notifications, and sends them no password-reset or verification email. Their notification rows are still written.
+- The skip happens in the send, so the forgot-password and resend-verification answers stay the same as for an address with no account.
+- A disabled account gets no new Google link: the account hook refuses it.
+- The plugin's `role`, `banned`, `banReason`, and `banExpires` appear in a user's own auth responses. Re-enabling clears the reason, so the user never receives it, and nothing writes `ban_expires`, so the plugin never lifts a ban by itself.
 - Recurring transactions, goal contributions, and period closes keep running for their workspaces.
 - The reason for disabling is optional, at most 200 characters, and only admins see it.
 - A new `audit_logs` table, owned by an `audit` module, records `admin.grant`, `admin.revoke`, `user.disable`, `user.enable`, and `user.sign_out_all`: actor, action, target, and time. A command-line grant has no actor. A refused or no-op request writes nothing.

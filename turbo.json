@@ -39,6 +39,7 @@
         "BETTER_AUTH_SECRET",
         "BETTER_AUTH_URL",
         "TRUSTED_ORIGINS",
+        "ADMIN_ORIGIN",
         "BREVO_API_KEY",
         "EMAIL_FROM",
         "AI_MASTER_KEY",

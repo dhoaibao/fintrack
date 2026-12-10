@@ -55,6 +55,9 @@ The person who runs a FinTrack instance gets a separate admin app to see who has
 - An admin cannot disable or revoke themself, or disable another admin. Revoke their admin rights first.
 - Only a verified, enabled account can become admin. Granting an existing admin changes nothing.
 - Sign out all devices works on any other user, including another admin.
+- A disabled user gets no FinTrack email at all: no notification, password-reset, or verification email. The forgot-password and resend-verification answers stay the same as for an address with no account.
+- A disabled account gets no new Google link.
+- The plugin's fields appear in a user's own sign-in and session responses. Re-enable clears the reason, so a user never receives it.
 - Disable, enable, grant, and revoke each run in one transaction under one advisory lock, which re-checks the actor and the target. At least one admin always remains.
 - Each successful change writes one audit row. A refused or no-op request writes none.
 - First admin: `node dist/auth/grant-admin.js <email>` in the `api` image, with the same target rules.
@@ -107,13 +110,13 @@ Each slice is one commit, is safe to deploy alone, and gets an independent revie
 | Slice | Content | Criteria |
 | --- | --- | --- |
 | 0 | ADR for admin access and topology; ADR for disabled users and audit; `architecture.md`; `DESIGN.md` screen S11; runbooks | `pnpm format:check` |
-| 1 | Columns, migration, plugin, `ADMIN_ORIGIN`, email filter, disabled message in the main app | AC-7, AC-8, AC-9, AC-14 |
+| 1 | Columns, migration, plugin, `ADMIN_ORIGIN`, email filter, disabled message in the main app | AC-7, AC-8, AC-9, AC-14, AC-15 |
 | 2 | Admin API, guard, audit, first-admin command | AC-1 to AC-6, AC-10 |
 | 3 | `apps/admin` screens and e2e | AC-11 |
 | 4 | Image, compose profile, publish workflow, smoke test, nginx examples | AC-12 |
 | 5 | Server setup by the operator | AC-13 |
 
-Slice 1 stops for a decision if any of these does not hold in the installed Better Auth (1.7.28 was not checked against its documentation):
+Slice 1 stops for a decision if any of these does not hold in the installed Better Auth. All four were read in the source of 1.7.28 on 2026-12-10, and slice 1 tests them:
 
 - Setting `banned` blocks password sign-in, Google sign-in, and new sessions.
 - `disabledPaths` blocks the plugin's admin routes.
@@ -150,6 +153,7 @@ Integration tests: `DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fin
 - **AC-12** (`bash infra/smoke-test.sh`): WHEN the profile is on THEN the admin image builds, listens on `127.0.0.1` only, and the 404 rules above hold; WHEN it is off THEN the services are as before.
 - **AC-13** (user-confirmed): WHEN the operator follows the runbooks THEN an admin passes Cloudflare Access and signs in on the admin host.
 - **AC-14** (`pnpm test`): WHEN a disabled user signs in on the main app with a password THEN the disabled message is shown.
+- **AC-15** (integration): WHEN a password reset or a new verification email is asked for a disabled account THEN no email is sent, and the status and body match those for an address with no account.
 
 ## Out of scope
 

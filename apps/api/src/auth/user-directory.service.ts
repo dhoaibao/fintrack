@@ -13,7 +13,10 @@ import { users } from './auth.schema.js';
 export class UserDirectoryService {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  /** The address of each of `userIds` whose address is verified. */
+  /**
+   * The address of each of `userIds` who may be sent email: the address is
+   * verified and the account is not disabled (ADR-087).
+   */
   async verifiedEmailsOf(
     userIds: readonly string[],
   ): Promise<Map<string, string>> {
@@ -24,11 +27,14 @@ export class UserDirectoryService {
         id: users.id,
         email: users.email,
         verified: users.emailVerified,
+        banned: users.banned,
       })
       .from(users)
       .where(inArray(users.id, ids));
     return new Map(
-      rows.flatMap((row) => (row.verified ? [[row.id, row.email]] : [])),
+      rows.flatMap((row) =>
+        row.verified && !row.banned ? [[row.id, row.email]] : [],
+      ),
     );
   }
 }

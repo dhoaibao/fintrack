@@ -13,6 +13,7 @@ describe('loadAuthEnv', () => {
     expect(loadAuthEnv(validAuthEnv)).toEqual({
       ...validAuthEnv,
       TRUSTED_ORIGINS: ['http://localhost:5173', 'http://127.0.0.1:5173'],
+      ADMIN_ORIGIN: null,
       google: null,
     });
   });
@@ -21,6 +22,7 @@ describe('loadAuthEnv', () => {
     expect(loadAuthEnv({ ...validAuthEnv, NODE_ENV: 'production' })).toEqual({
       ...validAuthEnv,
       TRUSTED_ORIGINS: [],
+      ADMIN_ORIGIN: null,
       google: null,
     });
   });
@@ -88,6 +90,47 @@ describe('loadAuthEnv', () => {
     expect(load).not.toThrow('hunter2');
     expect(load).not.toThrow(value);
   });
+
+  it('reads ADMIN_ORIGIN, and treats a blank one as unset', () => {
+    expect(
+      loadAuthEnv({
+        ...validAuthEnv,
+        ADMIN_ORIGIN: ' https://admin.fintrack.vn ',
+      }).ADMIN_ORIGIN,
+    ).toBe('https://admin.fintrack.vn');
+    expect(
+      loadAuthEnv({ ...validAuthEnv, ADMIN_ORIGIN: '  ' }).ADMIN_ORIGIN,
+    ).toBeNull();
+  });
+
+  it.each([
+    'admin.fintrack.vn',
+    'https://admin.fintrack.vn/',
+    'https://admin.fintrack.vn/app',
+    'https://user:hunter2@admin.fintrack.vn',
+  ])('rejects invalid ADMIN_ORIGIN (%s) without quoting it', (value) => {
+    const load = () => loadAuthEnv({ ...validAuthEnv, ADMIN_ORIGIN: value });
+
+    expect(load).toThrow('ADMIN_ORIGIN must be an http(s) origin URL');
+    expect(load).not.toThrow(value);
+    expect(load).not.toThrow('hunter2');
+  });
+
+  it.each([validAuthEnv.BETTER_AUTH_URL, 'https://app.fintrack.vn'])(
+    'rejects ADMIN_ORIGIN %s, which the main app already uses',
+    (value) => {
+      const load = () =>
+        loadAuthEnv({
+          ...validAuthEnv,
+          TRUSTED_ORIGINS: 'https://app.fintrack.vn',
+          ADMIN_ORIGIN: value,
+        });
+
+      expect(load).toThrow(
+        'ADMIN_ORIGIN must differ from BETTER_AUTH_URL and TRUSTED_ORIGINS',
+      );
+    },
+  );
 
   it('requires every auth and email variable when missing', () => {
     const load = () => loadAuthEnv({});

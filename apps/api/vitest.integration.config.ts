@@ -19,6 +19,8 @@ export default defineConfig({
       // Blank means Google is off, whatever the shell exports.
       GOOGLE_CLIENT_ID: '',
       GOOGLE_CLIENT_SECRET: '',
+      // Blank means there is no admin origin; a test that needs one sets it.
+      ADMIN_ORIGIN: '',
     },
   },
 });

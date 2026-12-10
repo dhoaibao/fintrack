@@ -8,6 +8,7 @@ import { Logger, type INestApplication } from '@nestjs/common';
 import { asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../../src/app.module.js';
+import { users } from '../../src/auth/auth.schema.js';
 import { createApp } from '../../src/bootstrap.js';
 import { BudgetWriteService } from '../../src/budget/budget-write.service.js';
 import {
@@ -143,6 +144,15 @@ describe('recurring creation job', () => {
         .parse(listed.body)
         .days.flatMap((day) => day.transactions.map((tx) => tx.source)),
     ).toEqual(['recurring', 'recurring', 'recurring', 'recurring']);
+  });
+
+  it("still creates the dates of a disabled user's rule (ADR-087)", async () => {
+    const m = await member('Vui');
+    const since = addDays(localToday(), -1);
+    await ruleOwingSince(m, since);
+    await db.update(users).set({ banned: true }).where(eq(users.id, m.userId));
+
+    expect((await rules.createDue(m.workspaceId)).created).toBe(2);
   });
 
   it('creates each date once when two runs overlap (AC-1)', async () => {

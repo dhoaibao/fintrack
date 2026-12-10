@@ -1,6 +1,8 @@
 import { Logger } from '@nestjs/common';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { admin } from 'better-auth/plugins';
+import { eq } from 'drizzle-orm';
 import { describeForLog } from '../common/errors/describe-for-log.js';
 import type { AuthEnv } from '../config/env.js';
 import type { Db } from '../database/types.js';
@@ -24,6 +26,10 @@ import {
 /** How long the link of a password reset lives. */
 const RESET_LINK_SECONDS = 30 * 60;
 
+/** What a disabled user is told at sign-in; the web app shows the same. */
+const BANNED_MESSAGE =
+  'Tài khoản của bạn đã bị vô hiệu hóa. Vui lòng liên hệ quản trị viên.';
+
 export interface CreateAuthDependencies {
   db: Db;
   env: AuthEnv;
@@ -39,16 +45,40 @@ export function createAuth({
 }: CreateAuthDependencies) {
   const logger = new Logger('Auth');
 
-  const trustedOrigins = Array.from(
+  const mainAppOrigins = Array.from(
     new Set([env.BETTER_AUTH_URL, ...env.TRUSTED_ORIGINS]),
   );
+  // Google returns to BETTER_AUTH_URL, so the admin app cannot sign in with it:
+  // the Google hooks take the main app's origins alone (ADR-086).
+  const trustedOrigins = env.ADMIN_ORIGIN
+    ? [...mainAppOrigins, env.ADMIN_ORIGIN]
+    : mainAppOrigins;
+
+  // For its columns and its refusal of a banned user's sessions only. Its HTTP
+  // routes are all closed below: the admin routes are our own (ADR-086).
+  const adminPlugin = admin({ bannedUserMessage: BANNED_MESSAGE });
+
+  /** A disabled user is sent no email and gets no Google link (ADR-087). */
+  async function isDisabled(userId: string): Promise<boolean> {
+    const [row] = await db
+      .select({ banned: users.banned })
+      .from(users)
+      .where(eq(users.id, userId));
+    return row?.banned ?? false;
+  }
 
   return betterAuth({
     baseURL: env.BETTER_AUTH_URL,
     basePath: '/api/auth',
     secret: env.BETTER_AUTH_SECRET,
     trustedOrigins,
-    disabledPaths: ['/link-social', '/unlink-account'],
+    disabledPaths: [
+      '/link-social',
+      '/unlink-account',
+      // Taken from the plugin, so that an upgrade cannot leave a new one open.
+      ...Object.values(adminPlugin.endpoints).map((endpoint) => endpoint.path),
+    ],
+    plugins: [adminPlugin],
     socialProviders: env.google
       ? { google: googleOptions(env.google.clientId, env.google.clientSecret) }
       : {},
@@ -61,8 +91,8 @@ export function createAuth({
       },
     },
     hooks: {
-      before: googleSignInOrigin(trustedOrigins),
-      after: googleCallbackErrors(env.BETTER_AUTH_URL, trustedOrigins),
+      before: googleSignInOrigin(mainAppOrigins),
+      after: googleCallbackErrors(env.BETTER_AUTH_URL, mainAppOrigins),
     },
     database: drizzleAdapter(db, {
       provider: 'pg',
@@ -81,11 +111,24 @@ export function createAuth({
       requireEmailVerification: true,
       resetPasswordTokenExpiresIn: RESET_LINK_SECONDS,
       revokeSessionsOnPasswordReset: true,
+      // The answer to a sign-up with a used address. Without the plugin's
+      // fields it would differ from a new one and tell that the account exists.
+      customSyntheticUser: ({ coreFields, additionalFields, id }) => ({
+        ...coreFields,
+        role: 'user',
+        banned: false,
+        banReason: null,
+        banExpires: null,
+        ...additionalFields,
+        id,
+      }),
       // Not awaited: an unknown address sends nothing, so waiting for the send
       // would tell by the time of the answer which addresses have an account.
       sendResetPassword: ({ user, url }) => {
         void (async () => {
           try {
+            // Checked here, after the answer, so that it says nothing.
+            if (await isDisabled(user.id)) return;
             await emailSender.send(
               buildPasswordResetEmail(user.email, url, env.BETTER_AUTH_URL),
             );
@@ -102,6 +145,7 @@ export function createAuth({
       autoSignInAfterVerification: true,
       sendVerificationEmail: async ({ user, url }) => {
         try {
+          if (await isDisabled(user.id)) return;
           await emailSender.send(
             buildVerificationEmail(user.email, url, env.BETTER_AUTH_URL),
           );
@@ -133,6 +177,9 @@ export function createAuth({
         create: {
           before: async (account) => {
             if (account.providerId !== 'google') return;
+            // Better Auth's own hook does abort on false; the report in
+            // docs/references is about the Nest module's wrapper.
+            if (await isDisabled(account.userId)) return false;
             // The Google identity is sufficient; FinTrack never calls Google APIs.
             return {
               data: {

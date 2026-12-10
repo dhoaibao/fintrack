@@ -344,6 +344,28 @@ describe('Auth pages', () => {
     expect(await screen.findByText(/Bạn thao tác quá nhanh/)).toBeTruthy();
   });
 
+  it('tells a disabled user so, with no way to resend', async () => {
+    signInEmailMock.mockResolvedValueOnce({
+      data: null,
+      error: { code: 'BANNED_USER', status: 403 },
+    });
+    const user = userEvent.setup();
+    renderAt('/sign-in');
+
+    await user.type(await screen.findByLabelText('Email'), 'anh@example.com');
+    await user.type(screen.getByLabelText('Mật khẩu'), 'matkhau123');
+    await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+
+    expect(
+      await screen.findByText(
+        'Tài khoản của bạn đã bị vô hiệu hóa. Vui lòng liên hệ quản trị viên.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Gửi lại email xác thực' }),
+    ).toBeNull();
+  });
+
   it('shows password length error in Vietnamese on sign-up', async () => {
     const user = userEvent.setup();
     renderAt('/sign-up');

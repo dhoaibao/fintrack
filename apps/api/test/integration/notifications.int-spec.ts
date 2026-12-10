@@ -561,6 +561,27 @@ describe('notifications', () => {
     );
   });
 
+  it('sends a disabled member nothing, and keeps their row (ADR-087)', async () => {
+    const owner = await member('Vân');
+    await owner.debt('Xe', 1);
+    const { send } = fakeSender();
+    await center.checkWorkspace(owner.workspaceId);
+    // Disabled after the row was made, which is the harder case.
+    await db
+      .update(users)
+      .set({ banned: true })
+      .where(eq(users.id, owner.userId));
+
+    expect(await center.sendPendingEmails(owner.workspaceId)).toEqual({
+      sent: 0,
+      failed: 0,
+    });
+    expect(send).not.toHaveBeenCalled();
+    expect(await stored(owner.workspaceId)).toMatchObject([
+      { inApp: true, emailState: 'none', emailAttempts: 0 },
+    ]);
+  });
+
   it('sends nothing to a member who switched email off after the row was made (AC-5)', async () => {
     const owner = await member('Tuấn');
     const guest = await member('Uyên');

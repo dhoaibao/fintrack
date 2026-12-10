@@ -9,6 +9,7 @@ import { Logger, type INestApplication } from '@nestjs/common';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../../src/app.module.js';
+import { users } from '../../src/auth/auth.schema.js';
 import { createApp } from '../../src/bootstrap.js';
 import { BudgetWriteService } from '../../src/budget/budget-write.service.js';
 import { DebtService } from '../../src/debt/debt.service.js';
@@ -130,6 +131,19 @@ describe('goal contribution job', () => {
           isNull(transactions.deletedAt),
         ),
       );
+
+  it("still contributes to a disabled user's goal (ADR-087)", async () => {
+    const m = await member('Vinh');
+    const goal = await m.createGoal();
+    const since = fifthOf(1);
+    await owingSince(goal.id, since);
+    await db.update(users).set({ banned: true }).where(eq(users.id, m.userId));
+
+    expect(await service.contributeDue(m.workspaceId)).toEqual({
+      created: dueThroughToday(since).length,
+      failures: [],
+    });
+  });
 
   it('makes each missed date once, at 00:00, also when run again (AC-7)', async () => {
     const m = await member('An');

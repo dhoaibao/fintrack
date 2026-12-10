@@ -8,6 +8,8 @@ const CODE_MESSAGES: Record<string, string> = {
   EMAIL_NOT_VERIFIED:
     'Email chưa được xác thực. Vui lòng kiểm tra hộp thư hoặc gửi lại liên kết xác thực.',
   INVALID_EMAIL_OR_PASSWORD: 'Email hoặc mật khẩu không đúng.',
+  BANNED_USER:
+    'Tài khoản của bạn đã bị vô hiệu hóa. Vui lòng liên hệ quản trị viên.',
   PASSWORD_TOO_SHORT: 'Mật khẩu cần ít nhất 8 ký tự.',
   PASSWORD_TOO_LONG: 'Mật khẩu tối đa 128 ký tự.',
   USER_ALREADY_EXISTS: 'Email này đã được đăng ký.',

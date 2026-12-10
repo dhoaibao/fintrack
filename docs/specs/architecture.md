@@ -98,7 +98,7 @@ Modules call each other only through exported services and never access another 
 | `ai_parses` | input_text, provider_id, latency_ms, status, result, corrections |
 | `merchant_rules` | pattern, category_id, wallet_id, title, hit_count |
 | `audit_logs` | planned ([ADR-087](../decisions/ADR-087-disabled-users-and-audit.md)): actor_user_id, action, target_user_id, created_at |
-| `users` | planned additions ([ADR-086](../decisions/ADR-086-admin-access.md)): role, banned, ban_reason, ban_expires |
+| `users` | name, email, email_verified, role, banned, ban_reason, ban_expires ([ADR-086](../decisions/ADR-086-admin-access.md)) |
 
 ### Security, backup, monitoring
 

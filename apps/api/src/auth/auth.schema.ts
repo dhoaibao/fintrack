@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  check,
   index,
   integer,
   pgTable,
@@ -10,16 +11,35 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { timestamps } from '../database/columns.js';
+import { isOneOf, timestamps } from '../database/columns.js';
 
-export const users = pgTable('users', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  name: text('name').notNull(),
-  email: text('email').notNull().unique(),
-  emailVerified: boolean('email_verified').notNull().default(false),
-  image: text('image'),
-  ...timestamps(),
-});
+export const userRoles = ['user', 'admin'] as const;
+export type UserRole = (typeof userRoles)[number];
+
+export const users = pgTable(
+  'users',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: text('name').notNull(),
+    email: text('email').notNull().unique(),
+    emailVerified: boolean('email_verified').notNull().default(false),
+    image: text('image'),
+    // The next four are the fields of Better Auth's admin plugin (ADR-086).
+    role: text('role').$type<UserRole>().notNull().default('user'),
+    banned: boolean('banned').notNull().default(false),
+    banReason: text('ban_reason'),
+    // Never written: the plugin lifts a ban by itself once this has passed.
+    banExpires: timestamp('ban_expires', { withTimezone: true }),
+    ...timestamps(),
+  },
+  (table) => [
+    check('users_role_check', isOneOf(table.role, userRoles)),
+    check(
+      'users_ban_reason_check',
+      sql`char_length(${table.banReason}) <= 200`,
+    ),
+  ],
+);
 
 export const sessions = pgTable(
   'sessions',
@@ -33,6 +53,9 @@ export const sessions = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    // The admin plugin requires it; nothing writes it, as there is no
+    // impersonation (ADR-086).
+    impersonatedBy: uuid('impersonated_by'),
   },
   (table) => [index('sessions_user_id_idx').on(table.userId)],
 );

@@ -46,8 +46,9 @@ The admin routes read `users`, `sessions`, and `accounts` for all users, and cou
 ## Consequences
 
 - The operator adds a DNS record, an origin certificate, an nginx site, three environment values, and a Cloudflare Access policy ([deploy runbook](../runbooks/deploy-production.md#enable-the-admin-app)).
-- An admin who has only Google sign-in has to set a password first. Whether the password reset gives such an account a password is checked before the code relies on it.
+- An admin who has only Google sign-in has to set a password first, through the password reset, which gives such an account one.
 - `apps/admin` copies a few small pieces of `apps/web`, which can drift.
 - A rollback to a release without the admin image needs the `admin` profile switched off first.
 - The workspace rule in `AGENTS.md` and AC-2 of the architecture must name this exception when the admin routes are built.
-- The plugin's behavior in the installed version is not checked yet; the first code slice tests it and stops if it differs.
+- Read in Better Auth 1.7.28 and covered by tests: `banned` refuses every new session but ends none, so disabling has to delete the sessions itself; `disabledPaths` closes the plugin's HTTP routes but not server-side calls; and the session cookie has no `Domain`.
+- `ADMIN_ORIGIN` is a trusted origin for every auth endpoint, not only sign-in.

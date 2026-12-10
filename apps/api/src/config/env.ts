@@ -89,14 +89,20 @@ const authEnvSchema = z.object({
   TRUSTED_ORIGINS: z.string().optional(),
   GOOGLE_CLIENT_ID: z.string().trim().optional(),
   GOOGLE_CLIENT_SECRET: z.string().trim().optional(),
+  ADMIN_ORIGIN: z.string().trim().optional(),
 });
 
 export type Env = z.output<typeof envSchema>;
 export type AuthEnv = Omit<
   z.output<typeof authEnvSchema>,
-  'TRUSTED_ORIGINS' | 'GOOGLE_CLIENT_ID' | 'GOOGLE_CLIENT_SECRET'
+  | 'TRUSTED_ORIGINS'
+  | 'GOOGLE_CLIENT_ID'
+  | 'GOOGLE_CLIENT_SECRET'
+  | 'ADMIN_ORIGIN'
 > & {
   TRUSTED_ORIGINS: string[];
+  /** The origin of the admin app, or null while it is off (ADR-086). */
+  ADMIN_ORIGIN: string | null;
   google: { clientId: string; clientSecret: string } | null;
 };
 
@@ -147,6 +153,22 @@ export function loadAuthEnv(source: NodeJS.ProcessEnv = process.env): AuthEnv {
       'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set together',
     );
   }
+  const adminOrigin = result.data?.ADMIN_ORIGIN || null;
+  if (adminOrigin !== null) {
+    if (!isHttpOrigin(adminOrigin)) {
+      problems.push(
+        'ADMIN_ORIGIN must be an http(s) origin URL without path, query, or hash',
+      );
+    } else if (
+      adminOrigin === result.data?.BETTER_AUTH_URL ||
+      parsedOrigins?.includes(adminOrigin)
+    ) {
+      // The admin app is kept apart from the main app by its origin.
+      problems.push(
+        'ADMIN_ORIGIN must differ from BETTER_AUTH_URL and TRUSTED_ORIGINS',
+      );
+    }
+  }
   if (problems.length > 0 || !result.success || parsedOrigins === null) {
     throw new Error(`Invalid environment: ${problems.join('; ')}`);
   }
@@ -157,6 +179,7 @@ export function loadAuthEnv(source: NodeJS.ProcessEnv = process.env): AuthEnv {
     BREVO_API_KEY: result.data.BREVO_API_KEY,
     EMAIL_FROM: result.data.EMAIL_FROM,
     TRUSTED_ORIGINS: parsedOrigins,
+    ADMIN_ORIGIN: adminOrigin,
     google: clientId && clientSecret ? { clientId, clientSecret } : null,
   };
 }
