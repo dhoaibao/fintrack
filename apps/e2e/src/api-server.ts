@@ -14,6 +14,9 @@ const HOST = '127.0.0.1';
 // the e2e proxies /api to this one: see apps/web/vite.config.ts.
 const PORT = 3100;
 const WEB_PORT = 5273;
+// The admin app, by address and not by name, so that its cookie stays apart
+// from the one of the web app on `localhost` (apps/admin/vite.config.ts).
+const ADMIN_ORIGIN = 'http://127.0.0.1:5274';
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
 
 /** The one Express method this file uses, so it needs no Express types. */
@@ -73,6 +76,7 @@ Object.assign(process.env, {
   BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
   BETTER_AUTH_URL: `http://localhost:${PORT}`,
   TRUSTED_ORIGINS: `http://localhost:${WEB_PORT}`,
+  ADMIN_ORIGIN,
   // No email leaves this process, so these only have to pass validation.
   BREVO_API_KEY: 'e2e-unused-key',
   EMAIL_FROM: 'e2e@example.test',
@@ -97,6 +101,10 @@ const { EMAIL_SENDER } =
   await import('@fintrack/api/dist/notification/email-sender.js');
 const { NotificationCenterService } =
   await import('@fintrack/api/dist/notification/notification-center.service.js');
+const { AdminUsersService } =
+  await import('@fintrack/api/dist/admin/admin-users.service.js');
+const { UserAccountsService } =
+  await import('@fintrack/api/dist/auth/user-accounts.service.js');
 
 async function runOn(
   connectionString: string,
@@ -270,6 +278,32 @@ async function start() {
       .then(async (made) => {
         const emails = await center.sendPendingEmails(workspaceId);
         response.json({ made, ...emails });
+      })
+      .catch((error: unknown) => {
+        console.error(error);
+        response.status(500).json({ ok: false });
+      });
+  });
+
+  // Makes an admin as the command `grant-admin.js` does: the same service, so
+  // the same rules and audit row, and no actor.
+  const accounts = app.get(UserAccountsService);
+  const adminUsers = app.get(AdminUsersService);
+  server.get('/__e2e/grant-admin', (request, response) => {
+    const { email } = request.query;
+    if (typeof email !== 'string') {
+      response.status(400).json({ error: 'email' });
+      return;
+    }
+    accounts
+      .findIdByEmail(email)
+      .then(async (userId) => {
+        if (!userId) {
+          response.status(404).json({ ok: false });
+          return;
+        }
+        await adminUsers.act('grant-admin', null, userId);
+        response.json({ ok: true });
       })
       .catch((error: unknown) => {
         console.error(error);

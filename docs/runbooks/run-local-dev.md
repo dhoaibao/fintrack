@@ -2,12 +2,13 @@
 
 ## Purpose
 
-Run the web app, the API, and the worker on a development machine, with PostgreSQL in Docker and transactional email through Brevo ([ADR-009](../decisions/ADR-009-transactional-email-brevo.md)).
+Run the web app, the API, the worker, and the admin app on a development machine, with PostgreSQL in Docker and transactional email through Brevo ([ADR-009](../decisions/ADR-009-transactional-email-brevo.md)).
 
 | Process | Address |
 | --- | --- |
 | Web (Vite) | `http://localhost:5173`, proxying `/api` to the API |
 | API | `http://localhost:3000/api` |
+| Admin app (Vite) | `http://127.0.0.1:5174`, proxying `/api` to the API; [needs one variable](#use-the-admin-app-locally) |
 | Worker | no HTTP port; connects to PostgreSQL |
 | PostgreSQL | `127.0.0.1:5433` (user, password, and database are all `fintrack`) |
 
@@ -18,7 +19,7 @@ The credentials are throwaway values for local use. Do not reuse them anywhere e
 - Node.js 24.15 or later.
 - pnpm 12.15.0, the version in `packageManager` in `package.json`.
 - Docker with Compose, with the daemon running.
-- Free ports: 3000, 5173, and 5433.
+- Free ports: 3000, 5173, 5174, and 5433.
 - A Brevo API key (`BREVO_API_KEY`) and verified sender email (`EMAIL_FROM`) for live email verification in `pnpm dev`.
 - Google Chrome, only for the [browser end-to-end test](#run-the-browser-end-to-end-test).
 
@@ -63,7 +64,7 @@ Run every command from the repository root.
    pnpm db:migrate
    ```
 
-5. Start the web app, the API, and the worker. Open `http://localhost:5173` in your browser (using `localhost` so the cookie host matches `BETTER_AUTH_URL`). This keeps running until you press Ctrl+C:
+5. Start the web app, the API, the worker, and the admin app. Open `http://localhost:5173` in your browser (using `localhost` so the cookie host matches `BETTER_AUTH_URL`). This keeps running until you press Ctrl+C:
 
    ```sh
    pnpm dev
@@ -92,6 +93,22 @@ docker compose -f infra/docker-compose.dev.yml down
 3. Apply the latest migrations and restart `pnpm dev`. Open `http://localhost:5173/sign-in` or `/sign-up` using `localhost`, not `127.0.0.1`, so the browser sends the state and session cookies to the right host. Sign in with a verified Gmail or Google Workspace test account.
 
 Remove both variables and restart to turn Google off. This does not delete linked accounts or data. A user who only signs in with Google needs another sign-in method, such as setting a password through the password reset flow while they still control the FinTrack email address. Setting just one variable fails API startup.
+
+## Use the admin app locally
+
+The admin app is a separate app with its own sign-in ([ADR-086](../decisions/ADR-086-admin-access.md)). Open it as `http://127.0.0.1:5174` and the main app as `http://localhost:5173`: cookies ignore the port, so one host name for both would share one session between them.
+
+1. Set `ADMIN_ORIGIN=http://127.0.0.1:5174` in `.env`, then restart `pnpm dev`. Without it the admin routes answer 404, and the admin app signs you in and then says it cannot do the request.
+2. Sign up in the main app and verify the email, if you have no account yet.
+3. Make that account an admin. Run this once `pnpm dev` or `pnpm build` has built the API, with the account's address in place of `<EMAIL>`:
+
+   ```sh
+   pnpm --filter @fintrack/api exec node --env-file-if-exists=../../.env dist/auth/grant-admin.js <EMAIL>
+   ```
+
+4. Open `http://127.0.0.1:5174` and sign in with the account's email and password.
+
+Verify: the user list shows, with your account marked "Quản trị viên".
 
 ## Change the database schema
 
@@ -149,9 +166,9 @@ Keep `pnpm dev` running and use a second terminal.
 
 ## Run the browser end-to-end test
 
-The test signs up, verifies the email, adds a transaction, deletes it, undoes the deletion, and checks that the transaction is intact. It needs PostgreSQL from step 2, Google Chrome, and no `.env`. It starts its own API and web server, keeps email in memory instead of sending it, and needs no Brevo key ([ADR-011](../decisions/ADR-011-e2e-email-capture.md)).
+The test signs up, verifies the email, adds a transaction, deletes it, undoes the deletion, and checks that the transaction is intact. It needs PostgreSQL from step 2, Google Chrome, and no `.env`. It starts its own API, web server, and admin server, keeps email in memory instead of sending it, and needs no Brevo key ([ADR-011](../decisions/ADR-011-e2e-email-capture.md)).
 
-`pnpm dev` can stay up: the test uses ports 3100 and 5273 and never touches the app on 3000 and 5173 ([ADR-022](../decisions/ADR-022-e2e-beside-dev.md)). It builds first, into the folders that `pnpm dev` uses, so the dev API and worker start again, and an open page may reload.
+`pnpm dev` can stay up: the test uses ports 3100, 5273, and 5274 and never touches the apps on 3000, 5173, and 5174 ([ADR-022](../decisions/ADR-022-e2e-beside-dev.md)). It builds first, into the folders that `pnpm dev` uses, so the dev API and worker start again, and an open page may reload.
 
 ```sh
 DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm test:e2e
@@ -172,7 +189,7 @@ Verify:
 
 ## Troubleshooting
 
-- **`pnpm test:e2e` stops with `... is already used, make sure that nothing is running on the port/url`.** Stop whatever uses port 3100 or 5273, such as an e2e run that did not end. The test never reuses a running server. The same applies to `EADDRINUSE` on `::1`: a program that listens only on the IPv6 loopback also has to stop (`ss -ltnp` shows it).
+- **`pnpm test:e2e` stops with `... is already used, make sure that nothing is running on the port/url`.** Stop whatever uses port 3100, 5273, or 5274, such as an e2e run that did not end. The test never reuses a running server. The same applies to `EADDRINUSE` on `::1`: a program that listens only on the IPv6 loopback also has to stop (`ss -ltnp` shows it).
 - **`pnpm test:e2e` cannot find Chrome.** Install Google Chrome. The test does not use a browser downloaded by Playwright.
 - **An interrupted `pnpm test:e2e` left a database behind.** List the names with `docker compose -f infra/docker-compose.dev.yml exec -T postgres psql -U fintrack -d fintrack -Atc "select datname from pg_database where datname like 'fintrack_e2e_%'"`, and drop each one with `drop database "<name>" with (force)`.
 - **A PostgreSQL already uses port 5432.** That is expected: this project uses 5433 so the other server can stay as it is.
@@ -182,11 +199,12 @@ Verify:
 - **`pnpm db:migrate` stops with `Connected to another database than the requested one`.** The server, or a proxy in front of it, put the connection in a database with another name. Nothing was migrated. Point `DATABASE_URL` at the database's own name.
 - **The API logs `AI_MASTER_KEY is not set to 64 hex characters`, and saving a provider answers `AI_KEYS_UNAVAILABLE`.** Set the variable as in step 3 and restart the API. Everything else works without it.
 - **The API stops with `AI_ALLOWED_ORIGINS must be a comma-separated list of http(s) origin URLs`.** Write each entry as scheme, host, and port only, in lowercase, without a path, a final `/`, or a default port.
+- **The admin app shows "Không thể thực hiện yêu cầu lúc này. Vui lòng thử lại." after sign-in.** `ADMIN_ORIGIN` is not set, so the admin routes answer 404. Complete step 1 of [Use the admin app locally](#use-the-admin-app-locally).
 - **A query fails because a relation does not exist.** Run `pnpm db:migrate` (step 4).
 - **The worker logs `budget close failed for workspace <id>`, `recurring creation failed for rule <id>` or `for workspace <id>`, or `finding the workspaces failed`.** The line names the error's type and code, never its message. The other workspaces and rules go on, and the next hourly run tries again. A period stays open while a failing rule owes a date in it; pause or delete the rule, or close the period by hand. If the code is `42P01` (missing table) or `23502` (a required value is missing), run `pnpm db:migrate` (step 4).
 - **The worker logs `paused recurring rule <id>`.** The rule's wallet or category is no longer valid. Reading the rule shows the reason; correct the rule, then resume it.
 - **The worker logs `the start-up run was skipped`.** A run is already queued or active. After a crash this can be an orphaned run, which expires on its own; a later hourly run does the work.
 - **The worker cannot connect.** Check `docker compose -f infra/docker-compose.dev.yml ps`; `postgres` must be `healthy`.
-- **Port 3000 or 5173 is taken.** Free the port. The web proxy expects the API on 3000, so changing `PORT` alone breaks `/api`, and the web server does not move to another port by itself.
+- **Port 3000, 5173, or 5174 is taken.** Free the port. The web and admin proxies expect the API on 3000, so changing `PORT` alone breaks `/api`, and neither dev server moves to another port by itself.
 - **`pnpm install` reports `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION`.** `pnpm-workspace.yaml` rejects releases younger than one day. Choose an older version or wait; do not add an exemption.
 - **You need an empty database.** `docker compose -f infra/docker-compose.dev.yml down -v` permanently deletes the local data.

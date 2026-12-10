@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
+    "@fintrack/admin": "workspace:*",
     "@fintrack/api": "workspace:*",
     "@fintrack/config": "workspace:*",
     "@fintrack/web": "workspace:*",

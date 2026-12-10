@@ -634,7 +634,7 @@ Remember me and the eye in a password field are drawn and not built.
 
 ### S11 Admin app
 
-Not built yet. The app of its own for admins ([admin portal spec](specs/admin-portal.md), [ADR-086](decisions/ADR-086-admin-access.md)). The spec holds its copy. It uses the tokens and components above and has no F07 shell, command palette, bell, or workspace.
+Built in `apps/admin`; no release serves it until slice 4 of the portal. The app of its own for admins ([admin portal spec](specs/admin-portal.md), [ADR-086](decisions/ADR-086-admin-access.md)). The spec holds its copy. It uses the tokens and components above and has no F07 shell, command palette, bell, or workspace.
 
 **Sign-in.** The one column of S09 below 1024px, at every width, with no panel: "FinTrack Quản trị" beside the app icon, "Đăng nhập quản trị", "Email", "Mật khẩu", a 44px full-width primary "Đăng nhập", and the sign-in note in `text-caption` `text-muted`. A failure is the danger callout of S09. No Google button and no sign-up link.
 
@@ -644,16 +644,16 @@ Not built yet. The app of its own for admins ([admin portal spec](specs/admin-po
 
 **Users** (`/`)
 - The title "Người dùng", a search field "Tìm theo tên hoặc email", and the chips "Tất cả", "Quản trị viên", "Đã vô hiệu hóa", "Chưa xác thực", one pressed at a time.
-- One card of rows over lines, each at least 64px: the name over the email, the role badge for an admin, the status badge, and the created date. From 1024px these stand in columns under `text-overline` heads. A press opens the user.
+- One card of rows over lines, each at least 64px: the name over the email, the role badge for an admin, the status badge, and the created date. From 1024px these stand in columns under `text-overline` heads "Tên", "Vai trò", "Trạng thái", "Ngày tạo". A press opens the user. The address keeps the search and the filter, so the way back from a user restores them.
 - "Xem thêm" under the rows while there are more.
 
 **Badges.** "Đang hoạt động" on `success-soft`; "Đã vô hiệu hóa" on `warning-soft`; "Chưa xác thực email" and "Quản trị viên" on `surface-2`. A disabled account shows only "Đã vô hiệu hóa".
 
 **User** (`/users/:userId`)
 - A link "Người dùng" back to the list, and the title "Thông tin người dùng".
-- A card of labelled fields, in two columns from 768px: those of the spec, with the reason only while disabled.
+- A card of labelled fields, in two columns from 768px: those of the spec, with the reason only while disabled. A value the account does not have reads "—".
 - A card of actions: "Vô hiệu hóa" or "Kích hoạt lại", "Đăng xuất mọi thiết bị", and "Cấp quyền quản trị" or "Thu hồi quyền quản trị", all secondary, full width below 768px.
-- An action the rules refuse is off, with the reason in `text-caption` `text-muted` under it: on your own account every action, with the `self_action` line; "Vô hiệu hóa" on another admin; "Cấp quyền quản trị" on an unverified or disabled account.
+- An action the rules refuse is off, with the reason in `text-caption` `text-muted` under it: on your own account every action, with the `SELF_ACTION` line; "Vô hiệu hóa" on another admin; "Cấp quyền quản trị" on an unverified or disabled account.
 
 **Confirm.** The confirm dialog of F05 with a neutral icon box, "Hủy", and a primary button that repeats the action. Disabling deletes nothing, so it is not `danger`. "Vô hiệu hóa" adds the field "Lý do (chỉ quản trị viên thấy)", optional, at most 200 characters. A refusal stays in the dialog as a `danger-soft` notice. Success closes it and shows a compact toast.
 

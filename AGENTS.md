@@ -17,7 +17,7 @@ FinTrack is a web app for Vietnamese users to track spending and plan their pers
 
 ### Architecture and change map
 
-Code lives in `apps/web`, `apps/api` (HTTP entry `src/main.ts`, worker entry `src/worker.ts`), `apps/e2e` (Playwright browser tests), `apps/eval` (offline tools of the AI evaluation, unused since ADR-030: `pnpm eval:check`, [runbook](docs/runbooks/check-evaluation-labels.md)), `packages/{shared,ui,config}`, and `infra/`. `packages/config` holds the shared TypeScript and ESLint settings, and dependency versions shared between packages are in the catalog in `pnpm-workspace.yaml`. Place new code according to the [repository layout and module table](docs/specs/architecture.md#repository-layout). Modules call each other only through exported services and never access another module's tables.
+Code lives in `apps/web`, `apps/admin` (the admin app of its own, S11), `apps/api` (HTTP entry `src/main.ts`, worker entry `src/worker.ts`), `apps/e2e` (Playwright browser tests), `apps/eval` (offline tools of the AI evaluation, unused since ADR-030: `pnpm eval:check`, [runbook](docs/runbooks/check-evaluation-labels.md)), `packages/{shared,ui,config}`, and `infra/`. `packages/config` holds the shared TypeScript and ESLint settings, and dependency versions shared between packages are in the catalog in `pnpm-workspace.yaml`. Place new code according to the [repository layout and module table](docs/specs/architecture.md#repository-layout). Modules call each other only through exported services and never access another module's tables.
 
 Before wiring Better Auth into the API, read [Better Auth with NestJS](docs/references/better-auth-nestjs.md#implications-for-this-repo): it records a reproduced authorization bypass and the rule that avoids it.
 
@@ -41,7 +41,7 @@ Run from the repository root after `pnpm install --frozen-lockfile`:
 - `pnpm test` (Vitest; needs no database or Docker)
 - `pnpm build`
 - `docker compose -f infra/docker-compose.dev.yml up -d --wait && DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm test:integration` for the worker, the migrations, the table constraints, and the workspace context
-- `docker compose -f infra/docker-compose.dev.yml up -d --wait && DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm test:e2e` for the browser flow from sign-up to undo; it needs Google Chrome; it uses ports 3100 and 5273, so `pnpm dev` can stay up ([ADR-022](docs/decisions/ADR-022-e2e-beside-dev.md))
+- `docker compose -f infra/docker-compose.dev.yml up -d --wait && DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm test:e2e` for the browser flow from sign-up to undo; it needs Google Chrome; it uses ports 3100, 5273, and 5274, so `pnpm dev` can stay up ([ADR-022](docs/decisions/ADR-022-e2e-beside-dev.md))
 - `bash infra/smoke-test.sh` for the production images and `infra/docker-compose.yml`; it needs Docker and port 18080, and removes the containers and the volume it creates
 
 To run the app, follow [`docs/runbooks/run-local-dev.md`](docs/runbooks/run-local-dev.md). To deploy, follow [`docs/runbooks/deploy-production.md`](docs/runbooks/deploy-production.md). The only workflow, `.github/workflows/docker-publish.yml`, publishes the images of a push to `main`, deploys them only while the repository variable `DEPLOY_ENABLED` is `true`, and runs none of these checks.

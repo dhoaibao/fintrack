@@ -37,7 +37,10 @@ async function waitForVerificationLink(
   return link!;
 }
 
-/** Signs up a new user and verifies the email, which signs the page in. */
+/**
+ * Signs up a new user and verifies the email, which signs the page in. Returns
+ * the address.
+ */
 export async function signUp(page: Page, request: APIRequestContext) {
   const email = `e2e-${randomUUID()}@example.test`;
 
@@ -64,4 +67,6 @@ export async function signUp(page: Page, request: APIRequestContext) {
     await page.goto(await waitForVerificationLink(request, email));
     await expect(page).toHaveURL('/');
   });
+
+  return email;
 }

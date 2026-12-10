@@ -30,7 +30,7 @@ PostgreSQL (data + pg-boss queue) ◄── worker · NestJS (scheduled jobs, du
 backup (nightly pg_dump, encrypted) ──► S3 storage: R2 or B2 (outside the VPS)
 ```
 
-The admin app is planned and not built yet ([admin portal spec](admin-portal.md), [ADR-086](../decisions/ADR-086-admin-access.md)): on `admin.<DOMAIN>`, Cloudflare Access and the host nginx lead to an `admin` container, which serves the admin app and passes only `/api/auth/` and `/api/admin/` to `api`.
+The admin app is built, and no release serves it until slice 4 of the portal ([admin portal spec](admin-portal.md), [ADR-086](../decisions/ADR-086-admin-access.md)). Then, on `admin.<DOMAIN>`, Cloudflare Access and the host nginx lead to an `admin` container, which serves the admin app and passes only `/api/auth/` and `/api/admin/` to `api`.
 
 ### Repository layout
 
@@ -39,7 +39,7 @@ fintrack/
 ├─ apps/
 │  ├─ web/          React + Vite, screens S01–S08
 │  ├─ api/          NestJS: HTTP API + worker (same image, different start command)
-│  ├─ admin/        planned: React + Vite admin app, screen S11 (ADR-086)
+│  ├─ admin/        React + Vite admin app, screen S11 (ADR-086)
 │  ├─ e2e/          Playwright browser tests (pnpm test:e2e) and their test-only API entry (ADR-011)
 │  └─ eval/         offline tools of the AI evaluation: pnpm eval:check (ADR-025; unused, ADR-030)
 ├─ packages/
@@ -67,7 +67,7 @@ The browser tests start the API through their own entry, never through productio
 | `ai` | Provider profiles, fallback chain, parsing, learning from corrections | S02, S07 |
 | `insight` | Suggestions, overview figures | S01 |
 | `notification` | Due reminders, over-budget jar alerts, email | all |
-| `admin` | User list and account actions for admins; no business data. The app that calls it is not built yet | S11 |
+| `admin` | User list and account actions for admins; no business data | S11 |
 | `audit` | The record of admin actions | none |
 
 Modules call each other only through exported services and never access another module's tables. Work that must happen after an event goes through an internal domain event. The alerts do not: the hourly planning run checks them ([ADR-038](../decisions/ADR-038-notifications.md)).

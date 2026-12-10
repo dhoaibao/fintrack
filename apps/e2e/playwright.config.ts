@@ -52,5 +52,13 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 120_000,
     },
+    {
+      name: 'admin',
+      command: 'pnpm --filter @fintrack/admin dev',
+      env: { FINTRACK_E2E: '1' },
+      url: 'http://127.0.0.1:5274/',
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
   ],
 });
