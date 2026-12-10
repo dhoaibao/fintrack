@@ -3,7 +3,6 @@ import {
   JAR_DEFAULTS,
   MAX_VND_AMOUNT,
   budgetPeriod,
-  bridgingPeriod,
   idSchema,
   paceOf,
   type BudgetBucketCreate,
@@ -26,7 +25,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, eq, max, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, max, sql } from 'drizzle-orm';
 import { CategoryService } from '../category/category.service.js';
 import { AppError } from '../common/errors/app-error.js';
 import { DB } from '../database/tokens.js';
@@ -61,11 +60,10 @@ import {
   BudgetService,
   duePeriodsToClose,
   endedPeriodsBefore,
+  rescheduleStartDay,
   resolveBudgetPeriod,
 } from './budget.service.js';
 import type { BudgetSnapshot } from './budget.snapshot.js';
-
-const DAY_MS = 86_400_000;
 
 /** The income category that the payday split reads, as S08 does. */
 const SALARY_CATEGORY_NAME = 'Lương';
@@ -128,13 +126,6 @@ function bucketIdOf(id: string): string {
   const parsed = idSchema.safeParse(id);
   if (!parsed.success) throw new NotFoundException();
   return parsed.data;
-}
-
-/** The day after `date`, in the calendar the budget counts in. */
-function nextDay(date: string): string {
-  return new Date(Date.parse(`${date}T00:00:00Z`) + DAY_MS)
-    .toISOString()
-    .slice(0, 10);
 }
 
 /** A unique index says the expected race was lost; both are conflicts. */
@@ -536,9 +527,9 @@ export class BudgetWriteService {
   }
 
   /**
-   * A new first day applies from the next period on: the open period keeps the
-   * boundary it had, and a bridging period covers the days up to the nearest
-   * start day of the new one, so no day is missing or counted twice.
+   * A new first day applies at once (ADR-086): the open period moves to the new
+   * day's period, and no closed period changes. An ended period that is still
+   * open does not block it, because this write can redraw that period.
    */
   async changeStartDay(
     workspaceId: string,
@@ -549,67 +540,62 @@ export class BudgetWriteService {
     await this.requireOwner(validWorkspaceId, userId);
     const calendar = await this.workspaceAccess.getCalendar(validWorkspaceId);
 
-    try {
-      await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
-        await this.lockPlan(tx, validWorkspaceId);
-        await this.requirePlan(tx, validWorkspaceId);
-        const changes = await this.changesIn(tx, validWorkspaceId);
-        const day = await this.todayIn(tx, calendar.timezone);
-        await this.assertOpenPlan(
-          tx,
-          validWorkspaceId,
-          changes,
-          calendar.monthStartDay,
-          day,
-        );
-
-        const current = resolveBudgetPeriod(
-          day,
-          changes,
-          calendar.monthStartDay,
-        );
-        if (current.startDay === startDay) {
-          throw invalid(['startDay'], 'The period already starts on that day');
-        }
-        const effectiveFrom = nextDay(current.period.end);
-        const bridging = bridgingPeriod(current.period, startDay);
-
-        // A day that has not taken effect yet may still be changed.
-        const pending = changes.find(
-          (change) => change.effectiveFrom === effectiveFrom,
-        );
-        const values = {
-          startDay,
-          bridgingEnd: bridging?.end ?? null,
-          previousStartDay: current.startDay,
-          confirmedBy: userId,
-        };
-        if (pending) {
-          await tx
-            .update(budgetStartDays)
-            .set(values)
-            .where(
-              and(
-                eq(budgetStartDays.workspaceId, validWorkspaceId),
-                eq(budgetStartDays.effectiveFrom, effectiveFrom),
-              ),
-            );
-        } else {
-          await tx.insert(budgetStartDays).values({
-            workspaceId: validWorkspaceId,
-            effectiveFrom,
-            ...values,
-          });
-        }
-        const plan = await this.requirePlan(tx, validWorkspaceId);
-        await this.bumpRevision(tx, validWorkspaceId, plan.id);
+    await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
+      await this.lockPlan(tx, validWorkspaceId);
+      const plan = await this.requirePlan(tx, validWorkspaceId);
+      const changes = await this.changesIn(tx, validWorkspaceId);
+      const today = await this.todayIn(tx, calendar.timezone);
+      const open = resolveBudgetPeriod(today, changes, calendar.monthStartDay);
+      const closed = await newestClosedPeriod(tx, validWorkspaceId);
+      const { deleteFrom, rows } = rescheduleStartDay({
+        changes,
+        fallbackStartDay: calendar.monthStartDay,
+        today,
+        startDay,
+        closedEnd: closed?.periodEnd ?? null,
       });
-    } catch (error) {
-      if (isUniqueViolation(error)) {
-        throw conflict('A start day is already scheduled from that period');
+
+      await tx
+        .delete(budgetStartDays)
+        .where(
+          and(
+            eq(budgetStartDays.workspaceId, validWorkspaceId),
+            gte(budgetStartDays.effectiveFrom, deleteFrom),
+          ),
+        );
+      if (rows.length > 0) {
+        await tx.insert(budgetStartDays).values(
+          rows.map((row) => ({
+            workspaceId: validWorkspaceId,
+            ...row,
+            previousStartDay: open.startDay,
+            confirmedBy: userId,
+          })),
+        );
       }
-      throw error;
-    }
+
+      // The split ran for the open period; moving its start must not run it again.
+      const { period } = resolveBudgetPeriod(
+        today,
+        await this.changesIn(tx, validWorkspaceId),
+        calendar.monthStartDay,
+      );
+      await tx
+        .update(budgetPlans)
+        .set({
+          splitPeriodStart:
+            plan.splitPeriodStart === open.period.start
+              ? period.start
+              : plan.splitPeriodStart,
+          revision: sql`${budgetPlans.revision} + 1`,
+        })
+        .where(
+          and(
+            eq(budgetPlans.workspaceId, validWorkspaceId),
+            eq(budgetPlans.id, plan.id),
+          ),
+        );
+    });
 
     return this.budgetService.getView(validWorkspaceId);
   }

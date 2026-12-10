@@ -18,7 +18,7 @@ References:
 These were open in this draft and are now decided; the rest of the draft stands.
 
 - **Buckets are limits, not wallets.** A jar or envelope holds a limit. Splitting income into jars and covering an envelope from "Khác" adjust the plan only. A transfer between two wallets is recorded, with `source` `transfer`, only when money really moves between them or the user confirms it.
-- **Period and pace.** The period boundary keeps `month_start_day` within 1–28, and an existing workspace keeps day 1 until the user confirms a payday. Pace counts days elapsed including today, as the S04 example does, and a changed start day applies from the next period. Closing a period freezes its budget snapshot, and a transaction that arrives late does not reopen it or rerun a transfer.
+- **Period and pace.** The period boundary keeps `month_start_day` within 1–28, and an existing workspace keeps day 1 until the user confirms a payday. Pace counts days elapsed including today, as the S04 example does, and a changed start day applies at once ([ADR-086](../decisions/ADR-086-budget-start-day-applies-now.md)). Closing a period freezes its budget snapshot, and a transaction that arrives late does not reopen it or rerun a transfer.
 - **Switching method mid-period.** The open period is regrouped under the new method, each method keeps its own category mapping, and categories with no mapping are shown as their own line. Closed periods and the transactions themselves do not change.
 - **S08 entry.** S08 opens from `/budget` when the workspace has no plan, prefilled from an income transaction in a salary category, with manual entry as the fallback on both layouts. An envelope groups categories rather than naming each category.
 

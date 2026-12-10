@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   apiErrorSchema,
+  budgetPeriod,
   budgetViewSchema,
   type BudgetView,
 } from '@fintrack/shared';
@@ -233,54 +234,158 @@ describe('Budget API integration', () => {
     expect(whole.unassigned).toBe(0n);
   });
 
-  it('applies a new start day from the next period only (AC-2)', async () => {
-    const m = await setupMember('Chi');
-    const plan = view(
-      (
-        await m.agent
-          .post(m.base)
-          .send({ method: 'jars', income: '10000000', startDay: 25 })
-          .expect(201)
-      ).body,
-    );
+  /**
+   * A plan whose open period began at least five days ago, with a start day to
+   * move to whose period began shortly before it. With `earlier`, the plan also
+   * holds the period before the open one, which setup alone cannot give it.
+   */
+  async function planToMove(name: string, earlier: boolean) {
+    const m = await setupMember(name);
+    const today = localToday();
+    const startDay = Math.min(Number(addDays(today, -5).slice(8)), 28);
+    await m.agent
+      .post(m.base)
+      .send({ method: 'jars', income: '10000000', startDay })
+      .expect(201);
+    const open = budgetPeriod(today, startDay);
+    const previous = budgetPeriod(addDays(open.start, -1), startDay);
+    if (earlier) {
+      await db
+        .update(budgetStartDays)
+        .set({ effectiveFrom: previous.start })
+        .where(eq(budgetStartDays.workspaceId, m.workspaceId));
+    }
+    const movedStart = [1, 2, 3, 4]
+      .map((days) => addDays(open.start, -days))
+      .find((day) => Number(day.slice(8)) <= 28)!;
+    const newDay = Number(movedStart.slice(8));
 
-    const changed = view(
-      (
-        await m.agent
-          .post(`${m.base}/start-day`)
-          .send({ startDay: 26 })
-          .expect(200)
-      ).body,
-    );
-    // The open period keeps the boundary it had.
-    expect(changed.period).toEqual(plan.period);
-    expect(changed.plan).toMatchObject({ startDay: 25 });
+    const periodAt = async (day: string) =>
+      view(
+        (await m.agent.get(m.base).query({ periodStart: day }).expect(200))
+          .body,
+      );
+    const change = async (day: number) =>
+      view(
+        (
+          await m.agent
+            .post(`${m.base}/start-day`)
+            .send({ startDay: day })
+            .expect(200)
+        ).body,
+      );
+    const switchMethod = () =>
+      m.agent.patch(m.base).send({ method: 'fifty_thirty_twenty' });
 
-    // The following days are covered once each: the bridging day and then the
-    // periods of the new day.
-    const nextDay = addDays(plan.period.end, 1);
-    const bridging = view(
-      (await m.agent.get(m.base).query({ periodStart: nextDay }).expect(200))
-        .body,
-    );
-    expect(bridging.period.start).toBe(nextDay);
-    expect(bridging.plan).toMatchObject({ startDay: 26 });
+    return {
+      ...m,
+      today,
+      startDay,
+      open,
+      previous,
+      movedStart,
+      newDay,
+      periodAt,
+      change,
+      switchMethod,
+    };
+  }
 
-    const following = view(
-      (
-        await m.agent
-          .get(m.base)
-          .query({ periodStart: addDays(bridging.period.end, 1) })
-          .expect(200)
-      ).body,
-    );
-    expect(following.period.start).toBe(addDays(bridging.period.end, 1));
+  it('moves the open period to the new start day at once (AC-1)', async () => {
+    const m = await planToMove('Chi', true);
+
+    const changed = await m.change(m.newDay);
+
+    expect(changed.plan).toMatchObject({ startDay: m.newDay });
+    expect(changed.period).toEqual(budgetPeriod(m.today, m.newDay));
+    expect(changed.period.start).toBe(m.movedStart);
+    expect((await m.periodAt(m.today)).period).toEqual(changed.period);
+    const cut = await m.periodAt(addDays(m.movedStart, -1));
+    expect(cut.period).toEqual({
+      start: m.previous.start,
+      end: addDays(m.movedStart, -1),
+    });
+
+    // The cut period has ended, so the plan waits for its close.
+    await m.switchMethod().expect(409);
+    await m.agent
+      .post(`${m.base}/close`)
+      .send({ periodStart: m.previous.start })
+      .expect(200);
+    await m.switchMethod().expect(200);
 
     // The first day of a period is within the days every month has.
     await m.agent
       .post(`${m.base}/start-day`)
       .send({ startDay: 29 })
       .expect(400);
+  });
+
+  it('keeps the open start when the period before is closed (AC-2)', async () => {
+    const m = await planToMove('Lam', true);
+    await m.agent
+      .post(`${m.base}/close`)
+      .send({ periodStart: m.previous.start })
+      .expect(200);
+    const frozen = await m.periodAt(m.previous.start);
+
+    const changed = await m.change(m.newDay);
+
+    expect(changed.plan).toMatchObject({ startDay: m.newDay });
+    expect(changed.period).toEqual({
+      start: m.open.start,
+      end: budgetPeriod(m.today, m.newDay).end,
+    });
+    const after = await m.periodAt(m.previous.start);
+    expect(after.period).toEqual(frozen.period);
+    expect(after.closedAt).toEqual(frozen.closedAt);
+  });
+
+  it('moves the first period of a plan as a new setup would (AC-3)', async () => {
+    const m = await planToMove('Mai', false);
+
+    const changed = await m.change(m.newDay);
+
+    expect(changed.period).toEqual(budgetPeriod(m.today, m.newDay));
+    const before = await m.periodAt(addDays(changed.period.start, -1));
+    expect(before.plan).toBeNull();
+    expect(before.period.end).toBe(addDays(changed.period.start, -1));
+    await m.switchMethod().expect(200);
+  });
+
+  it('drops a start day scheduled for later (AC-4)', async () => {
+    const m = await planToMove('Nam', false);
+    const [row] = await db
+      .select()
+      .from(budgetStartDays)
+      .where(eq(budgetStartDays.workspaceId, m.workspaceId));
+    const scheduledFrom = addDays(m.open.end, 1);
+    const schedule = () =>
+      db.insert(budgetStartDays).values({
+        workspaceId: m.workspaceId,
+        startDay: m.newDay,
+        effectiveFrom: scheduledFrom,
+        bridgingEnd: null,
+        previousStartDay: m.startDay,
+        confirmedBy: row!.confirmedBy,
+      });
+    const scheduled = async () =>
+      (
+        await db
+          .select({ from: budgetStartDays.effectiveFrom })
+          .from(budgetStartDays)
+          .where(eq(budgetStartDays.workspaceId, m.workspaceId))
+      ).filter((item) => item.from === scheduledFrom);
+
+    await schedule();
+    const same = await m.change(m.startDay);
+    expect(same.period).toEqual(m.open);
+    expect(same.plan).toMatchObject({ startDay: m.startDay });
+    expect(await scheduled()).toEqual([]);
+
+    await schedule();
+    await m.change(m.newDay);
+    expect(await scheduled()).toEqual([]);
   });
 
   it('counts each expense once per method mapping and shows unmapped ones apart (AC-4)', async () => {

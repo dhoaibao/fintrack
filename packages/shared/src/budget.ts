@@ -57,26 +57,6 @@ function pad(value: number): string {
   return String(value).padStart(2, '0');
 }
 
-/**
- * The period that runs from the end of `previous` to the first period of the
- * new start day, so that no day is missing and none is counted twice. Null when
- * the new day leaves no gap.
- */
-export function bridgingPeriod(
-  previous: { start: string; end: string },
-  newStartDay: number,
-) {
-  const nextStart = dayNumber(previous.end) + 1;
-  const firstOfNew = budgetPeriod(isoDate(nextStart), newStartDay);
-  // The period that begins on or after the day the old one ends.
-  const begins =
-    dayNumber(firstOfNew.start) >= nextStart
-      ? firstOfNew.start
-      : budgetPeriod(isoDate(dayNumber(firstOfNew.end) + 1), newStartDay).start;
-  if (begins === isoDate(nextStart)) return null;
-  return { start: isoDate(nextStart), end: isoDate(dayNumber(begins) - 1) };
-}
-
 /** How much of a period has passed, counting today. */
 export function paceOf(period: { start: string; end: string }, today: string) {
   const first = dayNumber(period.start);

@@ -439,8 +439,11 @@ describe('the settings of the period', () => {
     expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 
-  it('saves the start day, and closes (AC-4)', async () => {
-    const { writes } = page();
+  it('saves the start day, closes, and shows it at once (AC-4)', async () => {
+    const { writes } = page({
+      reply: () =>
+        json({ ...ENVELOPES, plan: { ...ENVELOPES.plan, startDay: 5 } }),
+    });
     const actions = user();
     const form = await setting(
       actions,
@@ -448,7 +451,7 @@ describe('the settings of the period', () => {
       'Ngày bắt đầu kỳ',
     );
     expect(
-      within(form).getAllByText(/Kỳ đang mở giữ nguyên ranh giới/),
+      within(form).getAllByText(/Ngày mới áp dụng ngay cho kỳ đang mở/),
     ).toHaveLength(1);
     const day = within(form).getByLabelText('Ngày');
     await actions.clear(day);
@@ -458,12 +461,36 @@ describe('the settings of the period', () => {
     expect(writes).toEqual([
       { method: 'POST', path: '/start-day', body: { startDay: 5 } },
     ]);
+    expect(
+      await screen.findByRole('button', { name: 'Ngày bắt đầu kỳ · ngày 5' }),
+    ).toBeTruthy();
+  });
+
+  it('sends no empty, out-of-range, or unchanged start day', async () => {
+    const { writes } = page();
+    const actions = user();
+    const form = await setting(actions, /^Ngày bắt đầu kỳ/, 'Ngày bắt đầu kỳ');
+    const day = within(form).getByLabelText('Ngày');
+    const save = within(form).getByRole('button', { name: 'Lưu ngày' });
+    // The day that the plan already uses.
+    expect(save).toHaveProperty('disabled', true);
+
+    for (const value of ['', '0', '29', '1.5']) {
+      await actions.clear(day);
+      if (value) await actions.type(day, value);
+      expect(save).toHaveProperty('disabled', true);
+    }
+    await actions.type(day, '{Enter}');
+    expect(writes).toEqual([]);
   });
 
   it('keeps a failure inside the setting that made it (AC-4)', async () => {
     page({ reply: () => json({ code: 'INTERNAL', message: 'x' }, 500) });
     const actions = user();
     const form = await setting(actions, /^Ngày bắt đầu kỳ/, 'Ngày bắt đầu kỳ');
+    const day = within(form).getByLabelText('Ngày');
+    await actions.clear(day);
+    await actions.type(day, '5');
     await actions.click(within(form).getByRole('button', { name: 'Lưu ngày' }));
     expect(await within(form).findByRole('alert')).toBeTruthy();
     // The page says nothing of it behind the layer.

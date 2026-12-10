@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { vndTotalSchema } from './schemas/budget.js';
 import {
   allocate,
-  bridgingPeriod,
   bucketStatus,
   budgetPeriod,
   expectedSpend,
@@ -32,23 +31,6 @@ describe('budgetPeriod', () => {
     expect(
       new Date(second.start).getTime() - new Date(first.end).getTime(),
     ).toBe(86_400_000);
-  });
-});
-
-describe('bridgingPeriod', () => {
-  it('runs to the day before the first period of the new start day', () => {
-    const open = budgetPeriod('2026-03-01', 1);
-
-    expect(bridgingPeriod(open, 15)).toEqual({
-      start: '2026-04-01',
-      end: '2026-04-14',
-    });
-  });
-
-  it('adds nothing when the old period already ends where the new one begins', () => {
-    const open = budgetPeriod('2026-03-10', 1);
-
-    expect(bridgingPeriod(open, 1)).toBeNull();
   });
 });
 

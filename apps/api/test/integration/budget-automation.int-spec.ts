@@ -221,6 +221,33 @@ describe('the automation rules of the budget', () => {
     expect((await essentialsLimit(m)).income).toBe(25_000_000n);
   });
 
+  it('does not split again when a new start day moves the open period (AC-5)', async () => {
+    const m = await planned('Vy', { ended: 1 });
+    expect(await job.closeDuePeriods(m.workspaceId)).toBe(1);
+    await m.salary(localToday(), '25000000');
+    await m.patch({ splitOnPayday: true }).expect(200);
+    expect(await job.splitPayday(m.workspaceId)).toBe(true);
+    // A start day that came after the open period began, so the start moves up.
+    const movedStart = [1, 2, 3, 4, 5]
+      .map((days) => addDays(m.open.start, days))
+      .find((day) => Number(day.slice(8)) <= 28)!;
+
+    await m.agent
+      .post(`${m.budget}/start-day`)
+      .send({ startDay: Number(movedStart.slice(8)) })
+      .expect(200);
+
+    expect((await m.view()).period.start).toBe(movedStart);
+    expect((await m.automation()).splitPeriodStart).toBe(movedStart);
+    // Closing the cut period removes the other thing that would hold it back.
+    await m.agent
+      .post(`${m.budget}/close`)
+      .send({ periodStart: m.open.start })
+      .expect(200);
+    expect(await job.splitPayday(m.workspaceId)).toBe(false);
+    expect((await essentialsLimit(m)).income).toBe(25_000_000n);
+  });
+
   it('splits once when two runs overlap (AC-1)', async () => {
     const m = await planned('Bình');
     await m.salary(m.open.start, '20000000');

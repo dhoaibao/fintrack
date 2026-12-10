@@ -56,7 +56,7 @@ const PANELS: Record<
   'start-day': {
     title: 'Ngày bắt đầu kỳ',
     Icon: CalendarDays,
-    text: 'Kỳ đang mở giữ nguyên ranh giới. Ngày mới áp dụng từ kỳ sau, có một kỳ nối những ngày còn lại để không ngày nào bị thiếu hay tính hai lần.',
+    text: 'Ngày mới áp dụng ngay cho kỳ đang mở. Kỳ đã chốt giữ nguyên, nên khi ngày mới chạm vào kỳ đã chốt, kỳ đang mở vẫn bắt đầu như cũ. Kỳ bị cắt ngắn phải được chốt trước khi sửa kế hoạch.',
   },
   mapping: {
     title: 'Ánh xạ danh mục',
@@ -171,15 +171,20 @@ function IncomeForm({ workspaceId, view, write, onClose }: FormProps) {
 }
 
 function StartDayForm({ workspaceId, view, write, onClose }: FormProps) {
-  const [startDay, setStartDay] = useState(String(view.plan!.startDay));
+  const current = view.plan!.startDay;
+  const [startDay, setStartDay] = useState(String(current));
+  const day = Number(startDay);
   return (
     <SettingForm
       write={write}
       submit="Lưu ngày"
+      disabled={
+        !Number.isInteger(day) || day < 1 || day > 28 || day === current
+      }
       onClose={onClose}
       onSubmit={async () =>
         (await write.run(() =>
-          changeBudgetStartDay(workspaceId, { startDay: Number(startDay) }),
+          changeBudgetStartDay(workspaceId, { startDay: day }),
         )) !== null
       }
     >

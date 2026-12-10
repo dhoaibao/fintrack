@@ -126,9 +126,95 @@ export function endedPeriodsBefore(
 }
 
 function previousDay(date: string): string {
-  return new Date(Date.parse(`${date}T00:00:00Z`) - 86_400_000)
+  return shiftDay(date, -1);
+}
+
+function shiftDay(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000)
     .toISOString()
     .slice(0, 10);
+}
+
+/**
+ * The schedule rows that a new start day leaves (ADR-086): drop every row from
+ * `deleteFrom` on, then add `rows`. The open period becomes the new day's period
+ * that holds today, unless that reaches into a closed one, which never changes.
+ * `closedEnd` is the last day of the newest closed period.
+ */
+export function rescheduleStartDay(input: {
+  changes: readonly BudgetStartDayChange[];
+  fallbackStartDay: number;
+  today: string;
+  startDay: number;
+  closedEnd: string | null;
+}): { deleteFrom: string; rows: BudgetStartDayChange[] } {
+  const { changes, fallbackStartDay, today, startDay, closedEnd } = input;
+  const open = resolveBudgetPeriod(today, changes, fallbackStartDay);
+  // The same day moves nothing; it only drops what was scheduled after it.
+  if (open.startDay === startDay) {
+    return { deleteFrom: shiftDay(open.period.start, 1), rows: [] };
+  }
+
+  const wanted = budgetPeriod(today, startDay);
+  const newRow = {
+    startDay,
+    effectiveFrom: wanted.start,
+    bridgingEnd: null,
+  };
+  const firstDay = changes.reduce(
+    (first, change) =>
+      change.effectiveFrom < first ? change.effectiveFrom : first,
+    open.period.start,
+  );
+  // With nothing closed and no earlier period to keep, this is a new setup.
+  if (
+    closedEnd === null &&
+    (open.period.start === firstDay || wanted.start <= firstDay)
+  ) {
+    return { deleteFrom: firstDay, rows: [newRow] };
+  }
+
+  if (closedEnd !== null && wanted.start <= closedEnd) {
+    return {
+      deleteFrom: open.period.start,
+      rows: [
+        {
+          startDay,
+          effectiveFrom: open.period.start,
+          bridgingEnd: wanted.end,
+        },
+      ],
+    };
+  }
+
+  // The unclosed days before the new period keep the day they had, cut where
+  // the new period begins.
+  const from = closedEnd === null ? firstDay : shiftDay(closedEnd, 1);
+  const rows: BudgetStartDayChange[] = [];
+  if (from < wanted.start) {
+    const kept = resolveBudgetPeriod(from, changes, fallbackStartDay).startDay;
+    const last = previousDay(wanted.start);
+    let start = from;
+    let { end } = budgetPeriod(start, kept);
+    // The first of them needs a row of its own, and so does a cut one.
+    rows.push({
+      startDay: kept,
+      effectiveFrom: start,
+      bridgingEnd: end > last ? last : end,
+    });
+    while (end < last) {
+      start = shiftDay(end, 1);
+      end = budgetPeriod(start, kept).end;
+      if (end > last) {
+        rows.push({
+          startDay: kept,
+          effectiveFrom: start,
+          bridgingEnd: last,
+        });
+      }
+    }
+  }
+  return { deleteFrom: from, rows: [...rows, newRow] };
 }
 
 /**

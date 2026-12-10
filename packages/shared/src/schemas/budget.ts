@@ -216,7 +216,7 @@ export const budgetPlanUpdateSchema = z
   });
 export type BudgetPlanUpdate = z.output<typeof budgetPlanUpdateSchema>;
 
-/** A new first day of the period, which applies from the next period on. */
+/** A new first day of the period, which applies at once (ADR-086). */
 export const budgetStartDayChangeSchema = z.object({
   startDay: periodStartDaySchema,
 });
