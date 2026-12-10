@@ -131,6 +131,31 @@ Replace `<DOMAIN>`, `<HOST>`, and `<PORT>` (the SSH port) with your own values. 
 
 Remove both variables from `ENV_FILE` and redeploy to disable Google. Setting only one stops the API from starting. Links and financial data remain, but users who only use Google need an alternative, such as password reset if they still control the FinTrack mailbox. No Google client secret is needed for that password flow.
 
+### Enable the admin app
+
+> **Not usable yet.** The admin image, its compose service, and `infra/nginx/fintrack-admin.conf.example` ship with slice 4 of the [admin portal](../specs/admin-portal.md). Remove this note when they are released.
+
+The admin app runs on its own host name, `admin.<DOMAIN>` here, behind the compose profile `admin` ([ADR-086](../decisions/ADR-086-admin-access.md)).
+
+1. In Cloudflare, add a proxied `A` record for `admin.<DOMAIN>` to the server's public IPv4.
+2. Create an origin certificate that covers `admin.<DOMAIN>`; the one of step 4 does not. Save it and its key on the server with the same owner and modes. Nothing renews it.
+3. Copy `infra/nginx/fintrack-admin.conf.example` to the server as `/etc/nginx/sites-available/fintrack-admin`, set the host name, certificate paths, and port, enable it, and reload nginx as in step 6.
+4. Add to the `ENV_FILE` secret:
+
+   ```sh
+   ADMIN_ORIGIN=https://admin.<DOMAIN>
+   ADMIN_PORT=8081
+   COMPOSE_PROFILES=admin
+   ```
+
+5. In Cloudflare Zero Trust, add an Access application for `admin.<DOMAIN>` that allows only the admins' email addresses.
+6. Deploy. In GitHub, check that the new `-admin` package is private; a public package cannot be made private again.
+7. [Make the first admin](grant-admin.md).
+
+Check from another machine that `https://<DOMAIN>/api/admin/users` answers 404, that the admin port does not answer, and that `https://admin.<DOMAIN>` asks for Cloudflare Access first.
+
+To switch the admin app off, remove the three values from `ENV_FILE`, deploy, and on the server remove the container that is left: `docker compose --profile admin rm -sf admin`. Switch it off this way **before** rolling back to a release older than the admin app, which has no admin image.
+
 ### Deploy again
 
 With the deploy on, push to `main`. A run whose commit is no longer the head of `main` deploys nothing.

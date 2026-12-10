@@ -227,6 +227,7 @@ The app icon is two stacked wallet cards with a rising balance line that ends in
 | S08 | First run | `S-Empty-*` | 1 |
 | S09 | Sign-in, sign-up, and email verification | none | 1 |
 | S10 | Wallets | `S08-Wallets-*`, `M-WalletForm-*` | redesign |
+| S11 | Admin app | none | admin portal |
 
 ## Component patterns
 
@@ -630,6 +631,33 @@ Remember me and the eye in a password field are drawn and not built.
 **The form** is a 520px dialog or a bottom sheet: "Thêm ví" over its line, or "Sửa ví". "Loại ví" segments "Ngân hàng", "Ví điện tử", "Tiền mặt", "Tiết kiệm" (a credit wallet shows "Thẻ tín dụng" in a disabled field); "Tên ví" beside "4 số cuối", which cash lacks; in a new one "Số dư ban đầu", the money field, and in an edit of a wallet that is not credit "Số dư hiện tại" with "Đổi số dư sẽ tạo một giao dịch điều chỉnh để lịch sử vẫn khớp."; "Màu thẻ", seven 32px swatches in `radius-icon`, the shown one ringed in `primary`; the switch "Tính vào tổng tài sản" with "Tắt cho ví giữ hộ hoặc ví chung."; a `surface-2` preview (12px) with a 36px tile, the name, the type and digits, and the balance; "Hủy" before "Thêm ví" or "Lưu". The wallet fields of the transaction and rule forms end in the action row "Thêm ví".
 
 **States.** The header stands while loading, with its actions off, over placeholders of the figures and the rows. A failed read says "Không thể tải danh sách ví." with "Thử lại".
+
+### S11 Admin app
+
+Not built yet. The app of its own for admins ([admin portal spec](specs/admin-portal.md), [ADR-086](decisions/ADR-086-admin-access.md)). The spec holds its copy. It uses the tokens and components above and has no F07 shell, command palette, bell, or workspace.
+
+**Sign-in.** The one column of S09 below 1024px, at every width, with no panel: "FinTrack Quản trị" beside the app icon, "Đăng nhập quản trị", "Email", "Mật khẩu", a 44px full-width primary "Đăng nhập", and the sign-in note in `text-caption` `text-muted`. A failure is the danger callout of S09. No Google button and no sign-up link.
+
+**Not an admin.** The same column with the line of the spec and a full-width secondary "Đăng xuất".
+
+**Header.** A `surface` bar with a `border` stroke under it: the app icon at 32px, "FinTrack Quản trị", and at the end the "Giao diện" segmented control ("Sáng", "Tối", "Hệ thống") and a ghost "Đăng xuất". Below 768px the control and the button stand on a second line. Content is up to 1136px, with page margins of 32px, or 16px below 768px.
+
+**Users** (`/`)
+- The title "Người dùng", a search field "Tìm theo tên hoặc email", and the chips "Tất cả", "Quản trị viên", "Đã vô hiệu hóa", "Chưa xác thực", one pressed at a time.
+- One card of rows over lines, each at least 64px: the name over the email, the role badge for an admin, the status badge, and the created date. From 1024px these stand in columns under `text-overline` heads. A press opens the user.
+- "Xem thêm" under the rows while there are more.
+
+**Badges.** "Đang hoạt động" on `success-soft`; "Đã vô hiệu hóa" on `warning-soft`; "Chưa xác thực email" and "Quản trị viên" on `surface-2`. A disabled account shows only "Đã vô hiệu hóa".
+
+**User** (`/users/:userId`)
+- A link "Người dùng" back to the list, and the title "Thông tin người dùng".
+- A card of labelled fields, in two columns from 768px: those of the spec, with the reason only while disabled.
+- A card of actions: "Vô hiệu hóa" or "Kích hoạt lại", "Đăng xuất mọi thiết bị", and "Cấp quyền quản trị" or "Thu hồi quyền quản trị", all secondary, full width below 768px.
+- An action the rules refuse is off, with the reason in `text-caption` `text-muted` under it: on your own account every action, with the `self_action` line; "Vô hiệu hóa" on another admin; "Cấp quyền quản trị" on an unverified or disabled account.
+
+**Confirm.** The confirm dialog of F05 with a neutral icon box, "Hủy", and a primary button that repeats the action. Disabling deletes nothing, so it is not `danger`. "Vô hiệu hóa" adds the field "Lý do (chỉ quản trị viên thấy)", optional, at most 200 characters. A refusal stays in the dialog as a `danger-soft` notice. Success closes it and shows a compact toast.
+
+**States.** Each region loads with skeletons and fails by itself with "Thử lại" (F05). No match shows the empty state on `surface-2`, "Không tìm thấy người dùng nào.".
 
 ## Verification checklist
 
