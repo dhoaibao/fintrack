@@ -3,6 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { AdminUsersService } from '../../src/admin/admin-users.service.js';
 import { AppModule } from '../../src/app.module.js';
 import { accounts, sessions, users } from '../../src/auth/auth.schema.js';
 import { createApp } from '../../src/bootstrap.js';
@@ -308,6 +309,18 @@ it('refuses Google sign-in to a disabled user who had linked it (ADR-087)', asyn
   expect(response.headers.location).toBe(`${APP_ORIGIN}/sign-up?google=failed`);
   expect(await sessionsOf(owner.id)).toEqual([]);
   await client.get('/api/workspaces').expect(401);
+});
+
+it('refuses Google sign-in to a user disabled by an admin action', async () => {
+  const profile = identity();
+  await callback(profile);
+  const owner = (await userByEmail(profile.email))!;
+  await app.get(AdminUsersService).act('disable', null, owner.id);
+
+  const { response } = await callback(profile);
+
+  expect(response.headers.location).toBe(`${APP_ORIGIN}/sign-up?google=failed`);
+  expect(await sessionsOf(owner.id)).toEqual([]);
 });
 
 it('links no Google account to a disabled user (ADR-087)', async () => {

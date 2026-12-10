@@ -141,6 +141,15 @@ const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   RATE_LIMITED: 'Bạn thao tác quá nhanh. Vui lòng đợi một lát rồi thử lại.',
   AI_KEYS_UNAVAILABLE:
     'Chưa thể lưu hay dùng API key. Máy chủ chưa được cấu hình khóa mã hóa.',
+  SELF_ACTION:
+    'Bạn không thể thực hiện thao tác này với chính tài khoản của mình.',
+  TARGET_IS_ADMIN:
+    'Hãy thu hồi quyền quản trị trước khi vô hiệu hóa tài khoản này.',
+  NOT_VERIFIED:
+    'Chỉ cấp quyền cho tài khoản đã xác thực email và đang hoạt động.',
+  TARGET_DISABLED:
+    'Chỉ cấp quyền cho tài khoản đã xác thực email và đang hoạt động.',
+  LAST_ADMIN: 'Cần giữ lại ít nhất một quản trị viên.',
   INTERNAL_ERROR: 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.',
 };
 

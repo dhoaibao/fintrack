@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AdminModule } from './admin/admin.module.js';
 import { AiModule } from './ai/ai.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { BudgetModule } from './budget/budget.module.js';
@@ -31,6 +32,7 @@ import { WorkspaceModule } from './workspace/workspace.module.js';
     WalletArchiveModule,
     NotificationCenterModule,
     AiModule,
+    AdminModule,
   ],
   controllers: [HealthController],
 })

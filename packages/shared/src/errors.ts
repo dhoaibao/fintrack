@@ -12,6 +12,12 @@ export const apiErrorCodeSchema = z.enum([
   'RATE_LIMITED',
   /** This server cannot store a provider key: it has no valid master key. */
   'AI_KEYS_UNAVAILABLE',
+  /** The rules of the admin actions (docs/specs/admin-portal.md). */
+  'SELF_ACTION',
+  'TARGET_IS_ADMIN',
+  'NOT_VERIFIED',
+  'TARGET_DISABLED',
+  'LAST_ADMIN',
   'INTERNAL_ERROR',
 ]);
 

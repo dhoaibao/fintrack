@@ -27,6 +27,8 @@ An admin can disable an account ([admin portal spec](../specs/admin-portal.md)).
 
 ## Consequences
 
+- Signing in during the instant in which an account is disabled can leave one session behind, because the sign-in read the account before the change. Signing the user out everywhere ends it.
+- Disabling and signing out delete the sessions, so the last-active time of such an account is empty until it signs in again.
 - A re-enabled user finds their records as if the jobs had never stopped.
 - A disabled user's data keeps growing from their recurring rules.
 - The account deletion of phase 4 has to decide what happens to audit rows.

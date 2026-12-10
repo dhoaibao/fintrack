@@ -42,6 +42,7 @@ export {
   vndNonNegativeSchema,
   vndSignedSchema,
 } from './schemas/common.js';
+export * from './schemas/admin.js';
 export * from './schemas/ai-provider.js';
 export * from './schemas/budget.js';
 export * from './schemas/category.js';

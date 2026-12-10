@@ -61,6 +61,7 @@ describe('migrations', () => {
       'accounts',
       'ai_parses',
       'ai_providers',
+      'audit_logs',
       'budget_buckets',
       'budget_category_mappings',
       'budget_period_snapshots',

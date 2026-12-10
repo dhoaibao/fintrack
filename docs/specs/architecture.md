@@ -67,8 +67,8 @@ The browser tests start the API through their own entry, never through productio
 | `ai` | Provider profiles, fallback chain, parsing, learning from corrections | S02, S07 |
 | `insight` | Suggestions, overview figures | S01 |
 | `notification` | Due reminders, over-budget jar alerts, email | all |
-| `admin` | Planned: user list and account actions for admins; no business data | S11 |
-| `audit` | Planned: the record of admin actions | none |
+| `admin` | User list and account actions for admins; no business data. The app that calls it is not built yet | S11 |
+| `audit` | The record of admin actions | none |
 
 Modules call each other only through exported services and never access another module's tables. Work that must happen after an event goes through an internal domain event. The alerts do not: the hourly planning run checks them ([ADR-038](../decisions/ADR-038-notifications.md)).
 
@@ -97,8 +97,9 @@ Modules call each other only through exported services and never access another 
 | `ai_providers` | protocol, name, base_url, model, api_key_enc, key_last4, key_version, priority, temperature, timeout_ms, enabled |
 | `ai_parses` | input_text, provider_id, latency_ms, status, result, corrections |
 | `merchant_rules` | pattern, category_id, wallet_id, title, hit_count |
-| `audit_logs` | planned ([ADR-087](../decisions/ADR-087-disabled-users-and-audit.md)): actor_user_id, action, target_user_id, created_at |
-| `users` | name, email, email_verified, role, banned, ban_reason, ban_expires ([ADR-086](../decisions/ADR-086-admin-access.md)) |
+| `audit_logs` | actor_user_id (null for the command line), action, target_user_id, created_at; no foreign keys ([ADR-087](../decisions/ADR-087-disabled-users-and-audit.md)) |
+| `users` | name, email, email_verified, image, role, banned, ban_reason, ban_expires ([ADR-086](../decisions/ADR-086-admin-access.md)) |
+| `sessions` | user_id, token, expires_at, ip_address, user_agent, impersonated_by (never written) |
 
 ### Security, backup, monitoring
 
@@ -133,7 +134,7 @@ The [admin portal](admin-portal.md) is outside these phases: the user approved i
 ## Acceptance criteria
 
 - **AC-1:** The deployment stage, the last row of the roadmap, ends with a version that runs on the VPS via `docker compose up`.
-- **AC-2:** No business-data query skips `workspace_id`; a test checks that workspace A cannot read workspace B's data.
+- **AC-2:** No business-data query skips `workspace_id`; a test checks that workspace A cannot read workspace B's data. The one exception for requests is the admin routes' count of memberships ([ADR-086](../decisions/ADR-086-admin-access.md#queries-across-workspaces)).
 - **AC-3:** The nightly backup runs and a restore has been tested successfully at least once before opening to others.
 
 ## Out of scope

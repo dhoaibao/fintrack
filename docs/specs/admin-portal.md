@@ -40,7 +40,7 @@ The person who runs a FinTrack instance gets a separate admin app to see who has
 - `GET /api/admin/users?query=&filter=&cursor=`: newest accounts first, paginated.
 - `GET /api/admin/users/:userId`
 - `POST /api/admin/users/:userId/disable`, `enable`, `sign-out-all`, `grant-admin`, `revoke-admin`
-- Errors follow [ADR-008](../decisions/ADR-008-api-error-contract.md): `self_action`, `target_is_admin`, `not_verified`, `target_disabled`, `last_admin`.
+- Errors follow [ADR-008](../decisions/ADR-008-api-error-contract.md): `SELF_ACTION`, `TARGET_IS_ADMIN`, `NOT_VERIFIED`, `TARGET_DISABLED`, `LAST_ADMIN`, each with status 409.
 
 ### Access rules
 
@@ -67,7 +67,7 @@ The person who runs a FinTrack instance gets a separate admin app to see who has
 
 - The `admin` container proxies only `/api/auth/` and `/api/admin/` to `api`; other `/api/` paths return 404. The `web` container returns 404 for `/api/admin/`.
 - The session cookie is host-only, so the admin app has its own sign-in.
-- `ADMIN_ORIGIN` joins the trusted origins. `BETTER_AUTH_URL` does not change. Google sign-in is refused from the admin origin.
+- `ADMIN_ORIGIN` joins the trusted origins. `BETTER_AUTH_URL` does not change. From the admin origin, the auth routes serve email sign-in, sign-out, and get-session only, and no mailed link may lead to it.
 - In development and e2e, the admin app uses `127.0.0.1` (ports 5174 and 5274), so its cookie stays apart from the main app on `localhost`.
 - The UI reuses `packages/ui` and `packages/shared`. The small pieces it needs from `apps/web` (auth client, fetch wrapper, theme choice, fonts, session guard) are copied, so `apps/web` changes only where this spec says.
 
@@ -94,10 +94,10 @@ Product copy is Vietnamese. Approving this spec approves these strings.
 | Grant | Cấp quyền quản trị. "Cấp quyền quản trị?" Người này sẽ xem được danh sách người dùng, có thể vô hiệu hóa tài khoản và cấp hoặc thu hồi quyền quản trị. |
 | Revoke | Thu hồi quyền quản trị. "Thu hồi quyền quản trị?" Người này sẽ không vào được trang quản trị nữa. |
 | Success toasts | Đã vô hiệu hóa tài khoản.; Đã kích hoạt lại tài khoản.; Đã đăng xuất mọi thiết bị.; Đã cấp quyền quản trị.; Đã thu hồi quyền quản trị. |
-| `self_action` | Bạn không thể thực hiện thao tác này với chính tài khoản của mình. |
-| `target_is_admin` | Hãy thu hồi quyền quản trị trước khi vô hiệu hóa tài khoản này. |
-| `last_admin` | Cần giữ lại ít nhất một quản trị viên. |
-| `not_verified`, `target_disabled` | Chỉ cấp quyền cho tài khoản đã xác thực email và đang hoạt động. |
+| `SELF_ACTION` | Bạn không thể thực hiện thao tác này với chính tài khoản của mình. |
+| `TARGET_IS_ADMIN` | Hãy thu hồi quyền quản trị trước khi vô hiệu hóa tài khoản này. |
+| `LAST_ADMIN` | Cần giữ lại ít nhất một quản trị viên. |
+| `NOT_VERIFIED`, `TARGET_DISABLED` | Chỉ cấp quyền cho tài khoản đã xác thực email và đang hoạt động. |
 | Other errors | Không thể thực hiện yêu cầu lúc này. Vui lòng thử lại. |
 | Main app, disabled account | Tài khoản của bạn đã bị vô hiệu hóa. Vui lòng liên hệ quản trị viên. |
 

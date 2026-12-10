@@ -43,12 +43,19 @@ The admin routes read `users`, `sessions`, and `accounts` for all users, and cou
 - **CORS calls from the admin host to the main API:** CORS is off on purpose.
 - **An environment list of admin ids:** each change needs a new deploy.
 
+### The routes
+
+- The guard answers 404 while `ADMIN_ORIGIN` is unset, after the global sign-in check, so an anonymous request still gets 401.
+- The list is newest first, 50 to a page; the cursor is the id of the last account. The search takes a part of a name or an address, in any case, with no accent folding.
+- All five actions run under the one advisory lock, signing out everywhere included.
+- A refused rule answers 409. A request that would change nothing answers 200 and writes no audit row.
+- The first-admin command needs `DATABASE_URL` alone and prints ids, never the address.
+
 ## Consequences
 
 - The operator adds a DNS record, an origin certificate, an nginx site, three environment values, and a Cloudflare Access policy ([deploy runbook](../runbooks/deploy-production.md#enable-the-admin-app)).
 - An admin who has only Google sign-in has to set a password first, through the password reset, which gives such an account one.
 - `apps/admin` copies a few small pieces of `apps/web`, which can drift.
 - A rollback to a release without the admin image needs the `admin` profile switched off first.
-- The workspace rule in `AGENTS.md` and AC-2 of the architecture must name this exception when the admin routes are built.
 - Read in Better Auth 1.7.28 and covered by tests: `banned` refuses every new session but ends none, so disabling has to delete the sessions itself; `disabledPaths` closes the plugin's HTTP routes but not server-side calls; and the session cookie has no `Domain`.
-- `ADMIN_ORIGIN` is a trusted origin for every auth endpoint, not only sign-in.
+- `ADMIN_ORIGIN` is a trusted origin so that the admin app can sign in. From it, the auth routes serve email sign-in, sign-out, and get-session only, and a sign-up, reset, or verification request whose link would lead to it is refused (the user's choice on 2026-12-10).

@@ -15,9 +15,24 @@ import { createIpAllocator, signUpAndSignIn } from './support/auth-session.js';
 // What the admin portal needs of sign-in (docs/specs/admin-portal.md, slice 1).
 const ADMIN_ORIGIN = 'http://127.0.0.1:5174';
 const PASSWORD = 'Password123!';
-const adminPaths = Object.values(admin().endpoints).map(
-  (endpoint) => endpoint.path,
-);
+// Written out, so that an upgrade that adds a route fails here.
+const adminPaths = [
+  '/admin/ban-user',
+  '/admin/create-user',
+  '/admin/get-user',
+  '/admin/has-permission',
+  '/admin/impersonate-user',
+  '/admin/list-user-sessions',
+  '/admin/list-users',
+  '/admin/remove-user',
+  '/admin/revoke-user-session',
+  '/admin/revoke-user-sessions',
+  '/admin/set-role',
+  '/admin/set-user-password',
+  '/admin/stop-impersonating',
+  '/admin/unban-user',
+  '/admin/update-user',
+];
 
 describe('admin portal sign-in rules', () => {
   let app: INestApplication;
@@ -67,8 +82,11 @@ describe('admin portal sign-in rules', () => {
   it('serves none of the admin plugin routes, to an admin either', async () => {
     const { user, agent } = await member();
     await db.update(users).set({ role: 'admin' }).where(eq(users.id, user.id));
-    expect(adminPaths).toContain('/admin/impersonate-user');
-    expect(adminPaths).toContain('/admin/remove-user');
+    expect(
+      Object.values(admin().endpoints)
+        .map((endpoint) => endpoint.path)
+        .sort(),
+    ).toEqual(adminPaths);
 
     for (const path of adminPaths) {
       for (const method of ['get', 'post'] as const) {
@@ -197,6 +215,68 @@ describe('admin portal sign-in rules', () => {
     const cookies = String(response.headers['set-cookie']);
     expect(cookies).toContain('session_token=');
     expect(cookies.toLowerCase()).not.toContain('domain=');
+  });
+
+  it('serves the admin origin sign-in and sign-out alone', async () => {
+    const { user } = await member();
+    const send = sender();
+    const from = (path: string, body: object) =>
+      post(path, body).set('origin', ADMIN_ORIGIN);
+    const email = newAddress();
+
+    await from('/sign-up/email', {
+      name: 'Lạ',
+      email,
+      password: PASSWORD,
+    }).expect(403);
+    await from('/request-password-reset', { email: user.email }).expect(403);
+    await from('/send-verification-email', { email: user.email }).expect(403);
+    expect(await db.select().from(users).where(eq(users.email, email))).toEqual(
+      [],
+    );
+
+    const agent = request.agent(app.getHttpServer());
+    await agent
+      .post('/api/auth/sign-in/email')
+      .set('origin', ADMIN_ORIGIN)
+      .set('x-forwarded-for', uniqueIp())
+      .send({ email: user.email, password: PASSWORD })
+      .expect(200);
+    await agent
+      .get('/api/auth/get-session')
+      .set('x-forwarded-for', uniqueIp())
+      .expect(200);
+    await agent
+      .post('/api/auth/sign-out')
+      .set('origin', ADMIN_ORIGIN)
+      .set('x-forwarded-for', uniqueIp())
+      .send({})
+      .expect(200);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('mails no link to the admin origin', async () => {
+    const { user } = await member();
+    const send = sender();
+    const url = `${ADMIN_ORIGIN}/vao`;
+    const email = newAddress();
+
+    await post('/sign-up/email', {
+      name: 'Lạ',
+      email,
+      password: PASSWORD,
+      callbackURL: url,
+    }).expect(403);
+    await post('/request-password-reset', {
+      email: user.email,
+      redirectTo: url,
+    }).expect(403);
+    await post('/send-verification-email', {
+      email: user.email,
+      callbackURL: url,
+    }).expect(403);
+
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('starts no Google sign-in from the admin origin', async () => {

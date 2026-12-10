@@ -10,6 +10,7 @@ import type { EmailSender } from '../notification/email-sender.js';
 import { buildPasswordResetEmail } from '../notification/password-reset-email.js';
 import { buildVerificationEmail } from '../notification/verification-email.js';
 import type { WorkspaceService } from '../workspace/workspace.service.js';
+import { adminOriginLimits } from './admin-origin.js';
 import {
   accounts,
   rateLimits,
@@ -78,7 +79,10 @@ export function createAuth({
       // Taken from the plugin, so that an upgrade cannot leave a new one open.
       ...Object.values(adminPlugin.endpoints).map((endpoint) => endpoint.path),
     ],
-    plugins: [adminPlugin],
+    plugins: [
+      adminPlugin,
+      adminOriginLimits(env.ADMIN_ORIGIN, env.BETTER_AUTH_URL),
+    ],
     socialProviders: env.google
       ? { google: googleOptions(env.google.clientId, env.google.clientSecret) }
       : {},

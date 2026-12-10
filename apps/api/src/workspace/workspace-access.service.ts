@@ -1,6 +1,6 @@
 import { idSchema } from '@fintrack/shared';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import { DB } from '../database/tokens.js';
 import type { Db } from '../database/types.js';
 import { workspaceMembers, workspaces } from './workspace.schema.js';
@@ -57,6 +57,23 @@ export class WorkspaceAccessService {
       .where(eq(workspaceMembers.workspaceId, validWorkspaceId))
       .orderBy(asc(workspaceMembers.userId));
     return rows.map((row) => row.userId);
+  }
+
+  /**
+   * How many workspaces each of `userIds` belongs to, for the admin user list
+   * (ADR-086). A count alone: it names no workspace.
+   */
+  async countMembershipsOf(
+    userIds: readonly string[],
+  ): Promise<Map<string, number>> {
+    const ids = userIds.map((id) => idSchema.parse(id));
+    if (ids.length === 0) return new Map();
+    const rows = await this.db
+      .select({ userId: workspaceMembers.userId, total: count() })
+      .from(workspaceMembers)
+      .where(inArray(workspaceMembers.userId, ids))
+      .groupBy(workspaceMembers.userId);
+    return new Map(rows.map((row) => [row.userId, row.total]));
   }
 
   /**
