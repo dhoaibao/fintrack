@@ -1,16 +1,14 @@
 # Make the first admin
 
-> **The admin app is not built yet.** The command works from the release that holds slice 2 of the [admin portal](../specs/admin-portal.md); there is nothing to sign in to until slices 3 and 4. Remove this note when they are released.
-
 ## Purpose
 
-Give one account the admin role from the server. Later admins are granted in the admin app.
+Give one account the admin role from the server. Later admins are granted in the admin app. The command works whether or not the admin app is switched on.
 
 ## Prerequisites
 
 - A release that holds the command is deployed ([Deploy production](deploy-production.md)).
 - The account has signed up and verified its email, and is not disabled.
-- SSH access to the server as `deploy`.
+- A shell on the server as `deploy`: from your own account with `sudo`, run `sudo -iu deploy`.
 
 ## Steps
 

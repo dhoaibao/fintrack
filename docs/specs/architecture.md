@@ -30,7 +30,7 @@ PostgreSQL (data + pg-boss queue) ◄── worker · NestJS (scheduled jobs, du
 backup (nightly pg_dump, encrypted) ──► S3 storage: R2 or B2 (outside the VPS)
 ```
 
-The admin app is built, and no release serves it until slice 4 of the portal ([admin portal spec](admin-portal.md), [ADR-086](../decisions/ADR-086-admin-access.md)). Then, on `admin.<DOMAIN>`, Cloudflare Access and the host nginx lead to an `admin` container, which serves the admin app and passes only `/api/auth/` and `/api/admin/` to `api`.
+The admin app has a path of its own, off until its Compose profile is switched on ([admin portal spec](admin-portal.md), [ADR-086](../decisions/ADR-086-admin-access.md), [ADR-088](../decisions/ADR-088-admin-tunnel.md)): `admin.<DOMAIN>` → Cloudflare Access → Cloudflare Tunnel → `cloudflared` → an `admin` container, which serves the admin app and passes only email sign-in, sign-out, get-session, and `/api/admin/` to `api`. The host nginx has no part in it, and `web` answers 404 for `/api/admin/`.
 
 ### Repository layout
 
@@ -104,9 +104,11 @@ Modules call each other only through exported services and never access another 
 ### Security, backup, monitoring
 
 - **Security:**
-  - Session cookie with `HttpOnly`, `Secure`, `SameSite=Lax`; web and api share one domain through the `web` container ([ADR-014](../decisions/ADR-014-production-deployment.md)).
+  - Session cookie with `HttpOnly`, `Secure`, `SameSite=Lax`; web and api share one domain through the `web` container ([ADR-014](../decisions/ADR-014-production-deployment.md)). The admin app and its API calls share another, so each host has its own session cookie ([ADR-086](../decisions/ADR-086-admin-access.md)).
   - Rate limiting on sign-in, sign-up, and AI endpoints.
   - Only ports 80 and 443 are open; PostgreSQL is reachable only on the internal Docker network.
+  - The admin host is reached only through a Cloudflare Tunnel that checks the Access login; it has no open port ([ADR-088](../decisions/ADR-088-admin-tunnel.md)).
+  - A disabled account can open no session, and every admin action is recorded ([ADR-087](../decisions/ADR-087-disabled-users-and-audit.md)).
 - **Backup:**
   - Nightly `pg_dump`, encrypted, pushed to S3 storage outside the VPS.
   - Keep 7 daily, 4 weekly, and 6 monthly copies.

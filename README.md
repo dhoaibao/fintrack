@@ -39,6 +39,7 @@ The reasons are in [ADR-001](docs/decisions/ADR-001-tech-stack.md).
 | Path              | Contents                                                                                         |
 | ----------------- | ------------------------------------------------------------------------------------------------ |
 | `apps/web`        | React single-page app                                                                            |
+| `apps/admin`      | Admin app for user accounts, served on a host name of its own                                    |
 | `apps/api`        | HTTP API (`src/main.ts`) and background worker (`src/worker.ts`)                                 |
 | `apps/e2e`        | Playwright browser tests                                                                         |
 | `apps/eval`       | Offline tools of the AI evaluation, [no longer used](docs/decisions/ADR-030-no-ai-evaluation.md) |
@@ -50,7 +51,7 @@ The reasons are in [ADR-001](docs/decisions/ADR-001-tech-stack.md).
 
 ## Getting started
 
-You need Node.js 24.15 or later, pnpm 12.15.0, and Docker with Compose. Ports 3000, 5173, and 5433 must be free.
+You need Node.js 24.15 or later, pnpm 12.15.0, and Docker with Compose. Ports 3000, 5173, 5174, and 5433 must be free.
 
 1. Install the dependencies:
 
@@ -76,7 +77,7 @@ You need Node.js 24.15 or later, pnpm 12.15.0, and Docker with Compose. Ports 30
    pnpm db:migrate
    ```
 
-5. Start the web app, the API, and the worker:
+5. Start the web app, the API, the worker, and the admin app:
 
    ```sh
    pnpm dev
@@ -96,7 +97,7 @@ The [local development runbook](docs/runbooks/run-local-dev.md) covers the optio
 | `pnpm test`                | Unit and component tests; no database or Docker needed                                                            |
 | `pnpm build`               | Production build                                                                                                  |
 | `pnpm test:integration`    | Worker, migrations, table constraints, and workspace context                                                      |
-| `pnpm test:e2e`            | Browser flows; needs Google Chrome and free ports 3100 and 5273                                                   |
+| `pnpm test:e2e`            | Browser flows; needs Google Chrome and free ports 3100, 5273, and 5274                                            |
 | `bash infra/smoke-test.sh` | Production images and Compose file; needs Docker and port 18080, and removes the containers and volume it creates |
 
 The integration and browser tests need the development database and its URL:
@@ -109,7 +110,7 @@ DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm test:e2e
 
 ## Deployment
 
-A push to `main` publishes the API and web images to GHCR. They are deployed only while the repository variable `DEPLOY_ENABLED` is `true`. The workflow runs none of the checks above, and the production setup has no database backup. Follow the [production deployment runbook](docs/runbooks/deploy-production.md).
+A push to `main` publishes the API, web, and admin images to GHCR. The admin app runs only after the [operator steps](docs/runbooks/deploy-production.md#enable-the-admin-app). They are deployed only while the repository variable `DEPLOY_ENABLED` is `true`. The workflow runs none of the checks above, and the production setup has no database backup. Follow the [production deployment runbook](docs/runbooks/deploy-production.md).
 
 ## Documentation
 

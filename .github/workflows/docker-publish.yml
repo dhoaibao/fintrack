@@ -1,7 +1,8 @@
 name: docker-publish
 
-# A push to main builds both images and publishes them to GHCR. It deploys them
-# only while the repository variable DEPLOY_ENABLED is true.
+# A push to main builds the api, web, and admin images and publishes them to
+# GHCR. It deploys them only while the repository variable DEPLOY_ENABLED is
+# true; the admin app runs only while ENV_FILE switches its profile on.
 # A manual run with image_tag redeploys an earlier release without building.
 # Setup: docs/runbooks/deploy-production.md.
 on:
@@ -27,7 +28,7 @@ jobs:
       packages: write
     strategy:
       matrix:
-        app: [api, web]
+        app: [api, web, admin]
     steps:
       - uses: actions/checkout@v4
 
@@ -205,7 +206,8 @@ jobs:
           docker compose --profile tools run --rm -T migrate </dev/null
           if ! docker compose up -d --remove-orphans --wait --wait-timeout 120 </dev/null; then
             docker compose ps --all </dev/null
-            docker compose logs --tail 50 api worker web </dev/null
+            # Every enabled service: naming one of a switched-off profile fails.
+            docker compose logs --tail 50 </dev/null
             exit 1
           fi
           docker compose ps </dev/null
@@ -216,8 +218,14 @@ jobs:
       - name: Verify services are running
         if: steps.fresh.outputs.stale == 'false'
         run: |
+          # The services of the profiles that the server's .env switches on.
+          expected="$(ssh deploy "cd '$DEPLOY_PATH' && docker compose config --services")"
           running="$(ssh deploy "cd '$DEPLOY_PATH' && docker compose ps --status running --services")"
-          for service in postgres api worker web; do
+          if [[ -z $expected ]]; then
+            echo '::error::the server lists no service'
+            exit 1
+          fi
+          for service in $expected; do
             if ! grep -qx "$service" <<<"$running"; then
               echo "::error::service $service is not running after the deploy"
               exit 1

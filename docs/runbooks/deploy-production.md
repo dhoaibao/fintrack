@@ -4,9 +4,9 @@
 
 Run FinTrack on a VPS that other services share, with images from the GitHub Container Registry (GHCR) and PostgreSQL in Docker ([ADR-060](../decisions/ADR-060-deploy-with-ghcr.md)).
 
-Request path: browser → Cloudflare proxy → host nginx → `web` on `127.0.0.1:WEB_PORT` → `api` → `postgres`.
+Request path: browser → Cloudflare proxy → host nginx → `web` on `127.0.0.1:WEB_PORT` → `api` → `postgres`. The [admin app](#enable-the-admin-app), when it is on, has a path of its own: browser → Cloudflare Access → Cloudflare Tunnel → `cloudflared` → `admin` → `api`.
 
-[`.github/workflows/docker-publish.yml`](../../.github/workflows/docker-publish.yml) builds `ghcr.io/<owner>/<repo>-api` and `-web` on every push to `main`. It runs no tests first. It deploys them over SSH only while the repository variable `DEPLOY_ENABLED` is `true`; until step 10 sets it, the `deploy` job is skipped.
+[`.github/workflows/docker-publish.yml`](../../.github/workflows/docker-publish.yml) builds `ghcr.io/<owner>/<repo>-api`, `-web`, and `-admin` on every push to `main`. It runs no tests first. It deploys them over SSH only while the repository variable `DEPLOY_ENABLED` is `true`; until step 10 sets it, the `deploy` job is skipped.
 
 **There is no database backup.** The data lives only in the Docker volume `fintrack_postgres-data`. Never run `docker compose down -v` or `docker volume prune` on the server.
 
@@ -119,7 +119,7 @@ Replace `<DOMAIN>`, `<HOST>`, and `<PORT>` (the SSH port) with your own values. 
 
    Then delete the local copies of the private key.
 
-10. **Turn the deploy on, and deploy.** In the repository settings, under Secrets and variables > Actions > Variables, add the **repository** variable `DEPLOY_ENABLED` with the value `true`; a variable of the environment does not work. Then push to `main`. If the head of `main` is pushed already, open Actions > docker-publish > Run workflow on `main` instead, with `image_tag` as `sha-` and the first 7 characters of that commit; its push run must have built the images. The run uploads the Compose file and `.env`, migrates, and starts the services. In GitHub, check that both packages are private; a public package cannot be made private again.
+10. **Turn the deploy on, and deploy.** In the repository settings, under Secrets and variables > Actions > Variables, add the **repository** variable `DEPLOY_ENABLED` with the value `true`; a variable of the environment does not work. Then push to `main`. If the head of `main` is pushed already, open Actions > docker-publish > Run workflow on `main` instead, with `image_tag` as `sha-` and the first 7 characters of that commit; its push run must have built the images. The run uploads the Compose file and `.env`, migrates, and starts the services. In GitHub, check that the three packages are private; a public package cannot be made private again.
 
 11. **Your account.** Sign up on `https://<DOMAIN>` and verify the email. Sign-up is open to anyone.
 
@@ -133,28 +133,50 @@ Remove both variables from `ENV_FILE` and redeploy to disable Google. Setting on
 
 ### Enable the admin app
 
-> **Not usable yet.** The admin image, its compose service, and `infra/nginx/fintrack-admin.conf.example` ship with slice 4 of the [admin portal](../specs/admin-portal.md). Remove this note when they are released.
+The admin app runs on its own host name, `admin.<DOMAIN>` here, under the Compose profile `admin`. `<DOMAIN>` must be the root of the Cloudflare zone, because the free edge certificate covers one level below it. The server's nginx has no part in it: a Cloudflare Tunnel is the only way in ([ADR-088](../decisions/ADR-088-admin-tunnel.md)). Do the steps in this order, so that the host name never answers without Access.
 
-The admin app runs on its own host name, `admin.<DOMAIN>` here, behind the compose profile `admin` ([ADR-086](../decisions/ADR-086-admin-access.md)).
-
-1. In Cloudflare, add a proxied `A` record for `admin.<DOMAIN>` to the server's public IPv4.
-2. Create an origin certificate that covers `admin.<DOMAIN>`; the one of step 4 does not. Save it and its key on the server with the same owner and modes. Nothing renews it.
-3. Copy `infra/nginx/fintrack-admin.conf.example` to the server as `/etc/nginx/sites-available/fintrack-admin`, set the host name, certificate paths, and port, enable it, and reload nginx as in step 6.
-4. Add to the `ENV_FILE` secret:
+1. **Access application.** In Cloudflare Zero Trust, add a self-hosted Access application for `admin.<DOMAIN>` with a policy that allows only the admins' email addresses.
+2. **Tunnel.** Create a Cloudflare Tunnel and copy its token. Do not run the install command that Cloudflare shows; Compose runs `cloudflared`. First delete any `A` or `AAAA` record that already exists for `admin.<DOMAIN>`. Then give the tunnel the public host name `admin.<DOMAIN>` with the service `http://admin:8080`, and in that host name's Access settings turn **Protect with Access** on for the application of step 1.
+3. **Outbound firewall.** If the server restricts outgoing traffic, allow TCP ports 7844 and 443. Open no incoming port.
+4. **`ENV_FILE`.** Add to the secret:
 
    ```sh
    ADMIN_ORIGIN=https://admin.<DOMAIN>
-   ADMIN_PORT=8081
+   CLOUDFLARE_TUNNEL_TOKEN=<token of step 2>
    COMPOSE_PROFILES=admin
    ```
 
-5. In Cloudflare Zero Trust, add an Access application for `admin.<DOMAIN>` that allows only the admins' email addresses.
-6. Deploy. In GitHub, check that the new `-admin` package is private; a public package cannot be made private again.
-7. [Make the first admin](grant-admin.md).
+   Whoever holds the token can run the tunnel. If it leaks, rotate it in Cloudflare, change this line, and deploy.
 
-Check from another machine that `https://<DOMAIN>/api/admin/users` answers 404, that the admin port does not answer, and that `https://admin.<DOMAIN>` asks for Cloudflare Access first.
+5. **Deploy.** In GitHub, check that the `-admin` package is private; a public package cannot be made private again.
+6. [Make the first admin](grant-admin.md).
 
-To switch the admin app off, remove the three values from `ENV_FILE`, deploy, and on the server remove the container that is left: `docker compose --profile admin rm -sf admin`. Switch it off this way **before** rolling back to a release older than the admin app, which has no admin image.
+Verify:
+
+1. On the server, as `deploy` (from your own account, `sudo -iu deploy`): `admin` and `cloudflared` are `healthy`.
+
+   ```sh
+   cd /opt/fintrack && docker compose ps
+   ```
+
+2. In Cloudflare, the public host name of the tunnel shows Protect with Access on. A healthy `cloudflared` does not show it.
+3. In a private window, `https://admin.<DOMAIN>` asks for Cloudflare Access before it shows anything.
+4. From another machine, the server's own address does not serve the admin app, and the main site does not serve the admin routes:
+
+   ```sh
+   curl -sk --resolve admin.<DOMAIN>:443:<server public IP> https://admin.<DOMAIN>/ | grep -c 'FinTrack Quản trị'    # 0
+   curl -s -o /dev/null -w '%{http_code}\n' https://<DOMAIN>/api/admin/users                                        # 404
+   ```
+
+5. After you sign in to the admin app, the newest rate-limit key starts with your own public address (step 4 of [Verify](#verify)). This shows that the tunnel passes your address on.
+
+To switch the admin app off, remove the three values from `ENV_FILE`, deploy, and then on the server, as `deploy`, remove the two containers that are left:
+
+```sh
+cd /opt/fintrack && docker compose --profile admin rm -sf admin cloudflared
+```
+
+Switch it off this way **before** rolling back to a release older than the admin app, which has no admin image. To close the way in at once, delete the tunnel's public host name in Cloudflare.
 
 ### Deploy again
 
@@ -176,6 +198,8 @@ With the deploy on, in GitHub, open Actions > docker-publish > Run workflow on `
 - GitHub keeps one waiting run per concurrency group. The newest commit can stay undeployed, shown as a cancelled run; start a manual run with its `sha-` tag.
 - A failed deploy is not rolled back. The server keeps what the failed run left; read the logs, then fix forward or roll back.
 - Nothing removes old images from GHCR. Delete old versions by hand in the package settings.
+- With the admin app on, a deploy also waits for the tunnel to connect. If Cloudflare cannot be reached, the token is wrong, or the port is blocked, the `deploy` job fails although the main app was already updated. Fix the tunnel, or switch the admin app off.
+- Nothing raises the `cloudflared` version. Change its tag in `infra/docker-compose.yml` now and then; Cloudflare supports releases up to a year older than the newest.
 - The deploy runs `docker image prune -f`, which removes dangling images of every project on the host.
 - The services connect as the database superuser, and there is no row-level security ([ADR-060](../decisions/ADR-060-deploy-with-ghcr.md)).
 
@@ -210,8 +234,11 @@ With the deploy on, in GitHub, open Actions > docker-publish > Run workflow on `
 ## Troubleshooting
 
 - **The `deploy` job is skipped:** the repository variable `DEPLOY_ENABLED` is not `true`, the run is not on `main`, or `main` has a newer commit.
-- **`docker compose pull` is denied:** link both packages to the repository (package settings > Manage Actions access). If a server pull is still denied, log in on the server with a classic token that has only `read:packages`.
+- **`docker compose pull` is denied:** link each package to the repository (package settings > Manage Actions access). If a server pull is still denied, log in on the server with a classic token that has only `read:packages`.
 - **`up --wait` times out:** the job prints the states and the last log lines. On the server, `docker compose logs --tail 100 api worker web` shows more. A variable missing from `ENV_FILE` stops Compose before anything starts and names it.
+- **`cloudflared` never becomes healthy:** the token is missing or wrong, or outgoing port 7844 is blocked. On the server, `docker compose logs --tail 50 cloudflared` says which.
+- **The admin host answers 502:** the service of the tunnel's public host name must be `http://admin:8080`.
+- **Admin sign-in says it cannot do the request:** `ADMIN_ORIGIN` must be exactly the address in the browser, with `https://` and no final `/`.
 - **`migrate` fails:** the new containers are not started. Fix the migration in a new commit; do not edit one that already ran.
 - **The API cannot log in to PostgreSQL:** `POSTGRES_PASSWORD` differs from the one the volume was created with (step 8).
 - **`nginx -t` reports `unknown directive "http2"`:** nginx is older than 1.25.1. Remove that line and write `listen 443 ssl http2;`.

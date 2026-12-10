@@ -129,5 +129,70 @@ services:
       start_period: 10s
       start_interval: 2s
 
+  # The admin app and the only way to it from outside (ADR-088). Both are off
+  # until COMPOSE_PROFILES names admin, and neither publishes a port.
+  admin:
+    image: ${IMAGE_PREFIX:?}-admin:${IMAGE_TAG:?}
+    profiles: [admin]
+    restart: unless-stopped
+    logging: *logging
+    networks: [default, admin-edge]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:8080/']
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+      start_interval: 2s
+
+  cloudflared:
+    # Raised by hand; Cloudflare supports releases up to a year old.
+    image: cloudflare/cloudflared:2026.12.0
+    profiles: [admin]
+    # http2: over the default protocol, a request that cannot be delivered is
+    # logged with its address, and the query of a user search with it.
+    command:
+      [
+        'tunnel',
+        '--no-autoupdate',
+        '--protocol',
+        'http2',
+        '--metrics',
+        '127.0.0.1:20241',
+        'run',
+      ]
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      # Not required here: a deploy with the profile off has no token.
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    # Not on the default network, so it reaches neither the API nor the database.
+    networks: [admin-edge]
+    depends_on:
+      admin:
+        condition: service_healthy
+    healthcheck:
+      # Passes once the tunnel holds a connection to Cloudflare.
+      test:
+        [
+          'CMD',
+          'cloudflared',
+          'tunnel',
+          '--metrics',
+          '127.0.0.1:20241',
+          'ready',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+      start_interval: 2s
+
+networks:
+  admin-edge:
+
 volumes:
   postgres-data:

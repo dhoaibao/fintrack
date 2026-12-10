@@ -98,7 +98,7 @@ Remove both variables and restart to turn Google off. This does not delete linke
 
 The admin app is a separate app with its own sign-in ([ADR-086](../decisions/ADR-086-admin-access.md)). Open it as `http://127.0.0.1:5174` and the main app as `http://localhost:5173`: cookies ignore the port, so one host name for both would share one session between them.
 
-1. Set `ADMIN_ORIGIN=http://127.0.0.1:5174` in `.env`, then restart `pnpm dev`. Without it the admin routes answer 404, and the admin app signs you in and then says it cannot do the request.
+1. Set `ADMIN_ORIGIN=http://127.0.0.1:5174` in `.env`, then restart `pnpm dev`. Without it the API refuses a sign-in from the admin address, and the sign-in screen says it cannot do the request.
 2. Sign up in the main app and verify the email, if you have no account yet.
 3. Make that account an admin. Run this once `pnpm dev` or `pnpm build` has built the API, with the account's address in place of `<EMAIL>`:
 
@@ -199,7 +199,7 @@ Verify:
 - **`pnpm db:migrate` stops with `Connected to another database than the requested one`.** The server, or a proxy in front of it, put the connection in a database with another name. Nothing was migrated. Point `DATABASE_URL` at the database's own name.
 - **The API logs `AI_MASTER_KEY is not set to 64 hex characters`, and saving a provider answers `AI_KEYS_UNAVAILABLE`.** Set the variable as in step 3 and restart the API. Everything else works without it.
 - **The API stops with `AI_ALLOWED_ORIGINS must be a comma-separated list of http(s) origin URLs`.** Write each entry as scheme, host, and port only, in lowercase, without a path, a final `/`, or a default port.
-- **The admin app shows "Không thể thực hiện yêu cầu lúc này. Vui lòng thử lại." after sign-in.** `ADMIN_ORIGIN` is not set, so the admin routes answer 404. Complete step 1 of [Use the admin app locally](#use-the-admin-app-locally).
+- **The admin sign-in shows "Không thể thực hiện yêu cầu lúc này. Vui lòng thử lại."** `ADMIN_ORIGIN` is not set, so the API refuses a sign-in from the admin address. Complete step 1 of [Use the admin app locally](#use-the-admin-app-locally).
 - **A query fails because a relation does not exist.** Run `pnpm db:migrate` (step 4).
 - **The worker logs `budget close failed for workspace <id>`, `recurring creation failed for rule <id>` or `for workspace <id>`, or `finding the workspaces failed`.** The line names the error's type and code, never its message. The other workspaces and rules go on, and the next hourly run tries again. A period stays open while a failing rule owes a date in it; pause or delete the rule, or close the period by hand. If the code is `42P01` (missing table) or `23502` (a required value is missing), run `pnpm db:migrate` (step 4).
 - **The worker logs `paused recurring rule <id>`.** The rule's wallet or category is no longer valid. Reading the rule shows the reason; correct the rule, then resume it.

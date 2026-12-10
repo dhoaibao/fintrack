@@ -14,9 +14,9 @@ The person who runs a FinTrack instance gets a separate admin app to see who has
 | Who is admin | A `users.role` column. A command creates the first admin; admins grant and revoke in the portal |
 | Where it lives | A separate app, `apps/admin`, on its own subdomain (`admin.<DOMAIN>`) |
 | Sign-in | Email and password only |
-| Edge protection | Cloudflare Access in front of the admin host |
+| Edge protection | Cloudflare Access in front of the admin host, which is reached only through a Cloudflare Tunnel that checks the Access login ([ADR-088](../decisions/ADR-088-admin-tunnel.md)) |
 | Disabled users | No FinTrack email. Their background jobs keep running |
-| Packaging | Own image and compose service under the `admin` profile, off until the server is prepared |
+| Packaging | Own image; compose services `admin` and `cloudflared` under the `admin` profile, off until Cloudflare and the server are prepared |
 | API | Own `/api/admin/*` routes. The Better Auth admin plugin supplies columns and sign-in blocking only |
 | Audit | Every admin action is recorded in `audit_logs` |
 
@@ -65,7 +65,8 @@ The person who runs a FinTrack instance gets a separate admin app to see who has
 
 ### Serving and sign-in
 
-- The `admin` container proxies only `/api/auth/` and `/api/admin/` to `api`; other `/api/` paths return 404. The `web` container returns 404 for `/api/admin/`.
+- The `admin` container proxies only email sign-in, sign-out, get-session, and `/api/admin/` to `api`; other `/api/` paths return 404. The `web` container returns 404 for `/api/admin/`.
+- The `admin` container publishes no port. Only `cloudflared` leads to it from outside ([ADR-088](../decisions/ADR-088-admin-tunnel.md)).
 - The session cookie is host-only, so the admin app has its own sign-in.
 - `ADMIN_ORIGIN` joins the trusted origins. `BETTER_AUTH_URL` does not change. From the admin origin, the auth routes serve email sign-in, sign-out, and get-session only, and no mailed link may lead to it.
 - In development and e2e, the admin app uses `127.0.0.1` (ports 5174 and 5274), so its cookie stays apart from the main app on `localhost`.
@@ -113,7 +114,7 @@ Each slice is one commit, is safe to deploy alone, and gets an independent revie
 | 1 | Columns, migration, plugin, `ADMIN_ORIGIN`, email filter, disabled message in the main app | AC-7, AC-8, AC-9, AC-14, AC-15 |
 | 2 | Admin API, guard, audit, first-admin command | AC-1 to AC-6, AC-10 |
 | 3 | `apps/admin` screens and e2e | AC-11 |
-| 4 | Image, compose profile, publish workflow, smoke test, nginx examples | AC-12 |
+| 4 | Image, compose profile with the tunnel, publish workflow, smoke test, server instructions | AC-12 |
 | 5 | Server setup by the operator | AC-13 |
 
 Slice 1 stops for a decision if any of these does not hold in the installed Better Auth. All four were read in the source of 1.7.28 on 2026-12-10, and slice 1 tests them:
@@ -125,13 +126,12 @@ Slice 1 stops for a decision if any of these does not hold in the installed Bett
 
 ### Operator steps (slice 5)
 
-1. Add a proxied DNS record for the admin host in Cloudflare.
-2. Issue an origin certificate that covers it.
-3. Add the nginx site on the server and reload nginx.
-4. Add `ADMIN_ORIGIN`, `ADMIN_PORT`, and `COMPOSE_PROFILES=admin` to the `ENV_FILE` secret.
-5. Deploy, then check that the new `-admin` image package is private.
-6. Add the Cloudflare Access policy.
-7. Run the first-admin command.
+1. In Cloudflare Zero Trust, add an Access application for the admin host that allows only the admins' email addresses.
+2. Create a tunnel, and give it the admin host name, leading to `http://admin:8080` with Protect with Access on.
+3. Add `ADMIN_ORIGIN`, `CLOUDFLARE_TUNNEL_TOKEN`, and `COMPOSE_PROFILES=admin` to the `ENV_FILE` secret.
+4. Deploy, then check that the `-admin` image package is private.
+5. Run the first-admin command.
+6. Check from outside that the server's own address does not serve the admin host.
 
 Switch the `admin` profile off before rolling back to a release older than the admin app, because that release has no admin image.
 
@@ -150,8 +150,8 @@ Integration tests: `DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fin
 - **AC-9** (integration): WHEN the migrations run on existing users THEN each has role `user`, is not disabled, and no other value changes.
 - **AC-10** (integration): WHEN an admin POST has a missing or foreign `Origin`, or a request has a `Sec-Fetch-Site` other than `same-origin`, THEN it gets 403.
 - **AC-11** (`pnpm test`, `pnpm test:e2e`): WHEN a non-admin signs in to the admin app THEN they see the not-admin screen; WHEN an admin signs in THEN the list and every action dialog work; being signed in to the main app does not sign in to the admin app.
-- **AC-12** (`bash infra/smoke-test.sh`): WHEN the profile is on THEN the admin image builds, listens on `127.0.0.1` only, and the 404 rules above hold; WHEN it is off THEN the services are as before.
-- **AC-13** (user-confirmed): WHEN the operator follows the runbooks THEN an admin passes Cloudflare Access and signs in on the admin host.
+- **AC-12** (`bash infra/smoke-test.sh`): WHEN the profile is on THEN the admin image builds, publishes no port, and the 404 rules above hold; WHEN it is off THEN the services are as before.
+- **AC-13** (user-confirmed): WHEN the operator follows the runbooks THEN an admin passes Cloudflare Access and signs in on the admin host, and a request sent to the server's own address does not reach the admin app.
 - **AC-14** (`pnpm test`): WHEN a disabled user signs in on the main app with a password THEN the disabled message is shown.
 - **AC-15** (integration): WHEN a password reset or a new verification email is asked for a disabled account THEN no email is sent, and the status and body match those for an address with no account.
 
