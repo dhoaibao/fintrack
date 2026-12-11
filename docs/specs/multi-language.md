@@ -139,8 +139,8 @@ Added on 2026-12-11, after the release.
 
 ### Open items
 
-1. In English at 390px, the overview cuts the line under a transaction ("Food and drink · Cash · 16:…") and the line under "Spending by category".
-2. The money fields of the goal and debt forms do not read `2.5m` or `150,000` ([ADR-091](../decisions/ADR-091-english-quick-add.md)).
+1. Done on 2026-12-11. In English at 390px, the overview cut the line under a transaction ("Food and drink · Cash · 16:…") and the line under "Spending by category"; both now wrap to two lines.
+2. Done on 2026-12-11. The money fields outside quick add did not read `2.5m` or `150,000`; every one of them now does ([ADR-092](../decisions/ADR-092-english-money-in-forms.md)).
 3. A toast or a quick-add question already made keeps its language after a switch. Both apps' `index.html` say `lang="vi"` until the app runs.
 4. `apps/web/src/ai-providers/copy.ts` still exports Vietnamese-only aliases for older tests; a screen that imported one would show Vietnamese in English.
 5. Tests not written: the exact Vietnamese AI prompt; a Vietnamese workspace with a category named like an English default; the admin origin's `get-session` sent with its `Origin`.

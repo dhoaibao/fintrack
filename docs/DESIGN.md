@@ -260,7 +260,7 @@ The values are in `theme.css`; their roles, type, radius, and elevation are in t
 
 #### Money
 
-- **Money field** (`MoneyInput`): a `surface-2` panel with `radius-notice`, padding 16, gap 8; the label, the sign and a typeable amount of 36px 700, and a 22px ₫ in `text-muted`; 30px quick chips "+10k", "+50k", "+100k", "+500k" on `surface` with a `border` stroke, 44px to touch on a phone; a hint or an error line under them. Money in is `success`, a transfer `text-muted`; an amount that moves no money, such as a target or a limit, is drawn as a transfer, without a sign. Text is read with the VND parser, so "500" is an error; a field may take a typed 0, as the extra amount of the debt plan does. The panel takes `shadow-halo-field` while the amount has focus.
+- **Money field** (`MoneyInput`): a `surface-2` panel with `radius-notice`, padding 16, gap 8; the label, the sign and a typeable amount of 36px 700, and a 22px ₫ in `text-muted`; 30px quick chips "+10k", "+50k", "+100k", "+500k" on `surface` with a `border` stroke, 44px to touch on a phone; a hint or an error line under them. Money in is `success`, a transfer `text-muted`; an amount that moves no money, such as a target or a limit, is drawn as a transfer, without a sign. Text is read as quick add reads it, Vietnamese or English ([ADR-092](decisions/ADR-092-english-money-in-forms.md)), so "2tr5", "2.5m", and "150,000" are amounts and "500" is an error; a field may take a typed 0, as the extra amount of the debt plan does. The panel takes `shadow-halo-field` while the amount has focus.
 - **Amounts:** `tabular-nums`, the ₫ at 62% of the number and never under 11px, in `text-muted`.
 
 #### Checkboxes and chips
@@ -393,7 +393,7 @@ Rules: [ADR-048](decisions/ADR-048-redesign-overview.md). Each block loads and f
 - The band on `band` with 28px lower corners: the avatar (account menu), greeting over name, 44px search and bell; the total and its change, on `band-good-soft` or `band-fill` (placeholders on `band-fill` while they load); "Nhập AI", "Chuyển ví", "Định kỳ" on 52px tiles.
 - Wallet cards of 248 by 136px, swiped, with dots, overlapping the band by 44px.
 - The getting-started card, when it shows.
-- "Tháng này" with the month, the two month cards; the suggestion; the budget card ("Cả 6 lọ"); today's rows; "Xem thêm" rows for categories (with the bar, and the remark when opened), goals, and upcoming that open in place; "Chọn mục hiện trên Tổng quan". A phone draws no chart and no trend line.
+- "Tháng này" with the month, the two month cards; the suggestion; the budget card ("Cả 6 lọ"); today's rows; "Xem thêm" rows for categories (with the bar, and the remark when opened), goals, and upcoming that open in place; "Chọn mục hiện trên Tổng quan". A phone draws no chart and no trend line. The line under a transaction and the line under the title of a "Xem thêm" row wrap to two lines at most, never ending in an ellipsis before that.
 
 "Tùy chỉnh" is a 460px dialog from 768px, with "Khôi phục mặc định" and "Xong", and a bottom sheet below. It switches six blocks: budget, transactions, suggestion, categories, goals, upcoming. With nothing in the side column, the main one takes the width.
 

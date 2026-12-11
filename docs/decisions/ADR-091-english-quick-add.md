@@ -45,5 +45,5 @@ The settled rules decide these:
 ## Consequences
 
 - In English, `1,500 million` reads as 1.500.000, because a separator before a unit is a decimal mark. In `lunch 2.5m 35k`, the amount is 35.000.
-- The goal and debt forms read the Vietnamese syntax only.
+- The goal and debt forms read the Vietnamese syntax only. Changed by [ADR-092](ADR-092-english-money-in-forms.md): every money field reads both.
 - A stored question keeps the language of its parse.
