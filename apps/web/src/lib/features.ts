@@ -13,7 +13,13 @@ export const FEATURES: {
    * ví" of the account menu on a phone (ADR-065, ADR-084).
    */
   readonly walletManagement: boolean;
+  /**
+   * The choice of a display language. Closed until every screen and email has
+   * both: while it is closed the app is Vietnamese (ADR-090).
+   */
+  readonly languageChoice: boolean;
 } = {
   themeChoice: true,
   walletManagement: true,
+  languageChoice: false,
 };

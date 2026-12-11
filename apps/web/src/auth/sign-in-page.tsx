@@ -1,4 +1,4 @@
-import { Button, Input, useToast } from '@fintrack/ui';
+import { Button, Input, useCopy, useToast } from '@fintrack/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { LoaderCircle } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
@@ -10,6 +10,7 @@ import {
 } from './auth-errors.js';
 import { AuthLayout } from './auth-layout.js';
 import { AuthNotice, AuthSwitch } from './auth-notice.js';
+import { AUTH_COPY } from './copy.js';
 import { GoogleSignIn, useGoogleSignIn } from './google-sign-in.js';
 
 export function SignInPage() {
@@ -17,6 +18,8 @@ export function SignInPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const google = useGoogleSignIn('/sign-in');
+  const shared = useCopy(AUTH_COPY);
+  const copy = shared.signIn;
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -40,10 +43,10 @@ export function SignInPage() {
     const nextErrors: typeof fieldErrors = {};
 
     if (!trimmedEmail) {
-      nextErrors.email = 'Vui lòng nhập email.';
+      nextErrors.email = shared.emailMissing;
     }
     if (!password) {
-      nextErrors.password = 'Vui lòng nhập mật khẩu.';
+      nextErrors.password = copy.passwordMissing;
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -94,8 +97,8 @@ export function SignInPage() {
       }
       toast({
         tone: 'success',
-        title: 'Đã gửi lại email xác thực',
-        description: 'Vui lòng kiểm tra hộp thư để xác nhận tài khoản.',
+        title: shared.resentVerification,
+        description: copy.resentLine,
       });
     } catch {
       setFormError(mapAuthErrorMessage(null));
@@ -105,28 +108,25 @@ export function SignInPage() {
   }
 
   return (
-    <AuthLayout
-      title="Đăng nhập"
-      description="Theo dõi chi tiêu và quản lý ví cá nhân mỗi ngày."
-    >
+    <AuthLayout title={copy.title} description={copy.description}>
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
         <Input
-          label="Email"
+          label={shared.email}
           name="email"
           type="email"
           autoComplete="email"
-          placeholder="ban@example.com"
+          placeholder={shared.emailPlaceholder}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           error={fieldErrors.email}
           className="max-md:h-11"
         />
         <Input
-          label="Mật khẩu"
+          label={shared.password}
           name="password"
           type="password"
           autoComplete="current-password"
-          placeholder="Nhập mật khẩu"
+          placeholder={copy.passwordPlaceholder}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           error={fieldErrors.password}
@@ -137,7 +137,7 @@ export function SignInPage() {
             to="/forgot-password"
             className="inline-flex min-h-11 items-center rounded-badge px-1.5 text-small leading-[19px] font-semibold text-primary outline-hidden hover:underline focus-visible:shadow-halo-button"
           >
-            Quên mật khẩu?
+            {copy.forgot}
           </Link>
         </div>
 
@@ -162,7 +162,7 @@ export function SignInPage() {
                       strokeWidth={2.4}
                     />
                   ) : null}
-                  Gửi lại email xác thực
+                  {shared.resendVerification}
                 </button>
               ) : null
             }
@@ -176,12 +176,12 @@ export function SignInPage() {
           disabled={google.pending}
           className="w-full"
         >
-          Đăng nhập
+          {copy.submit}
         </Button>
         <GoogleSignIn google={google} disabled={submitting} />
 
-        <AuthSwitch question="Chưa có tài khoản?" to="/sign-up">
-          Đăng ký
+        <AuthSwitch question={copy.noAccount} to="/sign-up">
+          {copy.signUp}
         </AuthSwitch>
       </form>
     </AuthLayout>

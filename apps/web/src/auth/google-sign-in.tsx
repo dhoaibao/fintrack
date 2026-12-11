@@ -1,8 +1,10 @@
-import { Button } from '@fintrack/ui';
+import { Button, useCopy, useLanguage } from '@fintrack/ui';
 import { useLocation } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { authClient } from '../lib/auth-client.js';
+import { FEATURES } from '../lib/features.js';
 import { AuthNotice } from './auth-notice.js';
+import { AUTH_COPY } from './copy.js';
 import { GoogleLogo } from './google-logo.js';
 
 async function googleIsEnabled(signal: AbortSignal): Promise<boolean> {
@@ -13,6 +15,7 @@ async function googleIsEnabled(signal: AbortSignal): Promise<boolean> {
 }
 
 export function useGoogleSignIn(path: '/sign-in' | '/sign-up') {
+  const language = useLanguage();
   const [enabled, setEnabled] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
@@ -53,6 +56,8 @@ export function useGoogleSignIn(path: '/sign-in' | '/sign-up') {
         provider: 'google',
         callbackURL: new URL('/', window.location.origin).href,
         errorCallbackURL: new URL(path, window.location.origin).href,
+        // For the account that this sign-in may create (ADR-090).
+        ...(FEATURES.languageChoice && { additionalData: { language } }),
       });
       // The client is now leaving for this address. A second start before the
       // page is gone would replace the OAuth state of the first.
@@ -75,14 +80,11 @@ export function GoogleSignIn({
   google: ReturnType<typeof useGoogleSignIn>;
   disabled: boolean;
 }) {
+  const copy = useCopy(AUTH_COPY).google;
   return (
     <>
       {google.failed ? (
-        <AuthNotice
-          tone="danger"
-          title="Không thể đăng nhập bằng Google. Vui lòng thử lại hoặc dùng email và mật khẩu."
-          alert
-        />
+        <AuthNotice tone="danger" title={copy.failed} alert />
       ) : null}
       {google.enabled ? (
         <Button
@@ -95,7 +97,7 @@ export function GoogleSignIn({
         >
           {/* Button shows its spinner while pending; two icons would crowd it. */}
           {google.pending ? null : <GoogleLogo />}
-          Tiếp tục với Google
+          {copy.start}
         </Button>
       ) : null}
     </>

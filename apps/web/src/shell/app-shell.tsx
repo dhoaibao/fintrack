@@ -1,4 +1,4 @@
-import { cn, ToastProvider } from '@fintrack/ui';
+import { cn, ToastProvider, useCopy } from '@fintrack/ui';
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -16,6 +16,7 @@ import {
   useTransactionModal,
 } from '../transactions/add-transaction-context.js';
 import { CommandPalette, usePaletteShortcuts } from './command-palette.js';
+import { SHELL_COPY } from './copy.js';
 import {
   ACCOUNT_TAB,
   BOTTOM_BEFORE,
@@ -105,6 +106,7 @@ export function AppShell() {
 
 function BarLink({ item, current }: { item: NavItem; current: boolean }) {
   const Icon = item.icon;
+  const { nav } = useCopy(SHELL_COPY);
   return (
     <Link
       to={item.to}
@@ -117,7 +119,7 @@ function BarLink({ item, current }: { item: NavItem; current: boolean }) {
       )}
     >
       <Icon aria-hidden="true" className="size-5.5" strokeWidth={2} />
-      {item.label}
+      {nav[item.name]}
     </Link>
   );
 }
@@ -147,19 +149,20 @@ function BottomBar({
   lastPlan: PlanPath;
   addHandlers: AddHandlers;
 }) {
+  const copy = useCopy(SHELL_COPY);
   const link = (item: NavItem) => (
     <BarLink key={item.to} item={item} current={tab === item.to} />
   );
   return (
     <nav
-      aria-label="Điều hướng dưới"
+      aria-label={copy.bottomNavigation}
       className="fixed inset-x-0 bottom-0 z-40 flex items-center border-t border-border bg-surface px-2 pt-2 pb-7 md:hidden"
     >
       {BOTTOM_BEFORE.map(link)}
       <button
         type="button"
-        aria-label="Thêm giao dịch"
-        title="Bấm giữ để nhập nhanh"
+        aria-label={copy.addTransaction}
+        title={copy.holdToQuickAdd}
         {...addHandlers}
         className={cn(
           '-mt-7.5 flex size-16 flex-none cursor-pointer touch-manipulation items-center justify-center rounded-fab border-4 border-bg bg-primary text-on-primary shadow-add select-none [-webkit-touch-callout:none] hover:brightness-[0.94] dark:hover:brightness-[1.08]',

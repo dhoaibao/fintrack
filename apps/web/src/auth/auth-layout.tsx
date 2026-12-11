@@ -1,11 +1,11 @@
 /** The frame of the sign-in, sign-up, and verification screens (ADR-056). */
+import { useCopy } from '@fintrack/ui';
 import type { ReactNode } from 'react';
+import { FEATURES } from '../lib/features.js';
 import { useAppliedTheme } from '../lib/theme.js';
 import { NARROW_QUERY, useMediaQuery } from '../lib/use-media-query.js';
-
-const PANEL_TITLE = 'Gõ như nhắn tin, sổ chi tiêu tự cập nhật.';
-const PANEL_LINE =
-  'AI tách số tiền, danh mục và ví. Ngân sách 6 chiếc lọ, mục tiêu và nợ trong một nơi.';
+import { LanguageChoice } from '../shell/language-choice.js';
+import { AUTH_COPY } from './copy.js';
 
 function Brand({ large }: { large: boolean }) {
   return (
@@ -32,6 +32,7 @@ function Brand({ large }: { large: boolean }) {
 
 /** What the product does, beside the form from 1024px. */
 function Panel() {
+  const copy = useCopy(AUTH_COPY);
   return (
     <div className="relative m-4 flex min-w-0 flex-1 flex-col justify-between gap-8 overflow-hidden rounded-sheet bg-band p-12 text-on-band">
       <span
@@ -45,10 +46,10 @@ function Panel() {
       <Brand large />
       <div className="relative flex max-w-110 flex-col gap-5">
         <p className="text-[36px] leading-11 font-bold tracking-[-0.03em]">
-          {PANEL_TITLE}
+          {copy.panelTitle}
         </p>
         <p className="text-[16px] leading-[26px] font-medium text-band-label">
-          {PANEL_LINE}
+          {copy.panelLine}
         </p>
       </div>
       <p className="relative text-caption leading-[17px] font-medium text-band-muted">
@@ -69,6 +70,7 @@ export function AuthLayout({
 }) {
   // The panel needs the width of the old desktop.
   const narrow = useMediaQuery(NARROW_QUERY);
+  const { language } = useCopy(AUTH_COPY);
   useAppliedTheme();
 
   return (
@@ -98,6 +100,11 @@ export function AuthLayout({
             </p>
           </div>
           {children}
+          {FEATURES.languageChoice ? (
+            <div className="flex justify-center">
+              <LanguageChoice label={language} />
+            </div>
+          ) : null}
         </div>
       </div>
     </main>

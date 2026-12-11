@@ -104,7 +104,9 @@ import {
   type WalletArchivePreview,
   type WalletArchiveResult,
 } from '@fintrack/shared';
+import { defineCopy } from '@fintrack/ui';
 import { z } from 'zod';
+import { languageInEffect } from './language-in-effect.js';
 
 export const workspaceSummarySchema = z.object({
   id: idSchema,
@@ -131,7 +133,7 @@ const categoriesResponseSchema = z.object({
   categories: z.array(categorySchema),
 });
 
-const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
+const VI_ERRORS: Record<ApiErrorCode, string> = {
   VALIDATION_FAILED: 'Vui lòng kiểm tra lại thông tin vừa nhập.',
   BAD_REQUEST: 'Yêu cầu không hợp lệ. Vui lòng thử lại.',
   UNAUTHORIZED: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
@@ -153,8 +155,29 @@ const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   INTERNAL_ERROR: 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.',
 };
 
+const API_ERROR_MESSAGES = defineCopy(VI_ERRORS, {
+  VALIDATION_FAILED: 'Please check what you entered.',
+  BAD_REQUEST: 'The request is not valid. Please try again.',
+  UNAUTHORIZED: 'Your session has expired. Please sign in again.',
+  FORBIDDEN: 'You are not allowed to do this.',
+  NOT_FOUND: 'We could not find what you asked for.',
+  CONFLICT: 'The data has changed. Please reload the page.',
+  RATE_LIMITED: 'You are going too fast. Please wait a moment and try again.',
+  AI_KEYS_UNAVAILABLE:
+    'API keys cannot be saved or used yet. The server has no encryption key.',
+  SELF_ACTION: 'You cannot do this to your own account.',
+  TARGET_IS_ADMIN: 'Revoke the admin role before disabling this account.',
+  NOT_VERIFIED:
+    'Only an active account with a verified email can be given the role.',
+  TARGET_DISABLED:
+    'Only an active account with a verified email can be given the role.',
+  LAST_ADMIN: 'At least one admin has to remain.',
+  INTERNAL_ERROR: 'Something went wrong on our side. Please try again later.',
+});
+
 export function mapApiErrorMessage(code: ApiErrorCode): string {
-  return API_ERROR_MESSAGES[code] ?? API_ERROR_MESSAGES.INTERNAL_ERROR;
+  const messages = API_ERROR_MESSAGES[languageInEffect()];
+  return messages[code] ?? messages.INTERNAL_ERROR;
 }
 
 export class ApiRequestError extends Error {

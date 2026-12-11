@@ -1,5 +1,5 @@
 /** Asking for the link that resets a password (ADR-063). */
-import { Button, Input, useToast } from '@fintrack/ui';
+import { Button, Input, useCopy, useToast } from '@fintrack/ui';
 import { useEffect, useState, type FormEvent } from 'react';
 import { authClient } from '../lib/auth-client.js';
 import { Redirect } from '../lib/redirect.js';
@@ -9,6 +9,7 @@ import {
 } from './auth-errors.js';
 import { AuthLayout } from './auth-layout.js';
 import { AuthNotice, AuthSwitch, NoticeText } from './auth-notice.js';
+import { AUTH_COPY } from './copy.js';
 
 /** How long the screen waits before it offers to send again. */
 const RESEND_SECONDS = 45;
@@ -40,6 +41,8 @@ function useWait(seconds: number): [left: number, start: () => void] {
 export function ForgotPasswordPage() {
   const { data: session } = authClient.useSession();
   const { toast } = useToast();
+  const shared = useCopy(AUTH_COPY);
+  const copy = shared.forgot;
 
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -79,7 +82,7 @@ export function ForgotPasswordPage() {
     event.preventDefault();
     const trimmed = email.trim();
     if (!trimmed) {
-      setEmailError('Vui lòng nhập email.');
+      setEmailError(shared.emailMissing);
       setFormError(null);
       return;
     }
@@ -92,27 +95,18 @@ export function ForgotPasswordPage() {
     if (await send(sentTo)) {
       toast({
         tone: 'success',
-        title: 'Đã gửi lại liên kết',
-        description: 'Vui lòng kiểm tra hộp thư đến và thư rác.',
+        title: copy.resent,
+        description: copy.resentLine,
       });
     }
   }
 
   if (sentTo) {
     return (
-      <AuthLayout
-        title="Kiểm tra hộp thư của bạn"
-        description="Mở liên kết trong email để đặt mật khẩu mới."
-      >
+      <AuthLayout title={shared.checkInbox} description={copy.sentDescription}>
         <div className="flex flex-col gap-4">
-          <AuthNotice
-            tone="primary"
-            title={`Nếu ${sentTo} có tài khoản FinTrack`}
-          >
-            <NoticeText>
-              Liên kết đặt lại đã được gửi tới đó, có hiệu lực trong 30 phút.
-              Kiểm tra cả thư mục spam.
-            </NoticeText>
+          <AuthNotice tone="primary" title={copy.ifAccount(sentTo)}>
+            <NoticeText>{copy.sentLine}</NoticeText>
           </AuthNotice>
 
           {formError ? (
@@ -127,29 +121,24 @@ export function ForgotPasswordPage() {
             onClick={handleResend}
             className="w-full tabular-nums"
           >
-            {secondsLeft > 0
-              ? `Gửi lại sau ${secondsLeft} giây`
-              : 'Gửi lại liên kết'}
+            {secondsLeft > 0 ? copy.resendIn(secondsLeft) : copy.resend}
           </Button>
 
-          <AuthSwitch to="/sign-in">Quay lại đăng nhập</AuthSwitch>
+          <AuthSwitch to="/sign-in">{shared.backToSignIn}</AuthSwitch>
         </div>
       </AuthLayout>
     );
   }
 
   return (
-    <AuthLayout
-      title="Quên mật khẩu"
-      description="Nhập email đăng ký, FinTrack sẽ gửi liên kết đặt lại mật khẩu."
-    >
+    <AuthLayout title={copy.title} description={copy.description}>
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
         <Input
-          label="Email"
+          label={shared.email}
           name="email"
           type="email"
           autoComplete="email"
-          placeholder="ban@example.com"
+          placeholder={shared.emailPlaceholder}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           error={emailError ?? undefined}
@@ -161,11 +150,11 @@ export function ForgotPasswordPage() {
         ) : null}
 
         <Button type="submit" size="lg" loading={sending} className="w-full">
-          Gửi liên kết đặt lại
+          {copy.submit}
         </Button>
 
-        <AuthSwitch question="Nhớ ra rồi?" to="/sign-in">
-          Đăng nhập
+        <AuthSwitch question={copy.remembered} to="/sign-in">
+          {copy.signIn}
         </AuthSwitch>
       </form>
     </AuthLayout>

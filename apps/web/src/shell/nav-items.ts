@@ -15,6 +15,7 @@ import { GOALS_PATH } from '../goals/path.js';
 import { FEATURES } from '../lib/features.js';
 import { ACCOUNT_PATH, SETTINGS_PATH } from '../settings/path.js';
 import { WALLETS_PATH } from '../wallets/path.js';
+import type { SHELL_COPY } from './copy.js';
 
 export type NavPath =
   | '/'
@@ -41,22 +42,25 @@ export function planOf(path: string): PlanPath | null {
   return null;
 }
 
+/** The name under which the shell's text holds an entry's label. */
+export type NavName = keyof (typeof SHELL_COPY)['vi']['nav'];
+
 export interface NavItem {
   to: NavPath;
-  label: string;
+  name: NavName;
   icon: LucideIcon;
 }
 
-const OVERVIEW: NavItem = { to: '/', label: 'Tổng quan', icon: LayoutGrid };
+const OVERVIEW: NavItem = { to: '/', name: 'overview', icon: LayoutGrid };
 const TRANSACTIONS: NavItem = {
   to: '/transactions',
-  label: 'Giao dịch',
+  name: 'transactions',
   icon: ArrowLeftRight,
 };
-const BUDGET: NavItem = { to: '/budget', label: 'Ngân sách', icon: PieChart };
-const GOALS: NavItem = { to: GOALS_PATH, label: 'Mục tiêu', icon: Target };
+const BUDGET: NavItem = { to: '/budget', name: 'budget', icon: PieChart };
+const GOALS: NavItem = { to: GOALS_PATH, name: 'goals', icon: Target };
 
-const WALLETS: NavItem = { to: WALLETS_PATH, label: 'Ví', icon: Wallet };
+const WALLETS: NavItem = { to: WALLETS_PATH, name: 'wallets', icon: Wallet };
 
 /**
  * The entries of daily use, without a heading (ADR-084). Read at each render,
@@ -72,13 +76,13 @@ export function dailyItems(): readonly NavItem[] {
 export const PLAN_ITEMS: readonly NavItem[] = [
   BUDGET,
   GOALS,
-  { to: DEBTS_PATH, label: 'Nợ', icon: CreditCard },
+  { to: DEBTS_PATH, name: 'debts', icon: CreditCard },
 ];
 
 /** The one entry at the foot, which opens the page "Cài đặt". */
 export const SETTINGS_ITEM: NavItem = {
   to: SETTINGS_PATH,
-  label: 'Cài đặt',
+  name: 'settings',
   icon: Settings,
 };
 
@@ -86,11 +90,11 @@ export const SETTINGS_ITEM: NavItem = {
 export const BOTTOM_BEFORE: readonly NavItem[] = [OVERVIEW, TRANSACTIONS];
 
 /** The plan tab, which leads to the plan screen last opened. */
-export const PLAN_TAB = { label: 'Kế hoạch', icon: ClipboardList } as const;
+export const PLAN_TAB = { name: 'plan', icon: ClipboardList } as const;
 
 /** The account tab, which opens the page "Tài khoản". */
 export const ACCOUNT_TAB: NavItem = {
   to: ACCOUNT_PATH,
-  label: 'Tài khoản',
+  name: 'account',
   icon: CircleUser,
 };

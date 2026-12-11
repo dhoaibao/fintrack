@@ -1,8 +1,9 @@
 import { MAX_OWNED_WORKSPACES } from '@fintrack/shared';
-import { Menu, cn, type MenuItem } from '@fintrack/ui';
+import { Menu, cn, useCopy, type MenuItem } from '@fintrack/ui';
 import { Check, ChevronsUpDown, Plus } from 'lucide-react';
 import { useActiveWorkspace } from '../lib/workspace.js';
-import { useOpenWorkspaceCreate, WORKSPACE_COPY } from './workspace-create.js';
+import { SHELL_COPY } from './copy.js';
+import { useOpenWorkspaceCreate } from './workspace-create.js';
 
 const FOCUS = 'outline-hidden focus-visible:shadow-halo-button';
 
@@ -29,6 +30,7 @@ export function useWorkspaceMenuItems(): MenuItem[] {
   const { workspaces, workspaceId, ownedCount, switchTo } =
     useActiveWorkspace();
   const openCreate = useOpenWorkspaceCreate();
+  const copy = useCopy(SHELL_COPY).workspace;
   if (workspaces.length === 0) return [];
 
   const full = ownedCount >= MAX_OWNED_WORKSPACES;
@@ -37,7 +39,7 @@ export function useWorkspaceMenuItems(): MenuItem[] {
     return {
       key: `workspace:${workspace.id}`,
       // The check alone does not reach a screen reader.
-      label: current ? `${workspace.name} (đang dùng)` : workspace.name,
+      label: current ? copy.inUse(workspace.name) : workspace.name,
       icon: current ? <Check /> : <span className="size-4" />,
       onSelect: () => switchTo(workspace.id),
     };
@@ -45,7 +47,7 @@ export function useWorkspaceMenuItems(): MenuItem[] {
   if (openCreate) {
     items.push({
       key: 'workspace:create',
-      label: full ? WORKSPACE_COPY.full : WORKSPACE_COPY.create,
+      label: full ? copy.full : copy.create,
       icon: <Plus />,
       disabled: full,
       separatorBefore: true,
@@ -59,17 +61,18 @@ export function useWorkspaceMenuItems(): MenuItem[] {
 export function WorkspaceBox() {
   const { workspace } = useActiveWorkspace();
   const items = useWorkspaceMenuItems();
+  const copy = useCopy(SHELL_COPY).workspace;
   if (!workspace) return null;
 
   return (
     <Menu
-      label={WORKSPACE_COPY.menu}
+      label={copy.menu}
       align="start"
       items={items}
       trigger={
         <button
           type="button"
-          aria-label={`${WORKSPACE_COPY.label}: ${workspace.name}. ${WORKSPACE_COPY.menu}`}
+          aria-label={`${copy.label}: ${workspace.name}. ${copy.menu}`}
           className={cn(
             'mt-1 mb-0.5 flex w-full flex-none cursor-pointer items-center gap-2.5 rounded-icon border border-border bg-surface-2 px-2.5 py-2 text-left hover:bg-surface-3',
             FOCUS,
@@ -78,7 +81,7 @@ export function WorkspaceBox() {
           <Tile name={workspace.name} />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-overline font-medium tracking-normal text-text-muted">
-              {WORKSPACE_COPY.label}
+              {copy.label}
             </span>
             <span className="truncate text-small font-semibold text-text">
               {workspace.name}

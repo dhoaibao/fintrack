@@ -1,6 +1,7 @@
-import { Button, Input, useToast } from '@fintrack/ui';
+import { Button, Input, useCopy, useLanguage, useToast } from '@fintrack/ui';
 import { useState, type FormEvent } from 'react';
 import { authClient } from '../lib/auth-client.js';
+import { FEATURES } from '../lib/features.js';
 import { Redirect } from '../lib/redirect.js';
 import {
   getVerifyEmailCallbackUrl,
@@ -8,12 +9,16 @@ import {
 } from './auth-errors.js';
 import { AuthLayout } from './auth-layout.js';
 import { AuthNotice, AuthSwitch, NoticeText } from './auth-notice.js';
+import { AUTH_COPY } from './copy.js';
 import { GoogleSignIn, useGoogleSignIn } from './google-sign-in.js';
 
 export function SignUpPage() {
   const { data: session } = authClient.useSession();
   const { toast } = useToast();
   const google = useGoogleSignIn('/sign-up');
+  const language = useLanguage();
+  const shared = useCopy(AUTH_COPY);
+  const copy = shared.signUp;
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -40,13 +45,13 @@ export function SignUpPage() {
     const nextErrors: typeof fieldErrors = {};
 
     if (!trimmedName) {
-      nextErrors.name = 'Vui lòng nhập họ và tên.';
+      nextErrors.name = copy.nameMissing;
     }
     if (!trimmedEmail) {
-      nextErrors.email = 'Vui lòng nhập email.';
+      nextErrors.email = shared.emailMissing;
     }
     if (password.length < 8) {
-      nextErrors.password = 'Mật khẩu cần ít nhất 8 ký tự.';
+      nextErrors.password = shared.passwordShort;
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -65,6 +70,7 @@ export function SignUpPage() {
         email: trimmedEmail,
         password,
         callbackURL: getVerifyEmailCallbackUrl(),
+        ...(FEATURES.languageChoice && { language }),
       });
 
       if (result.error) {
@@ -96,8 +102,8 @@ export function SignUpPage() {
       }
       toast({
         tone: 'success',
-        title: 'Đã gửi lại email xác thực',
-        description: 'Vui lòng kiểm tra hộp thư đến và thư rác.',
+        title: shared.resentVerification,
+        description: copy.resentLine,
       });
     } catch {
       setFormError(mapAuthErrorMessage(null));
@@ -108,15 +114,10 @@ export function SignUpPage() {
 
   if (submittedEmail) {
     return (
-      <AuthLayout
-        title="Kiểm tra hộp thư của bạn"
-        description="Chúng tôi đã gửi liên kết xác thực để kích hoạt tài khoản FinTrack."
-      >
+      <AuthLayout title={shared.checkInbox} description={copy.sentDescription}>
         <div className="flex flex-col gap-4">
-          <AuthNotice tone="primary" title={`Đã gửi tới ${submittedEmail}`}>
-            <NoticeText>
-              Mở liên kết trong email để xác thực rồi đăng nhập.
-            </NoticeText>
+          <AuthNotice tone="primary" title={copy.sentTo(submittedEmail)}>
+            <NoticeText>{copy.openLink}</NoticeText>
           </AuthNotice>
 
           {formError ? (
@@ -130,48 +131,45 @@ export function SignUpPage() {
             onClick={handleResend}
             className="w-full"
           >
-            Gửi lại email xác thực
+            {shared.resendVerification}
           </Button>
 
-          <AuthSwitch to="/sign-in">Quay lại đăng nhập</AuthSwitch>
+          <AuthSwitch to="/sign-in">{shared.backToSignIn}</AuthSwitch>
         </div>
       </AuthLayout>
     );
   }
 
   return (
-    <AuthLayout
-      title="Tạo tài khoản"
-      description="Bắt đầu ghi chép thu chi hằng ngày bằng tiếng Việt."
-    >
+    <AuthLayout title={copy.title} description={copy.description}>
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
         <Input
-          label="Họ và tên"
+          label={copy.name}
           name="name"
           autoComplete="name"
-          placeholder="Nguyễn Minh Anh"
+          placeholder={copy.namePlaceholder}
           value={name}
           onChange={(event) => setName(event.target.value)}
           error={fieldErrors.name}
           className="max-md:h-11"
         />
         <Input
-          label="Email"
+          label={shared.email}
           name="email"
           type="email"
           autoComplete="email"
-          placeholder="ban@example.com"
+          placeholder={shared.emailPlaceholder}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           error={fieldErrors.email}
           className="max-md:h-11"
         />
         <Input
-          label="Mật khẩu"
+          label={shared.password}
           name="password"
           type="password"
           autoComplete="new-password"
-          placeholder="Ít nhất 8 ký tự"
+          placeholder={copy.passwordPlaceholder}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           error={fieldErrors.password}
@@ -189,12 +187,12 @@ export function SignUpPage() {
           disabled={google.pending}
           className="w-full"
         >
-          Đăng ký
+          {copy.submit}
         </Button>
         <GoogleSignIn google={google} disabled={submitting} />
 
-        <AuthSwitch question="Đã có tài khoản?" to="/sign-in">
-          Đăng nhập
+        <AuthSwitch question={copy.hasAccount} to="/sign-in">
+          {copy.signIn}
         </AuthSwitch>
       </form>
     </AuthLayout>

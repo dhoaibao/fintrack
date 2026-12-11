@@ -1,9 +1,9 @@
 /** Setting a new password from the mailed link (ADR-063). */
-import { Button, Input } from '@fintrack/ui';
+import { Button, Input, useCopy } from '@fintrack/ui';
 import { useLocation } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
 import { authClient } from '../lib/auth-client.js';
-import { mapAuthErrorMessage, RESET_LINK_ERROR } from './auth-errors.js';
+import { mapAuthErrorMessage } from './auth-errors.js';
 import { AuthLayout } from './auth-layout.js';
 import {
   AuthNotice,
@@ -11,6 +11,7 @@ import {
   AuthSwitch,
   NoticeText,
 } from './auth-notice.js';
+import { AUTH_COPY } from './copy.js';
 
 /** The bounds that sign-up and the API hold a password to. */
 const MIN_LENGTH = 8;
@@ -27,6 +28,8 @@ export function ResetPasswordPage() {
   // The API sends an unusable link here with `error` in place of a token.
   const refused = textOf(search.error) !== null || token === null;
   const { refetch } = authClient.useSession();
+  const shared = useCopy(AUTH_COPY);
+  const copy = shared.reset;
 
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
@@ -47,11 +50,11 @@ export function ResetPasswordPage() {
     if (!token) return;
     const next: typeof errors = {};
     if (password.length < MIN_LENGTH) {
-      next.password = 'Mật khẩu cần ít nhất 8 ký tự.';
+      next.password = shared.passwordShort;
     } else if (password.length > MAX_LENGTH) {
-      next.password = 'Mật khẩu tối đa 128 ký tự.';
+      next.password = shared.passwordLong;
     }
-    if (again !== password) next.again = 'Hai mật khẩu chưa khớp.';
+    if (again !== password) next.again = copy.mismatch;
     setErrors(next);
     setFormError(null);
     if (Object.keys(next).length > 0) return;
@@ -83,15 +86,12 @@ export function ResetPasswordPage() {
 
   if (outcome === 'saved') {
     return (
-      <AuthLayout
-        title="Đặt mật khẩu mới"
-        description="Mọi phiên đăng nhập cũ đã kết thúc."
-      >
+      <AuthLayout title={copy.title} description={copy.savedDescription}>
         <div className="flex flex-col gap-4">
-          <AuthNotice tone="success" title="Đã đặt mật khẩu mới">
-            <NoticeText>Đăng nhập bằng mật khẩu mới.</NoticeText>
+          <AuthNotice tone="success" title={copy.saved}>
+            <NoticeText>{copy.savedLine}</NoticeText>
           </AuthNotice>
-          <AuthPrimaryLink to="/sign-in">Đăng nhập</AuthPrimaryLink>
+          <AuthPrimaryLink to="/sign-in">{copy.signIn}</AuthPrimaryLink>
         </div>
       </AuthLayout>
     );
@@ -100,31 +100,28 @@ export function ResetPasswordPage() {
   if (refused || outcome === 'refused') {
     return (
       <AuthLayout
-        title="Không đặt lại được mật khẩu"
-        description="Mỗi liên kết dùng được một lần, trong 30 phút."
+        title={copy.refusedTitle}
+        description={copy.refusedDescription}
       >
         <div className="flex flex-col gap-4">
-          <AuthNotice tone="danger" title={RESET_LINK_ERROR} alert>
-            <NoticeText>Gửi liên kết mới để thử lại.</NoticeText>
+          <AuthNotice tone="danger" title={copy.linkError} alert>
+            <NoticeText>{copy.refusedLine}</NoticeText>
           </AuthNotice>
           <AuthPrimaryLink to="/forgot-password">
-            Gửi liên kết mới
+            {copy.newLink}
           </AuthPrimaryLink>
-          <AuthSwitch to="/sign-in">Quay lại đăng nhập</AuthSwitch>
+          <AuthSwitch to="/sign-in">{shared.backToSignIn}</AuthSwitch>
         </div>
       </AuthLayout>
     );
   }
 
   return (
-    <AuthLayout
-      title="Đặt mật khẩu mới"
-      description="Sau khi đổi, mọi phiên đăng nhập sẽ kết thúc."
-    >
+    <AuthLayout title={copy.title} description={copy.description}>
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
           <Input
-            label="Mật khẩu mới"
+            label={copy.newPassword}
             name="newPassword"
             type="password"
             autoComplete="new-password"
@@ -135,12 +132,12 @@ export function ResetPasswordPage() {
           />
           {errors.password ? null : (
             <p className="text-caption font-medium text-text-muted">
-              Ít nhất 8 ký tự.
+              {copy.hint}
             </p>
           )}
         </div>
         <Input
-          label="Nhập lại mật khẩu"
+          label={copy.again}
           name="passwordAgain"
           type="password"
           autoComplete="new-password"
@@ -155,7 +152,7 @@ export function ResetPasswordPage() {
         ) : null}
 
         <Button type="submit" size="lg" loading={saving} className="w-full">
-          Đặt lại mật khẩu
+          {copy.submit}
         </Button>
       </form>
     </AuthLayout>

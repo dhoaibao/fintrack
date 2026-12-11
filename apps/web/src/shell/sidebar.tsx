@@ -1,10 +1,11 @@
-import { cn } from '@fintrack/ui';
+import { cn, useCopy } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
 import { ChevronDown, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useMediaQuery, WIDE_QUERY } from '../lib/use-media-query.js';
 import { BellButton } from '../notifications/bell.js';
 import { AccountMenu, Avatar, useAccount } from './account-menu.js';
+import { SHELL_COPY } from './copy.js';
 import {
   dailyItems,
   PLAN_ITEMS,
@@ -65,14 +66,15 @@ function NavLink({
   rail?: boolean;
 }) {
   const Icon = item.icon;
+  const label = useCopy(SHELL_COPY).nav[item.name];
   return (
     <Link
       to={item.to}
       // The shell says what is current: a rule or a debt is under another path.
       activeOptions={{ exact: true }}
       aria-current={current ? 'page' : undefined}
-      aria-label={rail ? item.label : undefined}
-      title={rail ? item.label : undefined}
+      aria-label={rail ? label : undefined}
+      title={rail ? label : undefined}
       className={cn(
         'relative flex flex-none items-center rounded-control text-body',
         FOCUS,
@@ -93,7 +95,7 @@ function NavLink({
         className={rail ? 'size-[19px] flex-none' : 'size-4.5 flex-none'}
         strokeWidth={2}
       />
-      {rail ? null : <span className="truncate">{item.label}</span>}
+      {rail ? null : <span className="truncate">{label}</span>}
     </Link>
   );
 }
@@ -140,12 +142,13 @@ function SideTools() {
 
 function RailTools() {
   const shell = useShell();
+  const { search } = useCopy(SHELL_COPY);
   return (
     <>
       <button
         type="button"
-        aria-label="Tìm kiếm"
-        title="Tìm kiếm"
+        aria-label={search}
+        title={search}
         onClick={shell.openSearch}
         className={cn(
           'flex h-10 w-11 flex-none cursor-pointer items-center justify-center rounded-control text-text-2 hover:bg-surface-2',
@@ -172,6 +175,7 @@ function FullSidebar({
   onCollapse: () => void;
 }) {
   const { name, email, initials } = useAccount();
+  const copy = useCopy(SHELL_COPY);
   return (
     <>
       <div className="flex flex-none items-center gap-2.5 px-2.5 pt-0.5 pb-3">
@@ -181,7 +185,7 @@ function FullSidebar({
         </span>
         <button
           type="button"
-          aria-label="Thu gọn thanh bên"
+          aria-label={copy.collapse}
           onClick={onCollapse}
           className={CHEVRON_BUTTON}
         >
@@ -192,13 +196,16 @@ function FullSidebar({
       <SideTools />
       {/* Cài đặt stands at the foot and still in the landmark, which holds
           every entry (ADR-084). */}
-      <nav aria-label="Điều hướng" className="flex flex-1 flex-col gap-0.5">
+      <nav
+        aria-label={copy.navigation}
+        className="flex flex-1 flex-col gap-0.5"
+      >
         <div className="flex flex-col gap-0.5 pt-4.5">
           {dailyItems().map((item) => (
             <NavLink key={item.to} item={item} current={current === item.to} />
           ))}
         </div>
-        <NavGroup title="Kế hoạch" items={PLAN_ITEMS} current={current} />
+        <NavGroup title={copy.nav.plan} items={PLAN_ITEMS} current={current} />
         <div className="min-h-6 flex-1" />
         <div className="flex flex-col border-t border-border pt-3">
           <NavLink
@@ -212,7 +219,7 @@ function FullSidebar({
           trigger={
             <button
               type="button"
-              aria-label="Tài khoản"
+              aria-label={copy.accountMenu.label}
               className={cn(
                 'flex w-full cursor-pointer items-center gap-2.5 rounded-[12px] border border-border p-2 text-left hover:bg-surface-2',
                 FOCUS,
@@ -249,6 +256,7 @@ function Rail({
   onExpand?: () => void;
 }) {
   const { initials } = useAccount();
+  const copy = useCopy(SHELL_COPY);
   return (
     <>
       <span className="mb-2 flex flex-none">
@@ -257,7 +265,7 @@ function Rail({
       {onExpand ? (
         <button
           type="button"
-          aria-label="Mở rộng thanh bên"
+          aria-label={copy.expand}
           onClick={onExpand}
           className={CHEVRON_BUTTON}
         >
@@ -266,7 +274,7 @@ function Rail({
       ) : null}
       <RailTools />
       <nav
-        aria-label="Điều hướng"
+        aria-label={copy.navigation}
         className="flex flex-1 flex-col items-center gap-1.5"
       >
         {dailyItems().map((item) => (
@@ -297,7 +305,7 @@ function Rail({
         trigger={
           <button
             type="button"
-            aria-label="Tài khoản"
+            aria-label={copy.accountMenu.label}
             className={cn(
               'flex size-11 flex-none cursor-pointer items-center justify-center rounded-full',
               FOCUS,

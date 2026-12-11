@@ -10,8 +10,9 @@ import { createAppRouter } from '../routes.js';
 const flags = vi.hoisted(() => ({
   themeChoice: true,
   walletManagement: true,
+  languageChoice: false,
 }));
-const session = vi.hoisted(() => ({ signedIn: true }));
+const session = vi.hoisted(() => ({ signedIn: true, language: 'vi' }));
 const signOutMock = vi.fn();
 
 vi.mock('../lib/features.js', () => ({ FEATURES: flags }));
@@ -20,7 +21,14 @@ vi.mock('../lib/auth-client.js', () => ({
   authClient: {
     useSession: () => ({
       data: session.signedIn
-        ? { user: { id: 'u1', name: 'Minh Anh', email: 'anh@example.com' } }
+        ? {
+            user: {
+              id: 'u1',
+              name: 'Minh Anh',
+              email: 'anh@example.com',
+              language: session.language,
+            },
+          }
         : null,
       isPending: false,
       isRefetching: false,
@@ -242,5 +250,41 @@ describe('the page "Tài khoản" (ADR-084)', () => {
       name: 'Điều hướng',
     });
     expect(side.querySelector('[aria-current="page"]')).toBeNull();
+  });
+});
+
+describe('the page "Tài khoản" in English (ADR-090)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    resetWorkspaceChoiceForTests();
+    flags.languageChoice = true;
+    session.signedIn = true;
+    session.language = 'en';
+    serve();
+  });
+
+  afterEach(() => {
+    flags.languageChoice = false;
+    session.language = 'vi';
+    vi.unstubAllGlobals();
+  });
+
+  it('writes the page and the bottom bar in English', async () => {
+    renderAt('/account');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Account' }),
+    ).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'Cá nhân (current)' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Create a workspace' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+    const bar = screen.getByRole('navigation', { name: 'Bottom navigation' });
+    for (const name of ['Overview', 'Transactions', 'Plan', 'Account']) {
+      expect(within(bar).getByRole('link', { name })).toBeTruthy();
+    }
   });
 });

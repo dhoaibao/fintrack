@@ -110,3 +110,12 @@ export {
   type TooltipRow,
 } from './components/tooltip.js';
 export { cn } from './lib/cn.js';
+export {
+  defineCopy,
+  LanguageProvider,
+  useCopy,
+  useLanguage,
+  type Copy,
+  type LanguageProviderProps,
+  type SameShape,
+} from './lib/language.js';

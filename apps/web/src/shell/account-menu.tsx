@@ -1,4 +1,4 @@
-import { Menu, SegmentedControl, cn } from '@fintrack/ui';
+import { Menu, SegmentedControl, cn, useCopy } from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { ArrowLeft, Settings } from 'lucide-react';
@@ -7,14 +7,8 @@ import { authClient } from '../lib/auth-client.js';
 import { FEATURES } from '../lib/features.js';
 import { useTheme, type ThemeChoice } from '../lib/theme.js';
 import { SETTINGS_PATH } from '../settings/path.js';
+import { SHELL_COPY } from './copy.js';
 import { useWorkspaceMenuItems } from './workspace-box.js';
-
-/** The theme choices, as the account menu and the page "Cài đặt" offer them. */
-export const THEME_OPTIONS = [
-  { value: 'light', label: 'Sáng' },
-  { value: 'dark', label: 'Tối' },
-  { value: 'system', label: 'Hệ thống' },
-];
 
 function getInitials(
   name: string | undefined,
@@ -34,8 +28,9 @@ function getInitials(
 /** Who is signed in, as the shell writes it. */
 export function useAccount() {
   const user = authClient.useSession().data?.user;
+  const { you } = useCopy(SHELL_COPY).accountMenu;
   return {
-    name: user?.name?.trim() || user?.email || 'Bạn',
+    name: user?.name?.trim() || user?.email || you,
     email: user?.email ?? '',
     initials: getInitials(user?.name, user?.email),
   };
@@ -97,6 +92,7 @@ export function AccountMenu({ trigger }: { trigger: ReactElement }) {
   const { name, email, initials } = useAccount();
   const { choice, choose } = useTheme();
   const { signingOut, signOut } = useSignOut();
+  const { accountMenu: copy, theme } = useCopy(SHELL_COPY);
 
   // The switcher of every width: the rail and a phone have no workspace box.
   const workspaceItems = useWorkspaceMenuItems();
@@ -104,7 +100,7 @@ export function AccountMenu({ trigger }: { trigger: ReactElement }) {
   return (
     <Menu
       trigger={trigger}
-      label="Tài khoản"
+      label={copy.label}
       // Its triggers stand at the start of the shell.
       align="start"
       header={
@@ -124,14 +120,14 @@ export function AccountMenu({ trigger }: { trigger: ReactElement }) {
         ...workspaceItems,
         {
           key: 'settings',
-          label: 'Cài đặt',
+          label: copy.settings,
           icon: <Settings />,
           separatorBefore: workspaceItems.length > 0,
           onSelect: () => void navigate({ to: SETTINGS_PATH }),
         },
         {
           key: 'sign-out',
-          label: 'Đăng xuất',
+          label: copy.signOut,
           icon: <ArrowLeft />,
           separatorBefore: true,
           disabled: signingOut,
@@ -141,12 +137,12 @@ export function AccountMenu({ trigger }: { trigger: ReactElement }) {
       row={
         FEATURES.themeChoice
           ? {
-              label: 'Giao diện',
+              label: theme.label,
               before: 'sign-out',
               control: (
                 <SegmentedControl
-                  label="Giao diện"
-                  options={THEME_OPTIONS}
+                  label={theme.label}
+                  options={theme.options}
                   value={choice}
                   onValueChange={(value) => choose(value as ThemeChoice)}
                 />

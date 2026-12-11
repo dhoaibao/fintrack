@@ -1,4 +1,4 @@
-import { Button, Input, Skeleton, useToast } from '@fintrack/ui';
+import { Button, Input, Skeleton, useCopy, useToast } from '@fintrack/ui';
 import { useLocation } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
 import { authClient } from '../lib/auth-client.js';
@@ -14,11 +14,14 @@ import {
   AuthSwitch,
   NoticeText,
 } from './auth-notice.js';
+import { AUTH_COPY } from './copy.js';
 
 export function VerifyEmailPage() {
   const location = useLocation();
   const { data: session, isPending } = authClient.useSession();
   const { toast } = useToast();
+  const shared = useCopy(AUTH_COPY);
+  const copy = shared.verify;
 
   const search = location.search as Record<string, unknown>;
   const errorParam =
@@ -36,7 +39,7 @@ export function VerifyEmailPage() {
     event.preventDefault();
     const trimmed = email.trim();
     if (!trimmed) {
-      setEmailError('Vui lòng nhập email để nhận liên kết mới.');
+      setEmailError(copy.emailMissing);
       return;
     }
 
@@ -55,8 +58,8 @@ export function VerifyEmailPage() {
       }
       toast({
         tone: 'success',
-        title: 'Đã gửi lại email xác thực',
-        description: 'Vui lòng kiểm tra hộp thư của bạn.',
+        title: shared.resentVerification,
+        description: copy.resentLine,
       });
     } catch {
       setResendError(mapAuthErrorMessage(null));
@@ -67,17 +70,14 @@ export function VerifyEmailPage() {
 
   if (errorParam) {
     return (
-      <AuthLayout
-        title="Xác thực chưa hoàn tất"
-        description="Liên kết xác thực không hợp lệ hoặc đã hết hạn."
-      >
+      <AuthLayout title={copy.failedTitle} description={copy.failedDescription}>
         <div className="flex flex-col gap-4">
           <AuthNotice
             tone="danger"
             title={mapAuthErrorMessage({ code: errorParam.toUpperCase() })}
             alert
           >
-            <NoticeText>Nhập email để nhận liên kết mới.</NoticeText>
+            <NoticeText>{copy.failedLine}</NoticeText>
           </AuthNotice>
 
           <form
@@ -86,11 +86,11 @@ export function VerifyEmailPage() {
             className="flex flex-col gap-4"
           >
             <Input
-              label="Email nhận liên kết mới"
+              label={copy.newEmail}
               name="email"
               type="email"
               autoComplete="email"
-              placeholder="ban@example.com"
+              placeholder={shared.emailPlaceholder}
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               error={emailError ?? undefined}
@@ -105,11 +105,11 @@ export function VerifyEmailPage() {
               loading={resending}
               className="w-full"
             >
-              Gửi lại email xác thực
+              {shared.resendVerification}
             </Button>
           </form>
 
-          <AuthSwitch to="/sign-in">Quay lại đăng nhập</AuthSwitch>
+          <AuthSwitch to="/sign-in">{shared.backToSignIn}</AuthSwitch>
         </div>
       </AuthLayout>
     );
@@ -117,13 +117,10 @@ export function VerifyEmailPage() {
 
   if (isPending) {
     return (
-      <AuthLayout
-        title="Đang kiểm tra xác thực"
-        description="Vui lòng đợi trong giây lát."
-      >
+      <AuthLayout title={copy.checking} description={copy.wait}>
         <div
           role="status"
-          aria-label="Đang kiểm tra xác thực"
+          aria-label={copy.checking}
           className="flex flex-col gap-4"
         >
           <Skeleton className="h-17 w-full rounded-notice" />
@@ -138,15 +135,12 @@ export function VerifyEmailPage() {
   }
 
   return (
-    <AuthLayout
-      title="Email đã được xác thực"
-      description="Tài khoản FinTrack của bạn đã sẵn sàng sử dụng."
-    >
+    <AuthLayout title={copy.doneTitle} description={copy.doneDescription}>
       <div className="flex flex-col gap-4">
-        <AuthNotice tone="success" title="Xác thực thành công">
-          <NoticeText>Đăng nhập để mở không gian làm việc của bạn.</NoticeText>
+        <AuthNotice tone="success" title={copy.success}>
+          <NoticeText>{copy.successLine}</NoticeText>
         </AuthNotice>
-        <AuthPrimaryLink to="/sign-in">Đăng nhập</AuthPrimaryLink>
+        <AuthPrimaryLink to="/sign-in">{copy.signIn}</AuthPrimaryLink>
       </div>
     </AuthLayout>
   );

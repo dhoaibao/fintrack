@@ -2,11 +2,12 @@
  * Links between sibling screens in the look of a pill switch: the plan switch
  * of a phone and the tabs of the transactions (ADR-084).
  */
-import { cn } from '@fintrack/ui';
+import { cn, useCopy } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
 import type { DEBTS_PATH } from '../debts/path.js';
 import type { GOALS_PATH } from '../goals/path.js';
 import { RECURRING_RULES_PATH } from '../recurring/path.js';
+import { SHELL_COPY } from './copy.js';
 
 export interface LinkTab {
   key: string;
@@ -58,18 +59,16 @@ export function LinkTabs({
   );
 }
 
-const TRANSACTION_TABS: readonly LinkTab[] = [
-  { key: 'transactions', to: '/transactions', label: 'Giao dịch' },
-  { key: 'recurring', to: RECURRING_RULES_PATH, label: 'Định kỳ' },
-];
-
 /** The transactions and their rules, at every width (ADR-084). */
 export function TransactionTabs({
   current,
 }: {
   current: 'transactions' | 'recurring';
 }) {
-  return (
-    <LinkTabs label="Giao dịch" items={TRANSACTION_TABS} current={current} />
-  );
+  const { nav } = useCopy(SHELL_COPY);
+  const items: readonly LinkTab[] = [
+    { key: 'transactions', to: '/transactions', label: nav.transactions },
+    { key: 'recurring', to: RECURRING_RULES_PATH, label: nav.recurring },
+  ];
+  return <LinkTabs label={nav.transactions} items={items} current={current} />;
 }

@@ -23,6 +23,7 @@ const sendVerificationEmailMock = vi.fn();
 const flags = vi.hoisted(() => ({
   themeChoice: false,
   walletManagement: false,
+  languageChoice: false,
 }));
 
 vi.mock('../lib/features.js', () => ({ FEATURES: flags }));
@@ -652,5 +653,147 @@ describe('Auth pages', () => {
         name: /^Chào buổi (sáng|chiều|tối), Bảo$/,
       }),
     ).toBeTruthy();
+  });
+});
+
+describe('the language of the auth pages (ADR-090)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockImplementation(async () => Response.json({ google: true }));
+    flags.languageChoice = true;
+    window.localStorage.clear();
+    useSessionMock.mockReturnValue({
+      data: null,
+      isPending: false,
+      isRefetching: false,
+      error: null,
+    });
+    signUpEmailMock.mockResolvedValue({ data: {}, error: null });
+  });
+
+  afterEach(() => {
+    cleanup();
+    flags.languageChoice = false;
+    window.localStorage.clear();
+    vi.unstubAllGlobals();
+  });
+
+  async function fillSignUp(
+    user: ReturnType<typeof userEvent.setup>,
+    labels: { name: string; password: string; submit: string },
+  ) {
+    await user.type(await screen.findByLabelText(labels.name), 'Bảo');
+    await user.type(screen.getByLabelText('Email'), 'bao@example.com');
+    await user.type(screen.getByLabelText(labels.password), 'Password123!');
+    await user.click(screen.getByRole('button', { name: labels.submit }));
+  }
+
+  it('offers no choice and sends no language while the flag is off', async () => {
+    flags.languageChoice = false;
+    window.localStorage.setItem('fintrack.language', 'en');
+    const user = userEvent.setup();
+    renderAt('/sign-up');
+
+    await fillSignUp(user, {
+      name: 'Họ và tên',
+      password: 'Mật khẩu',
+      submit: 'Đăng ký',
+    });
+
+    expect(signUpEmailMock).toHaveBeenCalledWith({
+      name: 'Bảo',
+      email: 'bao@example.com',
+      password: 'Password123!',
+      callbackURL: CALLBACK(),
+    });
+    expect(screen.queryByRole('radio', { name: 'English' })).toBeNull();
+  });
+
+  it('switches the screen at once and keeps the choice on the device', async () => {
+    const user = userEvent.setup();
+    renderAt('/sign-in');
+    await screen.findByRole('radiogroup', { name: 'Ngôn ngữ' });
+
+    await user.click(screen.getByRole('radio', { name: 'English' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Sign in' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('radiogroup', { name: 'Language' })).toBeTruthy();
+    expect(screen.getByLabelText('Password')).toBeTruthy();
+    expect(window.localStorage.getItem('fintrack.language')).toBe('en');
+  });
+
+  it.each([
+    ['en', { name: 'Full name', password: 'Password', submit: 'Sign up' }],
+    ['vi', { name: 'Họ và tên', password: 'Mật khẩu', submit: 'Đăng ký' }],
+  ])('sends %s with an email sign-up', async (language, labels) => {
+    window.localStorage.setItem('fintrack.language', language);
+    const user = userEvent.setup();
+    renderAt('/sign-up');
+
+    await fillSignUp(user, labels);
+
+    expect(signUpEmailMock).toHaveBeenCalledWith(
+      expect.objectContaining({ language }),
+    );
+  });
+
+  it('sends the language with a Google sign-in', async () => {
+    window.localStorage.setItem('fintrack.language', 'en');
+    signInSocialMock.mockResolvedValue({ error: { message: 'detail' } });
+    const user = userEvent.setup();
+    renderAt('/sign-up');
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Continue with Google' }),
+    );
+
+    expect(signInSocialMock).toHaveBeenCalledWith(
+      expect.objectContaining({ additionalData: { language: 'en' } }),
+    );
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Could not sign in with Google',
+    );
+  });
+
+  it('words a refused sign-in in English', async () => {
+    window.localStorage.setItem('fintrack.language', 'en');
+    signInEmailMock.mockResolvedValue({
+      error: { code: 'INVALID_EMAIL_OR_PASSWORD', status: 401 },
+    });
+    const user = userEvent.setup();
+    renderAt('/sign-in');
+
+    await user.type(await screen.findByLabelText('Email'), 'bao@example.com');
+    await user.type(screen.getByLabelText('Password'), 'wrong-password');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Wrong email or password.',
+    );
+  });
+
+  it.each([
+    ['/forgot-password', 'Forgot password'],
+    ['/reset-password?token=t', 'Set a new password'],
+    ['/reset-password?error=INVALID_TOKEN', 'Could not reset the password'],
+    ['/verify-email', 'Email verified'],
+    ['/verify-email?error=token_expired', 'Verification not completed'],
+  ])('writes %s in English', async (path, heading) => {
+    window.localStorage.setItem('fintrack.language', 'en');
+    renderAt(path);
+
+    expect(await screen.findByRole('heading', { name: heading })).toBeTruthy();
+  });
+
+  it('words the failure of a link in English on its first paint', async () => {
+    window.localStorage.setItem('fintrack.language', 'en');
+    renderAt('/verify-email?error=token_expired');
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'The verification link has expired.',
+    );
   });
 });

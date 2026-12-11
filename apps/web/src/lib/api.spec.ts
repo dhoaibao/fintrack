@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { keepLanguageInEffect } from './language-in-effect.js';
 import {
   ApiRequestError,
   confirmPendingItem,
@@ -735,4 +736,17 @@ describe('api client', () => {
       timeout.mockRestore();
     },
   );
+});
+
+describe('the message of an API error (ADR-090)', () => {
+  afterEach(() => keepLanguageInEffect('vi'));
+
+  it.each([
+    ['vi', 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'],
+    ['en', 'Your session has expired. Please sign in again.'],
+  ] as const)('is in the language in effect, %s', (language, message) => {
+    keepLanguageInEffect(language);
+
+    expect(new ApiRequestError(401, 'UNAUTHORIZED').userMessage).toBe(message);
+  });
 });

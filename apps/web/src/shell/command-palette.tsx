@@ -13,6 +13,7 @@ import {
   DialogContent,
   DialogTitle,
   cn,
+  useCopy,
 } from '@fintrack/ui';
 import { useNavigate } from '@tanstack/react-router';
 import {
@@ -72,32 +73,31 @@ import {
 import { useParse } from '../quick-add/use-parse.js';
 import type { QuickAddHandover } from '../quick-add/use-quick-add-host.js';
 import { useTransactionModal } from '../transactions/add-transaction-context.js';
+import { SHELL_COPY } from './copy.js';
 
 // How long after G a T still makes the shortcut.
 const SEQUENCE_MS = 1000;
 
-const UNREAD = 'Chưa rõ';
-
 // Every screen of the navigation, in its order (ADR-084). The one shortcut is
 // the one the canvas shows (ADR-018).
 const SCREENS = [
-  { to: '/', label: 'Tổng quan', icon: LayoutGrid, keys: [] },
+  { to: '/', name: 'overview', icon: LayoutGrid, keys: [] },
   {
     to: '/transactions',
-    label: 'Giao dịch',
+    name: 'transactions',
     icon: ArrowLeftRight,
     keys: ['G', 'T'],
   },
-  { to: RECURRING_RULES_PATH, label: 'Định kỳ', icon: Repeat, keys: [] },
-  { to: WALLETS_PATH, label: 'Ví', icon: WalletIcon, keys: [] },
-  { to: '/budget', label: 'Ngân sách', icon: PieChart, keys: [] },
-  { to: GOALS_PATH, label: 'Mục tiêu', icon: Target, keys: [] },
-  { to: DEBTS_PATH, label: 'Nợ', icon: CreditCard, keys: [] },
-  { to: SETTINGS_PATH, label: 'Cài đặt', icon: Settings, keys: [] },
-  { to: AI_PROVIDERS_PATH, label: 'Nhà cung cấp AI', icon: Cpu, keys: [] },
+  { to: RECURRING_RULES_PATH, name: 'recurring', icon: Repeat, keys: [] },
+  { to: WALLETS_PATH, name: 'wallets', icon: WalletIcon, keys: [] },
+  { to: '/budget', name: 'budget', icon: PieChart, keys: [] },
+  { to: GOALS_PATH, name: 'goals', icon: Target, keys: [] },
+  { to: DEBTS_PATH, name: 'debts', icon: CreditCard, keys: [] },
+  { to: SETTINGS_PATH, name: 'settings', icon: Settings, keys: [] },
+  { to: AI_PROVIDERS_PATH, name: 'aiProviders', icon: Cpu, keys: [] },
   {
     to: NOTIFICATION_SETTINGS_PATH,
-    label: 'Cài đặt thông báo',
+    name: 'notificationSettings',
     icon: Bell,
     keys: [],
   },
@@ -111,11 +111,20 @@ function openScreens() {
 }
 
 const ACTIONS = [
-  { action: 'add', label: 'Thêm giao dịch', icon: Plus, keys: [] },
-  { action: 'quick-add', label: 'Nhập AI', icon: Sparkle, keys: [] },
+  { action: 'add', name: 'add', icon: Plus, keys: [] },
+  { action: 'quick-add', name: 'quickAdd', icon: Sparkle, keys: [] },
 ] as const;
 
 type Command = (typeof SCREENS)[number] | (typeof ACTIONS)[number];
+
+function labelOf(copy: (typeof SHELL_COPY)['vi'], { name }: Command): string {
+  return name === 'aiProviders' ||
+    name === 'notificationSettings' ||
+    name === 'add' ||
+    name === 'quickAdd'
+    ? copy.palette[name]
+    : copy.nav[name];
+}
 
 /** As typed without Vietnamese marks, in any case. */
 function toSearchKey(text: string): string {
@@ -251,9 +260,11 @@ function Chip({ name, value }: { name: string; value: string }) {
 
 function CommandRow({
   command,
+  label,
   ...props
 }: {
   command: Command;
+  label: string;
   id: string;
   active: boolean;
   onClick: () => void;
@@ -280,7 +291,7 @@ function CommandRow({
       >
         <Icon aria-hidden="true" className="size-[15px]" strokeWidth={2} />
       </span>
-      <span className="flex-1 text-body text-text">{command.label}</span>
+      <span className="flex-1 text-body text-text">{label}</span>
       <span aria-hidden="true" className="flex gap-1">
         {command.keys.map((key) => (
           <kbd key={key} className={KEY_CAP}>
@@ -301,14 +312,16 @@ function CommandRow({
 
 const HEADING = 'px-2.5 pt-2 pb-1 text-overline text-text-muted uppercase';
 const FOOTER_KEYS = [
-  ['↑↓', 'di chuyển'],
-  ['↵', 'chọn'],
-  ['Esc', 'đóng'],
+  ['↑↓', 'move'],
+  ['↵', 'choose'],
+  ['Esc', 'close'],
 ] as const;
 
 /** The command palette (ADR-018, ADR-047). Mounted only while open. */
 export function CommandPalette({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
+  const shellCopy = useCopy(SHELL_COPY);
+  const copy = shellCopy.palette;
   const {
     openAddTransaction,
     openQuickAdd,
@@ -363,7 +376,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
   const key = toSearchKey(text);
   const matches = (command: Command) =>
-    toSearchKey(command.label).includes(key);
+    toSearchKey(labelOf(shellCopy, command)).includes(key);
   const screens =
     reading.type === 'commands'
       ? openScreens().filter(matches)
@@ -475,20 +488,21 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   }
 
   const categoryName = (categoryId: string | null) =>
-    categories?.find(({ id }) => id === categoryId)?.name ?? UNREAD;
+    categories?.find(({ id }) => id === categoryId)?.name ?? copy.unread;
   const walletName = (walletId: string | null) =>
-    wallets?.find(({ id }) => id === walletId)?.name ?? UNREAD;
+    wallets?.find(({ id }) => id === walletId)?.name ?? copy.unread;
   const dayName = (date: string) => {
-    if (date === today) return 'Hôm nay';
-    if (date === addDaysToIsoDate(today, -1)) return 'Hôm qua';
+    if (date === today) return copy.today;
+    if (date === addDaysToIsoDate(today, -1)) return copy.yesterday;
     return date.split('-').reverse().join('/');
   };
 
   const row = (command: Command, index: number) => (
     <CommandRow
-      key={command.label}
+      key={command.name}
       id={optionId(index)}
       command={command}
+      label={labelOf(shellCopy, command)}
       active={active === index}
       onClick={() => activate(index)}
       onMouseMove={() => !busy.current && setSelected(index)}
@@ -512,7 +526,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         // Held near the top, so that the field stays put as the list changes.
         className="mt-[12vh] mb-auto max-h-[76vh] w-[min(600px,calc(100%-2rem))] gap-0 overflow-hidden p-0"
       >
-        <DialogTitle className="sr-only">Tìm nhanh</DialogTitle>
+        <DialogTitle className="sr-only">{copy.title}</DialogTitle>
         <div className="flex h-13 shrink-0 items-center gap-2.5 border-b border-border px-3.5">
           <Search
             aria-hidden="true"
@@ -521,7 +535,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           />
           <input
             role="combobox"
-            aria-label="Tìm màn hình hoặc gõ khoản chi"
+            aria-label={copy.field}
             aria-expanded="true"
             aria-controls={listId}
             aria-activedescendant={count > 0 ? optionId(active) : undefined}
@@ -531,7 +545,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             value={text}
             // What is being saved stays as it reads.
             readOnly={working}
-            placeholder="Tìm màn hình hoặc gõ khoản chi"
+            placeholder={copy.field}
             onChange={(event) => {
               setText(event.target.value);
               setSelected(0);
@@ -547,7 +561,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           <div
             id={listId}
             role="listbox"
-            aria-label="Kết quả"
+            aria-label={copy.results}
             className="flex flex-col pb-2 empty:hidden"
           >
             {drafts ? (
@@ -574,40 +588,43 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-px">
                     <span className="text-body font-semibold text-text">
-                      Thêm giao dịch
+                      {copy.add}
                     </span>
                     <span className="text-caption leading-[17px] font-medium text-text-muted">
                       {only
                         ? savesOnEnter || working
-                          ? 'Bộ quy tắc đã hiểu câu bạn gõ'
-                          : 'Mở Nhập AI để kiểm tra rồi lưu'
-                        : `Tách được ${drafts.length} giao dịch, mở Nhập AI để kiểm tra`}
+                          ? copy.understood
+                          : copy.check
+                        : copy.checkSeveral(drafts.length)}
                     </span>
                   </span>
                   <span role="status" className={KEY_CAP}>
                     {working
-                      ? 'Đang lưu…'
+                      ? copy.saving
                       : savesOnEnter
-                        ? '↵ Lưu'
-                        : '↵ Kiểm tra'}
+                        ? copy.enterSaves
+                        : copy.enterChecks}
                   </span>
                 </div>
                 {only ? (
                   <div className="flex flex-wrap gap-1.5 pl-10.5">
                     <Chip
-                      name="Số tiền"
+                      name={copy.amount}
                       value={
                         only.amount === null
-                          ? UNREAD
+                          ? copy.unread
                           : `${only.kind === 'expense' ? '−' : '+'}${formatVnd(only.amount)} ₫`
                       }
                     />
                     <Chip
-                      name="Danh mục"
+                      name={copy.category}
                       value={categoryName(only.categoryId)}
                     />
-                    <Chip name="Ví" value={walletName(only.walletId)} />
-                    <Chip name="Ngày" value={dayName(only.occurredAt)} />
+                    <Chip
+                      name={copy.wallet}
+                      value={walletName(only.walletId)}
+                    />
+                    <Chip name={copy.date} value={dayName(only.occurredAt)} />
                   </div>
                 ) : null}
               </div>
@@ -616,11 +633,11 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             {screens.length > 0 ? (
               <div
                 role="group"
-                aria-label="Màn hình"
+                aria-label={copy.screens}
                 className="flex flex-col px-2"
               >
                 <span aria-hidden="true" className={HEADING}>
-                  Màn hình
+                  {copy.screens}
                 </span>
                 {screens.map((screen, index) => row(screen, offset + index))}
               </div>
@@ -628,11 +645,11 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             {actions.length > 0 ? (
               <div
                 role="group"
-                aria-label="Thao tác"
+                aria-label={copy.actions}
                 className="flex flex-col px-2"
               >
                 <span aria-hidden="true" className={HEADING}>
-                  Thao tác
+                  {copy.actions}
                 </span>
                 {actions.map((action, index) =>
                   row(action, offset + screens.length + index),
@@ -643,9 +660,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
           {count === 0 ? (
             <p role="status" className="px-4.5 py-3 text-body text-text-2">
-              {reading.type === 'over-limit'
-                ? 'Mỗi lần nhập tối đa 500 ký tự và 20 khoản.'
-                : 'Không có kết quả'}
+              {reading.type === 'over-limit' ? copy.overLimit : copy.nothing}
             </p>
           ) : null}
         </div>
@@ -658,7 +673,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             {FOOTER_KEYS.map(([key, what]) => (
               <span key={key} className="flex items-center gap-1.5">
                 <kbd className={KEY_CAP}>{key}</kbd>
-                {what}
+                {copy[what]}
               </span>
             ))}
           </div>
