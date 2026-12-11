@@ -55,6 +55,6 @@ These rules are mandatory.
 - Money is `bigint` VND and always positive; the direction lives in `kind`. Never use floating-point numbers for money.
 - Every business-data query must be scoped by `workspace_id`. The only exceptions are the background jobs' queries that find due work, one for each module that has any, which select workspace ids only ([ADR-034](docs/decisions/ADR-034-recurring-rules-backend.md#finding-due-work)), and the admin routes' count of each user's memberships, which names no workspace and reads no business table ([ADR-089](docs/decisions/ADR-089-admin-access.md#queries-across-workspaces)).
 - AI API keys are used only in the backend and are encrypted at rest; only the last 4 characters are ever returned.
-- The UI is in Vietnamese, with no emoji. Take colors from the tokens in `packages/ui/src/theme.css`; take typography and corner radii from those tokens, or from the lists in `docs/DESIGN.md` where it goes outside the token scale. Never invent values.
+- The UI is in Vietnamese by default, with English from the typed dictionaries ([ADR-090](docs/decisions/ADR-090-multi-language.md)); a change to a screen's text changes both. No emoji. Take colors from the tokens in `packages/ui/src/theme.css`; take typography and corner radii from those tokens, or from the lists in `docs/DESIGN.md` where it goes outside the token scale. Never invent values.
 - When deviating from a spec or ADR, record a new ADR in `docs/decisions/` and tell the user.
 - Do not work outside the scope of an `approved` spec; ask when unclear.

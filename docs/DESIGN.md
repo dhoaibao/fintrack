@@ -19,7 +19,7 @@ How to use and change them:
 - Earlier ADRs, specs, and code comments name artboards such as `S-Tx-Desktop` or `C-Controls`. The redesign replaced the screens they drew, so where they differ from this document, this document wins. The cited text is in the git history at commit `bad175c`.
 - Layout detail that this document does not carry is found only in the product code and the git history.
 
-The product UI is in Vietnamese. Quoted Vietnamese strings in these docs are literal UI copy or sample input; do not translate them in the product. Product widths are 1440px for desktop and 390px for mobile.
+The product UI is in Vietnamese by default, with English as a second language ([ADR-090](decisions/ADR-090-multi-language.md)). Quoted Vietnamese strings in these docs are literal UI copy or sample input; do not reword them in the product. The English copy is in the same dictionaries as the Vietnamese, with the terms of the [multi-language record](specs/multi-language.md#terms). Money and dates read the same in both. Product widths are 1440px for desktop and 390px for mobile.
 
 ## Rules for every screen
 
@@ -542,7 +542,7 @@ Rules: [ADR-053](decisions/ADR-053-redesign-debts.md), [ADR-037](decisions/ADR-0
 
 ### S07 Settings and AI providers
 
-**The page "Cài đặt"** (`/settings`, [ADR-084](decisions/ADR-084-navigation-by-task.md)). From 768px "Cài đặt" (`text-h1`) and below 1024px "Thêm giao dịch"; below 768px a sub-page whose back leads to "Tài khoản". A card of rows over lines, each at least 56px with a 36px `primary-soft` icon box and a 17px icon, the title in `text-body` 600: "Nhà cung cấp AI" (`Cpu`, "Kết nối mô hình để nhập nhanh bằng câu tự nhiên.") and "Thông báo" (`Bell`, "Cảnh báo ngân sách, nhắc hạn trả nợ và email."), each with its line in `text-caption` `text-muted` and a chevron; "Giao diện" (`SunMoon`) with "Sáng", "Tối", "Hệ thống" in the row, while the theme choice is open.
+**The page "Cài đặt"** (`/settings`, [ADR-084](decisions/ADR-084-navigation-by-task.md)). From 768px "Cài đặt" (`text-h1`) and below 1024px "Thêm giao dịch"; below 768px a sub-page whose back leads to "Tài khoản". A card of rows over lines, each at least 56px with a 36px `primary-soft` icon box and a 17px icon, the title in `text-body` 600: "Nhà cung cấp AI" (`Cpu`, "Kết nối mô hình để nhập nhanh bằng câu tự nhiên.") and "Thông báo" (`Bell`, "Cảnh báo ngân sách, nhắc hạn trả nợ và email."), each with its line in `text-caption` `text-muted` and a chevron; "Giao diện" (`SunMoon`) with "Sáng", "Tối", "Hệ thống" in the row, while the theme choice is open; then "Ngôn ngữ" (`Languages`) with the segmented control "Tiếng Việt" and "English", each in its own language, while the language choice is open ([ADR-090](decisions/ADR-090-multi-language.md)). A choice the account does not take says "Chưa lưu được ngôn ngữ. Vui lòng thử lại." in a compact toast.
 
 **The page "Tài khoản"** (`/account`, the phone tab). Below 768px "Tài khoản" (17px) alone, with the phone bar; from 768px "Tài khoản" (`text-h1`) and below 1024px "Thêm giao dịch", and no entry of the side is current. A card with a 40px avatar, name, and email; "Không gian" (`text-overline`) over a card of 56px rows, each with a 36px icon box of `radius-icon`: the current workspace with `Check` on `primary-soft` and "(đang dùng)", each other one with its initial in `text-small` 700 `text-2` on `surface-2`, and "Tạo không gian mới" with `Plus` on `primary-soft`, off at 5 owned; a card of the rows of `/settings`: "Ví" (while the wallets are open) and "Cài đặt", then "Đăng xuất" over a line.
 
@@ -592,6 +592,8 @@ Rules: [ADR-056](decisions/ADR-056-redesign-auth.md) and [ADR-063](decisions/ADR
 **Below 1024px.** One column, up to 400px wide and centered, padding 32 above and below and 20 at the sides, from the top: the app icon at 36px beside "FinTrack", then the screen. No panel.
 
 **A screen.** The title (`text-h1`; 28px from 1024px) over a line, and 28px under them the form, 16px between its parts: fields, a 44px full-width main button, and a line with the way to the other screen, whose link is at least 44px high. Below 768px fields are 44px high.
+
+**Language** ([ADR-090](decisions/ADR-090-multi-language.md)). While the choice is open, the segmented control "Tiếng Việt" and "English" stands centered under every screen, 28px below it. It changes the screen at once and is remembered on the device.
 
 **Google sign-in** ([ADR-072](decisions/ADR-072-google-oauth.md)). When configured, sign-in and sign-up put the 44px, full-width secondary action "Tiếp tục với Google" below the main button and before the link to the other screen, with Google's "G" before the text ([ADR-073](decisions/ADR-073-google-logo.md)). The spinner replaces the "G" while starting the redirect. Show a danger callout on failure, without provider details, and keep the email form available.
 
@@ -664,7 +666,7 @@ Built in `apps/admin`; no release serves it until slice 4 of the portal. The app
 - The screen matches its section here, and the component patterns it uses, at 1440px and 390px, in Light and Dark. Deviations are recorded in an ADR.
 - Colors come from tokens in `packages/ui/src/theme.css`; font sizes and radii come from the tokens or the lists above.
 - Every rule for every screen is met, apart from the exceptions that the rule names or that an ADR records.
-- UI copy is in Vietnamese and contains no emoji.
+- UI copy comes from the dictionaries, reads right in Vietnamese and in English at 390px, and contains no emoji.
 - Self-audit:
   - Type: weights and sizes follow the tables; no weight above 700.
   - Color: tint pairs are not mixed; secondary text suits its ground; no red expenses.
