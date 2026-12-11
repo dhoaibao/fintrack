@@ -7,6 +7,7 @@ import {
   installmentDates,
   PURCHASE_INSTALLMENT_COUNTS,
   splitEvenly,
+  SYSTEM_NAMES,
   type Category,
   type Debt,
 } from '@fintrack/shared';
@@ -27,9 +28,11 @@ import { FormButtons, FormError, type Save } from './form-parts.js';
 
 /**
  * The default category a fee goes to, found by the name it is stored under,
- * whatever the display language.
+ * which is in either language whatever the display language (ADR-090).
  */
-const FEE_CATEGORY_NAME = 'Phí trả góp';
+const FEE_CATEGORY_NAMES: readonly string[] = Object.values(
+  SYSTEM_NAMES.installmentFee,
+);
 
 /** Each line has a key of its own, which no other line or opening reuses. */
 let lastKey = 0;
@@ -90,8 +93,8 @@ export function PurchaseForm({
   const datesFor = (completedOn: string | null, count: number) =>
     billDay && completedOn ? installmentDates(completedOn, billDay, count) : [];
   const expenses = categories.filter((category) => category.kind === 'expense');
-  const feeDefault = expenses.find(
-    (category) => category.name === FEE_CATEGORY_NAME,
+  const feeDefault = expenses.find((category) =>
+    FEE_CATEGORY_NAMES.includes(category.name),
   )?.id;
 
   const [title, setTitle] = useState('');

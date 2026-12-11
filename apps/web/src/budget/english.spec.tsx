@@ -175,4 +175,22 @@ describe.each([1440, 390])('the budget in English at %ipx', (width) => {
       screen.getByRole('button', { name: 'Start with 6 jars' }),
     ).toBeTruthy();
   });
+
+  it('previews the jars under their English names', async () => {
+    open(width, NO_PLAN);
+    await screen.findByRole('heading', { name: 'Monthly income' });
+    await userEvent.setup().type(screen.getByRole('textbox'), '32000000');
+
+    for (const name of [
+      'Essentials',
+      'Savings',
+      'Education',
+      'Enjoyment',
+      'Financial freedom',
+      'Giving',
+    ]) {
+      expect(screen.getByText(name)).toBeTruthy();
+    }
+    expect(screen.queryByText('Thiết yếu')).toBeNull();
+  });
 });

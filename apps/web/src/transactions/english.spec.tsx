@@ -332,3 +332,16 @@ describe('the labels of a transaction in English', () => {
     expect(getTransactionDisplayTitle(transfer, new Map())).toBe('Chuyển ví');
   });
 });
+
+describe('the title of an untitled adjustment', () => {
+  const adjustment = { kind: 'adjustment_out', title: null } as Transaction;
+
+  it('follows the language', () => {
+    expect(getTransactionDisplayTitle(adjustment, new Map(), 'en')).toBe(
+      'Balance adjustment',
+    );
+    expect(getTransactionDisplayTitle(adjustment, new Map())).toBe(
+      'Điều chỉnh số dư',
+    );
+  });
+});

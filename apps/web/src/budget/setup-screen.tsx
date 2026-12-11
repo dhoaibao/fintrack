@@ -1,8 +1,7 @@
 import {
-  FIFTY_THIRTY_TWENTY_DEFAULTS,
-  JAR_DEFAULTS,
   allocate,
   formatVnd,
+  presetBuckets,
   type BudgetMethod,
   type BudgetView,
 } from '@fintrack/shared';
@@ -14,6 +13,7 @@ import {
   MoneyInput,
   cn,
   useCopy,
+  useLanguage,
 } from '@fintrack/ui';
 import { useState } from 'react';
 import { setupBudget } from '../lib/api.js';
@@ -35,16 +35,6 @@ function localDay(occurredAt: string, timezone: string): string {
     new Date(occurredAt),
   );
 }
-
-const METHOD_DEFAULTS: Record<
-  BudgetMethod,
-  readonly { name: string; shareBps: number }[]
-> = {
-  jars: JAR_DEFAULTS,
-  fifty_thirty_twenty: FIFTY_THIRTY_TWENTY_DEFAULTS,
-  envelopes: [],
-  zero_based: [],
-};
 
 /**
  * What S08 holds while the workspace has no plan: the method, the income, and
@@ -125,7 +115,7 @@ export function SetupBody({
   const timezone = useActiveWorkspace().timezone;
   const suggestion = view.salarySuggestion;
   const { method, setMethod, income, setIncome, startDay, setStartDay } = setup;
-  const defaults = METHOD_DEFAULTS[method];
+  const defaults = presetBuckets(method, useLanguage());
   const shares = defaults.map((bucket) => bucket.shareBps);
   const parts =
     income !== null && shares.length > 0 ? allocate(income, shares) : [];

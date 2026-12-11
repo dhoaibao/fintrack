@@ -14,7 +14,15 @@ import {
   walletChange,
 } from './copy.js';
 import { totalLabel } from './figures.js';
-import { INSIGHTS, NOW, overviewFetch, phoneMedia } from './test-data.js';
+import {
+  FOOD,
+  INSIGHTS,
+  NOW,
+  OTHER,
+  overviewFetch,
+  phoneMedia,
+} from './test-data.js';
+import { categoryColors, categorySegments } from './visuals.js';
 
 const flags = vi.hoisted(() => ({
   themeChoice: true,
@@ -161,5 +169,25 @@ describe('S01 in English', () => {
       await screen.findByRole('region', { name: 'Ngân sách tháng 11' }),
     ).toBeTruthy();
     expect(screen.getByText('Thứ Năm, 26/11/2026')).toBeTruthy();
+  });
+});
+
+describe('the bar of English default names', () => {
+  it('counts the stored "Other" in the part for the rest', () => {
+    const other = { ...OTHER, name: 'Other' };
+    const food = { ...FOOD, name: 'Food and drink' };
+    const segments = categorySegments(
+      [
+        { categoryId: food.id, name: food.name, amount: 2n },
+        { categoryId: other.id, name: other.name, amount: 1n },
+      ],
+      categoryColors([food, other]),
+      'en',
+    );
+
+    expect(segments.map((each) => [each.name, each.color])).toEqual([
+      ['Food and drink', 'bg-chart-1'],
+      ['Other', 'bg-chart-other'],
+    ]);
   });
 });

@@ -341,3 +341,29 @@ describe('the stored layout', () => {
     expect(layout.dismissed.at(-1)).toBe('s119');
   });
 });
+
+describe('the colors of English default names', () => {
+  const english: Record<string, string> = {
+    'Ăn uống': 'Food and drink',
+    'Hóa đơn': 'Bills',
+    'Mua sắm': 'Shopping',
+    'Giải trí': 'Entertainment',
+    'Di chuyển': 'Transport',
+    'Học tập': 'Education',
+    'Sức khỏe': 'Health',
+    Khác: 'Other',
+    'Cà phê': 'Coffee',
+    Lương: 'Salary',
+  };
+
+  it('are those of the Vietnamese names, in any order', () => {
+    const renamed = CATEGORIES.map((each) => ({
+      ...each,
+      name: english[each.name]!,
+    })).reverse();
+    const colors = categoryColors(renamed);
+
+    expect(colors).toEqual(categoryColors(CATEGORIES));
+    expect(colors.has(OTHER.id)).toBe(false);
+  });
+});

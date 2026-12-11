@@ -1,4 +1,9 @@
-import { debtsViewSchema, type DebtsView } from '@fintrack/shared';
+import {
+  debtsViewSchema,
+  type Category,
+  type DebtsView,
+} from '@fintrack/shared';
+import { LanguageProvider } from '@fintrack/ui';
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { render, screen, within } from '@testing-library/react';
@@ -18,6 +23,7 @@ import {
   totalHeading,
 } from './copy.js';
 import { kindLine } from './form-copy.js';
+import { PurchaseForm } from './purchase-form.js';
 import { card, debt, id, sampleView } from './test-data.js';
 
 vi.mock('../lib/features.js', () => ({
@@ -198,5 +204,43 @@ describe.each([1440, 390])('S06 in English at %ipx', (width) => {
         'You need a wallet that is not a credit card to pay a debt.',
       ),
     ).toBeTruthy();
+  });
+});
+
+describe('the fee of a purchase in English', () => {
+  const category = (n: number, name: string): Category => ({
+    id: id(800 + n),
+    parentId: null,
+    name,
+    kind: 'expense',
+    icon: 'utensils',
+    colorToken: 'blue',
+  });
+
+  it('preselects the category stored as Installment fee', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    render(
+      <LanguageProvider language="en">
+        <PurchaseForm
+          workspaceId={WS_ID}
+          debt={card({ kind: 'pay_later' })}
+          categories={[category(1, 'Bills'), category(2, 'Installment fee')]}
+          today="2026-11-20"
+          pending={false}
+          save={vi.fn()}
+          onClose={vi.fn()}
+        />
+      </LanguageProvider>,
+    );
+    await user.type(screen.getByLabelText('Item price'), '300000');
+    const amount = within(
+      screen.getByRole('group', { name: 'Period 1' }),
+    ).getByLabelText('Amount');
+    await user.clear(amount);
+    await user.type(amount, '310000');
+
+    expect(
+      screen.getByRole('button', { name: /^Fee category/ }).textContent,
+    ).toContain('Installment fee');
   });
 });

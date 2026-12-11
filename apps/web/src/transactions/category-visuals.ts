@@ -1,5 +1,5 @@
 import {
-  ADJUSTMENT_TITLE,
+  ADJUSTMENT_TITLES,
   isAdjustment,
   type Category,
   type CategoryColorToken,
@@ -145,7 +145,7 @@ export function getTransactionDisplayTitle(
     return LABELS_COPY[language].transfer;
   }
   if (isAdjustment(tx.kind)) {
-    return ADJUSTMENT_TITLE;
+    return ADJUSTMENT_TITLES[language];
   }
   const category = tx.categoryId ? categoryById.get(tx.categoryId) : undefined;
   return category?.name ?? LABELS_COPY[language].transaction;

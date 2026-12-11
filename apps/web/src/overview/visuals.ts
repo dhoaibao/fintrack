@@ -1,13 +1,15 @@
 /** The colours and icons of S01. Whole class names, so Tailwind finds them. */
-import type {
-  BudgetBucketView,
-  Category,
-  CategoryColorToken,
-  Language,
-  OverviewCategory,
-  Wallet,
-  WalletColor,
-  WalletType,
+import {
+  DEFAULT_CATEGORY_NAMES,
+  isDefaultCategoryName,
+  type BudgetBucketView,
+  type Category,
+  type CategoryColorToken,
+  type Language,
+  type OverviewCategory,
+  type Wallet,
+  type WalletColor,
+  type WalletType,
 } from '@fintrack/shared';
 import {
   BookOpen,
@@ -166,16 +168,28 @@ const CHART_TOKENS = [
 export const OTHER_COLOR = 'bg-chart-other';
 const MAX_SEGMENTS = 6;
 
-/** C-Charts binds these names; "Sức khỏe" takes the seventh (ADR-039). */
-const COLOR_BY_NAME: Record<string, (typeof CHART_TOKENS)[number]> = {
-  'Ăn uống': 'bg-chart-1',
-  'Di chuyển': 'bg-chart-2',
-  'Mua sắm': 'bg-chart-3',
-  'Hóa đơn': 'bg-chart-4',
-  'Giải trí': 'bg-chart-5',
-  'Học tập': 'bg-chart-6',
-  'Sức khỏe': 'bg-chart-7',
-};
+/** C-Charts binds these defaults; "Sức khỏe" takes the seventh (ADR-039). */
+const BOUND_DEFAULTS = [
+  'food',
+  'transport',
+  'shopping',
+  'bills',
+  'entertainment',
+  'education',
+  'health',
+] as const;
+
+/** By the stored name, which is in either language (ADR-090). */
+const COLOR_BY_NAME: Record<string, (typeof CHART_TOKENS)[number]> =
+  Object.fromEntries(
+    BOUND_DEFAULTS.flatMap((key, index) => {
+      const { vi, en } = DEFAULT_CATEGORY_NAMES[key];
+      return [
+        [vi, CHART_TOKENS[index]!],
+        [en, CHART_TOKENS[index]!],
+      ];
+    }),
+  );
 
 /**
  * One colour for each parent category, from the whole list and not from a
@@ -194,8 +208,7 @@ export function categoryColors(
   const free = CHART_TOKENS.filter((token) => !taken.has(token));
   const colors = new Map<string, string>();
   for (const parent of parents) {
-    // The stored name of the default category, whatever the display language.
-    if (parent.name === OVERVIEW_COPY.vi.otherCategories) continue;
+    if (isDefaultCategoryName(parent.name, 'other')) continue;
     const color = COLOR_BY_NAME[parent.name] ?? free.shift();
     if (color) colors.set(parent.id, color);
   }
