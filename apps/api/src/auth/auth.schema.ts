@@ -1,3 +1,4 @@
+import { DEFAULT_LANGUAGE, LANGUAGES, type Language } from '@fintrack/shared';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -30,9 +31,15 @@ export const users = pgTable(
     banReason: text('ban_reason'),
     // Never written: the plugin lifts a ban by itself once this has passed.
     banExpires: timestamp('ban_expires', { withTimezone: true }),
+    // The display language, a user field of Better Auth (ADR-090).
+    language: text('language')
+      .$type<Language>()
+      .notNull()
+      .default(DEFAULT_LANGUAGE),
     ...timestamps(),
   },
   (table) => [
+    check('users_language_check', isOneOf(table.language, LANGUAGES)),
     check('users_role_check', isOneOf(table.role, userRoles)),
     check(
       'users_ban_reason_check',

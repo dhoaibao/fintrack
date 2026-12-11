@@ -178,11 +178,17 @@ describe('admin portal sign-in rules', () => {
   it('answers a sign-up with a used address like a new one', async () => {
     sender();
     const email = newAddress();
-    const signUp = () =>
-      post('/sign-up/email', { name: 'Hai lần', email, password: PASSWORD });
+    const signUp = (extra: Record<string, string> = {}) =>
+      post('/sign-up/email', {
+        name: 'Hai lần',
+        email,
+        password: PASSWORD,
+        ...extra,
+      });
 
     const first = await signUp();
     const again = await signUp();
+    const english = await signUp({ language: 'en' });
 
     expect(first.status).toBe(200);
     expect(again.status).toBe(first.status);
@@ -200,6 +206,12 @@ describe('admin portal sign-in rules', () => {
     };
     expect(first.body.user).toMatchObject(pluginFields);
     expect(again.body.user).toMatchObject(pluginFields);
+    // As a new account would be answered: with the language it was sent.
+    expect(again.body.user.language).toBe('vi');
+    expect(english.body.user.language).toBe('en');
+    expect(Object.keys(english.body.user).sort()).toEqual(
+      Object.keys(first.body.user).sort(),
+    );
   });
 
   it('signs in from the admin origin with a host-only cookie', async () => {

@@ -126,6 +126,84 @@ describe('Auth integration', () => {
     expect(workspacesResponse.body.workspaces).toHaveLength(1);
   });
 
+  const signUpWith = (email: string, extra: Record<string, unknown>) =>
+    request(app.getHttpServer())
+      .post('/api/auth/sign-up/email')
+      .set('x-forwarded-for', uniqueIp())
+      .send({ name: 'Bảo', email, password: 'Password123!', ...extra });
+
+  const languageOf = async (email: string) =>
+    (
+      await db
+        .select({ language: users.language })
+        .from(users)
+        .where(eq(users.email, email))
+    )[0]?.language;
+
+  it.each([
+    [{ language: 'en' }, 'en'],
+    [{ language: 'vi' }, 'vi'],
+    [{}, 'vi'],
+  ])('records the language of a sign-up with %j', async (extra, language) => {
+    vi.spyOn(BrevoEmailSender.prototype, 'send').mockResolvedValue(undefined);
+    const email = `language-${randomUUID()}@example.test`;
+
+    const signUp = await signUpWith(email, extra);
+
+    expect(signUp.status).toBe(200);
+    expect(signUp.body.user.language).toBe(language);
+    expect(await languageOf(email)).toBe(language);
+  });
+
+  it.each(['fr', '', null])(
+    'creates no account for a sign-up in the language %j',
+    async (language) => {
+      vi.spyOn(BrevoEmailSender.prototype, 'send').mockResolvedValue(undefined);
+      const email = `language-${randomUUID()}@example.test`;
+
+      const signUp = await signUpWith(email, { language });
+
+      expect(signUp.status).toBe(400);
+      expect(await languageOf(email)).toBeUndefined();
+    },
+  );
+
+  it('changes the language of a signed-in user, to a known one only', async () => {
+    const send = vi
+      .spyOn(BrevoEmailSender.prototype, 'send')
+      .mockResolvedValue(undefined);
+    const ip = uniqueIp();
+    const email = `language-${randomUUID()}@example.test`;
+    await signUpWith(email, {}).expect(200);
+    await request(app.getHttpServer())
+      .get(extractVerificationPath(send.mock.calls.at(-1)![0].text))
+      .set('x-forwarded-for', ip);
+    const agent = request.agent(app.getHttpServer());
+    await agent
+      .post('/api/auth/sign-in/email')
+      .set('x-forwarded-for', ip)
+      .send({ email, password: 'Password123!' })
+      .expect(200);
+    const change = (language: unknown) =>
+      agent
+        .post('/api/auth/update-user')
+        .set('origin', 'http://localhost:3000')
+        .set('x-forwarded-for', ip)
+        .send({ language });
+
+    await change('en').expect(200);
+    expect(await languageOf(email)).toBe('en');
+    const session = await agent
+      .get('/api/auth/get-session')
+      .set('x-forwarded-for', ip)
+      .expect(200);
+    expect(session.body.user.language).toBe('en');
+
+    await change('fr').expect(400);
+    await change(null).expect(400);
+    expect(await languageOf(email)).toBe('en');
+  });
+
   it('keeps sign-up succeeding when email sending fails without leaking secrets', async () => {
     vi.spyOn(BrevoEmailSender.prototype, 'send').mockRejectedValue(
       new Error('Brevo unavailable'),

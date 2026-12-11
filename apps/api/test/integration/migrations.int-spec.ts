@@ -348,6 +348,54 @@ describe('migrations', () => {
     }
   });
 
+  it('gives existing users Vietnamese and rewrites nothing else', async () => {
+    const name = `user_language_${randomBytes(8).toString('hex')}`;
+    const url = new URL(inject('testDatabaseUrl'));
+    url.pathname = `/${name}`;
+    const quoted = pg.escapeIdentifier(name);
+    await client.query(`create database ${quoted}`);
+    const target = new pg.Client({ connectionString: url.href });
+    try {
+      await target.connect();
+      const files = (await readdir(join(apiRoot, 'drizzle')))
+        .filter((file) => file.endsWith('.sql'))
+        .sort();
+      const apply = async (file: string) => {
+        const text = await readFile(join(apiRoot, 'drizzle', file), 'utf8');
+        for (const statement of text.split('--> statement-breakpoint')) {
+          await target.query(statement);
+        }
+      };
+      const added = files.indexOf('0028_user_language.sql');
+      for (const file of files.slice(0, added)) await apply(file);
+      await target.query(
+        `insert into users (name, email, email_verified)
+         values ('Cũ', 'cu@example.test', true), ('Mới', 'moi@example.test', false)`,
+      );
+      const read = async (columns: string) =>
+        (await target.query(`select ${columns} from users order by email`))
+          .rows;
+      const earlier =
+        'id, name, email, email_verified, image, role, banned, ban_reason, ban_expires, created_at, updated_at';
+      const before = await read(earlier);
+
+      await apply(files[added]!);
+
+      expect(await read(earlier)).toEqual(before);
+      expect(await read('language')).toEqual([
+        { language: 'vi' },
+        { language: 'vi' },
+      ]);
+      await expect(
+        target.query(`update users set language = 'fr'`),
+      ).rejects.toMatchObject({ constraint: 'users_language_check' });
+      await target.query(`update users set language = 'en'`);
+    } finally {
+      await target.end();
+      await client.query(`drop database ${quoted} with (force)`);
+    }
+  });
+
   it('widens the kinds for adjustments, and rewrites no transaction', async () => {
     const name = `adjustments_${randomBytes(8).toString('hex')}`;
     const url = new URL(inject('testDatabaseUrl'));

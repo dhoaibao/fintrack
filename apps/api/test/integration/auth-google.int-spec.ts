@@ -74,7 +74,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function begin() {
+async function begin(additionalData?: Record<string, unknown>) {
   const client = request.agent(app.getHttpServer());
   const address = ip();
   const response = await client
@@ -85,6 +85,7 @@ async function begin() {
       provider: 'google',
       callbackURL: `${APP_ORIGIN}/`,
       errorCallbackURL: `${APP_ORIGIN}/sign-up`,
+      additionalData,
     })
     .expect(200);
   const url = new URL(response.body.url as string);
@@ -103,8 +104,12 @@ async function begin() {
   };
 }
 
-async function callback(profile: GoogleIdentity, audience = CLIENT_ID) {
-  const { client, address, state, challenge } = await begin();
+async function callback(
+  profile: GoogleIdentity,
+  audience = CLIENT_ID,
+  additionalData?: Record<string, unknown>,
+) {
+  const { client, address, state, challenge } = await begin(additionalData);
   const fetch = vi.fn(
     async (
       input: Parameters<typeof globalThis.fetch>[0],
@@ -227,6 +232,31 @@ it('creates one verified Workspace user and workspace, omits tokens, and keeps t
       constraint: 'accounts_google_subject_uq',
     }),
   });
+});
+
+it.each([
+  [{ language: 'en' }, 'en'],
+  [{ language: 'fr' }, 'vi'],
+  [undefined, 'vi'],
+])(
+  'creates a Google user started with %j in the language %s',
+  async (additionalData, language) => {
+    const profile = identity();
+
+    const { response } = await callback(profile, CLIENT_ID, additionalData);
+
+    expect(response.headers.location).toBe(`${APP_ORIGIN}/`);
+    expect((await userByEmail(profile.email))?.language).toBe(language);
+  },
+);
+
+it('keeps the language of an account when Google signs it in again', async () => {
+  const profile = identity();
+  await callback(profile, CLIENT_ID, { language: 'en' });
+
+  await callback(profile, CLIENT_ID, { language: 'vi' });
+
+  expect((await userByEmail(profile.email))?.language).toBe('en');
 });
 
 it.each([

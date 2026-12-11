@@ -1,6 +1,8 @@
+import { DEFAULT_LANGUAGE, LANGUAGES, languageSchema } from '@fintrack/shared';
 import { Logger } from '@nestjs/common';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { getOAuthState } from 'better-auth/api';
 import { admin } from 'better-auth/plugins';
 import { eq } from 'drizzle-orm';
 import { describeForLog } from '../common/errors/describe-for-log.js';
@@ -110,6 +112,18 @@ export function createAuth({
         rateLimits,
       },
     }),
+    user: {
+      additionalFields: {
+        // Sent by an email sign-up and by update-user (ADR-090).
+        language: {
+          type: [...LANGUAGES],
+          required: false,
+          defaultValue: DEFAULT_LANGUAGE,
+          input: true,
+          validator: { input: languageSchema },
+        },
+      },
+    },
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
@@ -123,6 +137,7 @@ export function createAuth({
         banned: false,
         banReason: null,
         banExpires: null,
+        language: DEFAULT_LANGUAGE,
         ...additionalFields,
         id,
       }),
@@ -200,6 +215,16 @@ export function createAuth({
       },
       user: {
         create: {
+          // A Google sign-up has no body of its own: the language it was
+          // started with comes back in the OAuth state. That part of the state
+          // is the client's, so only a known language is taken from it.
+          before: async (user, context) => {
+            if (!context) return;
+            const state = await getOAuthState();
+            const chosen = languageSchema.safeParse(state?.['language']);
+            if (!chosen.success) return;
+            return { data: { ...user, language: chosen.data } };
+          },
           after: async (user) => {
             try {
               await workspaceService.ensurePersonalWorkspace(user.id);
