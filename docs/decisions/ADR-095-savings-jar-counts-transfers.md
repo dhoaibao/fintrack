@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-11
-- Supersedes: for what is named here, [ADR-032](ADR-032-budget-slice-1.md) (a jar counts spending only), [ADR-036](ADR-036-goals-and-funds.md) (a contribution changes no jar), and [ADR-040](ADR-040-budget-automation-rules.md) (a jar to set aside shows no transfer)
+- Supersedes: for what is named here, [ADR-032](ADR-032-budget-slice-1.md) (a jar counts spending only), [ADR-036](ADR-036-goals-and-funds.md) (a contribution changes no jar), [ADR-040](ADR-040-budget-automation-rules.md) (a jar to set aside shows no transfer, and the leftover is income less spending), and [ADR-051](ADR-051-redesign-budget.md) ("Đã để dành" is hidden)
 
 ## Context
 
@@ -22,6 +22,12 @@ A jar counted only the expenses of the categories mapped to it, and no category 
 - The budget view gives it as `setAside`. The top-level savings jar of 50/30/20 and of the six jars adds it to its spending, such as a debt repayment mapped there. The freedom jar, envelopes, and zero-based are as before.
 - It is not spending: `spentTotal`, the category figures, the cash flow, the alerts, the suggestions, and the emergency fund's average do not change.
 
+### What is left
+
+- What is left of a period is income less spent less set aside, never below 0: on S04 and S01, in the figure per day, in the trend, and in the leftover offer.
+- S04 shows "Đã để dành" beside "Thu nhập" and "Đã chi" for 50/30/20 and the six jars, 0 included.
+- The pace state of S01 and "Đã chi" count spending only, so that saving early is not spending fast.
+
 ### Time
 
 - The wallets are read as they are when the view is read: a change of type or a deleted goal counts the open period again.
@@ -36,4 +42,4 @@ A jar counted only the expenses of the categories mapped to it, and no category 
 ## Consequences
 
 - If the user renames the transfer of a leftover move, it counts.
-- "Budget left", its figure per day, the trend, and the leftover offer still count only spending. Taking off what was set aside is the next change.
+- A repayment that is mapped to the savings jar is spending, and one made by a transfer from a savings wallet takes off what was set aside.

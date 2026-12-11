@@ -18,7 +18,7 @@ The slice is three changes: 3a the backend, 3b the screens that read, and 3c the
 
 - **Each goal owns one wallet.** The amount saved is the balance of that wallet in the ledger. It is never stored on the goal, so editing or deleting a transfer on the transactions page changes the goal too.
 - The goal wallet is any wallet that is not a credit card and that no other live goal uses. The owner picks one, or the same request creates one with a name, a type (cash, bank, or e-wallet), and an opening balance, which is the money already saved. A goal keeps its wallet for good.
-- A contribution or a withdrawal is one transfer with `source` `transfer`, between the goal wallet and a wallet that the user picks. The budget, its savings jar, the pace, and the closed snapshots do not change. A transfer is not spending.
+- A contribution or a withdrawal is one transfer with `source` `transfer`, between the goal wallet and a wallet that the user picks. The budget, its savings jar, the pace, and the closed snapshots do not change (superseded in part by [ADR-095](ADR-095-savings-jar-counts-transfers.md): the savings jar and later snapshots count it). A transfer is not spending.
 - The money of a contribution never comes from a credit card. A withdrawal may go to any wallet but the goal's own.
 - A withdrawal is at most the amount saved, checked under a lock on the goal. A manual entry on the goal wallet is not limited, so the amount saved can fall below zero.
 - Deleting a goal keeps its wallet and every transaction. There is no undo.

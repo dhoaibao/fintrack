@@ -14,7 +14,7 @@ Part 7 of the [redesign](../specs/ui-redesign.md) rebuilds the budget setup, the
 
 - It stands in `RedesignScope` on `bg`. One header stands over loading, failure, setup, and plan. From 768px it holds the title over the period and the method, the method switch, "Tìm kiếm", and below 1024px "Thêm giao dịch"; there is no bell. A phone has search and bell and no avatar, as drawn.
 - The method switch is four buttons with their own Tab stops in the look of a segmented control, with its 28px segments where the board draws 30px. A press writes the plan, so arrow keys must not step through them.
-- The month stepper is hidden: the screen reads the open period only, and a period need not start on the first of a month. "Đã để dành" is hidden: "Đã chi" already counts the jars to set aside.
+- The month stepper is hidden: the screen reads the open period only, and a period need not start on the first of a month. "Đã để dành" is hidden: "Đã chi" already counts the jars to set aside (superseded by [ADR-095](ADR-095-savings-jar-counts-transfers.md)).
 - The 10px strip keeps each part's name, share, and limit, which the board leaves out. They stand on a wrapping line under it, as a part of 5% holds no words.
 - "Sửa hạn mức" stands only on a limit set by hand and on envelopes. A jar whose limit is its share refuses that write; the shares are edited together in "Tỉ lệ 6 lọ".
 - Envelopes are rows inside their jar. A cover asks in the alert dialog.
