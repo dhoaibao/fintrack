@@ -79,6 +79,17 @@ Use these English terms for the product's Vietnamese ones.
 | Cá nhân | Personal |
 | Chi | Expense |
 | Thu | Income |
+| Quỹ khẩn cấp | Emergency fund |
+| Hạn mức | Limit |
+| Nhịp | Pace |
+| Kỳ | Period |
+| Phong bì | Envelope |
+| Kế hoạch | Plan |
+| Tự góp | Auto-contribution |
+| Thẻ tín dụng | Credit card |
+| Dư nợ | Balance owed |
+| Nhà cung cấp AI | AI provider |
+| Thứ tự dự phòng | Fallback order |
 | Chuyển ví | Transfer |
 | Điều chỉnh số dư | Balance adjustment |
 | Cần xác nhận | Needs confirmation |
@@ -130,3 +141,21 @@ Use these English terms for the product's Vietnamese ones.
 | 2 | clarify | Number grouping of counts and amounts in English? | unchanged vi-VN grouping in both languages, as money keeps 8.500.000 ₫ | en-US grouping (two number styles on one screen) | Planner, auto-approved |
 | 2 | clarify | New product terms these screens need? | add to the Terms table Chuyển ví Transfer, Điều chỉnh số dư Balance adjustment, Cần xác nhận Needs confirmation, Lưu trữ Archive, Tổng tài sản Total assets, Bộ quy tắc Rules | leave each worker to choose | Planner, auto-approved |
 | 2 | clarify | Split this run? | one run of 5 steps, two of them b-worker steps | a split (a hard stop of the program) | Planner, auto-approved |
+| 3 | clarify | Split this run? | one run of 6 steps, four of them b-worker steps, one per folder group | a split (a hard stop of the program) | Planner, auto-approved |
+| 3 | clarify | How is user-visible text in packages/shared (zod messages, labels, method names) translated? | packages/shared is unchanged: its zod messages are English developer text the web never shows (forms map issue paths to their own text; the API returns them only as ADR-008 details), and method names live in budget/copy.ts | localized zod messages in shared | Planner, auto-approved |
+| 3 | clarify | Do in-app notifications store text? | no, they store a typed payload and notifications/copy.ts rowWords writes the words, so they are translated in the web with no API or data change; bucketName and debtName stay as stored | storing a language per notification | Planner, auto-approved |
+| 3 | clarify | The S08 setup preview of preset jar names (JAR_DEFAULTS, FIFTY_THIRTY_TWENTY_DEFAULTS)? | left as is for i18n-emails-and-defaults, which writes the stored names in the account language, so the preview keeps matching what the API stores | an English preview now (differs from the stored names) | Planner, auto-approved |
+| 3 | clarify | Cross-folder reads of the budget and goals dictionaries? | the budget-and-goals step also updates the overview reads (copy.ts, jars-block, goals-block) and R2-1; the debts step runs after it and passes the language to goals shortMoney | a separate overview step (two steps editing overview/copy.ts) | Planner, auto-approved |
+| 3 | clarify | How do these screens' helpers and constants learn the language? | as runs 1 and 2: defineCopy dictionaries read with useCopy; pure helpers take a trailing language defaulting to vi; exported records such as STATUS_LABELS and METHOD_COPY become Copy objects | languageInEffect() inside helpers (no re-render) | Planner, auto-approved |
+| 3 | clarify | Short amounts (shortVnd 2,33 tr, shortMoney 15 tr) and decimal seconds in English? | English writes m like overview compactMoney (2,33m, 15m) and keeps the decimal comma (1,2 seconds), as vi-VN grouping stays in both languages | tr in English; en-US decimals (two number styles) | Planner, auto-approved |
+| 3 | clarify | Months and days on these screens in English? | numeric MM/yyyy (monthText 01/2027) and dd/MM stay numeric; where Vietnamese writes tháng N in words (Tự góp tháng 12, Lượt phân tích tháng 12) English names the month (December) via lib/date | numeric everywhere; words everywhere | Planner, auto-approved |
+| 3 | clarify | Weekday names of recurring schedules in English? | full names Sunday..Saturday in recurring/schedule.ts's own dictionary, the same weekday per date | two-letter heads (meant for 28px calendar cells) | Planner, auto-approved |
+| 3 | clarify | Counts in English sentences (3 tháng, 2 khoản nợ)? | dictionary functions pick the singular for 1 (1 month, 3 months), as run 2 did | always plural | Planner, auto-approved |
+| 3 | clarify | New product terms these screens need? | add Quỹ khẩn cấp Emergency fund, Hạn mức Limit, Nhịp Pace, Kỳ Period, Phong bì Envelope, Kế hoạch Plan, Tự góp Auto-contribution, Thẻ tín dụng Credit card, Dư nợ Balance owed, Nhà cung cấp AI AI provider, Thứ tự dự phòng Fallback order | each worker chooses | Planner, auto-approved |
+| 3 | clarify | R2-1: how does the overview month expense label read in English? | November expenses beside the unchanged November income, editing only that English assertion in overview/english.spec.tsx; other spending prose stays | November expense (reads as one item); rewording every spending phrase | Planner, auto-approved |
+| 3 | clarify | R1-4: how does the quick-add fallback join provider names? | ai-providers joinNames takes a trailing language, fallback-copy.ts calls joinNames(names, language), and FALLBACK_COPY drops listLocale | keeping two ListFormat builders | Planner, auto-approved |
+| 3 | clarify | Quick-add samples on the AI provider screen (35k, 2tr5, 3 củ, cf 35k momo, Cà phê · MoMo)? | the sentence around them is translated, the quoted samples stay until i18n-quick-add-english, and TEST_SAMPLE sent to the API is unchanged | English samples now (the parser does not read them yet) | Planner, auto-approved |
+| 3 | clarify | Product and protocol names (OpenAI-compatible, Anthropic Messages, Google Gemini, Base URL, API key, Model, Email)? | the same text in both halves | translating them | Planner, auto-approved |
+| 3 | clarify | Which slow checks does this run need? | neither integration nor e2e: no API, data, or DOM structure change, and the Vietnamese text stays byte-identical under the unit specs | e2e (about 8 of the 90 minutes for no structural change); integration (no API change) | Planner, auto-approved |
+| 3 | clarify | How do new English tests mock the language and the phone width? | as run 2: page specs mock FEATURES.languageChoice true and the session language en, at desktop width and window.innerWidth 390, in a new english.spec per folder; no existing case is edited | snapshot tests; a browser run | Planner, auto-approved |
+| 3 | clarify | How is Vietnamese without diacritics found? | the sweep searches Vietnamese letters, diacritic-free words (Chi, Thu, Xong, Huy, Luu, Sua, Xoa, Gop, Rut, Han, Ky, No), and literal JSX text and label, title, placeholder, aria-label attributes | diacritics only (missed Xong in run 2) | Planner, auto-approved |
