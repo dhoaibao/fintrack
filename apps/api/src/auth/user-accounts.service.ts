@@ -61,7 +61,7 @@ const containing = (text: string) =>
   `%${text.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
 
 /**
- * The accounts, for the admin routes and the first-admin command (ADR-086).
+ * The accounts, for the admin routes and the first-admin command (ADR-089).
  * It reads across all users, and no business table. It loads no sign-in code,
  * so the command can use it with a database alone.
  */

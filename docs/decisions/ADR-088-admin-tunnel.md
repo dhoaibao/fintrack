@@ -2,11 +2,11 @@
 
 - Status: Accepted
 - Date: 2026-12-10
-- Supersedes: in [ADR-086](ADR-086-admin-access.md), the origin certificate and the nginx site that the operator adds; for the admin host only, the request path that [ADR-060](ADR-060-deploy-with-ghcr.md) point 8 keeps
+- Supersedes: in [ADR-089](ADR-089-admin-access.md), the origin certificate and the nginx site that the operator adds; for the admin host only, the request path that [ADR-060](ADR-060-deploy-with-ghcr.md) point 8 keeps
 
 ## Context
 
-ADR-086 put Cloudflare Access in front of `admin.<DOMAIN>`, which would have run through the host nginx like the main site. A caller who knows the server's address could then ask that nginx for the admin host and never meet Access. The role check and the password would still hold. On 2026-12-10 the user was offered a tunnel, a client certificate between Cloudflare and the nginx, a check of the Access token in the API, and leaving the gap, and chose the tunnel. They also confirmed that `<DOMAIN>` is the root of the Cloudflare zone, so the free edge certificate covers `admin.<DOMAIN>`.
+ADR-089 put Cloudflare Access in front of `admin.<DOMAIN>`, which would have run through the host nginx like the main site. A caller who knows the server's address could then ask that nginx for the admin host and never meet Access. The role check and the password would still hold. On 2026-12-10 the user was offered a tunnel, a client certificate between Cloudflare and the nginx, a check of the Access token in the API, and leaving the gap, and chose the tunnel. They also confirmed that `<DOMAIN>` is the root of the Cloudflare zone, so the free edge certificate covers `admin.<DOMAIN>`.
 
 ## Decision
 

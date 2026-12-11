@@ -96,7 +96,7 @@ Remove both variables and restart to turn Google off. This does not delete linke
 
 ## Use the admin app locally
 
-The admin app is a separate app with its own sign-in ([ADR-086](../decisions/ADR-086-admin-access.md)). Open it as `http://127.0.0.1:5174` and the main app as `http://localhost:5173`: cookies ignore the port, so one host name for both would share one session between them.
+The admin app is a separate app with its own sign-in ([ADR-089](../decisions/ADR-089-admin-access.md)). Open it as `http://127.0.0.1:5174` and the main app as `http://localhost:5173`: cookies ignore the port, so one host name for both would share one session between them.
 
 1. Set `ADMIN_ORIGIN=http://127.0.0.1:5174` in `.env`, then restart `pnpm dev`. Without it the API refuses a sign-in from the admin address, and the sign-in screen says it cannot do the request.
 2. Sign up in the main app and verify the email, if you have no account yet.

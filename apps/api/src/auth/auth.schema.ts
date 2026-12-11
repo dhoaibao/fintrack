@@ -24,7 +24,7 @@ export const users = pgTable(
     email: text('email').notNull().unique(),
     emailVerified: boolean('email_verified').notNull().default(false),
     image: text('image'),
-    // The next four are the fields of Better Auth's admin plugin (ADR-086).
+    // The next four are the fields of Better Auth's admin plugin (ADR-089).
     role: text('role').$type<UserRole>().notNull().default('user'),
     banned: boolean('banned').notNull().default(false),
     banReason: text('ban_reason'),
@@ -54,7 +54,7 @@ export const sessions = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     // The admin plugin requires it; nothing writes it, as there is no
-    // impersonation (ADR-086).
+    // impersonation (ADR-089).
     impersonatedBy: uuid('impersonated_by'),
   },
   (table) => [index('sessions_user_id_idx').on(table.userId)],

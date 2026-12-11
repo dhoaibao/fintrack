@@ -634,7 +634,7 @@ Remember me and the eye in a password field are drawn and not built.
 
 ### S11 Admin app
 
-Built in `apps/admin`; no release serves it until slice 4 of the portal. The app of its own for admins ([admin portal spec](specs/admin-portal.md), [ADR-086](decisions/ADR-086-admin-access.md)). The spec holds its copy. It uses the tokens and components above and has no F07 shell, command palette, bell, or workspace.
+Built in `apps/admin`; no release serves it until slice 4 of the portal. The app of its own for admins ([admin portal spec](specs/admin-portal.md), [ADR-089](decisions/ADR-089-admin-access.md)). The spec holds its copy. It uses the tokens and components above and has no F07 shell, command palette, bell, or workspace.
 
 **Sign-in.** The one column of S09 below 1024px, at every width, with no panel: "FinTrack Quản trị" beside the app icon, "Đăng nhập quản trị", "Email", "Mật khẩu", a 44px full-width primary "Đăng nhập", and the sign-in note in `text-caption` `text-muted`. A failure is the danger callout of S09. No Google button and no sign-up link.
 

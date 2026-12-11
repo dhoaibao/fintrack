@@ -30,7 +30,7 @@ PostgreSQL (data + pg-boss queue) ◄── worker · NestJS (scheduled jobs, du
 backup (nightly pg_dump, encrypted) ──► S3 storage: R2 or B2 (outside the VPS)
 ```
 
-The admin app has a path of its own, off until its Compose profile is switched on ([admin portal spec](admin-portal.md), [ADR-086](../decisions/ADR-086-admin-access.md), [ADR-088](../decisions/ADR-088-admin-tunnel.md)): `admin.<DOMAIN>` → Cloudflare Access → Cloudflare Tunnel → `cloudflared` → an `admin` container, which serves the admin app and passes only email sign-in, sign-out, get-session, and `/api/admin/` to `api`. The host nginx has no part in it, and `web` answers 404 for `/api/admin/`.
+The admin app has a path of its own, off until its Compose profile is switched on ([admin portal spec](admin-portal.md), [ADR-089](../decisions/ADR-089-admin-access.md), [ADR-088](../decisions/ADR-088-admin-tunnel.md)): `admin.<DOMAIN>` → Cloudflare Access → Cloudflare Tunnel → `cloudflared` → an `admin` container, which serves the admin app and passes only email sign-in, sign-out, get-session, and `/api/admin/` to `api`. The host nginx has no part in it, and `web` answers 404 for `/api/admin/`.
 
 ### Repository layout
 
@@ -39,7 +39,7 @@ fintrack/
 ├─ apps/
 │  ├─ web/          React + Vite, screens S01–S08
 │  ├─ api/          NestJS: HTTP API + worker (same image, different start command)
-│  ├─ admin/        React + Vite admin app, screen S11 (ADR-086)
+│  ├─ admin/        React + Vite admin app, screen S11 (ADR-089)
 │  ├─ e2e/          Playwright browser tests (pnpm test:e2e) and their test-only API entry (ADR-011)
 │  └─ eval/         offline tools of the AI evaluation: pnpm eval:check (ADR-025; unused, ADR-030)
 ├─ packages/
@@ -98,13 +98,13 @@ Modules call each other only through exported services and never access another 
 | `ai_parses` | input_text, provider_id, latency_ms, status, result, corrections |
 | `merchant_rules` | pattern, category_id, wallet_id, title, hit_count |
 | `audit_logs` | actor_user_id (null for the command line), action, target_user_id, created_at; no foreign keys ([ADR-087](../decisions/ADR-087-disabled-users-and-audit.md)) |
-| `users` | name, email, email_verified, image, role, banned, ban_reason, ban_expires ([ADR-086](../decisions/ADR-086-admin-access.md)) |
+| `users` | name, email, email_verified, image, role, banned, ban_reason, ban_expires ([ADR-089](../decisions/ADR-089-admin-access.md)) |
 | `sessions` | user_id, token, expires_at, ip_address, user_agent, impersonated_by (never written) |
 
 ### Security, backup, monitoring
 
 - **Security:**
-  - Session cookie with `HttpOnly`, `Secure`, `SameSite=Lax`; web and api share one domain through the `web` container ([ADR-014](../decisions/ADR-014-production-deployment.md)). The admin app and its API calls share another, so each host has its own session cookie ([ADR-086](../decisions/ADR-086-admin-access.md)).
+  - Session cookie with `HttpOnly`, `Secure`, `SameSite=Lax`; web and api share one domain through the `web` container ([ADR-014](../decisions/ADR-014-production-deployment.md)). The admin app and its API calls share another, so each host has its own session cookie ([ADR-089](../decisions/ADR-089-admin-access.md)).
   - Rate limiting on sign-in, sign-up, and AI endpoints.
   - Only ports 80 and 443 are open; PostgreSQL is reachable only on the internal Docker network.
   - The admin host is reached only through a Cloudflare Tunnel that checks the Access login; it has no open port ([ADR-088](../decisions/ADR-088-admin-tunnel.md)).
@@ -136,7 +136,7 @@ The [admin portal](admin-portal.md) is outside these phases: the user approved i
 ## Acceptance criteria
 
 - **AC-1:** The deployment stage, the last row of the roadmap, ends with a version that runs on the VPS via `docker compose up`.
-- **AC-2:** No business-data query skips `workspace_id`; a test checks that workspace A cannot read workspace B's data. The one exception for requests is the admin routes' count of memberships ([ADR-086](../decisions/ADR-086-admin-access.md#queries-across-workspaces)).
+- **AC-2:** No business-data query skips `workspace_id`; a test checks that workspace A cannot read workspace B's data. The one exception for requests is the admin routes' count of memberships ([ADR-089](../decisions/ADR-089-admin-access.md#queries-across-workspaces)).
 - **AC-3:** The nightly backup runs and a restore has been tested successfully at least once before opening to others.
 
 ## Out of scope

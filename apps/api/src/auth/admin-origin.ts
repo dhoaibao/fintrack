@@ -1,7 +1,7 @@
 import type { BetterAuthPlugin } from 'better-auth';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 
-/** All that the admin app asks of the auth routes (ADR-086). */
+/** All that the admin app asks of the auth routes (ADR-089). */
 const SERVED_TO_ADMIN_APP = ['/sign-in/email', '/sign-out', '/get-session'];
 
 /** The routes that mail a link, and so could point one at the admin app. */

@@ -101,7 +101,7 @@ export type AuthEnv = Omit<
   | 'ADMIN_ORIGIN'
 > & {
   TRUSTED_ORIGINS: string[];
-  /** The origin of the admin app, or null while it is off (ADR-086). */
+  /** The origin of the admin app, or null while it is off (ADR-089). */
   ADMIN_ORIGIN: string | null;
   google: { clientId: string; clientSecret: string } | null;
 };

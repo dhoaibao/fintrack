@@ -16,7 +16,7 @@ interface AdminRequest {
 }
 
 /**
- * Who may use the admin routes (ADR-086). It runs after the global sign-in
+ * Who may use the admin routes (ADR-089). It runs after the global sign-in
  * check, and reads the account from the database on every request.
  */
 @Injectable()

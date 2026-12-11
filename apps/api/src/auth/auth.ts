@@ -50,13 +50,13 @@ export function createAuth({
     new Set([env.BETTER_AUTH_URL, ...env.TRUSTED_ORIGINS]),
   );
   // Google returns to BETTER_AUTH_URL, so the admin app cannot sign in with it:
-  // the Google hooks take the main app's origins alone (ADR-086).
+  // the Google hooks take the main app's origins alone (ADR-089).
   const trustedOrigins = env.ADMIN_ORIGIN
     ? [...mainAppOrigins, env.ADMIN_ORIGIN]
     : mainAppOrigins;
 
   // For its columns and its refusal of a banned user's sessions only. Its HTTP
-  // routes are all closed below: the admin routes are our own (ADR-086).
+  // routes are all closed below: the admin routes are our own (ADR-089).
   const adminPlugin = admin({ bannedUserMessage: BANNED_MESSAGE });
 
   /** A disabled user is sent no email and gets no Google link (ADR-087). */

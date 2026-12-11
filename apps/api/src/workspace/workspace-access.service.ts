@@ -61,7 +61,7 @@ export class WorkspaceAccessService {
 
   /**
    * How many workspaces each of `userIds` belongs to, for the admin user list
-   * (ADR-086). A count alone: it names no workspace.
+   * (ADR-089). A count alone: it names no workspace.
    */
   async countMembershipsOf(
     userIds: readonly string[],

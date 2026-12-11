@@ -1,4 +1,4 @@
-# ADR-086: A separate admin app with its own guard
+# ADR-089: A separate admin app with its own guard
 
 - Status: Accepted
 - Date: 2026-12-10

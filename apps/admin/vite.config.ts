@@ -16,7 +16,7 @@ export default defineConfig({
     host: '127.0.0.1',
     port: forE2e ? 5274 : 5174,
     strictPort: true,
-    // Same-origin /api, as the admin host serves in production (ADR-086).
+    // Same-origin /api, as the admin host serves in production (ADR-089).
     proxy: {
       '/api': forE2e ? 'http://localhost:3100' : 'http://localhost:3000',
     },
