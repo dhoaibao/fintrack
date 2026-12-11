@@ -1,5 +1,5 @@
 /** The controls that the two goal forms share. */
-import { formatVnd, MAX_VND_AMOUNT, parseVnMoney } from '@fintrack/shared';
+import { formatVnd, MAX_VND_AMOUNT, parseQuickMoney } from '@fintrack/shared';
 import { useState } from 'react';
 import { ApiRequestError } from '../lib/api.js';
 import { languageInEffect } from '../lib/language-in-effect.js';
@@ -15,7 +15,7 @@ export function readAmount(
 ): bigint | null {
   const trimmed = text.trim();
   if (options.zero && (trimmed === '' || trimmed === '0')) return 0n;
-  const amount = parseVnMoney(trimmed);
+  const amount = parseQuickMoney(trimmed);
   return amount === null || amount <= 0n || amount > MAX_VND_AMOUNT
     ? null
     : amount;

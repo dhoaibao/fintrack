@@ -1,4 +1,4 @@
-import { formatVnd, MAX_VND_AMOUNT, parseVnMoney } from '@fintrack/shared';
+import { formatVnd, MAX_VND_AMOUNT, parseQuickMoney } from '@fintrack/shared';
 import {
   useId,
   useLayoutEffect,
@@ -137,7 +137,7 @@ export function MoneyInput({
 
   // `amount` is what the text stands for. It is kept beside the text because
   // not every formatted amount can be read back: "500" is below the bare
-  // minimum of parseVnMoney.
+  // minimum of the parser.
   const [draft, setDraft] = useState(() => ({
     seenValue: value,
     amount: value,
@@ -179,9 +179,9 @@ export function MoneyInput({
   const invalid = Boolean(message);
   const { sign } = KINDS[kind];
 
-  // parseVnMoney reads no zero: an amount of a transaction is never nothing.
+  // The parser reads no zero: an amount of a transaction is never nothing.
   const read = (text: string) =>
-    allowZero && /^0+$/.test(text.trim()) ? 0n : parseVnMoney(text);
+    allowZero && /^0+$/.test(text.trim()) ? 0n : parseQuickMoney(text);
 
   function change(
     text: string,

@@ -179,6 +179,32 @@ describe('FilterPopover', () => {
     expect(least().value).toBe('');
   });
 
+  it.each([
+    ['150,000', 150_000n],
+    ['2.5m', 2_500_000n],
+  ])('reads the English amount %s (ADR-092)', async (typed, amount) => {
+    const change = vi.fn();
+    function Kept() {
+      const [range, setRange] = useState<AmountRange>({ min: null, max: null });
+      return (
+        <FilterAmountRange
+          value={range}
+          onValueChange={(next) => {
+            setRange(next);
+            change(next);
+          }}
+        />
+      );
+    }
+    render(<Kept />);
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Từ' }), typed);
+    await userEvent.tab();
+
+    expect(change).toHaveBeenLastCalledWith({ min: amount, max: null });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('clears and applies once each', async () => {
     render(<Example />);
     await userEvent.click(trigger());

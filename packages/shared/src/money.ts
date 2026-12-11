@@ -32,14 +32,15 @@ export function parseVnMoney(text: string): bigint | null {
   return readWith(text, toDigits);
 }
 
-// The English syntax of quick add alone (ADR-091): a form keeps the Vietnamese
-// one. "m" only right after its number, since "2 m" is a length.
+// The English syntax (ADR-091). "m" only right after its number, since "2 m" is
+// a length.
 const ENGLISH_MILLION = /^(0|[1-9]\d*)(?:([,.])(\d+))?(?:m|\s*mil|\s*million)$/;
 const COMMA_GROUPED = /^[1-9]\d{0,2}(?:,\d{3})+$/;
 
 /**
  * Like `parseVnMoney`, and also "2.5m", "2 million", and "150,000". What the
- * Vietnamese syntax reads keeps its reading.
+ * Vietnamese syntax reads keeps its reading. Quick add and every money field
+ * read with this one (ADR-092).
  */
 export function parseQuickMoney(text: string): bigint | null {
   return parseVnMoney(text) ?? readWith(text, toEnglishDigits);

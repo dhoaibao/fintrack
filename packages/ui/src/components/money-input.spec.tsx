@@ -493,6 +493,39 @@ describe('MoneyInput', () => {
   });
 });
 
+describe('MoneyInput with English amounts (ADR-092)', () => {
+  it.each([
+    ['150,000', '150000', '150.000'],
+    ['1,500,000', '1500000', '1.500.000'],
+    ['1,500', '1500', '1.500'],
+    ['2.5m', '2500000', '2.500.000'],
+    ['2,5m', '2500000', '2.500.000'],
+    ['2 mil', '2000000', '2.000.000'],
+    ['2 million', '2000000', '2.000.000'],
+    ['1500m', '1500000000', '1.500.000.000'],
+  ])('reads %s typed key by key', async (typed, amount, shown) => {
+    const { user, field, value, onValueChange } = setup();
+
+    await user.type(field, typed);
+
+    expect(value()).toBe(amount);
+    expect(onValueChange.mock.lastCall![1].status).toBe('valid');
+    await user.tab();
+    expect(field.value).toBe(shown);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it.each(['2 m', '2.500m', '1500,000'])('does not read %s', async (typed) => {
+    const { user, field, value } = setup();
+
+    await user.type(field, typed);
+    await user.tab();
+
+    expect(value()).toBe('null');
+    expect(screen.getByRole('alert').textContent).toBe(UNREADABLE);
+  });
+});
+
 describe('MoneyInput look', () => {
   const show = () => {
     render(
