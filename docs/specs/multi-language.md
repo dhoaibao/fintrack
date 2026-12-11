@@ -127,11 +127,15 @@ Written on 2026-12-11, when the user stopped run 7 and skipped its independent r
 - Format, lint, type check, unit tests, and build passed before this note was written.
 - The full browser suite was stopped after 43 tests, all passing. The three English browser tests passed when their file ran alone.
 
-### Before release
+### Release
 
-- Run the full browser suite to its end.
-- A push to `main` deploys: migration 0028 adds `users.language`, every existing account reads `vi`, and the language choice becomes visible.
-- Not tried: a real Google sign-up, real email delivery, a real AI provider with the English prompt, and the production smoke test.
+Added on 2026-12-11, after the release.
+
+- The release is deployed (confirmed by the user): migration 0028 adds `users.language`, every account that existed before it reads `vi`, and the language choice is visible. A push to `main` deploys only while the repository variable `DEPLOY_ENABLED` is `true`.
+- The full browser suite ran to its end locally at `ca9be45`: all 55 tests passed.
+- A real Google sign-up and real email delivery work (confirmed by the user).
+- A real AI provider read `coffee 2.5m yesterday` with the English prompt: an expense of 2.500.000 ₫ titled "Coffee", dated yesterday, after 10,9 seconds (the user's screenshot, one try).
+- Not run: the production smoke test.
 
 ### Open items
 
