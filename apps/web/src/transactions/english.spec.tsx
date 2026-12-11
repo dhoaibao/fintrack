@@ -274,6 +274,46 @@ describe('the transactions screens in English', () => {
     },
   );
 
+  it.each([1440, 390])(
+    'offers English sentences and reads English amounts at %ipx',
+    async (width) => {
+      stubApi({ empty: true });
+      const user = renderPage(width);
+
+      const samples = await screen.findByRole('group', { name: /sentences/i });
+      expect(
+        within(samples)
+          .getAllByRole('button')
+          .map((chip) => chip.textContent),
+      ).toEqual(['salary 28m vcb', 'fuel 80k', 'electricity 1.25m yesterday']);
+
+      await user.click(
+        screen.getByRole('button', { name: 'Try: cf 35k momo' }),
+      );
+      const dialog = await screen.findByRole('dialog');
+      await user.type(
+        within(dialog).getByLabelText('Sentence to add'),
+        'lunch 2.5m yesterday',
+      );
+      await user.click(within(dialog).getByRole('button', { name: 'Read' }));
+
+      const amount = await within(dialog).findByRole('button', {
+        name: 'Edit amount',
+      });
+      expect(amount.textContent).toContain('2.500.000');
+      expect(dialog.textContent).toContain('Yesterday');
+      await user.click(amount);
+      const field = within(dialog).getByLabelText('Amount');
+      await user.clear(field);
+      await user.type(field, '3.5m');
+      expect(field.getAttribute('aria-invalid')).toBeNull();
+      await user.keyboard('{Enter}');
+      expect(
+        within(dialog).getByRole('button', { name: 'Edit amount' }).textContent,
+      ).toContain('3.500.000');
+    },
+  );
+
   it('says in English that quick add got no answer', async () => {
     stubApi({ empty: true, parseFails: true });
     const user = renderPage(1440);

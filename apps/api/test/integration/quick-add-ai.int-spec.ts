@@ -22,6 +22,7 @@ import {
 } from 'vitest';
 import { aiParses, correctionExamples } from '../../src/ai/ai.schema.js';
 import { AppModule } from '../../src/app.module.js';
+import { users } from '../../src/auth/auth.schema.js';
 import { createApp } from '../../src/bootstrap.js';
 import { merchantRules } from '../../src/category/category.schema.js';
 import { DB } from '../../src/database/tokens.js';
@@ -459,6 +460,39 @@ describe('Quick add with AI providers', () => {
   });
 
   describe('what is sent, and when (AC-3)', () => {
+    it('asks and prompts in the language of the account (ADR-091)', async () => {
+      const read = async (language: 'vi' | 'en') => {
+        const member = await createMember();
+        await db
+          .update(users)
+          .set({ language })
+          .where(eq(users.id, member.userId));
+        // The rule engine alone asks about the split.
+        const ruled = await member.parse('pizza 400k split 4');
+        await member.add('p1');
+        requests.length = 0;
+        await member.parse('grab 52k');
+        const sent = JSON.parse(requests[0]!.body) as {
+          messages: { content: string }[];
+        };
+        return {
+          question: ruled.items[0]!.parsed.question?.text,
+          system: sent.messages[0]!.content,
+          keys: Object.keys(sentContext(requests[0]!.body)),
+        };
+      };
+
+      const english = await read('en');
+      const vietnamese = await read('vi');
+
+      expect(english.question).toBe('What does “split 4” mean?');
+      expect(english.system).toContain('a short question in English');
+      expect(vietnamese.question).toBe('“split 4” nghĩa là gì?');
+      expect(vietnamese.system).toContain('a short question in Vietnamese');
+      expect(english.keys).toEqual(['today', 'wallets', 'categories', 'items']);
+      expect(vietnamese.keys).toEqual(english.keys);
+    });
+
     it('sends only the items that are not certain, with the data of section 4', async () => {
       const member = await createMember();
       // Teaches "cf", which makes it certain, before there is a provider.

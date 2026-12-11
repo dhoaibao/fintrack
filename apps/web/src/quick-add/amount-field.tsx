@@ -1,4 +1,4 @@
-import { parseVnMoney, type CategoryKind } from '@fintrack/shared';
+import { parseQuickMoney, type CategoryKind } from '@fintrack/shared';
 import { AmountText, cn, useCopy } from '@fintrack/ui';
 import { useState } from 'react';
 import { ITEM_COPY } from './copy.js';
@@ -48,7 +48,7 @@ export function AmountField({
   }
 
   const isUnreadable = (value: string) =>
-    value.trim() !== '' && parseVnMoney(value) === null;
+    value.trim() !== '' && parseQuickMoney(value) === null;
   const unreadable = isUnreadable(text);
 
   return (
@@ -63,7 +63,8 @@ export function AmountField({
       onChange={(event) => {
         const value = event.target.value;
         setText(value);
-        onChange(parseVnMoney(value), isUnreadable(value));
+        // As the sentence was read, so "2.5m" holds here too (ADR-091).
+        onChange(parseQuickMoney(value), isUnreadable(value));
       }}
       onBlur={() => {
         // An unreadable text stays, with its message.

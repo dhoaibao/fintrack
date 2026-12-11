@@ -999,3 +999,35 @@ describe('T-A9 takes only a plain Gemini model name into the path', () => {
     expect(requests).toEqual([]);
   });
 });
+
+describe('the prompt follows the language of the user (ADR-091)', () => {
+  async function sent(language?: 'vi' | 'en') {
+    const { requests, call } = await provider({
+      body: envelopes.openai(JSON.stringify({ items: [item()] })),
+    });
+    await call({}, { ...context, language });
+    const messages = requests[0]!.body.messages as { content: string }[];
+    return { system: messages[0]!.content, user: messages[1]!.content };
+  }
+
+  it('asks in Vietnamese for vi and for no language alike', async () => {
+    const vietnamese = await sent('vi');
+
+    expect(await sent()).toEqual(vietnamese);
+    expect(vietnamese.system).toContain('mostly in Vietnamese');
+    expect(vietnamese.system).toContain('a short question in Vietnamese');
+    expect(vietnamese.system).toContain(
+      '"35k" is "35000", "2tr5" is "2500000", and "3 củ" is "3000000".',
+    );
+    expect(vietnamese.system).not.toContain('150,000');
+  });
+
+  it('asks in English, with the English amounts, over the same input', async () => {
+    const english = await sent('en');
+
+    expect(english.system).toContain('a short question in English');
+    expect(english.system).toContain('"2.5m" and "2,5m" are "2500000"');
+    expect(english.system).toContain('"150,000" is "150000"');
+    expect(english.user).toBe((await sent('vi')).user);
+  });
+});

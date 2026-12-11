@@ -8,7 +8,12 @@ export {
 } from './errors.js';
 export * from './default-names.js';
 export * from './i18n.js';
-export { formatVnd, MAX_VND_AMOUNT, parseVnMoney } from './money.js';
+export {
+  formatVnd,
+  MAX_VND_AMOUNT,
+  parseQuickMoney,
+  parseVnMoney,
+} from './money.js';
 export { splitQuickInput } from './quick-input.js';
 export {
   allocate,

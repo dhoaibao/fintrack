@@ -136,3 +136,20 @@ describe('a part that only says how to split (ADR-028)', () => {
     expect(performance.now() - startedAt).toBeLessThan(2000);
   });
 });
+
+describe('the English split words (ADR-091)', () => {
+  it.each([
+    ['pizza 400k, split 4', ['pizza 400k split 4']],
+    ['pizza 400k, Split 4 people', ['pizza 400k Split 4 people']],
+    ['pizza 400k\nsplit 100', ['pizza 400k split 100']],
+    ['pizza 400k, split 4 ways', ['pizza 400k', 'split 4 ways']],
+    ['pizza 400k, split 3 người', ['pizza 400k', 'split 3 người']],
+    ['lẩu 900k, chia 3 people', ['lẩu 900k', 'chia 3 people']],
+    ['pizza 400k split 4, split 2', ['pizza 400k split 4', 'split 2']],
+    ['pizza 400k split 4, chia 2', ['pizza 400k split 4', 'chia 2']],
+    // "split" before no count is a word of the title.
+    ['banana split 45k, chia 3', ['banana split 45k chia 3']],
+  ])('reads %j', (text, items) => {
+    expect(splitQuickInput(text)).toEqual(items);
+  });
+});

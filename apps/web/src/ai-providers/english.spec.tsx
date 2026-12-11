@@ -17,6 +17,8 @@ import {
   describeStatus,
   failureTitle,
   formatAverage,
+  NOTES,
+  PAGE,
 } from './copy.js';
 import { checkWithKey, initialValues } from './draft.js';
 import { createAiServer, lastCall, profile, someFigures } from './test-api.js';
@@ -155,6 +157,49 @@ describe('the AI provider screen in English', () => {
     expect(figures.textContent).toContain('November');
     expect(figures.textContent).toContain('4 reads edited');
     expect(figures.textContent).toContain('7 fallbacks');
+  });
+});
+
+describe('the sample inputs of the screen', () => {
+  it('quotes English inputs while there is no provider', async () => {
+    const server = createAiServer([]);
+    vi.stubGlobal('fetch', vi.fn(server.fetch));
+    Object.defineProperty(window, 'innerWidth', {
+      value: 1280,
+      writable: true,
+      configurable: true,
+    });
+    render(
+      <App
+        router={createAppRouter(
+          createMemoryHistory({ initialEntries: ['/settings/ai-providers'] }),
+        )}
+        queryClient={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      />,
+    );
+
+    await screen.findByText('Type like a message');
+    expect(document.body.textContent).toContain(
+      'built-in rules (“35k”, “2.5m”, “150,000”)',
+    );
+    expect(document.body.textContent).toContain(
+      '“coffee 35k momo” becomes the transaction Coffee · MoMo.',
+    );
+    expect(NOTES.en.rules).toBe(
+      'The rules understand “35k”, “2.5m”, “150,000” without AI.',
+    );
+  });
+
+  it('keeps the Vietnamese inputs', () => {
+    expect(PAGE.vi.emptyWide).toContain('(“35k”, “2tr5”, “3 củ”)');
+    expect(PAGE.vi.steps[2]!.text).toBe(
+      '“cf 35k momo” sẽ thành giao dịch Cà phê · MoMo.',
+    );
+    expect(NOTES.vi.rules).toBe(
+      'Bộ quy tắc hiểu “35k”, “2tr5”, “3 củ” mà không cần AI.',
+    );
   });
 });
 

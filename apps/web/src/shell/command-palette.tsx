@@ -4,6 +4,7 @@ import {
   parseQuickAddInputSchema,
   splitQuickInput,
   type Category,
+  type Language,
   type MerchantRule,
   type Wallet,
 } from '@fintrack/shared';
@@ -14,6 +15,7 @@ import {
   DialogTitle,
   cn,
   useCopy,
+  useLanguage,
 } from '@fintrack/ui';
 import { useNavigate } from '@tanstack/react-router';
 import {
@@ -150,6 +152,7 @@ function readText(
     wallets: readonly Wallet[];
     categories: readonly Category[];
     merchantRules: readonly MerchantRule[];
+    language: Language;
   },
 ): Reading {
   if (splitQuickInput(text).length === 0) return { type: 'commands' };
@@ -321,6 +324,7 @@ const FOOTER_KEYS = [
 export function CommandPalette({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const shellCopy = useCopy(SHELL_COPY);
+  const language = useLanguage();
   const copy = shellCopy.palette;
   const {
     openAddTransaction,
@@ -363,6 +367,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     wallets: wallets ?? [],
     categories: categories ?? [],
     merchantRules: merchantRules ?? [],
+    language,
   });
   const drafts = reading.type === 'preview' ? reading.drafts : null;
   const only = drafts?.length === 1 ? drafts[0]! : null;

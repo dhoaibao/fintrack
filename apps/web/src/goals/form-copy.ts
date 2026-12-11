@@ -97,7 +97,7 @@ export const FORM_COPY = defineCopy(
     dayOption: (day) => `Day ${day}`,
     enough: (month) => `Enough to meet the ${month} deadline`,
     autoWallet: 'Take from wallet',
-    amountPlaceholder: 'For example: 1tr5',
+    amountPlaceholder: 'For example: 1500k',
     noSource:
       'You need a wallet other than the holding one, not a credit card.',
     cancel: 'Cancel',

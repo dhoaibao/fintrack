@@ -9,6 +9,7 @@ import { App } from '../app.js';
 import { phoneMedia } from '../overview/test-data.js';
 import { createAppRouter } from '../routes.js';
 import { fundProjection, goalTransfer, shortMoney, subtitle } from './copy.js';
+import { FORM_COPY } from './form-copy.js';
 import { fund, id, sinking } from './test-data.js';
 
 vi.mock('../lib/features.js', () => ({
@@ -163,6 +164,19 @@ describe.each([1440, 390])('S05 in English at %ipx', (width) => {
     expect(await within(dialog).findByLabelText('Target amount')).toBeTruthy();
     expect(within(dialog).getByRole('radio', { name: 'Gift' })).toBeTruthy();
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeTruthy();
+  });
+
+  it('gives an amount example that the form reads', async () => {
+    open(width);
+    await screen.findByRole('list', { name: 'Goals with a deadline' });
+    await user().click(screen.getByRole('button', { name: 'Create goal' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Create goal' });
+
+    expect(
+      (await within(dialog).findAllByPlaceholderText('For example: 1500k'))
+        .length,
+    ).toBeGreaterThan(0);
+    expect(FORM_COPY.vi.amountPlaceholder).toBe('Ví dụ: 1tr5');
   });
 
   it('draws one goal', async () => {

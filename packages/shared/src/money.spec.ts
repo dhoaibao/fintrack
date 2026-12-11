@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { formatVnd, MAX_VND_AMOUNT, parseVnMoney } from './money.js';
+import {
+  formatVnd,
+  MAX_VND_AMOUNT,
+  parseVnMoney,
+  parseQuickMoney,
+} from './money.js';
 
 describe('parseVnMoney', () => {
   it.each<[string, bigint]>([
@@ -137,5 +142,50 @@ describe('formatVnd', () => {
   it('uses the true minus sign, not a hyphen', () => {
     expect(formatVnd(-1n)).not.toContain('-');
     expect(formatVnd(-1n).codePointAt(0)).toBe(0x2212);
+  });
+});
+
+describe('parseQuickMoney (ADR-091)', () => {
+  it.each([
+    ['2.5m', 2_500_000n],
+    ['2,5m', 2_500_000n],
+    ['2m', 2_000_000n],
+    ['2M', 2_000_000n],
+    ['0,5m', 500_000n],
+    ['2mil', 2_000_000n],
+    ['2 mil', 2_000_000n],
+    ['2.5 million', 2_500_000n],
+    ['25 million', 25_000_000n],
+    ['150,000', 150_000n],
+    ['1,500,000', 1_500_000n],
+    ['150,000đ', 150_000n],
+  ])('reads the English %s', (text, amount) => {
+    expect(parseQuickMoney(text)).toBe(amount);
+  });
+
+  it.each(['35k', '2tr5', '2,5tr', '3 củ', '150.000', '1.500.000đ', '35000'])(
+    'reads %s as a form does',
+    (text) => {
+      expect(parseVnMoney(text)).not.toBeNull();
+      expect(parseQuickMoney(text)).toBe(parseVnMoney(text));
+    },
+  );
+
+  it.each([
+    '1500 M',
+    '2 m',
+    '5m2',
+    '2m5',
+    '2.500m',
+    '1,5',
+    '1,50',
+    '1,50,000',
+    '150,00',
+    '0m',
+    '1000000000m',
+    'million',
+    '2 millions',
+  ])('does not read %s', (text) => {
+    expect(parseQuickMoney(text)).toBeNull();
   });
 });

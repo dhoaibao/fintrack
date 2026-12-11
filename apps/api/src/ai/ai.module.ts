@@ -1,4 +1,5 @@
 import { Logger, Module } from '@nestjs/common';
+import { UserDirectoryModule } from '../auth/user-directory.module.js';
 import { CategoryModule } from '../category/category.module.js';
 import { TransactionModule } from '../transaction/transaction.module.js';
 import { WalletModule } from '../wallet/wallet.module.js';
@@ -24,6 +25,7 @@ function createAiEnv() {
 
 @Module({
   imports: [
+    UserDirectoryModule,
     WorkspaceAccessModule,
     WalletModule,
     CategoryModule,

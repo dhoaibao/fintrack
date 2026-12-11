@@ -1,18 +1,19 @@
 /** A month, or a book, without a row, as S03-TxEmpty draws it (ADR-049). */
-import { Button, Card, useCopy } from '@fintrack/ui';
+import { Button, Card, defineCopy, useCopy } from '@fintrack/ui';
 import { ArrowLeftRight, Plus, ScanLine, Sparkle } from 'lucide-react';
 import { useTransactionModal } from './add-transaction-context.js';
 import { EMPTY_COPY } from './copy.js';
 
-const SAMPLE_PROMPTS = [
-  'lương 28tr vcb',
-  'xăng 80k',
-  'điện 1tr25 hôm qua',
-] as const;
+// Sentences as quick add reads them, in either language (ADR-091).
+const SAMPLE_PROMPTS = defineCopy(
+  ['lương 28tr vcb', 'xăng 80k', 'điện 1tr25 hôm qua'],
+  ['salary 28m vcb', 'fuel 80k', 'electricity 1.25m yesterday'],
+);
 
 export function EmptyTransactions() {
   const { openAddTransaction, openQuickAdd } = useTransactionModal();
   const copy = useCopy(EMPTY_COPY);
+  const samples = useCopy(SAMPLE_PROMPTS);
 
   return (
     <Card padding="none" className="flex min-w-0 flex-col p-4 md:p-6">
@@ -56,7 +57,7 @@ export function EmptyTransactions() {
           aria-label={copy.samples}
           className="flex flex-wrap justify-center gap-1.5 max-md:gap-y-4"
         >
-          {SAMPLE_PROMPTS.map((sample) => (
+          {samples.map((sample) => (
             // A chip in look; it opens quick add and stays unpressed.
             <button
               key={sample}

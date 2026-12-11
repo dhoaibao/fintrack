@@ -14,8 +14,6 @@ import { isApplePlatform } from '../lib/platform.js';
 import { PANEL_COPY } from './copy.js';
 import { describeFallback } from './fallback-copy.js';
 
-const SAMPLES = ['lương 28tr vcb', 'xăng 80k', 'điện 1tr25 hôm qua'] as const;
-
 // Voice input and receipt scanning come later, so they are badges only.
 const COMING_SOON = [
   { Icon: Mic, key: 'voice' },
@@ -56,7 +54,7 @@ export function SentenceInput({
         aria-label={copy.sentence}
         value={value}
         rows={2}
-        placeholder="cf 35k tiền mặt, grab 52k momo"
+        placeholder={copy.placeholder}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={handleKeyDown}
         className="w-full flex-1 resize-none bg-transparent text-[16px] leading-6 font-semibold text-text outline-hidden placeholder:font-medium placeholder:text-text-muted"
@@ -98,7 +96,7 @@ export function Samples({ onPick }: { onPick: (sample: string) => void }) {
         {copy.tryIt}
       </span>
       <div className="flex flex-wrap gap-1.5">
-        {SAMPLES.map((sample) => (
+        {copy.samples.map((sample) => (
           <button
             key={sample}
             type="button"

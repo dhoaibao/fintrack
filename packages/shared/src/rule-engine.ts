@@ -1,4 +1,5 @@
-import { parseVnMoney } from './money.js';
+import type { Language } from './i18n.js';
+import { parseQuickMoney, parseVnMoney } from './money.js';
 import { splitQuickInput } from './quick-input.js';
 import type { CategoryKind } from './schemas/category.js';
 import { isoDateSchema } from './schemas/common.js';
@@ -20,15 +21,31 @@ export interface RuleContext {
      */
     title?: string | null;
   }[];
+  /** The language of what quick add asks; Vietnamese when absent. */
+  language?: Language;
 }
 
-// parseVnMoney reads nothing longer, so a longer run is not worth trying.
+// What quick add asks about a split, quoting the word that was typed.
+const SPLIT_QUESTION = {
+  vi: {
+    text: (typed: string) => `“${typed}” nghĩa là gì?`,
+    mine: 'Phần tôi',
+    whole: 'Cả bữa',
+  },
+  en: {
+    text: (typed: string) => `What does “${typed}” mean?`,
+    mine: 'My share',
+    whole: 'Whole bill',
+  },
+} as const satisfies Record<Language, unknown>;
+
+// The money parsers read nothing longer, so a longer run is not worth trying.
 const MAX_AMOUNT_TEXT = 32;
 const MAX_MERCHANT = 100;
 
 // A number with neither a unit nor "đ": the words after it may say what it
 // counts, in more spellings than a list could hold ("triệu", "trđ", "usd").
-const NO_UNIT = /^[\d.]+$/;
+const NO_UNIT = /^[\d.,]+$/;
 // "2tr rưỡi" is half a million more than the amount that can be read.
 const HALF = /^(rưỡi|rưởi|ruoi)(?!\p{L})/u;
 
@@ -86,39 +103,74 @@ function readWallets(
   return found;
 }
 
-/** Every "chia N" with N from 2 to 100. */
-function readSplits(keys: readonly string[], taken: Set<number>): number[] {
-  const counts: number[] = [];
+const SPLIT_WORDS = new Set(['chia', 'split']);
+
+interface Split {
+  count: number;
+  /** The word and the count, as in "chia 4". */
+  typed: string;
+}
+
+/** Every "chia N" or "split N" with N from 2 to 100. */
+function readSplits(keys: readonly string[], taken: Set<number>): Split[] {
+  const splits: Split[] = [];
   keys.forEach((key, index) => {
     const next = keys[index + 1];
-    if (key !== 'chia' || next === undefined || !/^[1-9]\d*$/.test(next)) {
+    if (
+      !SPLIT_WORDS.has(key) ||
+      next === undefined ||
+      !/^[1-9]\d*$/.test(next)
+    ) {
       return;
     }
     const count = Number(next);
     if (count < 2 || count > 100) return;
     if (taken.has(index) || taken.has(index + 1)) return;
     taken.add(index).add(index + 1);
-    counts.push(count);
+    splits.push({ count, typed: `${key} ${count}` });
   });
-  return counts;
+  return splits;
 }
 
-/** "hôm qua" alone means yesterday; anything else is today. */
+/** "hôm qua" or "yesterday" alone means yesterday; anything else is today. */
 function readDate(
   keys: readonly string[],
   today: string,
   taken: Set<number>,
 ): string {
   const take = (phrase: string): boolean => {
-    const starts = findPhrase(keys, phrase).filter(
-      (start) => !taken.has(start) && !taken.has(start + 1),
+    const { length } = toWords(phrase);
+    const starts = findPhrase(keys, phrase).filter((start) =>
+      range(start, length).every((position) => !taken.has(position)),
     );
-    starts.forEach((start) => taken.add(start).add(start + 1));
+    for (const start of starts) {
+      range(start, length).forEach((position) => taken.add(position));
+    }
     return starts.length > 0;
   };
-  const saysToday = take('hôm nay');
-  const saysYesterday = take('hôm qua');
+  // Both spellings are taken, whichever of them is found first.
+  const saysToday = [take('hôm nay'), take('today')].includes(true);
+  const saysYesterday = [take('hôm qua'), take('yesterday')].includes(true);
   return saysYesterday && !saysToday ? dayBefore(today) : today;
+}
+
+/** Every run of free words that a parser reads as an amount. */
+function findAmounts(
+  words: readonly string[],
+  taken: ReadonlySet<number>,
+  parse: (text: string) => bigint | null,
+): { start: number; end: number; amount: bigint }[] {
+  const runs: { start: number; end: number; amount: bigint }[] = [];
+  words.forEach((_word, start) => {
+    let text = '';
+    for (let end = start; end < words.length && !taken.has(end); end += 1) {
+      text = end === start ? (words[end] ?? '') : `${text} ${words[end]}`;
+      if (text.length > MAX_AMOUNT_TEXT) break;
+      const amount = parse(text);
+      if (amount !== null) runs.push({ start, end, amount });
+    }
+  });
+  return runs;
 }
 
 /** The one amount in the words that are still free, if there is exactly one. */
@@ -127,16 +179,13 @@ function readAmount(
   keys: readonly string[],
   taken: Set<number>,
 ): bigint | null {
-  const runs: { start: number; end: number; amount: bigint }[] = [];
-  words.forEach((_word, start) => {
-    let text = '';
-    for (let end = start; end < words.length && !taken.has(end); end += 1) {
-      text = end === start ? (words[end] ?? '') : `${text} ${words[end]}`;
-      if (text.length > MAX_AMOUNT_TEXT) break;
-      const amount = parseVnMoney(text);
-      if (amount !== null) runs.push({ start, end, amount });
-    }
-  });
+  // The English syntax is tried only where the Vietnamese one finds nothing, so
+  // that "vải 2m 150k" stays 150k (ADR-091).
+  const vietnamese = findAmounts(words, taken, parseVnMoney);
+  const runs =
+    vietnamese.length > 0
+      ? vietnamese
+      : findAmounts(words, taken, parseQuickMoney);
   // "1500" inside "1500 k" is not a second amount.
   const outer = runs.filter(
     (run) =>
@@ -215,8 +264,9 @@ function parseItem(text: string, context: RuleContext): RuleItem {
       ? ruleTitle
       : typedMerchant;
 
-  const [peopleCount] = splits.length === 1 ? splits : [];
-  const splitAmount = peopleCount !== undefined && amount !== null;
+  const [split] = splits.length === 1 ? splits : [];
+  const splitAmount = split !== undefined && amount !== null;
+  const asked = SPLIT_QUESTION[context.language ?? 'vi'];
   const item = applySplitRules({
     kind,
     // Only an expense can be split, so a shared income is left to the user.
@@ -230,13 +280,15 @@ function parseItem(text: string, context: RuleContext): RuleItem {
     question:
       splitAmount && kind === 'expense'
         ? {
-            text: `“chia ${peopleCount}” nghĩa là gì?`,
+            text: asked.text(split.typed),
             options: [
               {
-                label: 'Phần tôi',
-                values: { split: { totalAmount: amount, peopleCount } },
+                label: asked.mine,
+                values: {
+                  split: { totalAmount: amount, peopleCount: split.count },
+                },
               },
-              { label: 'Cả bữa', values: { amount, split: null } },
+              { label: asked.whole, values: { amount, split: null } },
             ],
           }
         : null,

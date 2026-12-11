@@ -22,7 +22,7 @@ import {
   sourceLine,
   totalHeading,
 } from './copy.js';
-import { kindLine } from './form-copy.js';
+import { FORM_COPY, kindLine } from './form-copy.js';
 import { PurchaseForm } from './purchase-form.js';
 import { card, debt, id, sampleView } from './test-data.js';
 
@@ -167,6 +167,19 @@ describe.each([1440, 390])('S06 in English at %ipx', (width) => {
       within(dialog).getByLabelText('Interest rate (%/year)'),
     ).toBeTruthy();
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeTruthy();
+  });
+
+  it('gives an amount example that the form reads', async () => {
+    open(width);
+    await screen.findByRole('list', { name: 'Debt list' });
+    const main = within(screen.getByRole('main'));
+    await user().click(main.getByRole('button', { name: 'Add debt' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add debt' });
+
+    expect(
+      within(dialog).getAllByPlaceholderText('For example: 1500k').length,
+    ).toBeGreaterThan(0);
+    expect(FORM_COPY.vi.amountPlaceholder).toBe('Ví dụ: 1tr5');
   });
 
   it('draws one debt, its schedule editor, and its payment', async () => {

@@ -1,6 +1,6 @@
 /**
- * The text of S02 and of its item cards, in both languages (ADR-090). The
- * quoted sample inputs stay Vietnamese until quick add reads English.
+ * The text of S02 and of its item cards, in both languages (ADR-090). Each
+ * language quotes sample inputs that quick add reads in it (ADR-091).
  */
 import { defineCopy } from '@fintrack/ui';
 
@@ -71,6 +71,8 @@ export const PANEL_COPY = defineCopy(
     receipt: 'Quét hóa đơn · sắp có',
     sentence: 'Câu cần nhập',
     toParse: ' để phân tích',
+    placeholder: 'cf 35k tiền mặt, grab 52k momo',
+    samples: ['lương 28tr vcb', 'xăng 80k', 'điện 1tr25 hôm qua'],
     tryIt: 'Gõ thử',
     parse: 'Phân tích',
     noProvider: 'Chưa kết nối AI',
@@ -89,11 +91,13 @@ export const PANEL_COPY = defineCopy(
     receipt: 'Receipt scan · coming soon',
     sentence: 'Sentence to add',
     toParse: ' to read',
+    placeholder: 'coffee 35k cash, grab 52k momo',
+    samples: ['salary 28m vcb', 'fuel 80k', 'electricity 1.25m yesterday'],
     tryIt: 'Try',
     parse: 'Read',
     noProvider: 'No AI connected',
     noProviderText:
-      'Quick add still works with the rules: “35k”, “2tr5”, “3 củ”. Add an API key so that AI reads the items the rules are not sure of and splits bills.',
+      'Quick add still works with the rules: “35k”, “2.5m”, “150,000”. Add an API key so that AI reads the items the rules are not sure of and splits bills.',
     addProvider: 'Add an AI provider',
     aiUnavailable: 'AI unavailable',
     retryAi: 'Retry AI',
@@ -134,7 +138,7 @@ export const ITEM_COPY = defineCopy(
     today: 'Today',
     yesterday: 'Yesterday',
     transaction: 'Transaction',
-    unreadableAmount: 'The amount is not right, for example 35k or 2tr5.',
+    unreadableAmount: 'The amount is not right, for example 35k or 2.5m.',
     overSplit: 'Your share cannot be more than the split total.',
     from: (text: string) => `from “${text}”`,
     remove: 'Remove this item',

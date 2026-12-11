@@ -29,15 +29,46 @@ const CURRENCY_SUFFIX = /\s*[đ₫]$/;
  * into đồng. Returns null when the text cannot be read as a positive amount.
  */
 export function parseVnMoney(text: string): bigint | null {
+  return readWith(text, toDigits);
+}
+
+// The English syntax of quick add alone (ADR-091): a form keeps the Vietnamese
+// one. "m" only right after its number, since "2 m" is a length.
+const ENGLISH_MILLION = /^(0|[1-9]\d*)(?:([,.])(\d+))?(?:m|\s*mil|\s*million)$/;
+const COMMA_GROUPED = /^[1-9]\d{0,2}(?:,\d{3})+$/;
+
+/**
+ * Like `parseVnMoney`, and also "2.5m", "2 million", and "150,000". What the
+ * Vietnamese syntax reads keeps its reading.
+ */
+export function parseQuickMoney(text: string): bigint | null {
+  return parseVnMoney(text) ?? readWith(text, toEnglishDigits);
+}
+
+function readWith(
+  text: string,
+  read: (normalized: string) => string | null,
+): bigint | null {
   // Vietnamese keyboards may send "củ" and "lít" in decomposed form.
   const normalized = text.normalize('NFC').toLowerCase().trim();
   if (normalized.length > MAX_INPUT_LENGTH) return null;
 
-  const digits = toDigits(normalized.replace(CURRENCY_SUFFIX, ''));
+  const digits = read(normalized.replace(CURRENCY_SUFFIX, ''));
   if (digits === null) return null;
 
   const amount = BigInt(digits);
   return amount >= 1n && amount <= MAX_VND_AMOUNT ? amount : null;
+}
+
+function toEnglishDigits(text: string): string | null {
+  const million = ENGLISH_MILLION.exec(text);
+  if (million) {
+    const [, whole = '', separator, fraction = ''] = million;
+    // As with "tr", a dot before three digits could be a thousands group.
+    if (separator === '.' && fraction.length > 2) return null;
+    return shift(whole, fraction, 'tr');
+  }
+  return COMMA_GROUPED.test(text) ? text.replaceAll(',', '') : null;
 }
 
 function toDigits(text: string): string | null {

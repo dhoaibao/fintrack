@@ -1,6 +1,7 @@
 /**
  * The words and formats of screen S07 (ADR-020), in both languages (ADR-090).
- * The quoted quick-add samples stay Vietnamese until quick add reads English.
+ * The quoted quick-add samples follow the language (ADR-091), except the
+ * sentence that the connection test sends.
  */
 import {
   MAX_AI_PROVIDERS,
@@ -291,7 +292,7 @@ export const PAGE = defineCopy(
     listShort: (count: number) => `Added · ${count}/${MAX_AI_PROVIDERS}`,
     emptyTitle: 'No AI connected',
     emptyWide:
-      'Quick add still works with the built-in rules (“35k”, “2tr5”, “3 củ”). Add an API key so that AI reads the hard sentences and splits bills.',
+      'Quick add still works with the built-in rules (“35k”, “2.5m”, “150,000”). Add an API key so that AI reads the hard sentences and splits bills.',
     emptyPhone:
       'Quick add still works with the rules. Add an API key so that AI reads the hard sentences.',
     steps: [
@@ -305,7 +306,7 @@ export const PAGE = defineCopy(
       },
       {
         title: 'Type like a message',
-        text: '“cf 35k momo” becomes the transaction Cà phê · MoMo.',
+        text: '“coffee 35k momo” becomes the transaction Coffee · MoMo.',
       },
     ],
     step: (index: number) => `Step ${index + 1}`,
@@ -606,7 +607,7 @@ export const NOTES = defineCopy(
       'It is unclear whether this was saved. The list has been reloaded, so check it before you save again.',
     chain:
       'If a provider fails, does not answer within its wait time, or answers in the wrong format, FinTrack moves on to the next one. The whole chain waits at most 45 seconds, then uses the rules.',
-    rules: 'The rules understand “35k”, “2tr5”, “3 củ” without AI.',
+    rules: 'The rules understand “35k”, “2.5m”, “150,000” without AI.',
     key: 'The key is encrypted before it is saved and is used only on the FinTrack server. The browser never sees the full key again.',
     freeText:
       'What you type, wallet names, category names, and your correction examples are sent to the provider as written. No personal information is filtered or hidden.',

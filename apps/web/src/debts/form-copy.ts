@@ -115,7 +115,7 @@ export const FORM_COPY = defineCopy(
     dayOption: (day) => `Day ${day}`,
     noBillDay: 'None',
     flexible: 'Flexible',
-    amountPlaceholder: 'For example: 1tr5',
+    amountPlaceholder: 'For example: 1500k',
     cancel: 'Cancel',
     save: 'Save',
     close: 'Got it',

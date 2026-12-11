@@ -34,6 +34,7 @@ import { WALLET_ARCHIVED, WalletService } from '../wallet/wallet.service.js';
 import { WorkspaceAccessService } from '../workspace/workspace-access.service.js';
 import { AiProviderService } from './ai-provider.service.js';
 import { aiParses, aiProviders, correctionExamples } from './ai.schema.js';
+import { UserDirectoryService } from '../auth/user-directory.service.js';
 
 /** A saved item with the parse item it came from, and what the user changed. */
 interface ReviewedItem {
@@ -120,6 +121,7 @@ export class QuickAddService {
     private readonly transactionService: TransactionService,
     private readonly workspaceAccess: WorkspaceAccessService,
     private readonly aiProviderService: AiProviderService,
+    private readonly users: UserDirectoryService,
   ) {}
 
   private async today(timezone: string): Promise<string> {
@@ -137,19 +139,23 @@ export class QuickAddService {
     const validWorkspaceId = idSchema.parse(workspaceId);
     const startedAt = performance.now();
     const timezone = await this.workspaceAccess.getTimezone(validWorkspaceId);
-    const [today, wallets, categories, merchantRules] = await Promise.all([
-      this.today(timezone),
-      // In the order of the workspace, whose first is the default (ADR-065).
-      // An archived wallet is not offered, so no learned rule fills it.
-      this.walletService.listActive(validWorkspaceId),
-      this.categoryService.listOrdered(validWorkspaceId),
-      this.categoryService.listMerchantRules(validWorkspaceId),
-    ]);
+    const [today, wallets, categories, merchantRules, language] =
+      await Promise.all([
+        this.today(timezone),
+        // In the order of the workspace, whose first is the default (ADR-065).
+        // An archived wallet is not offered, so no learned rule fills it.
+        this.walletService.listActive(validWorkspaceId),
+        this.categoryService.listOrdered(validWorkspaceId),
+        this.categoryService.listMerchantRules(validWorkspaceId),
+        // What quick add asks is in the user's language (ADR-091).
+        this.users.languageOf(userId),
+      ]);
     const ruled = parseItemsWithRules(text, {
       today,
       wallets,
       categories,
       merchantRules,
+      language,
     });
     // Only these may leave the server (section 3 of the spec). The rule engine
     // gives an item a confidence of 1 exactly when it is certain of it.
@@ -162,6 +168,7 @@ export class QuickAddService {
             wallets,
             categories,
             today,
+            language,
           });
     const read = new Map(
       chain.success?.items.map((parsed, i) => [unsure[i]!, parsed]),
