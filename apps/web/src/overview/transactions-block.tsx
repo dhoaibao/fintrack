@@ -4,12 +4,20 @@
  */
 import type {
   Category,
+  Language,
   Transaction,
   TransactionKind,
   TransactionList,
   Wallet,
 } from '@fintrack/shared';
-import { AmountText, Button, Chip, cn } from '@fintrack/ui';
+import {
+  AmountText,
+  Button,
+  Chip,
+  cn,
+  useCopy,
+  useLanguage,
+} from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -47,17 +55,22 @@ export interface RowNames {
 
 const COLUMNS = 'grid grid-cols-[minmax(0,1fr)_168px_56px_128px] gap-3';
 
-const FILTERS: readonly { kind: TransactionKind | null; label: string }[] = [
-  { kind: null, label: OVERVIEW_COPY.filterAll },
-  { kind: 'expense', label: OVERVIEW_COPY.filterExpense },
-  { kind: 'income', label: OVERVIEW_COPY.filterIncome },
-  { kind: 'transfer', label: OVERVIEW_COPY.filterTransfer },
-];
+const FILTERS = [
+  { kind: null, label: 'filterAll' },
+  { kind: 'expense', label: 'filterExpense' },
+  { kind: 'income', label: 'filterIncome' },
+  { kind: 'transfer', label: 'filterTransfer' },
+] as const;
 
 function SourceMark({ source }: { source: Transaction['source'] }) {
+  const copy = useCopy(OVERVIEW_COPY);
   // The same marks as on S03.
   const label =
-    source === 'quick_add' ? 'AI' : source === 'recurring' ? 'Định kỳ' : null;
+    source === 'quick_add'
+      ? copy.sourceAi
+      : source === 'recurring'
+        ? copy.recurring
+        : null;
   return label ? (
     <span className="inline-flex h-4.5 shrink-0 items-center rounded-badge bg-primary-soft px-2 text-caption font-semibold whitespace-nowrap text-primary">
       {label}
@@ -75,9 +88,10 @@ function TransactionRow({
   phone: boolean;
 }) {
   const { categoryById, walletById, timezone } = names;
+  const language = useLanguage();
   const { Icon, tint } = getTransactionVisual(tx, categoryById);
-  const category = getTransactionCategoryLabel(tx, categoryById);
-  const wallet = getTransactionWalletLabel(tx, walletById);
+  const category = getTransactionCategoryLabel(tx, categoryById, {}, language);
+  const wallet = getTransactionWalletLabel(tx, walletById, language);
   const from = walletById.get(tx.walletId);
   const time = formatTimeInZone(tx.occurredAt, timezone);
   const amount = (
@@ -114,7 +128,7 @@ function TransactionRow({
           <span className="flex min-w-0 flex-col gap-px">
             <span className="flex min-w-0 items-center gap-1.5">
               <span className="truncate text-body font-semibold text-text">
-                {getTransactionDisplayTitle(tx, categoryById)}
+                {getTransactionDisplayTitle(tx, categoryById, language)}
               </span>
               <SourceMark source={tx.source} />
             </span>
@@ -181,11 +195,10 @@ function DayGroup({
   );
 }
 
-function dayName(date: string, today: string): string {
-  if (date === today) return OVERVIEW_COPY.today;
-  return date === addDaysToIsoDate(today, -1)
-    ? OVERVIEW_COPY.yesterday
-    : shortDay(date);
+function dayName(date: string, today: string, language: Language): string {
+  const copy = OVERVIEW_COPY[language];
+  if (date === today) return copy.today;
+  return date === addDaysToIsoDate(today, -1) ? copy.yesterday : shortDay(date);
 }
 
 /**
@@ -252,11 +265,14 @@ function narrowed(
   return kept;
 }
 
-const allLink = (
-  <Link to="/transactions" search={{}} className={MORE_LINK}>
-    <MoreLinkText>{OVERVIEW_COPY.recentAll}</MoreLinkText>
-  </Link>
-);
+function AllLink() {
+  const copy = useCopy(OVERVIEW_COPY);
+  return (
+    <Link to="/transactions" search={{}} className={MORE_LINK}>
+      <MoreLinkText>{copy.recentAll}</MoreLinkText>
+    </Link>
+  );
+}
 
 /**
  * Today's rows are those of `/overview`; the days before come from a read of
@@ -276,18 +292,17 @@ export function RecentBlock({
   /** `/overview` counts no money and no row today. */
   monthEmpty: boolean;
 }) {
+  const copy = useCopy(OVERVIEW_COPY);
+  const language = useLanguage();
   const [kind, setKind] = useState<TransactionKind | null>(null);
   const rows = names.data;
   if (!rows) {
     return (
-      <BlockCard title={OVERVIEW_COPY.recentTitle} aside={allLink}>
+      <BlockCard title={copy.recentTitle} aside={<AllLink />}>
         {names.failed ? (
-          <BlockError
-            message={OVERVIEW_COPY.transactionsError}
-            onRetry={names.retry}
-          />
+          <BlockError message={copy.transactionsError} onRetry={names.retry} />
         ) : (
-          <BlockSkeleton label={OVERVIEW_COPY.transactionsLoading} />
+          <BlockSkeleton label={copy.transactionsLoading} />
         )}
       </BlockCard>
     );
@@ -321,17 +336,13 @@ export function RecentBlock({
 
   return (
     <BlockCard
-      title={OVERVIEW_COPY.recentTitle}
-      subtitle={
-        count > 0
-          ? `${count} giao dịch trong ${days.length} ngày gần nhất`
-          : undefined
-      }
-      aside={allLink}
+      title={copy.recentTitle}
+      subtitle={count > 0 ? copy.recentCount(count, days.length) : undefined}
+      aside={<AllLink />}
     >
       <div
         role="group"
-        aria-label={OVERVIEW_COPY.filters}
+        aria-label={copy.filters}
         className="mt-3.5 flex flex-wrap gap-1.5"
       >
         {FILTERS.map((filter) => (
@@ -340,7 +351,7 @@ export function RecentBlock({
             selected={kind === filter.kind}
             onClick={() => setKind(filter.kind)}
           >
-            {filter.label}
+            {copy[filter.label]}
           </Chip>
         ))}
       </div>
@@ -351,27 +362,27 @@ export function RecentBlock({
           'px-3 pt-3 pb-1 text-overline tracking-[0.04em] text-text-muted uppercase',
         )}
       >
-        <span>{OVERVIEW_COPY.columnTitle}</span>
-        <span>{OVERVIEW_COPY.columnWallet}</span>
-        <span>{OVERVIEW_COPY.columnTime}</span>
-        <span className="text-right">{OVERVIEW_COPY.columnAmount}</span>
+        <span>{copy.columnTitle}</span>
+        <span>{copy.columnWallet}</span>
+        <span>{copy.columnTime}</span>
+        <span className="text-right">{copy.columnAmount}</span>
       </div>
       {count === 0 ? (
         <p className="py-4 text-center text-small text-text-muted">
-          {kind === null ? OVERVIEW_COPY.todayEmpty : OVERVIEW_COPY.filterEmpty}
+          {kind === null ? copy.todayEmpty : copy.filterEmpty}
         </p>
       ) : (
         <ul className="flex flex-col">
           {kind === null && todays.length === 0 ? (
             <li className="py-3 text-center text-small text-text-muted">
-              {OVERVIEW_COPY.todayEmpty}
+              {copy.todayEmpty}
             </li>
           ) : null}
           {days.map((day) => (
             <DayGroup
               key={day.date}
-              label={dayName(day.date, today)}
-              detail={`${shortDay(day.date)} · ${day.count} giao dịch`}
+              label={dayName(day.date, today, language)}
+              detail={`${shortDay(day.date)} · ${copy.transactionCount(day.count)}`}
               net={kind === null ? day.net : undefined}
             >
               {day.transactions.map((tx) => (
@@ -387,9 +398,9 @@ export function RecentBlock({
         </ul>
       )}
       {list.data ? null : list.failed ? (
-        <BlockError message={OVERVIEW_COPY.earlierError} onRetry={list.retry} />
+        <BlockError message={copy.earlierError} onRetry={list.retry} />
       ) : (
-        <BlockSkeleton label={OVERVIEW_COPY.transactionsLoading} />
+        <BlockSkeleton label={copy.transactionsLoading} />
       )}
     </BlockCard>
   );
@@ -404,45 +415,41 @@ export function TodayBlock({
   names: BlockData<RowNames>;
 }) {
   const { openAddTransaction } = useTransactionModal();
+  const copy = useCopy(OVERVIEW_COPY);
   const rows = names.data;
 
   return (
     <BlockCard
-      title={OVERVIEW_COPY.todayTitle}
+      title={copy.todayTitle}
       aside={
         <Link to="/transactions" search={{}} className={MORE_LINK}>
-          <MoreLinkText>{OVERVIEW_COPY.todayAll}</MoreLinkText>
+          <MoreLinkText>{copy.todayAll}</MoreLinkText>
         </Link>
       }
     >
       {transactions.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-6 text-center">
-          <p className="text-small text-text-muted">
-            {OVERVIEW_COPY.todayEmpty}
-          </p>
+          <p className="text-small text-text-muted">{copy.todayEmpty}</p>
           <Button
             variant="secondary"
             size="lg"
             onClick={() => openAddTransaction('expense')}
           >
             <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
-            {OVERVIEW_COPY.addTransaction}
+            {copy.addTransaction}
           </Button>
         </div>
       ) : !rows ? (
         names.failed ? (
-          <BlockError
-            message={OVERVIEW_COPY.transactionsError}
-            onRetry={names.retry}
-          />
+          <BlockError message={copy.transactionsError} onRetry={names.retry} />
         ) : (
-          <BlockSkeleton label={OVERVIEW_COPY.transactionsLoading} />
+          <BlockSkeleton label={copy.transactionsLoading} />
         )
       ) : (
         <ul className="mt-1.5 flex flex-col">
           <DayGroup
-            label={OVERVIEW_COPY.today}
-            detail={`${transactions.length} giao dịch`}
+            label={copy.today}
+            detail={copy.transactionCount(transactions.length)}
             net={netOf(transactions)}
           >
             {transactions.map((tx) => (

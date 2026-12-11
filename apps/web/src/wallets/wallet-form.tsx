@@ -19,6 +19,7 @@ import {
   MoneyInput,
   SegmentedControl,
   Switch,
+  useCopy,
 } from '@fintrack/ui';
 import { Archive } from 'lucide-react';
 import {
@@ -46,9 +47,7 @@ import { WalletTile } from './wallet-tile.js';
 
 const groupLabel = 'text-small leading-[19px] font-semibold text-text-2';
 
-const TYPE_OPTIONS = (['bank', 'ewallet', 'cash', 'savings'] as const).map(
-  (type) => ({ value: type, label: WALLET_TYPE_LABELS[type] }),
-);
+const FORM_TYPES = ['bank', 'ewallet', 'cash', 'savings'] as const;
 
 export function WalletForm({
   open,
@@ -70,6 +69,7 @@ export function WalletForm({
   /** An edit on a phone offers the archive of its wallet (ADR-066). */
   onArchive?: (wallet: Wallet) => void;
 }) {
+  const copy = useCopy(WALLET_FORM_COPY);
   // Without a field to name, the focus goes back to what opened the form.
   const opener = useRef<Element | null>(null);
   useLayoutEffect(() => {
@@ -80,11 +80,9 @@ export function WalletForm({
     <FormOverlay
       open={open}
       onOpenChange={onOpenChange}
-      title={wallet ? WALLET_FORM_COPY.editTitle : WALLET_FORM_COPY.addTitle}
-      hint={wallet ? null : WALLET_FORM_COPY.addHint}
-      description={
-        wallet ? WALLET_FORM_COPY.editDescription : WALLET_FORM_COPY.addHint
-      }
+      title={wallet ? copy.editTitle : copy.addTitle}
+      hint={wallet ? null : copy.addHint}
+      description={wallet ? copy.editDescription : copy.addHint}
       onCloseAutoFocus={(event) => {
         event.preventDefault();
         const target = returnFocusTo
@@ -122,6 +120,14 @@ function WalletFields({
 }) {
   // What the form opened on: a read in between must not count as an edit.
   const [stored] = useState(wallet);
+  const copy = useCopy(WALLET_FORM_COPY);
+  const archiveCopy = useCopy(ARCHIVE_COPY);
+  const typeLabels = useCopy(WALLET_TYPE_LABELS);
+  const colorLabels = useCopy(COLOR_LABELS);
+  const typeOptions = FORM_TYPES.map((value) => ({
+    value,
+    label: typeLabels[value],
+  }));
   const create = useCreateWalletMutation(workspaceId);
   const update = useUpdateWalletMutation(workspaceId);
   const [type, setType] = useState(stored?.type ?? 'bank');
@@ -162,7 +168,7 @@ function WalletFields({
   const trimmed = name.trim();
   const shownColor = color ?? TYPE_COLORS[type];
   const preview = {
-    name: trimmed || WALLET_FORM_COPY.unnamed,
+    name: trimmed || copy.unnamed,
     type,
     color: shownColor,
   };
@@ -171,17 +177,17 @@ function WalletFields({
     const next: typeof errors = {};
     // A stored name is checked only once it is changed.
     if (trimmed !== stored?.name) {
-      if (!trimmed) next.name = WALLET_FORM_COPY.nameEmpty;
-      else if (trimmed.length > 100) next.name = WALLET_FORM_COPY.nameLong;
+      if (!trimmed) next.name = copy.nameEmpty;
+      else if (trimmed.length > 100) next.name = copy.nameLong;
       else if (!newWalletNameSchema.safeParse(trimmed).success) {
-        next.name = WALLET_FORM_COPY.nameComma;
+        next.name = copy.nameComma;
       }
     }
     if (!cash && digits && !walletLast4Schema.safeParse(digits).success) {
-      next.digits = WALLET_FORM_COPY.digitsWrong;
+      next.digits = copy.digitsWrong;
     }
-    if (openingUnread) next.opening = WALLET_FORM_COPY.openingWrong;
-    if (balanceUnread) next.balance = WALLET_FORM_COPY.balanceWrong;
+    if (openingUnread) next.opening = copy.openingWrong;
+    if (balanceUnread) next.balance = copy.balanceWrong;
     setErrors(next);
     return Object.keys(next).length === 0;
   }
@@ -232,9 +238,7 @@ function WalletFields({
       onClose();
     } catch (cause) {
       setFormError(
-        cause instanceof ApiRequestError
-          ? cause.userMessage
-          : WALLET_FORM_COPY.failed,
+        cause instanceof ApiRequestError ? cause.userMessage : copy.failed,
       );
     }
   }
@@ -244,19 +248,19 @@ function WalletFields({
       <fieldset disabled={pending} className="contents">
         {stored?.type === 'credit' ? (
           <Input
-            label={WALLET_FORM_COPY.type}
-            value={WALLET_TYPE_LABELS.credit}
+            label={copy.type}
+            value={typeLabels.credit}
             readOnly
             disabled
           />
         ) : (
           <div className="flex flex-col gap-1.5">
             <span aria-hidden="true" className={groupLabel}>
-              {WALLET_FORM_COPY.type}
+              {copy.type}
             </span>
             <SegmentedControl
-              label={WALLET_FORM_COPY.type}
-              options={TYPE_OPTIONS}
+              label={copy.type}
+              options={typeOptions}
               value={type}
               size="md"
               stretch
@@ -270,8 +274,8 @@ function WalletFields({
 
         <div className={cn('grid items-start gap-3', !cash && 'grid-cols-2')}>
           <Input
-            label={WALLET_FORM_COPY.name}
-            placeholder={WALLET_FORM_COPY.namePlaceholder}
+            label={copy.name}
+            placeholder={copy.namePlaceholder}
             autoComplete="off"
             value={name}
             maxLength={100}
@@ -283,8 +287,8 @@ function WalletFields({
           />
           {cash ? null : (
             <Input
-              label={WALLET_FORM_COPY.digits}
-              placeholder={WALLET_FORM_COPY.digitsPlaceholder}
+              label={copy.digits}
+              placeholder={copy.digitsPlaceholder}
               autoComplete="off"
               inputMode="numeric"
               maxLength={4}
@@ -302,12 +306,12 @@ function WalletFields({
         {stored ? null : (
           <MoneyInput
             className="border border-border"
-            label={WALLET_FORM_COPY.opening}
+            label={copy.opening}
             kind="transfer"
             allowZero
             value={opening}
             disabled={pending}
-            hint={WALLET_FORM_COPY.openingHint}
+            hint={copy.openingHint}
             error={errors.opening}
             onValueChange={(next, detail) => {
               setOpening(next);
@@ -320,12 +324,12 @@ function WalletFields({
         {adjustable ? (
           <MoneyInput
             className="border border-border"
-            label={WALLET_FORM_COPY.balance}
+            label={copy.balance}
             kind="transfer"
             allowZero
             value={balance}
             disabled={pending}
-            hint={WALLET_FORM_COPY.balanceHint}
+            hint={copy.balanceHint}
             error={errors.balance}
             onValueChange={(next, detail) => {
               setBalance(next);
@@ -337,11 +341,11 @@ function WalletFields({
 
         <div className="flex flex-col gap-1.5">
           <span aria-hidden="true" className={groupLabel}>
-            {WALLET_FORM_COPY.color}
+            {copy.color}
           </span>
           <div
             role="radiogroup"
-            aria-label={WALLET_FORM_COPY.color}
+            aria-label={copy.color}
             className="flex flex-wrap gap-2.5"
           >
             {walletColorSchema.options.map((option) => (
@@ -350,7 +354,7 @@ function WalletFields({
                 type="button"
                 role="radio"
                 aria-checked={option === shownColor}
-                aria-label={COLOR_LABELS[option]}
+                aria-label={colorLabels[option]}
                 onClick={() => setColor(option)}
                 className={cn(
                   // The area of a finger is 44px around the 32px swatch.
@@ -367,14 +371,14 @@ function WalletFields({
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-0.5">
             <span aria-hidden="true" className="text-body font-semibold">
-              {WALLET_FORM_COPY.counted}
+              {copy.counted}
             </span>
             <span className="text-caption leading-[17px] font-medium text-text-muted">
-              {WALLET_FORM_COPY.countedHint}
+              {copy.countedHint}
             </span>
           </div>
           <Switch
-            label={WALLET_FORM_COPY.counted}
+            label={copy.counted}
             checked={counted}
             disabled={pending}
             onChange={setCounted}
@@ -389,7 +393,7 @@ function WalletFields({
               {preview.name}
             </span>
             <span className="truncate text-caption font-medium text-text-muted">
-              {WALLET_TYPE_LABELS[type]}
+              {typeLabels[type]}
               {!cash && walletLast4Schema.safeParse(digits).success
                 ? ` · ${lastDigits(digits)}`
                 : ''}
@@ -418,16 +422,16 @@ function WalletFields({
             }}
           >
             <Archive aria-hidden="true" className="size-4" strokeWidth={2.2} />
-            {ARCHIVE_COPY.action}
+            {archiveCopy.action}
           </Button>
         ) : null}
 
         <DialogActions className={FORM_ACTIONS}>
           <Button type="button" variant="secondary" onClick={onClose}>
-            {WALLET_FORM_COPY.cancel}
+            {copy.cancel}
           </Button>
           <Button type="submit" loading={pending}>
-            {stored ? WALLET_FORM_COPY.save : WALLET_FORM_COPY.add}
+            {stored ? copy.save : copy.add}
           </Button>
         </DialogActions>
       </fieldset>

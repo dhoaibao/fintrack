@@ -1,5 +1,5 @@
 import type { Category, PendingListItem, Wallet } from '@fintrack/shared';
-import { Button, useToast } from '@fintrack/ui';
+import { Button, useCopy, useToast } from '@fintrack/ui';
 import { Check } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { ApiRequestError } from '../lib/api.js';
@@ -17,8 +17,7 @@ import {
 } from '../quick-add/draft.js';
 import { describeQuickAddError } from '../quick-add/errors.js';
 import { ItemCard } from '../quick-add/item-card.js';
-
-const GONE = 'Khoản này không còn chờ xác nhận';
+import { PENDING_COPY } from './copy.js';
 
 /** The record without one key. */
 function without<T>(record: Record<string, T>, key: string) {
@@ -48,6 +47,7 @@ export function PendingItems({
   const confirmMutation = useConfirmPendingItemMutation(workspaceId);
   const discardMutation = useDiscardPendingItemMutation(workspaceId);
   const { toast } = useToast();
+  const copy = useCopy(PENDING_COPY);
   // What the user changed on a card, until it is confirmed or discarded.
   const [edits, setEdits] = useState<Record<string, DraftItem>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -67,14 +67,14 @@ export function PendingItems({
         role="status"
         className="flex items-center justify-between gap-3 rounded-card border border-border bg-surface px-4 py-3 text-small font-semibold text-text shadow-card"
       >
-        <span>Không tải được các khoản cần xác nhận.</span>
+        <span>{copy.readFailed}</span>
         <Button
           variant="secondary"
           size="sm"
           onClick={() => void query.refetch()}
           className="shrink-0 max-md:h-11"
         >
-          Thử lại
+          {copy.retry}
         </Button>
       </div>
     ) : null;
@@ -117,7 +117,7 @@ export function PendingItems({
   function failed(key: string, cause: unknown) {
     if (cause instanceof ApiRequestError && cause.status === 404) {
       forget(key);
-      toast({ tone: 'compact', title: GONE });
+      toast({ tone: 'compact', title: copy.gone });
       return;
     }
     setErrors((current) => ({
@@ -136,7 +136,7 @@ export function PendingItems({
         input: toConfirmInput(draft),
       });
       forget(key);
-      toast({ tone: 'compact', title: 'Đã lưu 1 giao dịch' });
+      toast({ tone: 'compact', title: copy.saved });
     } catch (cause) {
       failed(key, cause);
     } finally {
@@ -153,7 +153,7 @@ export function PendingItems({
         index: item.index,
       });
       forget(key);
-      toast({ tone: 'compact', title: 'Đã bỏ 1 khoản chờ' });
+      toast({ tone: 'compact', title: copy.discarded });
     } catch (cause) {
       failed(key, cause);
     } finally {
@@ -169,15 +169,13 @@ export function PendingItems({
       <div className="flex flex-col gap-0.5">
         <div className="flex items-center gap-2">
           <h2 id="pending-items-title" className="text-h2 text-text">
-            Cần xác nhận
+            {copy.title}
           </h2>
           <span className="inline-flex h-5.5 items-center rounded-badge bg-warning-soft px-2 text-caption font-semibold whitespace-nowrap text-warning">
-            {items.length} khoản
+            {copy.count(items.length)}
           </span>
         </div>
-        <p className="text-small text-text-muted">
-          Chưa tính vào số dư và tổng thu chi cho tới khi bạn lưu.
-        </p>
+        <p className="text-small text-text-muted">{copy.note}</p>
       </div>
       <ul className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
         {items.map((item) => {
@@ -221,7 +219,7 @@ export function PendingItems({
                     strokeWidth={2.4}
                   />
                 )}
-                Lưu giao dịch
+                {copy.save}
               </Button>
             </ItemCard>
           );

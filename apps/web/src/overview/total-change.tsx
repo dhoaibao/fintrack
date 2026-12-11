@@ -1,6 +1,6 @@
 /** How the total moved since the same day of last month (ADR-069). */
 import type { OverviewInsights } from '@fintrack/shared';
-import { cn } from '@fintrack/ui';
+import { cn, useLanguage } from '@fintrack/ui';
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
 import { totalChange } from './copy.js';
 
@@ -19,7 +19,7 @@ export function TotalChange({
   band?: boolean;
   short?: boolean;
 }) {
-  const words = totalChange(change);
+  const words = totalChange(change, useLanguage());
   const Arrow = words.up ? ArrowUpRight : ArrowDownRight;
   return (
     <span

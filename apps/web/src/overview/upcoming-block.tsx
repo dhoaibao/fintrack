@@ -1,6 +1,6 @@
 /** What comes up in the next 14 days, with a tile for each day (ADR-048). */
 import type { OverviewInsights, UpcomingPayment } from '@fintrack/shared';
-import { AmountText } from '@fintrack/ui';
+import { AmountText, useCopy, useLanguage } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { DEBT_DETAIL_PATH } from '../debts/path.js';
@@ -37,21 +37,20 @@ export function UpcomingBody({
   insights: BlockData<OverviewInsights>;
   today: string;
 }) {
+  const copy = useCopy(OVERVIEW_COPY);
+  const language = useLanguage();
   if (!insights.data) {
     return insights.failed ? (
-      <BlockError
-        message={OVERVIEW_COPY.upcomingError}
-        onRetry={insights.retry}
-      />
+      <BlockError message={copy.upcomingError} onRetry={insights.retry} />
     ) : (
-      <BlockSkeleton label={OVERVIEW_COPY.upcomingLoading} />
+      <BlockSkeleton label={copy.upcomingLoading} />
     );
   }
   const { payments, total } = insights.data.upcoming;
   if (payments.length === 0) {
     return (
       <p className="py-6 text-center text-small text-text-muted">
-        {OVERVIEW_COPY.upcomingEmpty}
+        {copy.upcomingEmpty}
       </p>
     );
   }
@@ -72,7 +71,7 @@ export function UpcomingBody({
                   {payment.dueOn.slice(8)}
                 </span>
                 <span className="text-[11px] leading-[13px] font-semibold text-text-muted">
-                  TH {Number(payment.dueOn.slice(5, 7))}
+                  {copy.upcomingMonth(payment.dueOn.slice(0, 7))}
                 </span>
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-px">
@@ -80,7 +79,7 @@ export function UpcomingBody({
                   {payment.name}
                 </span>
                 <span className="text-caption font-medium text-text-muted">
-                  {upcomingLine(payment, today)}
+                  {upcomingLine(payment, today, language)}
                 </span>
               </span>
               <AmountText
@@ -93,7 +92,7 @@ export function UpcomingBody({
       </ul>
       <div className="mt-1 flex items-center justify-between gap-3 border-t border-border pt-3">
         <span className="text-small text-text-muted">
-          Tổng {payments.length} khoản sắp tới
+          {copy.upcomingTotal(payments.length)}
         </span>
         <AmountText amount={total} className="text-body leading-5 font-bold" />
       </div>

@@ -1,4 +1,41 @@
+import type { Language } from '@fintrack/shared';
+import { defineCopy } from '@fintrack/ui';
+
 const pad2 = (value: number) => String(value).padStart(2, '0');
+
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+const LABELS = defineCopy(
+  {
+    locale: 'vi-VN',
+    monthTitle: (month: number, year: string) => `Tháng ${month}, ${year}`,
+    shortMonth: (month: number) => `T${month}`,
+    month: (month: number) => `Tháng ${month}`,
+    today: 'Hôm nay',
+    yesterday: 'Hôm qua',
+  },
+  {
+    locale: 'en-GB',
+    monthTitle: (month: number, year: string) => `${MONTHS[month - 1]} ${year}`,
+    shortMonth: (month: number) => MONTHS[month - 1]!.slice(0, 3),
+    month: (month: number) => MONTHS[month - 1]!,
+    today: 'Today',
+    yesterday: 'Yesterday',
+  },
+);
 
 function getZonedParts(date: Date, timeZone: string) {
   const formatter = new Intl.DateTimeFormat('en-CA', {
@@ -62,19 +99,28 @@ export function getMonthBounds(monthKey: string): { from: string; to: string } {
   };
 }
 
-export function formatMonthTitle(monthKey: string): string {
+export function formatMonthTitle(
+  monthKey: string,
+  language: Language = 'vi',
+): string {
   const [rawYear, rawMonth] = monthKey.split('-');
-  return `Tháng ${Number(rawMonth)}, ${rawYear}`;
+  return LABELS[language].monthTitle(Number(rawMonth), rawYear!);
 }
 
-export function formatShortMonth(monthKey: string): string {
+export function formatShortMonth(
+  monthKey: string,
+  language: Language = 'vi',
+): string {
   const [, rawMonth] = monthKey.split('-');
-  return `T${Number(rawMonth)}`;
+  return LABELS[language].shortMonth(Number(rawMonth));
 }
 
-export function formatMonthChipLabel(monthKey: string): string {
+export function formatMonthChipLabel(
+  monthKey: string,
+  language: Language = 'vi',
+): string {
   const [, rawMonth] = monthKey.split('-');
-  return `Tháng ${Number(rawMonth)}`;
+  return LABELS[language].month(Number(rawMonth));
 }
 
 export function addDaysToIsoDate(isoDate: string, deltaDays: number): string {
@@ -86,14 +132,15 @@ export function addDaysToIsoDate(isoDate: string, deltaDays: number): string {
 export function formatDayGroupLabel(
   isoDate: string,
   todayIsoDate: string,
+  language: Language = 'vi',
 ): string {
   const [, month, day] = isoDate.split('-');
   const shortDate = `${day}/${month}`;
   if (isoDate === todayIsoDate) {
-    return `Hôm nay · ${shortDate}`;
+    return `${LABELS[language].today} · ${shortDate}`;
   }
   if (isoDate === addDaysToIsoDate(todayIsoDate, -1)) {
-    return `Hôm qua · ${shortDate}`;
+    return `${LABELS[language].yesterday} · ${shortDate}`;
   }
   return shortDate;
 }
@@ -117,8 +164,9 @@ export function formatDateTimeInZone(
 export function formatFullDateInZone(
   timeZone: string,
   now: Date = new Date(),
+  language: Language = 'vi',
 ): string {
-  const weekday = new Intl.DateTimeFormat('vi-VN', {
+  const weekday = new Intl.DateTimeFormat(LABELS[language].locale, {
     timeZone,
     weekday: 'long',
   }).format(now);

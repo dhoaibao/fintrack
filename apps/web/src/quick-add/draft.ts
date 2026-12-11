@@ -6,7 +6,9 @@ import {
   type PendingListItem,
   type QuickAddParse,
   type SaveQuickAddItem,
+  type Language,
 } from '@fintrack/shared';
+import { ITEM_COPY } from './copy.js';
 
 /** One item of a parse as the user is editing it. */
 export interface DraftItem {
@@ -100,11 +102,14 @@ export function needsAnswer(draft: DraftItem): boolean {
   return draft.parsed.question !== null && draft.option === null;
 }
 
-export function amountError(draft: DraftItem): string | null {
+export function amountError(
+  draft: DraftItem,
+  language: Language = 'vi',
+): string | null {
   const { amount } = draft;
   const split = splitOf(draft);
   return amount !== null && split !== null && amount > split.totalAmount
-    ? 'Số tiền phần bạn không được vượt quá tổng chia tiền.'
+    ? ITEM_COPY[language].overSplit
     : null;
 }
 
@@ -124,17 +129,23 @@ export interface ConfidenceBadge {
   label: string;
 }
 
-const CONFIRM: ConfidenceBadge = { tone: 'confirm', label: 'Cần bạn xác nhận' };
-
 /** Null for an uncertain item that the user has completed (ADR-017). */
-export function confidenceBadge(draft: DraftItem): ConfidenceBadge | null {
-  if (!isReady(draft)) return CONFIRM;
+export function confidenceBadge(
+  draft: DraftItem,
+  language: Language = 'vi',
+): ConfidenceBadge | null {
+  const copy = ITEM_COPY[language];
+  const confirm: ConfidenceBadge = {
+    tone: 'confirm',
+    label: copy.needsConfirm,
+  };
+  if (!isReady(draft)) return confirm;
   const percent = Math.round(draft.parsed.confidence * 100);
   if (percent >= 90) {
-    return { tone: 'certain', label: `Chắc chắn ${percent}%` };
+    return { tone: 'certain', label: copy.certain(percent) };
   }
-  if (percent >= 70) return { tone: 'likely', label: `Khá chắc ${percent}%` };
-  return draft.touched ? null : CONFIRM;
+  if (percent >= 70) return { tone: 'likely', label: copy.likely(percent) };
+  return draft.touched ? null : confirm;
 }
 
 /**

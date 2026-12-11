@@ -1,11 +1,11 @@
 /** "Đã lưu trữ" of S10 (ADR-066). */
 import type { Wallet } from '@fintrack/shared';
-import { AmountText, Button, Card, cn } from '@fintrack/ui';
+import { AmountText, Button, Card, cn, useCopy } from '@fintrack/ui';
 import { forwardRef } from 'react';
 import { toFormDateTimeParts } from '../lib/date.js';
 import { Badge } from '../overview/block-parts.js';
 import { WALLET_TYPE_LABELS } from '../overview/copy.js';
-import { ARCHIVE_COPY, archivedIn, lastDigits, restoreLabel } from './copy.js';
+import { ARCHIVE_COPY, lastDigits } from './copy.js';
 import { WalletTile } from './wallet-tile.js';
 
 export const ArchivedList = forwardRef<
@@ -23,6 +23,8 @@ export const ArchivedList = forwardRef<
   { wallets, timezone, phone, onRestore, restoring },
   heading,
 ) {
+  const copy = useCopy(ARCHIVE_COPY);
+  const typeLabels = useCopy(WALLET_TYPE_LABELS);
   const rows = wallets.map((wallet) => (
     <li
       key={wallet.id}
@@ -39,10 +41,12 @@ export const ArchivedList = forwardRef<
             {wallet.name}
           </span>
           <span className="text-caption font-medium text-text-muted">
-            {archivedIn(toFormDateTimeParts(wallet.archivedAt!, timezone).date)}{' '}
+            {copy.archivedIn(
+              toFormDateTimeParts(wallet.archivedAt!, timezone).date,
+            )}{' '}
             {/* The type moves to the next line whole. */}
             <span className={cn('whitespace-nowrap', !phone && 'lg:hidden')}>
-              {`· ${WALLET_TYPE_LABELS[wallet.type]}`}
+              {`· ${typeLabels[wallet.type]}`}
             </span>
           </span>
         </span>
@@ -50,7 +54,7 @@ export const ArchivedList = forwardRef<
       {phone ? null : (
         <>
           <span className="w-30 flex-none max-lg:hidden">
-            <Badge tone="plain">{WALLET_TYPE_LABELS[wallet.type]}</Badge>
+            <Badge tone="plain">{typeLabels[wallet.type]}</Badge>
           </span>
           <span className="w-28 flex-none text-small tracking-[0.04em] text-text-2 tabular-nums max-lg:hidden">
             {wallet.last4 ? lastDigits(wallet.last4) : '—'}
@@ -64,12 +68,12 @@ export const ArchivedList = forwardRef<
         <Button
           variant="secondary"
           size="sm"
-          aria-label={restoreLabel(wallet.name)}
+          aria-label={copy.restoreLabel(wallet.name)}
           disabled={restoring}
           onClick={() => onRestore(wallet)}
           className="flex-none max-md:h-11"
         >
-          {ARCHIVE_COPY.restore}
+          {copy.restore}
         </Button>
       ) : null}
     </li>
@@ -86,10 +90,10 @@ export const ArchivedList = forwardRef<
           : 'text-card-title text-text',
       )}
     >
-      {ARCHIVE_COPY.section}
+      {copy.section}
     </h2>
   );
-  const list = <ul aria-label={ARCHIVE_COPY.section}>{rows}</ul>;
+  const list = <ul aria-label={copy.section}>{rows}</ul>;
 
   if (phone) {
     return (
@@ -105,7 +109,7 @@ export const ArchivedList = forwardRef<
     <Card padding="none" className="px-5 pt-5 pb-2">
       <div className="flex flex-col gap-0.5 pb-2">
         {title}
-        <p className="text-small text-text-muted">{ARCHIVE_COPY.sectionNote}</p>
+        <p className="text-small text-text-muted">{copy.sectionNote}</p>
       </div>
       {list}
     </Card>

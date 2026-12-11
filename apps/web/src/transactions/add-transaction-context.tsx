@@ -3,7 +3,7 @@ import {
   type EntryKind,
   type Transaction,
 } from '@fintrack/shared';
-import { useToast } from '@fintrack/ui';
+import { useCopy, useToast } from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
@@ -29,6 +29,7 @@ import {
   type QuickAddHandover,
   type QuickSave,
 } from '../quick-add/use-quick-add-host.js';
+import { TRANSACTION_FORM_COPY } from './copy.js';
 import { duplicateDraftOf, type TransactionDraft } from './drafts.js';
 import { TransactionFormSheet } from './transaction-form-sheet.js';
 
@@ -60,6 +61,7 @@ export function useTransactionModal(): TransactionModalApi {
 
 export function AddTransactionProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
+  const copy = useCopy(TRANSACTION_FORM_COPY);
   const queryClient = useQueryClient();
   const workspaceQuery = useActiveWorkspace();
   const { workspaceId, timezone } = workspaceQuery;
@@ -148,9 +150,9 @@ export function AddTransactionProvider({ children }: { children: ReactNode }) {
     prepError instanceof ApiRequestError
       ? prepError.userMessage
       : prepError
-        ? 'Không thể tải dữ liệu không gian làm việc.'
+        ? copy.workspaceFailed
         : !workspaceQuery.isLoading && workspaceId === null
-          ? 'Không tìm thấy không gian làm việc.'
+          ? copy.workspaceMissing
           : null;
 
   const isPreparing =

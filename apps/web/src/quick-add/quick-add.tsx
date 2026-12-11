@@ -15,6 +15,8 @@ import {
   DialogDescription,
   DialogTitle,
   cn,
+  useCopy,
+  useLanguage,
 } from '@fintrack/ui';
 import { formatVnd } from '@fintrack/shared';
 import { useNavigate } from '@tanstack/react-router';
@@ -26,6 +28,7 @@ import { ApiRequestError, fetchPendingItems } from '../lib/api.js';
 import { getTodayIsoDate } from '../lib/date.js';
 import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { useSaveQuickAddMutation } from '../lib/workspace.js';
+import { QUICK_ADD_COPY } from './copy.js';
 import {
   confirmationFirst,
   isLastQuestion,
@@ -39,7 +42,7 @@ import {
 import {
   describeQuickAddError,
   saveMayHaveHappened,
-  UNKNOWN_SAVE,
+  unknownSaveText,
 } from './errors.js';
 import { chainLine } from './fallback-copy.js';
 import { ItemCard } from './item-card.js';
@@ -95,10 +98,6 @@ export interface QuickAddProps {
   onRetryPrepare: () => void;
 }
 
-const TITLE = 'Nhập nhanh bằng AI';
-const DESCRIPTION =
-  'Gõ như nhắn tin. Nhiều khoản cách nhau bằng dấu phẩy hoặc xuống dòng.';
-
 function ErrorNotice({
   message,
   onRetry,
@@ -106,6 +105,7 @@ function ErrorNotice({
   message: string;
   onRetry?: () => void;
 }) {
+  const copy = useCopy(QUICK_ADD_COPY);
   return (
     <div
       role="alert"
@@ -119,7 +119,7 @@ function ErrorNotice({
           onClick={onRetry}
           className="shrink-0 max-md:h-11"
         >
-          Thử lại
+          {copy.retry}
         </Button>
       ) : null}
     </div>
@@ -159,6 +159,8 @@ export function QuickAdd({
   onRetryPrepare,
 }: QuickAddProps) {
   const phone = useMediaQuery(PHONE_QUERY);
+  const language = useLanguage();
+  const copy = useCopy(QUICK_ADD_COPY);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const handed =
     !unknownSave && handover && 'result' in handover ? handover : null;
@@ -191,7 +193,7 @@ export function QuickAdd({
   const noProvider = providers?.length === 0;
   // The list is in chain order.
   const firstAsked = providers?.find(({ enabled }) => enabled)?.name ?? null;
-  const chain = chainLine(providers);
+  const chain = chainLine(providers, language);
 
   const drafts = result?.drafts ?? [];
   const results = result !== null && !parsing;
@@ -288,7 +290,7 @@ export function QuickAdd({
       }
       const unknown = saveMayHaveHappened(cause, before !== null);
       const message = unknown
-        ? `${describeQuickAddError(cause)} ${UNKNOWN_SAVE}`
+        ? `${describeQuickAddError(cause)} ${unknownSaveText()}`
         : describeQuickAddError(cause);
       const next = unknown ? { ...sent, text, message } : null;
       unsettledNow.current = next;
@@ -331,7 +333,7 @@ export function QuickAdd({
           hint={
             drafts.length > 1 && isLastQuestion(draft, drafts)
               ? // ADR-031.
-                `Chọn một đáp án là lưu được cả ${drafts.length}. Hoặc lưu ${ready} khoản chắc trước, khoản này chờ ở mục Cần xác nhận.`
+                copy.lastQuestion(drafts.length, ready)
               : null
           }
           onChange={(next) => {
@@ -361,7 +363,7 @@ export function QuickAdd({
         checked={learn}
         onChange={(event) => setLearn(event.target.checked)}
       />
-      Ghi nhớ cách tôi sửa để lần sau đoán đúng hơn
+      {copy.learn}
     </label>
   );
 
@@ -377,8 +379,8 @@ export function QuickAdd({
       className={cn(phone && 'min-w-0 whitespace-normal')}
     >
       {phone && showPartial
-        ? `Lưu cả ${drafts.length}`
-        : `Lưu ${drafts.length} giao dịch${total}`}
+        ? copy.saveEvery(drafts.length)
+        : `${copy.save(drafts.length)}${total}`}
       {savingAll ? null : (
         <Check aria-hidden="true" className="size-4" strokeWidth={2.2} />
       )}
@@ -396,9 +398,7 @@ export function QuickAdd({
       disabled={!canSavePartial}
       loading={saveMutation.isPending && partialPressed}
     >
-      {phone
-        ? `Lưu ${partialCount} khoản`
-        : `Lưu ${partialCount} khoản đã chắc`}
+      {phone ? copy.saveItems(partialCount) : copy.saveCertain(partialCount)}
     </Button>
   ) : null;
 
@@ -430,11 +430,11 @@ export function QuickAdd({
       role="status"
       className="shrink-0 rounded-notice bg-warning-soft px-4 py-3 text-small font-semibold text-warning"
     >
-      Câu đã sửa. Kết quả bên dưới là của câu trước.
+      {copy.stale}
     </p>
   ) : null;
 
-  const countTitle = `${drafts.length} khoản đã nhận ra`;
+  const countTitle = copy.found(drafts.length);
   const found = results ? (
     <fieldset disabled={locked} className="contents">
       {fallbackNotice}
@@ -494,7 +494,7 @@ export function QuickAdd({
         />
       )}
       <span className="min-w-0 [overflow-wrap:anywhere]">
-        {chain ?? DESCRIPTION}
+        {chain ?? copy.description}
       </span>
     </>
   );
@@ -523,7 +523,7 @@ export function QuickAdd({
         open
         onOpenChange={handleOpenChange}
         onOpenAutoFocus={focusInput}
-        title={TITLE}
+        title={copy.title}
         head={{ icon, line: <span className={lineClass}>{line}</span> }}
         ground="bg"
         footer={
@@ -545,7 +545,7 @@ export function QuickAdd({
                 <Button
                   variant="secondary"
                   size="icon-lg"
-                  aria-label="Quay lại câu đã nhập"
+                  aria-label={copy.backToText}
                   onClick={() => setShowingResults(false)}
                   disabled={locked}
                   className="shrink-0 [&_svg]:size-[17px]"
@@ -586,7 +586,7 @@ export function QuickAdd({
         <div className="flex items-center gap-3">
           {icon}
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <DialogTitle>{TITLE}</DialogTitle>
+            <DialogTitle>{copy.title}</DialogTitle>
             <DialogDescription className={cn('mt-0', lineClass)}>
               {line}
             </DialogDescription>
@@ -620,7 +620,7 @@ export function QuickAdd({
                   className="size-4"
                   strokeWidth={2.2}
                 />
-                Phân tích lại
+                {copy.parseAgain}
               </Button>
             </div>
             {staleNotice}
@@ -628,7 +628,7 @@ export function QuickAdd({
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-border bg-surface px-4 py-3.5">
               <div className="flex min-w-0 flex-col">
                 <span className="text-caption font-medium text-text-muted">
-                  Tổng chi
+                  {copy.totalExpense}
                 </span>
                 <span className="flex flex-wrap items-baseline gap-x-2">
                   <AmountText
@@ -639,7 +639,7 @@ export function QuickAdd({
                   />
                   {waiting > 0 ? (
                     <span className="text-caption font-semibold text-danger">
-                      +{waiting} khoản chờ chọn
+                      {copy.waitingChoice(waiting)}
                     </span>
                   ) : null}
                 </span>
@@ -650,7 +650,7 @@ export function QuickAdd({
                   disabled={saveMutation.isPending}
                   onClick={() => handleOpenChange(false)}
                 >
-                  Hủy
+                  {copy.cancel}
                 </Button>
                 {partialButton}
                 {saveButton}

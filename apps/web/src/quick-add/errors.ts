@@ -1,4 +1,6 @@
 import { ApiRequestError } from '../lib/api.js';
+import { languageInEffect } from '../lib/language-in-effect.js';
+import { ERRORS_COPY } from './copy.js';
 
 export function describeQuickAddError(cause: unknown): string {
   if (cause instanceof ApiRequestError) return cause.userMessage;
@@ -8,9 +10,9 @@ export function describeQuickAddError(cause: unknown): string {
     cause instanceof TypeError ||
     (cause instanceof DOMException && cause.name === 'TimeoutError')
   ) {
-    return 'Không kết nối được. Kiểm tra mạng rồi thử lại.';
+    return ERRORS_COPY[languageInEffect()].offline;
   }
-  return 'Đã xảy ra lỗi. Vui lòng thử lại.';
+  return ERRORS_COPY[languageInEffect()].failed;
 }
 
 /**
@@ -28,5 +30,7 @@ export function saveMayHaveHappened(
   return status === null || status >= 500;
 }
 
-export const UNKNOWN_SAVE =
-  'Chưa rõ đã lưu hay chưa. Bấm Lưu để thử lại, sẽ không bị lưu trùng.';
+/** What follows the error of a save that may still have happened. */
+export function unknownSaveText(): string {
+  return ERRORS_COPY[languageInEffect()].unknownSave;
+}

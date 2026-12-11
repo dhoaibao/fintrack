@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { budgetQueryKey } from '../budget/queries.js';
 import { goalsQueryKey } from '../goals/queries.js';
+import { keepLanguageInEffect } from './language-in-effect.js';
 import { getTodayIsoDate } from './date.js';
 import {
   applyReplaceAcknowledgment,
@@ -971,6 +972,15 @@ describe('workspace write ledger & query cancellation', () => {
         },
       }),
     ).rejects.toThrow('Giao dịch đang được xử lý, vui lòng đợi.');
+    // The same refusal, worded in the language in effect (ADR-090).
+    keepLanguageInEffect('en');
+    try {
+      await expect(result.current.del.mutateAsync(TX_1)).rejects.toThrow(
+        'This transaction is being updated. Please wait.',
+      );
+    } finally {
+      keepLanguageInEffect('vi');
+    }
 
     resolveUndo(jsonResponse(row35kToday, 200));
     await act(async () => {

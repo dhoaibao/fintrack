@@ -2,6 +2,8 @@ import { Calendar as CalendarIcon } from 'lucide-react';
 import { useState } from 'react';
 import { formatRange, rangePresets, type DateRange } from '../lib/calendar.js';
 import { cn } from '../lib/cn.js';
+import { UI_COPY } from '../lib/copy.js';
+import { useCopy, useLanguage } from '../lib/language.js';
 import { usePhoneViewport } from '../lib/use-phone-viewport.js';
 import { Button } from './button.js';
 import { Chip } from './chip.js';
@@ -38,6 +40,8 @@ export function DateRangePicker({
   onValueChange,
   ...field
 }: DateRangePickerProps) {
+  const language = useLanguage();
+  const copy = useCopy(UI_COPY);
   const [open, setOpen] = useState(false);
   const [ownValue, setOwnValue] = useState(defaultValue ?? null);
   const chosen = value === undefined ? ownValue : value;
@@ -84,7 +88,7 @@ export function DateRangePicker({
         className={height}
         onClick={() => commit(null)}
       >
-        Xóa
+        {copy.clear}
       </Button>
       <Button
         size={size}
@@ -92,7 +96,7 @@ export function DateRangePicker({
         disabled={draft === null}
         onClick={apply}
       >
-        Áp dụng
+        {copy.apply}
       </Button>
     </>
   );
@@ -113,7 +117,7 @@ export function DateRangePicker({
           phone ? 'gap-y-4 pt-1' : 'px-1 pt-1',
         )}
       >
-        {rangePresets(today).map(({ label, range }) => (
+        {rangePresets(today, language).map(({ label, range }) => (
           <Chip
             key={label}
             selected={draft?.from === range.from && draft.to === range.to}

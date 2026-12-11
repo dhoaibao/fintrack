@@ -1,15 +1,7 @@
 /** The ⋯ menu of one transaction, on a row and in its detail (ADR-062). */
-import { Button, Menu, type MenuItem } from '@fintrack/ui';
+import { Button, Menu, useCopy, type MenuItem } from '@fintrack/ui';
 import { Ellipsis, Pencil, Repeat, Split, Trash2 } from 'lucide-react';
-
-export const TRANSACTION_MENU_COPY = {
-  row: 'Thao tác',
-  detail: 'Thao tác khác',
-  edit: 'Sửa',
-  duplicate: 'Nhân bản',
-  makeRule: 'Tạo lịch định kỳ',
-  remove: 'Xóa giao dịch',
-} as const;
+import { TRANSACTION_MENU_COPY } from './copy.js';
 
 /** What can be done with the transaction; what is left out is not offered. */
 export interface TransactionActions {
@@ -19,17 +11,15 @@ export interface TransactionActions {
   onDelete?: () => void;
 }
 
-function itemsOf({
-  onEdit,
-  onDuplicate,
-  onMakeRule,
-  onDelete,
-}: TransactionActions): MenuItem[] {
+function itemsOf(
+  { onEdit, onDuplicate, onMakeRule, onDelete }: TransactionActions,
+  copy: (typeof TRANSACTION_MENU_COPY)['vi'],
+): MenuItem[] {
   const items: MenuItem[] = [];
   if (onEdit) {
     items.push({
       key: 'edit',
-      label: TRANSACTION_MENU_COPY.edit,
+      label: copy.edit,
       icon: <Pencil />,
       onSelect: onEdit,
     });
@@ -37,7 +27,7 @@ function itemsOf({
   if (onDuplicate) {
     items.push({
       key: 'duplicate',
-      label: TRANSACTION_MENU_COPY.duplicate,
+      label: copy.duplicate,
       icon: <Split />,
       onSelect: onDuplicate,
     });
@@ -45,7 +35,7 @@ function itemsOf({
   if (onMakeRule) {
     items.push({
       key: 'rule',
-      label: TRANSACTION_MENU_COPY.makeRule,
+      label: copy.makeRule,
       icon: <Repeat />,
       onSelect: onMakeRule,
     });
@@ -53,7 +43,7 @@ function itemsOf({
   if (onDelete) {
     items.push({
       key: 'remove',
-      label: TRANSACTION_MENU_COPY.remove,
+      label: copy.remove,
       icon: <Trash2 />,
       danger: true,
       separatorBefore: true,
@@ -69,15 +59,16 @@ export function RowMenu({
   className,
   ...actions
 }: TransactionActions & { disabled: boolean; className?: string }) {
+  const copy = useCopy(TRANSACTION_MENU_COPY);
   return (
     <Menu
-      label={TRANSACTION_MENU_COPY.row}
-      items={itemsOf(actions)}
+      label={copy.row}
+      items={itemsOf(actions, copy)}
       trigger={
         <Button
           variant="secondary"
           size="icon-sm"
-          aria-label={TRANSACTION_MENU_COPY.row}
+          aria-label={copy.row}
           disabled={disabled}
           className={className}
         >
@@ -94,17 +85,18 @@ export function DetailMenu({
   large = false,
   ...actions
 }: TransactionActions & { disabled: boolean; large?: boolean }) {
-  const items = itemsOf(actions);
+  const copy = useCopy(TRANSACTION_MENU_COPY);
+  const items = itemsOf(actions, copy);
   if (items.length === 0) return null;
   return (
     <Menu
-      label={TRANSACTION_MENU_COPY.detail}
+      label={copy.detail}
       items={items}
       trigger={
         <Button
           variant="secondary"
           size={large ? 'icon-lg' : 'icon-sm'}
-          aria-label={TRANSACTION_MENU_COPY.detail}
+          aria-label={copy.detail}
           disabled={disabled}
           className={large ? '[&_svg]:size-[17px]' : undefined}
         >

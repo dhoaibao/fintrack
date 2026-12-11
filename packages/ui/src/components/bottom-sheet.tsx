@@ -2,6 +2,8 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { cn } from '../lib/cn.js';
+import { UI_COPY } from '../lib/copy.js';
+import { useCopy } from '../lib/language.js';
 import { Button } from './button.js';
 
 /**
@@ -59,6 +61,7 @@ export function BottomSheet({
   onOpenAutoFocus,
   onCloseAutoFocus,
 }: BottomSheetProps) {
+  const copy = useCopy(UI_COPY);
   return (
     <DialogPrimitive.Root
       open={open}
@@ -106,7 +109,7 @@ export function BottomSheet({
               <Button
                 variant="secondary"
                 size="icon-sm"
-                aria-label="Đóng"
+                aria-label={copy.close}
                 className={cn(
                   'shrink-0',
                   // The drawn head has a 32px button, 44px to touch.

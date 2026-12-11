@@ -3,7 +3,7 @@
  * keeps the name of the total-asset chart that stood here.
  */
 import type { CashFlowMonth, OverviewInsights } from '@fintrack/shared';
-import { SegmentedControl, cn } from '@fintrack/ui';
+import { SegmentedControl, cn, useCopy, useLanguage } from '@fintrack/ui';
 import { useState } from 'react';
 import {
   BlockCard,
@@ -29,8 +29,8 @@ import {
 } from './copy.js';
 
 const SERIES = [
-  { key: 'income', label: OVERVIEW_COPY.income, fill: 'bg-primary' },
-  { key: 'expense', label: OVERVIEW_COPY.expense, fill: 'bg-warning' },
+  { key: 'income', fill: 'bg-primary' },
+  { key: 'expense', fill: 'bg-warning' },
 ] as const;
 
 const LABEL = 'text-caption font-medium text-text-muted';
@@ -49,6 +49,8 @@ function Summary({
   shown: readonly CashFlowMonth[];
   today: string;
 }) {
+  const copy = useCopy(OVERVIEW_COPY);
+  const language = useLanguage();
   const totals = monthTotals(shown);
   const rate = savingsRate(totals.income, totals.expense);
   const current = shown.at(-1)!;
@@ -61,14 +63,14 @@ function Summary({
               aria-hidden="true"
               className={cn('size-2.5 flex-none rounded-[3px]', series.fill)}
             />
-            {series.label} {shown.length} tháng
+            {copy.seriesMonths(copy[series.key], shown.length)}
           </span>
           <span className={FIGURE}>{money(totals[series.key])}</span>
         </div>
       ))}
       {rate ? (
         <div className="flex flex-col gap-0.5">
-          <span className={LABEL}>{OVERVIEW_COPY.savingsRate}</span>
+          <span className={LABEL}>{copy.savingsRate}</span>
           <span
             className={cn(FIGURE, rate.saved ? 'text-success' : 'text-warning')}
           >
@@ -78,13 +80,15 @@ function Summary({
       ) : null}
       <div className="ml-auto flex flex-col items-end gap-0.5">
         <span className={LABEL}>
-          Tháng {Number(current.month.slice(5))} · đến{' '}
           {/* The device may have passed into a month that the read has not. */}
-          {shortDay(dayIn(current.month, today))}
+          {copy.monthUntil(
+            current.month,
+            shortDay(dayIn(current.month, today)),
+          )}
         </span>
         <span className={FIGURE}>
-          {OVERVIEW_COPY.income} {compactMoney(current.income)} ·{' '}
-          {OVERVIEW_COPY.expense} {compactMoney(current.expense)}
+          {copy.income} {compactMoney(current.income, language)} ·{' '}
+          {copy.expense} {compactMoney(current.expense, language)}
         </span>
       </div>
     </div>
@@ -93,6 +97,8 @@ function Summary({
 
 /** A pair of bars for each month, which is a strip to hover, focus, or tap. */
 function Plot({ shown }: { shown: readonly CashFlowMonth[] }) {
+  const copy = useCopy(OVERVIEW_COPY);
+  const language = useLanguage();
   const [active, setActive] = useState<number | null>(null);
   const highest = highestAmount(shown);
   // A new read may hold fewer months than the one the pointer was on.
@@ -106,7 +112,7 @@ function Plot({ shown }: { shown: readonly CashFlowMonth[] }) {
           <button
             key={each.month}
             type="button"
-            aria-label={`${tooltipMonth(each.month)}: ${OVERVIEW_COPY.income} ${money(each.income)}, ${OVERVIEW_COPY.expense} ${money(each.expense)}`}
+            aria-label={`${tooltipMonth(each.month, language)}: ${copy.income} ${money(each.income)}, ${copy.expense} ${money(each.expense)}`}
             onMouseEnter={() => setActive(index)}
             onFocus={() => setActive(index)}
             onClick={() => setActive(index)}
@@ -140,7 +146,7 @@ function Plot({ shown }: { shown: readonly CashFlowMonth[] }) {
                 index === last ? 'font-semibold text-text' : 'text-text-muted',
               )}
             >
-              {axisMonth(each.month)}
+              {axisMonth(each.month, language)}
             </span>
           </button>
         ))}
@@ -153,10 +159,10 @@ function Plot({ shown }: { shown: readonly CashFlowMonth[] }) {
           className="pointer-events-none absolute top-0 flex flex-col gap-0.5 rounded-notice border border-border bg-surface px-3 py-2.5 whitespace-nowrap text-text shadow-popover dark:border-border-strong dark:bg-surface-2"
           style={along(((active + 0.5) / shown.length) * 100)}
         >
-          <span className={LABEL}>{tooltipMonth(point.month)}</span>
+          <span className={LABEL}>{tooltipMonth(point.month, language)}</span>
           {SERIES.map((series) => (
             <span key={series.key} className={FIGURE}>
-              {series.label} {money(point[series.key])}
+              {copy[series.key]} {money(point[series.key])}
             </span>
           ))}
         </div>
@@ -173,19 +179,21 @@ export function CashFlowCard({
   /** Today on the workspace's clock, up to which this month counts. */
   today: string;
 }) {
+  const copy = useCopy(OVERVIEW_COPY);
+  const ranges = useCopy(CASH_RANGES);
   const [range, setRange] = useState('6');
   const months = insights.data?.cashFlow;
   const shown = months?.slice(-Number(range));
   const empty = shown && highestAmount(shown) === 0n;
   return (
     <BlockCard
-      title={OVERVIEW_COPY.chartTitle}
-      subtitle={shown ? `Thu và chi ${shown.length} tháng gần nhất` : undefined}
+      title={copy.chartTitle}
+      subtitle={shown ? copy.chartSubtitle(shown.length) : undefined}
       aside={
         months ? (
           <SegmentedControl
-            label={OVERVIEW_COPY.chartRange}
-            options={CASH_RANGES}
+            label={copy.chartRange}
+            options={ranges}
             value={range}
             onValueChange={setRange}
           />
@@ -194,7 +202,7 @@ export function CashFlowCard({
     >
       {empty ? (
         <p className="flex min-h-35 items-center justify-center text-center text-small text-text-muted">
-          {OVERVIEW_COPY.chartEmpty}
+          {copy.chartEmpty}
         </p>
       ) : shown ? (
         // A new range starts without a pointed month.
@@ -203,15 +211,9 @@ export function CashFlowCard({
           <Plot shown={shown} />
         </div>
       ) : insights.failed ? (
-        <BlockError
-          message={OVERVIEW_COPY.chartError}
-          onRetry={insights.retry}
-        />
+        <BlockError message={copy.chartError} onRetry={insights.retry} />
       ) : (
-        <BlockSkeleton
-          label={OVERVIEW_COPY.chartLoading}
-          className="min-h-35"
-        />
+        <BlockSkeleton label={copy.chartLoading} className="min-h-35" />
       )}
     </BlockCard>
   );

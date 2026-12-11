@@ -1,6 +1,7 @@
 import { parseVnMoney, type CategoryKind } from '@fintrack/shared';
-import { AmountText, cn } from '@fintrack/ui';
+import { AmountText, cn, useCopy } from '@fintrack/ui';
 import { useState } from 'react';
+import { ITEM_COPY } from './copy.js';
 
 /**
  * The amount of an item, which turns into a field when pressed. The item always
@@ -21,12 +22,13 @@ export function AmountField({
   onChange: (amount: bigint | null, unreadable: boolean) => void;
 }) {
   const [text, setText] = useState<string | null>(null);
+  const copy = useCopy(ITEM_COPY);
 
   if (text === null) {
     return (
       <button
         type="button"
-        aria-label={amount === null ? 'Nhập số tiền' : 'Sửa số tiền'}
+        aria-label={amount === null ? copy.enterAmount : copy.editAmount}
         onClick={() => setText(amount?.toString() ?? '')}
         className="flex min-h-11 min-w-11 cursor-pointer items-center justify-end rounded-badge outline-hidden focus-visible:shadow-halo-button md:min-h-0"
       >
@@ -52,7 +54,7 @@ export function AmountField({
   return (
     <input
       autoFocus
-      aria-label="Số tiền"
+      aria-label={copy.amount}
       aria-invalid={unreadable || error !== null || undefined}
       value={text}
       inputMode="text"

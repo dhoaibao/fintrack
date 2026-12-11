@@ -11,6 +11,8 @@ import {
   DialogIcon,
   DialogTitle,
   Skeleton,
+  useCopy,
+  useLanguage,
 } from '@fintrack/ui';
 import { Archive } from 'lucide-react';
 import { useState } from 'react';
@@ -20,13 +22,7 @@ import {
   useWalletArchivePreviewQuery,
 } from '../lib/workspace.js';
 import { NOTICE } from '../shell/form-overlay.js';
-import {
-  ARCHIVE_COPY,
-  ARCHIVE_REFUSALS,
-  archiveText,
-  archiveTitle,
-  refusedTitle,
-} from './copy.js';
+import { ARCHIVE_COPY, ARCHIVE_REFUSALS, archiveText } from './copy.js';
 
 export function ArchiveDialog({
   open,
@@ -78,6 +74,9 @@ function Confirmation({
 }) {
   const preview = useWalletArchivePreviewQuery(workspaceId, wallet.id);
   const archive = useArchiveWalletMutation(workspaceId);
+  const copy = useCopy(ARCHIVE_COPY);
+  const refusals = useCopy(ARCHIVE_REFUSALS);
+  const language = useLanguage();
   const [problem, setProblem] = useState<string | null>(null);
   const found = preview.data;
   const refusal = found?.refusal ?? null;
@@ -94,12 +93,10 @@ function Confirmation({
     } catch (cause) {
       const path =
         cause instanceof ApiRequestError ? cause.details[0]?.path[0] : null;
-      if (path === 'counts') setProblem(ARCHIVE_COPY.changed);
+      if (path === 'counts') setProblem(copy.changed);
       else if (!walletArchiveRefusalSchema.safeParse(path).success) {
         setProblem(
-          cause instanceof ApiRequestError
-            ? cause.userMessage
-            : ARCHIVE_COPY.failed,
+          cause instanceof ApiRequestError ? cause.userMessage : copy.failed,
         );
         return;
       }
@@ -114,30 +111,30 @@ function Confirmation({
         <Archive />
       </DialogIcon>
       <DialogTitle className="break-words">
-        {refusal ? refusedTitle(wallet.name) : archiveTitle(wallet.name)}
+        {refusal ? copy.refusedTitle(wallet.name) : copy.title(wallet.name)}
       </DialogTitle>
       <DialogDescription>
         {refusal
-          ? ARCHIVE_REFUSALS[refusal]
+          ? refusals[refusal]
           : found
-            ? archiveText(found.rules, found.goals)
-            : ARCHIVE_COPY.text}
+            ? archiveText(found.rules, found.goals, language)
+            : copy.text}
       </DialogDescription>
       {found ? null : preview.isError ? (
         <div className="flex flex-wrap items-center gap-3">
           <p role="alert" className="text-small text-danger">
-            {ARCHIVE_COPY.checkFailed}
+            {copy.checkFailed}
           </p>
           <Button
             variant="secondary"
             size="sm"
             onClick={() => void preview.refetch()}
           >
-            {ARCHIVE_COPY.retry}
+            {copy.retry}
           </Button>
         </div>
       ) : (
-        <div role="status" aria-label={ARCHIVE_COPY.checking}>
+        <div role="status" aria-label={copy.checking}>
           <Skeleton className="h-4 w-2/3" />
         </div>
       )}
@@ -149,7 +146,7 @@ function Confirmation({
       <DialogActions className="max-md:*:h-11">
         <DialogCancel asChild>
           <Button variant="secondary">
-            {refusal ? ARCHIVE_COPY.close : ARCHIVE_COPY.cancel}
+            {refusal ? copy.close : copy.cancel}
           </Button>
         </DialogCancel>
         {refusal ? null : (
@@ -158,7 +155,7 @@ function Confirmation({
             loading={archive.isPending}
             onClick={() => void confirm()}
           >
-            {ARCHIVE_COPY.action}
+            {copy.action}
           </Button>
         )}
       </DialogActions>

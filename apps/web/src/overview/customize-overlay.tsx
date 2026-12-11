@@ -9,6 +9,7 @@ import {
   DialogDescription,
   DialogTitle,
   Switch,
+  useCopy,
 } from '@fintrack/ui';
 import {
   ArrowLeftRight,
@@ -40,6 +41,7 @@ function Choices({
   isShown: (block: OverviewBlock) => boolean;
   onChange: (block: OverviewBlock, shown: boolean) => void;
 }) {
+  const labels = useCopy(BLOCK_LABELS);
   return (
     <ul className="flex flex-col">
       {ROWS.map(({ block, Icon }) => (
@@ -56,7 +58,7 @@ function Choices({
               >
                 <Icon className="size-[15px]" strokeWidth={2} />
               </span>
-              {BLOCK_LABELS[block]}
+              {labels[block]}
             </span>
           </Switch>
         </li>
@@ -83,22 +85,21 @@ export function CustomizeOverlay({
   onReset: () => void;
   onOpenChange: (open: boolean) => void;
 }) {
+  const copy = useCopy(OVERVIEW_COPY);
   if (phone) {
     return trigger ? (
       <BottomSheet
         trigger={trigger}
-        title={OVERVIEW_COPY.customizeTitle}
+        title={copy.customizeTitle}
         open={open}
         onOpenChange={onOpenChange}
         footer={
           <Button size="lg" onClick={() => onOpenChange(false)}>
-            {OVERVIEW_COPY.customizeDone}
+            {copy.customizeDone}
           </Button>
         }
       >
-        <p className="text-small text-text-muted">
-          {OVERVIEW_COPY.customizeIntro}
-        </p>
+        <p className="text-small text-text-muted">{copy.customizeIntro}</p>
         <Choices isShown={isShown} onChange={onChange} />
       </BottomSheet>
     ) : null;
@@ -107,17 +108,17 @@ export function CustomizeOverlay({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-[min(460px,calc(100%-3rem))]">
         <div className="flex items-start justify-between gap-3">
-          <DialogTitle>{OVERVIEW_COPY.customizeTitle}</DialogTitle>
+          <DialogTitle>{copy.customizeTitle}</DialogTitle>
           <DialogCloseButton />
         </div>
-        <DialogDescription>{OVERVIEW_COPY.customizeIntro}</DialogDescription>
+        <DialogDescription>{copy.customizeIntro}</DialogDescription>
         <Choices isShown={isShown} onChange={onChange} />
         <DialogActions divided className="justify-between">
           <Button variant="ghost" onClick={onReset}>
-            {OVERVIEW_COPY.customizeReset}
+            {copy.customizeReset}
           </Button>
           <Button onClick={() => onOpenChange(false)}>
-            {OVERVIEW_COPY.customizeDone}
+            {copy.customizeDone}
           </Button>
         </DialogActions>
       </DialogContent>

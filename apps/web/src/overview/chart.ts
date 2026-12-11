@@ -2,14 +2,23 @@
  * The shape of the cash-flow chart of S01 (ADR-068). Heights are screen
  * measures only: no amount is ever made from them.
  */
-import { lastDayOf, type CashFlowMonth } from '@fintrack/shared';
+import { lastDayOf, type CashFlowMonth, type Language } from '@fintrack/shared';
+import { defineCopy } from '@fintrack/ui';
+import { formatShortMonth } from '../lib/date.js';
 
 /** The months of each range; a shorter history shows the months there are. */
-export const CASH_RANGES = [
-  { value: '3', label: '3T' },
-  { value: '6', label: '6T' },
-  { value: '12', label: '1N' },
-];
+export const CASH_RANGES = defineCopy(
+  [
+    { value: '3', label: '3T' },
+    { value: '6', label: '6T' },
+    { value: '12', label: '1N' },
+  ],
+  [
+    { value: '3', label: '3M' },
+    { value: '6', label: '6M' },
+    { value: '12', label: '1Y' },
+  ],
+);
 
 /** The largest bar of the months, which all others are measured against. */
 export function highestAmount(months: readonly CashFlowMonth[]): bigint {
@@ -89,11 +98,16 @@ export function dayIn(month: string, day: string): string {
 }
 
 /** `YYYY-MM` as "T8". */
-export function axisMonth(month: string): string {
-  return `T${Number(month.slice(5))}`;
+export function axisMonth(month: string, language: Language = 'vi'): string {
+  return formatShortMonth(month, language);
 }
 
+const TOOLTIP_MONTH = defineCopy(
+  (month: string) => `Tháng ${Number(month.slice(5))}/${month.slice(0, 4)}`,
+  (month) => `${formatShortMonth(month, 'en')} ${month.slice(0, 4)}`,
+);
+
 /** `YYYY-MM` as "Tháng 8/2026". */
-export function tooltipMonth(month: string): string {
-  return `Tháng ${Number(month.slice(5))}/${month.slice(0, 4)}`;
+export function tooltipMonth(month: string, language: Language = 'vi'): string {
+  return TOOLTIP_MONTH[language](month);
 }

@@ -4,6 +4,7 @@ import {
   type Category,
   type CategoryColorToken,
   type CategoryIcon,
+  type Language,
   type Transaction,
   type TransactionKind,
   type Wallet,
@@ -26,6 +27,7 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react';
+import { LABELS_COPY } from './copy.js';
 
 const ICON_MAP: Record<CategoryIcon, LucideIcon> = {
   utensils: Utensils,
@@ -134,18 +136,19 @@ export function getCategoryTint(colorToken: CategoryColorToken): TintClasses {
 export function getTransactionDisplayTitle(
   tx: Transaction,
   categoryById: ReadonlyMap<string, Category>,
+  language: Language = 'vi',
 ): string {
   if (tx.title && tx.title.trim().length > 0) {
     return tx.title;
   }
   if (tx.kind === 'transfer') {
-    return 'Chuyển ví';
+    return LABELS_COPY[language].transfer;
   }
   if (isAdjustment(tx.kind)) {
     return ADJUSTMENT_TITLE;
   }
   const category = tx.categoryId ? categoryById.get(tx.categoryId) : undefined;
-  return category?.name ?? 'Giao dịch';
+  return category?.name ?? LABELS_COPY[language].transaction;
 }
 
 /** How an amount of this kind is signed. */
@@ -169,16 +172,18 @@ export function getTransactionCategoryLabel(
   tx: Transaction,
   categoryById: ReadonlyMap<string, Category>,
   options: { includeParent?: boolean } = {},
+  language: Language = 'vi',
 ): string {
+  const copy = LABELS_COPY[language];
   if (tx.kind === 'transfer') {
-    return 'Chuyển ví';
+    return copy.transfer;
   }
   if (isAdjustment(tx.kind)) {
-    return tx.kind === 'adjustment_in' ? 'Điều chỉnh tăng' : 'Điều chỉnh giảm';
+    return tx.kind === 'adjustment_in' ? copy.adjustmentIn : copy.adjustmentOut;
   }
   const category = tx.categoryId ? categoryById.get(tx.categoryId) : undefined;
   if (!category) {
-    return 'Khác';
+    return copy.other;
   }
   if (options.includeParent && category.parentId) {
     const parent = categoryById.get(category.parentId);
@@ -192,12 +197,14 @@ export function getTransactionCategoryLabel(
 export function getTransactionWalletLabel(
   tx: Transaction,
   walletById: ReadonlyMap<string, Wallet>,
+  language: Language = 'vi',
 ): string {
-  const fromName = walletById.get(tx.walletId)?.name ?? 'Ví';
+  const copy = LABELS_COPY[language];
+  const fromName = walletById.get(tx.walletId)?.name ?? copy.wallet;
   if (tx.kind === 'transfer') {
     const toName = tx.toWalletId
-      ? (walletById.get(tx.toWalletId)?.name ?? 'Ví đích')
-      : 'Ví đích';
+      ? (walletById.get(tx.toWalletId)?.name ?? copy.targetWallet)
+      : copy.targetWallet;
     return `${fromName} → ${toName}`;
   }
   return fromName;

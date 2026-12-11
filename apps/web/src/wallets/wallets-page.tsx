@@ -1,6 +1,14 @@
 /** Screen S10, the wallets of the workspace (ADR-065, ADR-066). */
 import type { Wallet } from '@fintrack/shared';
-import { AmountText, Button, Card, Skeleton, useToast } from '@fintrack/ui';
+import {
+  AmountText,
+  Button,
+  Card,
+  Skeleton,
+  useToast,
+  useCopy,
+  useLanguage,
+} from '@fintrack/ui';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { ArrowLeftRight, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useRef, useState, type ReactNode, type Ref } from 'react';
@@ -22,14 +30,7 @@ import { movesOf, type Moves } from '../overview/wallets.js';
 import { useTransactionModal } from '../transactions/add-transaction-context.js';
 import { ArchiveDialog } from './archive-dialog.js';
 import { ArchivedList } from './archived-list.js';
-import {
-  ARCHIVE_COPY,
-  archivedToast,
-  restoredToast,
-  typeNames,
-  walletCounts,
-  WALLETS_COPY,
-} from './copy.js';
+import { ARCHIVE_COPY, typeNames, WALLETS_COPY } from './copy.js';
 import { WalletForm } from './wallet-form.js';
 import { openerId, WalletList } from './wallet-list.js';
 
@@ -38,6 +39,8 @@ export function WalletsPage() {
   const { workspaceId, timezone } = workspace;
   const owner = workspace.workspace?.role === 'owner';
   const phone = useMediaQuery(PHONE_QUERY);
+  const copy = useCopy(WALLETS_COPY);
+  const archiveCopy = useCopy(ARCHIVE_COPY);
   const query = useWalletsQuery(workspaceId);
   const wallets = query.data;
   // What moved comes with the figures of the overview, and only for this month:
@@ -73,7 +76,7 @@ export function WalletsPage() {
     <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-4 md:gap-6">
       <PageHeader
         phone={phone}
-        counts={active && walletCounts(active.length, gone!.length)}
+        counts={active && copy.counts(active.length, gone!.length)}
         onAdd={ready ? () => setForm({ open: true }) : undefined}
         onTransfer={ready ? () => openAddTransaction('transfer') : undefined}
       />
@@ -115,7 +118,10 @@ export function WalletsPage() {
               onArchived={(wallet) => {
                 archived.current = true;
                 setAsked((last) => ({ ...last, open: false }));
-                toast({ tone: 'compact', title: archivedToast(wallet.name) });
+                toast({
+                  tone: 'compact',
+                  title: archiveCopy.archivedToast(wallet.name),
+                });
               }}
               onCloseAutoFocus={(event) => {
                 event.preventDefault();
@@ -158,6 +164,7 @@ function PageHeader({
 }) {
   const navigate = useNavigate();
   const router = useRouter();
+  const copy = useCopy(WALLETS_COPY);
 
   if (phone) {
     return (
@@ -165,7 +172,7 @@ function PageHeader({
         <Button
           variant="secondary"
           size="icon-lg"
-          aria-label={WALLETS_COPY.back}
+          aria-label={copy.back}
           // Back where the person came from, else "Tài khoản", the phone's way
           // here (ADR-084).
           onClick={() => {
@@ -177,11 +184,11 @@ function PageHeader({
           <ChevronLeft aria-hidden="true" strokeWidth={2} />
         </Button>
         <h1 className="min-w-0 flex-1 text-[17px] leading-6 font-bold text-text">
-          {WALLETS_COPY.title}
+          {copy.title}
         </h1>
         <Button
           size="icon-lg"
-          aria-label={WALLETS_COPY.add}
+          aria-label={copy.add}
           disabled={!onAdd}
           onClick={onAdd}
           className="[&_svg]:size-[17px]"
@@ -196,21 +203,21 @@ function PageHeader({
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="flex min-w-0 flex-col gap-1">
         <nav
-          aria-label={WALLETS_COPY.crumbs}
+          aria-label={copy.crumbs}
           className="flex items-center gap-1.5 text-small leading-[19px] text-text-muted"
         >
           <Link
             to="/"
             className="rounded-badge outline-hidden hover:underline focus-visible:shadow-halo-button"
           >
-            {WALLETS_COPY.crumbParent}
+            {copy.crumbParent}
           </Link>
           <ChevronRight aria-hidden="true" className="size-3.5" />
           <span aria-current="page" className="font-semibold text-text-2">
-            {WALLETS_COPY.title}
+            {copy.title}
           </span>
         </nav>
-        <h1 className="text-h1 text-text">{WALLETS_COPY.title}</h1>
+        <h1 className="text-h1 text-text">{copy.title}</h1>
         <p className="min-h-5 text-body text-text-muted">{counts}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -220,11 +227,11 @@ function PageHeader({
             className="size-4"
             strokeWidth={2.2}
           />
-          {WALLETS_COPY.transfer}
+          {copy.transfer}
         </Button>
         <Button disabled={!onAdd} onClick={onAdd}>
           <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
-          {WALLETS_COPY.add}
+          {copy.add}
         </Button>
       </div>
     </header>
@@ -278,11 +285,13 @@ function Summary({
   /** Left out while it is read, or where there was no total to compare with. */
   change?: Change | null;
 }) {
+  const copy = useCopy(WALLETS_COPY);
+  const language = useLanguage();
   const counted = wallets.filter((wallet) => wallet.includeInNetWorth);
   const daily = counted.filter((wallet) => wallet.type !== 'savings');
   const total = (
     <Figure
-      label={totalLabel(counted.filter(isActive).length)}
+      label={totalLabel(counted.filter(isActive).length, language)}
       amount={sum(counted)}
       note={change ? <TotalChange change={change} short={phone} /> : null}
     />
@@ -292,12 +301,12 @@ function Summary({
     <div className="grid grid-cols-3 gap-4">
       {total}
       <Figure
-        label={WALLETS_COPY.daily}
+        label={copy.daily}
         amount={sum(daily)}
-        note={typeNames(daily.filter(isActive))}
+        note={typeNames(daily.filter(isActive), language)}
       />
       <Figure
-        label={WALLETS_COPY.savings}
+        label={copy.savings}
         amount={sum(counted.filter((wallet) => wallet.type === 'savings'))}
       />
     </div>
@@ -330,6 +339,7 @@ function Ordered({
   onArchive?: (wallet: Wallet) => void;
 }) {
   const reorder = useReorderWalletsMutation(workspaceId);
+  const copy = useCopy(WALLETS_COPY);
   const { toast } = useToast();
 
   function put(move: Move, latest: readonly Wallet[]) {
@@ -342,9 +352,9 @@ function Ordered({
       onError: () =>
         toast({
           tone: 'error',
-          title: WALLETS_COPY.orderFailed,
+          title: copy.orderFailed,
           action: {
-            label: WALLETS_COPY.retry,
+            label: copy.retry,
             // The list may have changed since: the move is made in what is
             // there now.
             onClick: () =>
@@ -385,17 +395,21 @@ function Archived({
   owner: boolean;
 }) {
   const restore = useRestoreWalletMutation(workspaceId);
+  const archiveCopy = useCopy(ARCHIVE_COPY);
   const { toast } = useToast();
 
   function put(wallet: Wallet) {
     restore.mutate(wallet.id, {
       onSuccess: () =>
-        toast({ tone: 'compact', title: restoredToast(wallet.name) }),
+        toast({
+          tone: 'compact',
+          title: archiveCopy.restoredToast(wallet.name),
+        }),
       onError: () =>
         toast({
           tone: 'error',
-          title: ARCHIVE_COPY.restoreFailed,
-          action: { label: ARCHIVE_COPY.retry, onClick: () => put(wallet) },
+          title: archiveCopy.restoreFailed,
+          action: { label: archiveCopy.retry, onClick: () => put(wallet) },
         }),
     });
   }
@@ -413,10 +427,11 @@ function Archived({
 }
 
 function Loading() {
+  const copy = useCopy(WALLETS_COPY);
   return (
     <div
       role="status"
-      aria-label={WALLETS_COPY.loading}
+      aria-label={copy.loading}
       className="flex flex-col gap-3 md:gap-6"
     >
       <div className="grid gap-4 md:grid-cols-3">
@@ -434,16 +449,17 @@ function Loading() {
 }
 
 function LoadError({ onRetry }: { onRetry: () => void }) {
+  const copy = useCopy(WALLETS_COPY);
   return (
     <Card
       padding="none"
       className="flex flex-col items-center gap-3 px-4 py-10 text-center"
     >
       <p role="alert" className="text-body font-semibold text-text">
-        {WALLETS_COPY.loadError}
+        {copy.loadError}
       </p>
       <Button variant="secondary" onClick={onRetry} className="max-md:h-11">
-        {WALLETS_COPY.retry}
+        {copy.retry}
       </Button>
     </Card>
   );

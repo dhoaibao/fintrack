@@ -1,6 +1,6 @@
 /** Goals and funds on S01, as rows with a bar (ADR-048). */
 import type { Goal, GoalsView } from '@fintrack/shared';
-import { cn } from '@fintrack/ui';
+import { cn, useCopy, useLanguage } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
 import { PiggyBank, Target } from 'lucide-react';
 import { percentOf } from '../budget/copy.js';
@@ -36,6 +36,7 @@ function colorsOf(goal: Goal) {
 }
 
 function GoalRow({ goal }: { goal: Goal }) {
+  const language = useLanguage();
   const colors = colorsOf(goal);
   const Icon = goal.kind === 'emergency' ? PiggyBank : Target;
   const saved = goal.saved < 0n ? 0n : goal.saved;
@@ -61,7 +62,7 @@ function GoalRow({ goal }: { goal: Goal }) {
               {goal.name}
             </span>
             <span className="truncate text-caption font-medium text-text-muted">
-              {goalLine(goal)}
+              {goalLine(goal, language)}
             </span>
           </span>
           {goal.status ? (
@@ -77,8 +78,10 @@ function GoalRow({ goal }: { goal: Goal }) {
                 : `${money(goal.saved)} / ${money(goal.target)}`
             }
           >
-            {compactMoney(saved)}
-            {goal.target === null ? null : ` / ${compactMoney(goal.target)}`}
+            {compactMoney(saved, language)}
+            {goal.target === null
+              ? null
+              : ` / ${compactMoney(goal.target, language)}`}
           </span>
         </span>
         {goal.target === null ? null : (
@@ -89,28 +92,23 @@ function GoalRow({ goal }: { goal: Goal }) {
   );
 }
 
-const allLink = (
-  <Link to={GOALS_PATH} className={MORE_LINK}>
-    <MoreLinkText>{OVERVIEW_COPY.goalsLink}</MoreLinkText>
-  </Link>
-);
-
 /** The rows without the card around them, for the card and the phone row. */
 export function GoalsBody({ goals }: { goals: BlockData<GoalsView> }) {
+  const copy = useCopy(OVERVIEW_COPY);
   if (!goals.data) {
     return goals.failed ? (
-      <BlockError message={OVERVIEW_COPY.goalsError} onRetry={goals.retry} />
+      <BlockError message={copy.goalsError} onRetry={goals.retry} />
     ) : (
-      <BlockSkeleton label={OVERVIEW_COPY.goalsLoading} />
+      <BlockSkeleton label={copy.goalsLoading} />
     );
   }
   const list = allGoals(goals.data).slice(0, SHOWN);
   if (list.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 py-6 text-center">
-        <p className="text-small text-text-muted">{OVERVIEW_COPY.goalsEmpty}</p>
+        <p className="text-small text-text-muted">{copy.goalsEmpty}</p>
         <Link to={GOALS_PATH} className={MORE_LINK}>
-          {OVERVIEW_COPY.goalsCreate}
+          {copy.goalsCreate}
         </Link>
       </div>
     );
@@ -125,21 +123,30 @@ export function GoalsBody({ goals }: { goals: BlockData<GoalsView> }) {
 }
 
 export function GoalsLink() {
-  return allLink;
+  const copy = useCopy(OVERVIEW_COPY);
+  return (
+    <Link to={GOALS_PATH} className={MORE_LINK}>
+      <MoreLinkText>{copy.goalsLink}</MoreLinkText>
+    </Link>
+  );
 }
 
 export function GoalsCard({ goals }: { goals: BlockData<GoalsView> }) {
+  const copy = useCopy(OVERVIEW_COPY);
   const view = goals.data;
   const count = view ? allGoals(view).length : 0;
   return (
     <BlockCard
-      title={OVERVIEW_COPY.goalsTitle}
+      title={copy.goalsTitle}
       subtitle={
         view && count > 0
-          ? `Đang để dành ${money(view.totals.saved < 0n ? 0n : view.totals.saved)} · ${count} mục tiêu`
+          ? copy.goalsSaved(
+              money(view.totals.saved < 0n ? 0n : view.totals.saved),
+              count,
+            )
           : undefined
       }
-      aside={allLink}
+      aside={<GoalsLink />}
     >
       <GoalsBody goals={goals} />
     </BlockCard>

@@ -18,41 +18,47 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { Wallet } from '@fintrack/shared';
-import { AmountText, Button, Card, Menu, cn } from '@fintrack/ui';
+import {
+  AmountText,
+  Button,
+  Card,
+  Menu,
+  cn,
+  useCopy,
+  useLanguage,
+} from '@fintrack/ui';
 import { Archive, Ellipsis, GripVertical, Pencil } from 'lucide-react';
 import { useId } from 'react';
 import { Badge } from '../overview/block-parts.js';
 import { WALLET_TYPE_LABELS, walletChange } from '../overview/copy.js';
 import type { Moves } from '../overview/wallets.js';
-import {
-  ARCHIVE_COPY,
-  editLabel,
-  gripLabel,
-  lastDigits,
-  menuLabel,
-  moreLabel,
-  WALLETS_COPY,
-} from './copy.js';
+import { ARCHIVE_COPY, lastDigits, WALLETS_COPY } from './copy.js';
 import { WalletTile } from './wallet-tile.js';
 
 /** What a screen reader hears, with names and places instead of ids. */
-function announcements(wallets: readonly Wallet[]): Announcements {
+function announcements(
+  wallets: readonly Wallet[],
+  copy: (typeof WALLETS_COPY)['vi'],
+): Announcements {
   const nameOf = (id: UniqueIdentifier) =>
-    wallets.find((wallet) => wallet.id === id)?.name ?? WALLETS_COPY.name;
+    wallets.find((wallet) => wallet.id === id)?.name ?? copy.name;
   const placeOf = (id: UniqueIdentifier) =>
-    `vị trí ${wallets.findIndex((wallet) => wallet.id === id) + 1} trên ${wallets.length}`;
+    copy.place(
+      wallets.findIndex((wallet) => wallet.id === id) + 1,
+      wallets.length,
+    );
   return {
     onDragStart: ({ active }) =>
-      `Đã nhấc ${nameOf(active.id)}, ${placeOf(active.id)}.`,
+      copy.picked(nameOf(active.id), placeOf(active.id)),
     onDragOver: ({ active, over }) =>
       over
-        ? `${nameOf(active.id)} đang ở ${placeOf(over.id)}.`
-        : `${nameOf(active.id)} đang ở ngoài danh sách.`,
+        ? copy.movedOver(nameOf(active.id), placeOf(over.id))
+        : copy.outside(nameOf(active.id)),
     onDragEnd: ({ active, over }) =>
       over
-        ? `Đã đặt ${nameOf(active.id)} ở ${placeOf(over.id)}.`
-        : `Đã đặt ${nameOf(active.id)} về chỗ cũ.`,
-    onDragCancel: ({ active }) => `Đã hủy, ${nameOf(active.id)} về chỗ cũ.`,
+        ? copy.dropped(nameOf(active.id), placeOf(over.id))
+        : copy.putBack(nameOf(active.id)),
+    onDragCancel: ({ active }) => copy.cancelled(nameOf(active.id)),
   };
 }
 
@@ -77,6 +83,7 @@ function Moved({
   phone: boolean;
   className?: string;
 }) {
+  const language = useLanguage();
   return (
     <span
       className={cn(
@@ -89,17 +96,18 @@ function Moved({
         className,
       )}
     >
-      {walletChange(amount)}
+      {walletChange(amount, language)}
     </span>
   );
 }
 
 function Names({ wallet, phone }: { wallet: Wallet; phone: boolean }) {
-  const type = WALLET_TYPE_LABELS[wallet.type];
+  const copy = useCopy(WALLETS_COPY);
+  const type = useCopy(WALLET_TYPE_LABELS)[wallet.type];
   const digits = wallet.last4
     ? lastDigits(wallet.last4)
     : wallet.type === 'cash'
-      ? WALLETS_COPY.noDigits
+      ? copy.noDigits
       : null;
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-px">
@@ -124,7 +132,7 @@ function Names({ wallet, phone }: { wallet: Wallet; phone: boolean }) {
       </span>
       {wallet.includeInNetWorth ? null : (
         <span className="text-caption font-medium text-text-muted">
-          {WALLETS_COPY.uncounted}
+          {copy.uncounted}
         </span>
       )}
     </span>
@@ -148,6 +156,7 @@ function WalletRow({
   /** Left out where the row offers no archive. */
   onArchive?: (wallet: Wallet) => void;
 }) {
+  const copy = useCopy(WALLETS_COPY);
   const {
     attributes,
     listeners,
@@ -159,9 +168,11 @@ function WalletRow({
   } = useSortable({
     id: wallet.id,
     disabled,
-    attributes: { roleDescription: WALLETS_COPY.dragRole },
+    attributes: { roleDescription: copy.dragRole },
   });
   const detailsId = useId();
+  const archiveCopy = useCopy(ARCHIVE_COPY);
+  const typeLabels = useCopy(WALLET_TYPE_LABELS);
   const balance = (
     <AmountText amount={wallet.balance} className="text-body font-bold" />
   );
@@ -180,7 +191,7 @@ function WalletRow({
         ref={setActivatorNodeRef}
         {...attributes}
         {...listeners}
-        aria-label={gripLabel(wallet.name)}
+        aria-label={copy.gripLabel(wallet.name)}
         className={cn(
           // A press and hold starts a drag, so it must not select text.
           'flex size-8 flex-none cursor-grab touch-manipulation items-center justify-center rounded-icon-sm text-text-muted outline-hidden select-none [-webkit-touch-callout:none] focus-visible:shadow-halo-button aria-disabled:cursor-default max-md:-mr-2 max-md:-ml-3 max-md:size-11',
@@ -193,7 +204,7 @@ function WalletRow({
         <button
           type="button"
           id={openerId(wallet.id)}
-          aria-label={editLabel(wallet.name)}
+          aria-label={copy.editLabel(wallet.name)}
           // The name says what a press does; the rest of the row describes it.
           aria-describedby={detailsId}
           onClick={() => onEdit(wallet)}
@@ -218,7 +229,7 @@ function WalletRow({
             <Names wallet={wallet} phone={false} />
           </span>
           <span className={TYPE_CELL}>
-            <Badge tone="plain">{WALLET_TYPE_LABELS[wallet.type]}</Badge>
+            <Badge tone="plain">{typeLabels[wallet.type]}</Badge>
           </span>
           <span
             className={cn(
@@ -242,21 +253,21 @@ function WalletRow({
           <Button
             variant="secondary"
             size="icon-sm"
-            aria-label={editLabel(wallet.name)}
+            aria-label={copy.editLabel(wallet.name)}
             onClick={() => onEdit(wallet)}
           >
             <Pencil aria-hidden="true" strokeWidth={2} />
           </Button>
           {onArchive ? (
             <Menu
-              label={menuLabel(wallet.name)}
+              label={copy.menuLabel(wallet.name)}
               align="end"
               trigger={
                 <Button
                   id={openerId(wallet.id)}
                   variant="secondary"
                   size="icon-sm"
-                  aria-label={moreLabel(wallet.name)}
+                  aria-label={copy.moreLabel(wallet.name)}
                   className="-ml-1 lg:-ml-2"
                 >
                   <Ellipsis aria-hidden="true" strokeWidth={2} />
@@ -265,7 +276,7 @@ function WalletRow({
               items={[
                 {
                   key: 'archive',
-                  label: ARCHIVE_COPY.action,
+                  label: archiveCopy.action,
                   icon: <Archive />,
                   onSelect: () => onArchive(wallet),
                 },
@@ -308,15 +319,16 @@ export function WalletList({
     }),
   );
   const ids = wallets.map(({ id }) => id);
+  const copy = useCopy(WALLETS_COPY);
 
   return (
     <Card padding="none" className="px-4 py-0.5 md:px-5 md:pt-5 md:pb-2">
       {phone ? null : (
         <>
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h2 className="text-card-title text-text">{WALLETS_COPY.active}</h2>
+            <h2 className="text-card-title text-text">{copy.active}</h2>
             <span className="text-caption font-medium text-text-muted">
-              {WALLETS_COPY.orderHint}
+              {copy.orderHint}
             </span>
           </div>
           <div
@@ -327,11 +339,11 @@ export function WalletList({
             )}
           >
             <span className="w-8 flex-none" />
-            <span className="flex-1">{WALLETS_COPY.name}</span>
-            <span className={TYPE_CELL}>{WALLETS_COPY.type}</span>
-            <span className={DIGITS_CELL}>{WALLETS_COPY.digits}</span>
-            <span className={BALANCE_CELL}>{WALLETS_COPY.balance}</span>
-            <span className={CHANGE_CELL}>{WALLETS_COPY.change}</span>
+            <span className="flex-1">{copy.name}</span>
+            <span className={TYPE_CELL}>{copy.type}</span>
+            <span className={DIGITS_CELL}>{copy.digits}</span>
+            <span className={BALANCE_CELL}>{copy.balance}</span>
+            <span className={CHANGE_CELL}>{copy.change}</span>
             <span className="w-8 flex-none" />
             {onArchive ? <span className="-ml-2 w-8 flex-none" /> : null}
           </div>
@@ -341,8 +353,8 @@ export function WalletList({
         sensors={sensors}
         collisionDetection={closestCenter}
         accessibility={{
-          screenReaderInstructions: { draggable: WALLETS_COPY.dragHelp },
-          announcements: announcements(wallets),
+          screenReaderInstructions: { draggable: copy.dragHelp },
+          announcements: announcements(wallets, copy),
         }}
         onDragEnd={({ active, over }) => {
           if (over && over.id !== active.id) {
@@ -351,7 +363,7 @@ export function WalletList({
         }}
       >
         <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-          <ul aria-label={WALLETS_COPY.active}>
+          <ul aria-label={copy.active}>
             {wallets.map((wallet) => (
               <WalletRow
                 key={wallet.id}

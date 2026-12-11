@@ -2,6 +2,8 @@ import * as PopoverPrimitive from '@radix-ui/react-popover';
 import { Plus } from 'lucide-react';
 import { useId, useState, type KeyboardEvent } from 'react';
 import { cn } from '../lib/cn.js';
+import { UI_COPY } from '../lib/copy.js';
+import { useCopy } from '../lib/language.js';
 import { floatingSurface } from './floating-layer.js';
 import { Input, type InputProps } from './input.js';
 import {
@@ -70,13 +72,15 @@ export function Combobox({
   items,
   onSelect,
   heading,
-  newTextNote = 'Tên mới',
+  newTextNote: givenNote,
   id,
   disabled,
   readOnly,
   onKeyDown,
   ...props
 }: ComboboxProps) {
+  const copy = useCopy(UI_COPY);
+  const newTextNote = givenNote ?? copy.newTextNote;
   const generatedId = useId();
   const fieldId = id ?? generatedId;
   const listId = `${fieldId}-list`;
@@ -231,7 +235,7 @@ export function Combobox({
                   <Plus className="size-[15px]" />
                 </span>
                 <OptionText
-                  label={`Dùng “${typed}”`}
+                  label={copy.useTyped(typed)}
                   description={newTextNote}
                 />
               </div>

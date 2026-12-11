@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { addDays, formatDate, formatDayMonth } from '../lib/calendar.js';
 import { usePhoneViewport } from '../lib/use-phone-viewport.js';
 import { cn } from '../lib/cn.js';
+import { UI_COPY } from '../lib/copy.js';
+import { useCopy } from '../lib/language.js';
 import { Button } from './button.js';
 import { Chip } from './chip.js';
 import {
@@ -41,6 +43,7 @@ export function DatePicker({
   formatValue = formatDate,
   ...field
 }: DatePickerProps) {
+  const copy = useCopy(UI_COPY);
   const [open, setOpen] = useState(false);
   const [ownValue, setOwnValue] = useState(defaultValue ?? null);
   const chosen = value === undefined ? ownValue : value;
@@ -75,8 +78,8 @@ export function DatePicker({
   const chips = (
     <>
       {[
-        { label: 'Hôm nay', date: today },
-        { label: 'Hôm qua', date: yesterday },
+        { label: copy.today, date: today },
+        { label: copy.yesterday, date: yesterday },
       ].map(({ label, date }) => (
         <Chip key={label} selected={shown === date} onClick={() => pick(date)}>
           {label}
@@ -111,10 +114,10 @@ export function DatePicker({
               size="lg"
               onClick={() => setOpen(false)}
             >
-              Huỷ
+              {copy.cancel}
             </Button>
             <Button size="lg" onClick={() => commit(held)}>
-              {`Chọn ${formatDayMonth(held)}`}
+              {copy.pick(formatDayMonth(held))}
             </Button>
           </>
         ) : undefined
@@ -135,7 +138,7 @@ export function DatePicker({
                   ?.focus()
               }
             >
-              Chọn ngày
+              {copy.chooseDate}
             </Chip>
           </div>
           <div>{calendar}</div>

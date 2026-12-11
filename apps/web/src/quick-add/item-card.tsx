@@ -1,19 +1,23 @@
-import { formatVnd, type Category, type Wallet } from '@fintrack/shared';
-import { Button, Chip, cn } from '@fintrack/ui';
+import {
+  formatVnd,
+  type Category,
+  type Language,
+  type Wallet,
+} from '@fintrack/shared';
+import { Button, Chip, cn, useCopy, useLanguage } from '@fintrack/ui';
 import { Tag, Users, Wallet as WalletIcon, X } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { addDaysToIsoDate } from '../lib/date.js';
 import { categoryOption, walletOption } from '../shell/form-overlay.js';
-import {
-  CATEGORY_FORM_COPY,
-  CategoryForm,
-} from '../transactions/category-form.js';
+import { CategoryForm } from '../transactions/category-form.js';
 import {
   getCategoryIcon,
   getCategoryTint,
 } from '../transactions/category-visuals.js';
+import { CATEGORY_FORM_COPY } from '../transactions/copy.js';
 import { AmountField } from './amount-field.js';
 import { DateChip, SelectChip } from './chip-field.js';
+import { ITEM_COPY } from './copy.js';
 import {
   amountError,
   chooseOption,
@@ -36,11 +40,14 @@ const BADGE_TONES: Record<ConfidenceBadge['tone'], string> = {
 /** A part of the card under its own line. */
 const SECTION = 'mt-3 flex flex-col border-t border-border pt-3';
 
-const KIND_GROUPS = { expense: 'Chi', income: 'Thu' } as const;
-
-export function formatDraftDate(date: string, today: string): string {
-  if (date === today) return 'Hôm nay';
-  if (date === addDaysToIsoDate(today, -1)) return 'Hôm qua';
+export function formatDraftDate(
+  date: string,
+  today: string,
+  language: Language = 'vi',
+): string {
+  if (date === today) return ITEM_COPY[language].today;
+  if (date === addDaysToIsoDate(today, -1))
+    return ITEM_COPY[language].yesterday;
   const [year, month, day] = date.split('-');
   return `${day}/${month}/${year}`;
 }
@@ -83,14 +90,17 @@ export function ItemCard({
   const [unreadable, setUnreadable] = useState(false);
   const [creatingCategory, setCreatingCategory] = useState(false);
   const categoryChipId = useId();
+  const language = useLanguage();
+  const copy = useCopy(ITEM_COPY);
+  const categoryForm = useCopy(CATEGORY_FORM_COPY);
   const category = categories.find(({ id }) => id === draft.categoryId);
   const { Icon, tint } = categoryVisual(category);
-  const title = draft.title ?? category?.name ?? 'Giao dịch';
-  const badge = confidenceBadge(draft);
+  const title = draft.title ?? category?.name ?? copy.transaction;
+  const badge = confidenceBadge(draft, language);
   const split = splitOf(draft);
   const error = unreadable
-    ? 'Số tiền chưa đúng, ví dụ 35k hoặc 2tr5.'
-    : amountError(draft);
+    ? copy.unreadableAmount
+    : amountError(draft, language);
   const { question } = draft.parsed;
 
   return (
@@ -113,7 +123,7 @@ export function ItemCard({
             {title}
           </span>
           <span className="text-caption leading-[17px] font-medium [overflow-wrap:anywhere] text-text-muted">
-            từ “{draft.text}”
+            {copy.from(draft.text)}
           </span>
         </div>
         <div className="flex shrink-0 justify-end">
@@ -132,7 +142,7 @@ export function ItemCard({
           <Button
             variant="secondary"
             size="icon-sm"
-            aria-label="Bỏ khoản này"
+            aria-label={copy.remove}
             onClick={onRemove}
             className="size-7.5 shrink-0 max-md:size-11 [&_svg]:size-[17px]"
           >
@@ -156,12 +166,12 @@ export function ItemCard({
         <SelectChip
           id={categoryChipId}
           Icon={Tag}
-          label="Danh mục"
-          placeholder="Chọn danh mục"
+          label={copy.category}
+          placeholder={copy.categoryEmpty}
           value={draft.categoryId}
           options={categories.map((item) => ({
             ...categoryOption(item),
-            group: KIND_GROUPS[item.kind],
+            group: copy.kinds[item.kind],
           }))}
           onChange={(id) => {
             const next = categories.find((item) => item.id === id);
@@ -171,24 +181,24 @@ export function ItemCard({
             workspaceId === null
               ? undefined
               : {
-                  label: CATEGORY_FORM_COPY.title,
+                  label: categoryForm.title,
                   onSelect: () => setCreatingCategory(true),
                 }
           }
         />
         <SelectChip
           Icon={WalletIcon}
-          label="Ví"
-          placeholder="Chọn ví"
+          label={copy.wallet}
+          placeholder={copy.walletEmpty}
           value={draft.walletId}
           options={wallets.map(walletOption)}
           onChange={(id) => onChange(setWallet(draft, id))}
         />
         <DateChip
-          label="Ngày"
+          label={copy.date}
           today={today}
           value={draft.occurredAt}
-          formatValue={(date) => formatDraftDate(date, today)}
+          formatValue={(date) => formatDraftDate(date, today, language)}
           onChange={(date) => onChange(setDate(draft, date))}
         />
         {/* Beside the amount it would take the room of the title. */}
@@ -212,12 +222,9 @@ export function ItemCard({
               className="size-3.25 shrink-0"
               strokeWidth={2}
             />
-            Chia {split.peopleCount} người · tổng {formatVnd(split.totalAmount)}{' '}
-            ₫
+            {copy.split(split.peopleCount, formatVnd(split.totalAmount))}
           </span>
-          <span className="font-medium">
-            Phần của bạn được ghi là khoản chi
-          </span>
+          <span className="font-medium">{copy.yourShare}</span>
         </div>
       ) : null}
 

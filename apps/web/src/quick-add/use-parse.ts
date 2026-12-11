@@ -2,9 +2,11 @@ import {
   parseQuickAddInputSchema,
   type QuickAddAttempt,
 } from '@fintrack/shared';
+import { useCopy } from '@fintrack/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useRefreshAiFigures } from '../ai-providers/queries.js';
 import { parseQuickAdd } from '../lib/api.js';
+import { QUICK_ADD_COPY } from './copy.js';
 import { toDraft, type DraftItem } from './draft.js';
 import { describeQuickAddError } from './errors.js';
 
@@ -46,6 +48,7 @@ export function useParse(
   // Whether an answer is on its way, readable before the screen is drawn again.
   const waiting = useRef(false);
   const refreshFigures = useRefreshAiFigures(workspaceId);
+  const copy = useCopy(QUICK_ADD_COPY);
 
   useEffect(() => () => request.current?.abort(), []);
 
@@ -54,7 +57,7 @@ export function useParse(
     if (!workspaceId || text.trim() === '') return null;
     const input = parseQuickAddInputSchema.safeParse({ text });
     if (!input.success) {
-      setError('Mỗi lần nhập tối đa 500 ký tự và 20 khoản.');
+      setError(copy.overLimit);
       return null;
     }
 

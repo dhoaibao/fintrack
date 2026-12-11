@@ -1,5 +1,5 @@
 /** What every block of S01 shares: its card, its states, and its links. */
-import { Button, Card, Skeleton, cn } from '@fintrack/ui';
+import { Button, Card, Skeleton, cn, useCopy } from '@fintrack/ui';
 import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { OVERVIEW_COPY } from './copy.js';
@@ -72,6 +72,7 @@ export function BlockSkeleton({
   label: string;
   className?: string;
 }) {
+  const copy = useCopy(OVERVIEW_COPY);
   return (
     <div
       aria-label={label}
@@ -81,7 +82,7 @@ export function BlockSkeleton({
       <Skeleton className="h-4 w-3/5" />
       <Skeleton className="h-4 w-2/5" />
       <span className="text-caption font-medium text-text-muted">
-        {OVERVIEW_COPY.blockLoading}
+        {copy.blockLoading}
       </span>
     </div>
   );
@@ -90,7 +91,7 @@ export function BlockSkeleton({
 export function BlockError({
   message,
   onRetry,
-  text = OVERVIEW_COPY.blockFailed,
+  text,
   className,
 }: {
   /** What failed, for the name of the retry button. */
@@ -100,6 +101,7 @@ export function BlockError({
   text?: string;
   className?: string;
 }) {
+  const copy = useCopy(OVERVIEW_COPY);
   return (
     <div
       className={cn(
@@ -108,16 +110,16 @@ export function BlockError({
       )}
     >
       <p role="alert" className="text-small text-text-2">
-        {text}
+        {text ?? copy.blockFailed}
       </p>
       <Button
         variant="secondary"
         size="sm"
         onClick={onRetry}
         className="max-md:h-11"
-        aria-label={`${OVERVIEW_COPY.retry}: ${message}`}
+        aria-label={`${copy.retry}: ${message}`}
       >
-        {OVERVIEW_COPY.retry}
+        {copy.retry}
       </Button>
     </div>
   );

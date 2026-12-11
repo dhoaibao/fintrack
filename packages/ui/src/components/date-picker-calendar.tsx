@@ -18,6 +18,8 @@ import {
   type DateRange,
 } from '../lib/calendar.js';
 import { cn } from '../lib/cn.js';
+import { UI_COPY } from '../lib/copy.js';
+import { useCopy, useLanguage } from '../lib/language.js';
 import { Button } from './button.js';
 import { FieldError } from './field-error.js';
 import { FloatingLayer } from './floating-layer.js';
@@ -29,12 +31,12 @@ import { chipFrame, PickerChip } from './picker-chip.js';
 
 export type DayMark = { date: string; kind: 'debt' | 'recurring' };
 
-const MARKS = {
-  debt: { name: 'Hạn trả nợ', dot: 'bg-warning' },
-  recurring: { name: 'Lịch định kỳ', dot: 'bg-text-muted' },
+const DOTS = {
+  debt: 'bg-warning',
+  recurring: 'bg-text-muted',
 } as const;
 
-const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const KINDS = ['debt', 'recurring'] as const;
 
 /**
  * The row of actions under a layer that floats; a sheet keeps its own. It stays
@@ -141,6 +143,8 @@ export function Calendar({
   range,
   marks = [],
 }: CalendarProps) {
+  const language = useLanguage();
+  const copy = useCopy(UI_COPY);
   const month = monthOf(cursor);
   const gridRef = useRef<HTMLDivElement>(null);
   const follow = useRef(false);
@@ -185,7 +189,7 @@ export function Calendar({
           aria-current={date === today ? 'date' : undefined}
           aria-label={[
             formatDate(date),
-            ...kinds.map((mark) => MARKS[mark.kind].name),
+            ...kinds.map((mark) => copy.marks[mark.kind]),
           ].join(', ')}
           onClick={() => onPick(date)}
           className="group flex h-8.5 w-full cursor-pointer items-center outline-hidden max-md:h-11"
@@ -209,7 +213,7 @@ export function Calendar({
                     'absolute bottom-0.75 left-1/2 -ml-0.5 size-1 rounded-full',
                     picked
                       ? 'bg-on-primary'
-                      : MARKS[debt ? 'debt' : 'recurring'].dot,
+                      : DOTS[debt ? 'debt' : 'recurring'],
                   )}
                 />
               ) : null}
@@ -223,23 +227,23 @@ export function Calendar({
   return (
     <>
       <PickerHeader
-        title={formatCalendarTitle(month)}
+        title={formatCalendarTitle(month, language)}
         // Named by where they lead: "Tháng trước" is also a range preset.
-        previousLabel={formatCalendarTitle(addMonths(month, -1))}
-        nextLabel={formatCalendarTitle(addMonths(month, 1))}
+        previousLabel={formatCalendarTitle(addMonths(month, -1), language)}
+        nextLabel={formatCalendarTitle(addMonths(month, 1), language)}
         onPrevious={() => onCursorChange(shiftByMonths(cursor, -1))}
         onNext={() => onCursorChange(shiftByMonths(cursor, 1))}
       />
       <div
         ref={gridRef}
         role="grid"
-        aria-label={formatCalendarTitle(month)}
+        aria-label={formatCalendarTitle(month, language)}
         aria-multiselectable={range !== undefined || undefined}
         onKeyDown={onKeyDown}
         className="flex flex-col gap-y-0.5"
       >
         <div role="row" className="grid grid-cols-7">
-          {WEEKDAYS.map((name) => (
+          {copy.weekdays.map((name) => (
             <span
               key={name}
               role="columnheader"
@@ -262,6 +266,7 @@ export function Calendar({
 
 // A mark is never told by its color alone.
 function Legend() {
+  const copy = useCopy(UI_COPY);
   return (
     <ul className="flex flex-wrap gap-2.5 px-1 pt-2.5 text-caption font-medium text-text-muted">
       <li className="flex items-center gap-1.25">
@@ -269,15 +274,15 @@ function Legend() {
           aria-hidden="true"
           className="size-3 rounded-full border-[1.5px] border-primary"
         />
-        Hôm nay
+        {copy.today}
       </li>
-      {Object.values(MARKS).map((mark) => (
-        <li key={mark.name} className="flex items-center gap-1.25">
+      {KINDS.map((kind) => (
+        <li key={kind} className="flex items-center gap-1.25">
           <span
             aria-hidden="true"
-            className={cn('size-1.25 rounded-full', mark.dot)}
+            className={cn('size-1.25 rounded-full', DOTS[kind])}
           />
-          {mark.name}
+          {copy.marks[kind]}
         </li>
       ))}
     </ul>
@@ -305,7 +310,7 @@ export type PickerFieldProps = {
 export function PickerField({
   label,
   text,
-  placeholder = 'Chọn…',
+  placeholder: givenPlaceholder,
   icon: Icon,
   error,
   disabled,
@@ -324,6 +329,8 @@ export function PickerField({
   footer?: ReactNode;
   children: ReactNode;
 }) {
+  const copy = useCopy(UI_COPY);
+  const placeholder = givenPlaceholder ?? copy.choose;
   const generatedId = useId();
   const fieldId = id ?? generatedId;
   const labelId = `${fieldId}-label`;

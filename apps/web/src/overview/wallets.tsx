@@ -4,7 +4,7 @@ import {
   type OverviewInsights,
   type Wallet,
 } from '@fintrack/shared';
-import { Button, cn, Skeleton } from '@fintrack/ui';
+import { Button, cn, Skeleton, useCopy, useLanguage } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
 import { ChevronRight, Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -31,6 +31,7 @@ function WalletCard({
   moved?: bigint;
 }) {
   const look = walletLook(wallet);
+  const language = useLanguage();
   const negative = wallet.balance < 0n;
   return (
     <li
@@ -62,7 +63,7 @@ function WalletCard({
           </span>
         </span>
         <span className="inline-flex h-5 flex-none items-center rounded-kbd bg-wallet-shade px-[7px] text-overline tracking-normal">
-          {WALLET_TYPE_LABELS[wallet.type]}
+          {WALLET_TYPE_LABELS[language][wallet.type]}
         </span>
       </span>
       <span className="relative flex min-w-0 flex-col gap-0.5">
@@ -83,7 +84,7 @@ function WalletCard({
             </span>
             {moved === undefined ? null : (
               <span className="truncate tracking-normal text-on-wallet">
-                {walletChange(moved)}
+                {walletChange(moved, language)}
               </span>
             )}
           </span>
@@ -95,13 +96,14 @@ function WalletCard({
 
 /** From 768px, beside the total: the way to S10 and a new wallet (ADR-065). */
 export function WalletActions({ onAdd }: { onAdd: () => void }) {
+  const copy = useCopy(OVERVIEW_COPY);
   return (
     <div className="flex items-center gap-1">
       <Link
         to={WALLETS_PATH}
         className="inline-flex min-h-8 items-center gap-0.5 rounded-badge text-small font-semibold whitespace-nowrap text-primary outline-hidden hover:underline focus-visible:shadow-halo-button"
       >
-        {OVERVIEW_COPY.manageWallets}
+        {copy.manageWallets}
         <ChevronRight
           aria-hidden="true"
           className="size-3.5"
@@ -111,7 +113,7 @@ export function WalletActions({ onAdd }: { onAdd: () => void }) {
       <span aria-hidden="true" className="mx-1.5 h-4 w-px bg-border" />
       <Button variant="secondary" size="sm" onClick={onAdd}>
         <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
-        {OVERVIEW_COPY.newWallet}
+        {copy.newWallet}
       </Button>
     </div>
   );
@@ -130,6 +132,7 @@ export function WalletBlock({
   phone: boolean;
   moves?: Moves;
 }) {
+  const copy = useCopy(OVERVIEW_COPY);
   if (wallets.data) {
     if (wallets.data.length === 0) return null;
     return phone ? (
@@ -141,15 +144,12 @@ export function WalletBlock({
     );
   }
   return wallets.failed ? (
-    <BlockCard title={OVERVIEW_COPY.wallets} className={cn(phone && 'px-4')}>
-      <BlockError
-        message={OVERVIEW_COPY.walletsError}
-        onRetry={wallets.retry}
-      />
+    <BlockCard title={copy.wallets} className={cn(phone && 'px-4')}>
+      <BlockError message={copy.walletsError} onRetry={wallets.retry} />
     </BlockCard>
   ) : (
     <div
-      aria-label={OVERVIEW_COPY.walletsLoading}
+      aria-label={copy.walletsLoading}
       className={
         phone ? '-mt-11 flex px-4' : 'grid grid-cols-2 gap-4 xl:grid-cols-4'
       }
@@ -175,10 +175,11 @@ function WalletCards({
   moves?: Moves;
 }) {
   const [at, setAt] = useState(0);
+  const copy = useCopy(OVERVIEW_COPY);
   if (!phone) {
     return (
       <ul
-        aria-label={OVERVIEW_COPY.wallets}
+        aria-label={copy.wallets}
         className="grid grid-cols-2 gap-4 xl:grid-cols-4"
       >
         {wallets.map((wallet) => (
@@ -195,7 +196,7 @@ function WalletCards({
   return (
     <div className="flex flex-col gap-2.5">
       <ul
-        aria-label={OVERVIEW_COPY.wallets}
+        aria-label={copy.wallets}
         className="flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 [scrollbar-width:none]"
         onScroll={(event) => {
           const { scrollLeft, scrollWidth, clientWidth } = event.currentTarget;

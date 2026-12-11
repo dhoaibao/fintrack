@@ -8,52 +8,13 @@ import {
   type CategoryIcon,
   type CategoryKind,
 } from '@fintrack/shared';
-import { Button, cn, DialogActions, Input } from '@fintrack/ui';
+import { Button, cn, DialogActions, Input, useCopy } from '@fintrack/ui';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiRequestError } from '../lib/api.js';
 import { useCreateCategoryMutation } from '../lib/workspace.js';
 import { FORM_ACTIONS, FormOverlay, NOTICE } from '../shell/form-overlay.js';
 import { getCategoryIcon, getCategoryTint } from './category-visuals.js';
-
-export const CATEGORY_FORM_COPY = {
-  title: 'Tạo danh mục mới',
-  description: 'Nhập tên, biểu tượng và màu của danh mục',
-  name: 'Tên danh mục',
-  namePlaceholder: 'Ví dụ: Thú cưng',
-  icon: 'Biểu tượng',
-  color: 'Màu',
-  cancel: 'Hủy',
-  save: 'Tạo danh mục',
-  nameEmpty: 'Nhập tên danh mục.',
-  nameTaken: 'Đã có danh mục cùng tên.',
-  failed: 'Không thể tạo danh mục lúc này. Vui lòng thử lại.',
-} as const;
-
-const ICON_LABELS: Record<CategoryIcon, string> = {
-  utensils: 'Ăn uống',
-  coffee: 'Cà phê',
-  car: 'Đi lại',
-  zap: 'Hóa đơn',
-  'shopping-bag': 'Mua sắm',
-  clapperboard: 'Giải trí',
-  'heart-pulse': 'Sức khỏe',
-  'graduation-cap': 'Học tập',
-  briefcase: 'Công việc',
-  gift: 'Quà tặng',
-  coins: 'Tiền',
-  ellipsis: 'Khác',
-};
-
-const COLOR_LABELS: Record<CategoryColorToken, string> = {
-  amber: 'Vàng',
-  blue: 'Xanh dương',
-  green: 'Xanh lá',
-  mint: 'Xanh ngọc',
-  peach: 'Cam',
-  pink: 'Hồng',
-  sky: 'Xanh trời',
-  violet: 'Tím',
-};
+import { CATEGORY_FORM_COPY } from './copy.js';
 
 const groupLabel = 'text-small leading-[19px] font-semibold text-text-2';
 const choiceRing =
@@ -76,13 +37,14 @@ export function CategoryForm({
   /** The id of the field of that picker, which gets the focus back. */
   returnFocusTo: string;
 }) {
+  const copy = useCopy(CATEGORY_FORM_COPY);
   return (
     <FormOverlay
       open={open}
       onOpenChange={onOpenChange}
-      title={CATEGORY_FORM_COPY.title}
+      title={copy.title}
       hint={null}
-      description={CATEGORY_FORM_COPY.description}
+      description={copy.description}
       onCloseAutoFocus={(event) => {
         event.preventDefault();
         document.getElementById(returnFocusTo)?.focus();
@@ -112,6 +74,7 @@ function CategoryFields({
   onCreated: (category: Category) => void;
 }) {
   const create = useCreateCategoryMutation(workspaceId);
+  const copy = useCopy(CATEGORY_FORM_COPY);
   const [name, setName] = useState('');
   const [icon, setIcon] = useState<CategoryIcon>('ellipsis');
   const [color, setColor] = useState<CategoryColorToken>('blue');
@@ -136,7 +99,7 @@ function CategoryFields({
       colorToken: color,
     });
     if (!parsed.success) {
-      setNameError(CATEGORY_FORM_COPY.nameEmpty);
+      setNameError(copy.nameEmpty);
       return;
     }
     setNameError(null);
@@ -147,13 +110,11 @@ function CategoryFields({
       onClose();
     } catch (cause) {
       if (cause instanceof ApiRequestError && cause.code === 'CONFLICT') {
-        setNameError(CATEGORY_FORM_COPY.nameTaken);
+        setNameError(copy.nameTaken);
         return;
       }
       setFormError(
-        cause instanceof ApiRequestError
-          ? cause.userMessage
-          : CATEGORY_FORM_COPY.failed,
+        cause instanceof ApiRequestError ? cause.userMessage : copy.failed,
       );
     }
   }
@@ -162,8 +123,8 @@ function CategoryFields({
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
       <fieldset disabled={create.isPending} className="contents">
         <Input
-          label={CATEGORY_FORM_COPY.name}
-          placeholder={CATEGORY_FORM_COPY.namePlaceholder}
+          label={copy.name}
+          placeholder={copy.namePlaceholder}
           value={name}
           maxLength={100}
           error={nameError ?? undefined}
@@ -175,11 +136,11 @@ function CategoryFields({
 
         <div className="flex flex-col gap-1.5">
           <span aria-hidden="true" className={groupLabel}>
-            {CATEGORY_FORM_COPY.icon}
+            {copy.icon}
           </span>
           <div
             role="radiogroup"
-            aria-label={CATEGORY_FORM_COPY.icon}
+            aria-label={copy.icon}
             className="flex flex-wrap gap-2.5"
           >
             {categoryIconSchema.options.map((option) => {
@@ -192,7 +153,7 @@ function CategoryFields({
                   type="button"
                   role="radio"
                   aria-checked={chosen}
-                  aria-label={ICON_LABELS[option]}
+                  aria-label={copy.icons[option]}
                   onClick={() => setIcon(option)}
                   className={cn(
                     'flex size-11 cursor-pointer items-center justify-center rounded-[12px] outline-hidden focus-visible:shadow-halo-button',
@@ -210,11 +171,11 @@ function CategoryFields({
 
         <div className="flex flex-col gap-1.5">
           <span aria-hidden="true" className={groupLabel}>
-            {CATEGORY_FORM_COPY.color}
+            {copy.color}
           </span>
           <div
             role="radiogroup"
-            aria-label={CATEGORY_FORM_COPY.color}
+            aria-label={copy.color}
             className="flex flex-wrap gap-2.5"
           >
             {categoryColorTokenSchema.options.map((option) => (
@@ -223,7 +184,7 @@ function CategoryFields({
                 type="button"
                 role="radio"
                 aria-checked={option === color}
-                aria-label={COLOR_LABELS[option]}
+                aria-label={copy.colors[option]}
                 onClick={() => setColor(option)}
                 className={cn(
                   // The area of a finger is 44px around the 32px swatch.
@@ -244,10 +205,10 @@ function CategoryFields({
 
         <DialogActions className={FORM_ACTIONS}>
           <Button type="button" variant="secondary" onClick={onClose}>
-            {CATEGORY_FORM_COPY.cancel}
+            {copy.cancel}
           </Button>
           <Button type="submit" loading={create.isPending}>
-            {CATEGORY_FORM_COPY.save}
+            {copy.save}
           </Button>
         </DialogActions>
       </fieldset>

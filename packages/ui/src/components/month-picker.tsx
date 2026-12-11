@@ -15,6 +15,8 @@ import {
   yearOf,
 } from '../lib/calendar.js';
 import { cn } from '../lib/cn.js';
+import { UI_COPY } from '../lib/copy.js';
+import { useCopy, useLanguage } from '../lib/language.js';
 import { usePhoneViewport } from '../lib/use-phone-viewport.js';
 import { Button } from './button.js';
 import { PickerHeader, popoverFooter } from './date-picker-calendar.js';
@@ -62,6 +64,8 @@ export function MonthPicker({
   note,
   className,
 }: MonthPickerProps) {
+  const language = useLanguage();
+  const copy = useCopy(UI_COPY);
   const [open, setOpen] = useState(false);
   const [ownValue, setOwnValue] = useState(defaultValue ?? monthOf(today));
   const chosen = value ?? ownValue;
@@ -119,7 +123,7 @@ export function MonthPicker({
       disabled={!allowed(thisMonth)}
       onClick={() => pick(thisMonth)}
     >
-      Tháng này
+      {copy.thisMonth}
       {phone ? null : <ChevronRight aria-hidden="true" strokeWidth={2.4} />}
     </Button>
   );
@@ -135,7 +139,7 @@ export function MonthPicker({
     >
       <button
         type="button"
-        aria-label="Tháng trước"
+        aria-label={copy.previousMonth}
         disabled={!allowed(addMonths(chosen, -1))}
         onClick={() => select(addMonths(chosen, -1))}
         className={step}
@@ -163,7 +167,7 @@ export function MonthPicker({
             type="button"
             className="flex h-7.5 cursor-pointer items-center gap-1.5 rounded-control px-1.5 text-small leading-[19px] font-semibold whitespace-nowrap text-text tabular-nums outline-hidden focus-visible:shadow-halo-button data-[state=open]:bg-surface-2 max-md:relative max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-1.75"
           >
-            {formatMonth(chosen)}
+            {formatMonth(chosen, language)}
             <ChevronDown aria-hidden="true" className="size-[15px]" />
           </button>
         }
@@ -199,7 +203,7 @@ export function MonthPicker({
                         type="button"
                         tabIndex={month === cursor ? 0 : -1}
                         data-cursor={month === cursor ? '' : undefined}
-                        aria-label={formatMonth(month)}
+                        aria-label={formatMonth(month, language)}
                         aria-current={month === thisMonth ? 'date' : undefined}
                         disabled={!allowed(month)}
                         onClick={() => pick(month)}
@@ -210,7 +214,7 @@ export function MonthPicker({
                             : 'text-text enabled:hover:bg-surface-2',
                         )}
                       >
-                        T{start + offset}
+                        {copy.monthCell(start + offset)}
                       </button>
                     </div>
                   );
@@ -238,7 +242,7 @@ export function MonthPicker({
       </FloatingLayer>
       <button
         type="button"
-        aria-label="Tháng sau"
+        aria-label={copy.nextMonth}
         disabled={!allowed(addMonths(chosen, 1))}
         onClick={() => select(addMonths(chosen, 1))}
         className={step}

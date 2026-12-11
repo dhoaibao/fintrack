@@ -2,6 +2,8 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { cn } from '../lib/cn.js';
+import { UI_COPY } from '../lib/copy.js';
+import { useCopy } from '../lib/language.js';
 import { Button } from './button.js';
 
 export const Dialog = DialogPrimitive.Root;
@@ -68,12 +70,13 @@ export function DialogCancel(
 }
 
 export function DialogCloseButton({ className }: { className?: string }) {
+  const copy = useCopy(UI_COPY);
   return (
     <DialogPrimitive.Close asChild>
       <Button
         variant="secondary"
         size="icon-sm"
-        aria-label="Đóng"
+        aria-label={copy.close}
         className={cn(
           // 32px, and 44px to touch on a phone.
           'shrink-0 max-md:relative max-md:after:absolute max-md:after:-inset-1.75 [&_svg]:size-4',

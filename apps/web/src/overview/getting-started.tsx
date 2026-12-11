@@ -4,7 +4,7 @@
  * it goes once the three required steps are done (ADR-083).
  */
 import type { AiProvider, BudgetView, Wallet } from '@fintrack/shared';
-import { cn } from '@fintrack/ui';
+import { cn, useCopy } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
 import {
   ArrowLeftRight,
@@ -20,7 +20,7 @@ import { AI_PROVIDERS_PATH } from '../ai-providers/path.js';
 import { useTransactionModal } from '../transactions/add-transaction-context.js';
 import { WALLETS_PATH } from '../wallets/path.js';
 import { BlockCard } from './block-parts.js';
-import { GETTING_STARTED_COPY as COPY } from './copy.js';
+import { GETTING_STARTED_COPY } from './copy.js';
 
 export interface GettingStartedInput {
   /** The wallets that are not archived. */
@@ -86,6 +86,7 @@ function labelsOf({ id, optional }: Face) {
 }
 
 function StepFace({ id, icon: Icon, title, line, done, optional }: Face) {
+  const copy = useCopy(GETTING_STARTED_COPY);
   return (
     <>
       <span
@@ -116,7 +117,7 @@ function StepFace({ id, icon: Icon, title, line, done, optional }: Face) {
               id={`${id}-badge`}
               className="inline-flex items-center rounded-badge bg-surface-2 px-2 py-0.5 text-caption font-semibold text-text-2"
             >
-              {COPY.optional}
+              {copy.optional}
             </span>
           ) : null}
         </span>
@@ -129,7 +130,7 @@ function StepFace({ id, icon: Icon, title, line, done, optional }: Face) {
       </span>
       {done ? (
         <span className="flex-none text-caption font-semibold text-success">
-          {COPY.done}
+          {copy.done}
         </span>
       ) : (
         <ChevronRight
@@ -145,6 +146,7 @@ function StepFace({ id, icon: Icon, title, line, done, optional }: Face) {
 export function GettingStartedCard({ steps }: { steps: GettingStartedSteps }) {
   const { openAddTransaction } = useTransactionModal();
   const id = useId();
+  const copy = useCopy(GETTING_STARTED_COPY);
   const doneCount = [steps.wallet, steps.transaction, steps.budget].filter(
     Boolean,
   ).length;
@@ -170,19 +172,19 @@ export function GettingStartedCard({ steps }: { steps: GettingStartedSteps }) {
   const transactionFace = {
     id: `${id}-transaction`,
     icon: ArrowLeftRight,
-    title: COPY.transaction,
-    line: COPY.transactionLine,
+    title: copy.transaction,
+    line: copy.transactionLine,
     done: steps.transaction,
   };
 
   return (
-    <BlockCard title={COPY.title} subtitle={COPY.progress(doneCount)}>
+    <BlockCard title={copy.title} subtitle={copy.progress(doneCount)}>
       <ul className="mt-3 grid gap-2.5 lg:grid-cols-2">
         {link(WALLETS_PATH, {
           id: `${id}-wallet`,
           icon: WalletIcon,
-          title: COPY.wallet,
-          line: COPY.walletLine,
+          title: copy.wallet,
+          line: copy.walletLine,
           done: steps.wallet,
         })}
         {transactionFace.done ? (
@@ -208,8 +210,8 @@ export function GettingStartedCard({ steps }: { steps: GettingStartedSteps }) {
         {link('/budget', {
           id: `${id}-budget`,
           icon: PieChart,
-          title: COPY.budget,
-          line: COPY.budgetLine,
+          title: copy.budget,
+          line: copy.budgetLine,
           done: steps.budget,
         })}
         {link(
@@ -217,8 +219,8 @@ export function GettingStartedCard({ steps }: { steps: GettingStartedSteps }) {
           {
             id: `${id}-ai`,
             icon: Sparkles,
-            title: COPY.ai,
-            line: COPY.aiLine,
+            title: copy.ai,
+            line: copy.aiLine,
             done: steps.ai,
             optional: true,
           },

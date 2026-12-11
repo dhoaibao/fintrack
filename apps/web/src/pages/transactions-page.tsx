@@ -6,6 +6,8 @@ import {
   MonthPicker,
   Skeleton,
   cn,
+  useCopy,
+  useLanguage,
   useToast,
 } from '@fintrack/ui';
 import {
@@ -65,6 +67,7 @@ import {
   getTransactionWalletLabel,
   isPlainAmount,
 } from '../transactions/category-visuals.js';
+import { TRANSACTIONS_PAGE_COPY } from '../transactions/copy.js';
 import { ruleDraftOf, type RuleDraft } from '../transactions/drafts.js';
 import { EmptyTransactions } from '../transactions/empty-transactions.js';
 import { PendingItems } from '../transactions/pending-items.js';
@@ -95,21 +98,14 @@ const FOCUS = 'outline-hidden focus-visible:shadow-halo-button';
 const COLUMNS = 'grid grid-cols-[minmax(0,1fr)_116px_48px_110px] gap-3';
 
 const KIND_FILTERS: readonly {
-  kind: TransactionKindFilter;
-  label: string;
+  kind: 'all' | 'expense' | 'income' | 'transfer';
   count: (summary: MonthSummary) => number;
 }[] = [
-  { kind: 'all', label: 'Tất cả', count: (s) => s.totalCount },
-  { kind: 'expense', label: 'Chi', count: (s) => s.expenseCount },
-  { kind: 'income', label: 'Thu', count: (s) => s.incomeCount },
-  { kind: 'transfer', label: 'Chuyển ví', count: (s) => s.transferCount },
+  { kind: 'all', count: (s) => s.totalCount },
+  { kind: 'expense', count: (s) => s.expenseCount },
+  { kind: 'income', count: (s) => s.incomeCount },
+  { kind: 'transfer', count: (s) => s.transferCount },
 ];
-
-/** "Tháng 11/2026", as the month stepper writes a month. */
-function monthWithYear(monthKey: string): string {
-  const [year, month] = monthKey.split('-');
-  return `Tháng ${Number(month)}/${year}`;
-}
 
 /** The month with its counts, once the month is read. */
 function PageHeader({
@@ -129,10 +125,11 @@ function PageHeader({
   const shell = useShell();
   const narrow = useMediaQuery(NARROW_QUERY);
   const { openAddTransaction } = useTransactionModal();
-  const month = monthWithYear(monthKey);
+  const copy = useCopy(TRANSACTIONS_PAGE_COPY);
+  const month = copy.monthWithYear(monthKey);
   const picker = (
     <MonthPicker
-      label="Chọn tháng"
+      label={copy.chooseMonth}
       today={today}
       value={monthKey}
       onValueChange={onMonth}
@@ -147,14 +144,14 @@ function PageHeader({
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="text-small text-text-muted">{month}</span>
             <h1 className="text-[24px] leading-[30px] font-bold tracking-[-0.025em] text-text">
-              Giao dịch
+              {copy.title}
             </h1>
           </div>
           <div className="flex flex-none gap-2">
             <Button
               variant="secondary"
               size="icon-lg"
-              aria-label="Tìm kiếm"
+              aria-label={copy.search}
               onClick={shell.openSearch}
               className="[&_svg]:size-[17px]"
             >
@@ -178,7 +175,7 @@ function PageHeader({
     <>
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="text-h1 text-text">Giao dịch</h1>
+          <h1 className="text-h1 text-text">{copy.title}</h1>
           <p className="text-body text-text-muted">
             {counts ? `${month} · ${counts}` : month}
           </p>
@@ -191,7 +188,7 @@ function PageHeader({
           ) : (
             <Button onClick={() => openAddTransaction()}>
               <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
-              Thêm giao dịch
+              {copy.addTransaction}
             </Button>
           )}
         </div>
@@ -238,14 +235,18 @@ function SummaryCards({
   monthKey: string;
   phone: boolean;
 }) {
-  const month = formatMonthChipLabel(monthKey).toLowerCase();
+  const copy = useCopy(TRANSACTIONS_PAGE_COPY);
+  const month = formatMonthChipLabel(monthKey, useLanguage());
   const net = formatDayNetTotal({
     income: summary.totalIncome,
     expense: summary.totalExpense,
   });
   return (
     <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-4">
-      <SummaryCard label={`Thu ${month}`} note={`${summary.incomeCount} khoản`}>
+      <SummaryCard
+        label={copy.income(month)}
+        note={copy.items(summary.incomeCount)}
+      >
         <AmountText
           amount={summary.totalIncome}
           kind="income"
@@ -253,8 +254,8 @@ function SummaryCards({
         />
       </SummaryCard>
       <SummaryCard
-        label={`Chi ${month}`}
-        note={`${summary.expenseCount} khoản`}
+        label={copy.expense(month)}
+        note={copy.items(summary.expenseCount)}
       >
         <AmountText
           amount={summary.totalExpense}
@@ -264,11 +265,11 @@ function SummaryCards({
       </SummaryCard>
       {phone ? null : (
         <SummaryCard
-          label="Chênh lệch"
+          label={copy.difference}
           note={
             summary.transferCount > 0
-              ? `Chưa tính ${summary.transferCount} lượt chuyển ví`
-              : 'Thu trừ chi trong tháng'
+              ? copy.transfersLeftOut(summary.transferCount)
+              : copy.differenceNote
           }
         >
           <AmountText
@@ -303,9 +304,10 @@ function ChipSkeletons() {
 }
 
 function RowSkeletons() {
+  const copy = useCopy(TRANSACTIONS_PAGE_COPY);
   return (
     <div
-      aria-label="Đang tải danh sách giao dịch"
+      aria-label={copy.loadingList}
       role="status"
       className="flex flex-col gap-3"
     >
@@ -314,7 +316,7 @@ function RowSkeletons() {
       <Skeleton className="h-14 w-full rounded-icon" />
       <Skeleton className="h-14 w-full rounded-icon" />
       <span className="text-caption font-medium text-text-muted">
-        Đang tải…
+        {copy.loading}
       </span>
     </div>
   );
@@ -327,13 +329,14 @@ function ReadFailed({
   message: string | null;
   onRetry: () => void;
 }) {
+  const copy = useCopy(TRANSACTIONS_PAGE_COPY);
   return (
     <Card
       padding="none"
       className="flex flex-col items-center gap-2 px-4 py-10 text-center"
     >
       <p role="alert" className="text-h2 text-text">
-        Không tải được giao dịch
+        {copy.readFailed}
       </p>
       {message ? <p className="text-small text-text-muted">{message}</p> : null}
       <Button
@@ -341,7 +344,7 @@ function ReadFailed({
         onClick={onRetry}
         className="mt-1 max-md:h-11"
       >
-        Thử lại
+        {copy.retry}
       </Button>
     </Card>
   );
@@ -349,8 +352,13 @@ function ReadFailed({
 
 function SourceBadge({ source }: { source: Transaction['source'] }) {
   // Quick-add rows are marked "AI" and recurring rows "Định kỳ".
+  const copy = useCopy(TRANSACTIONS_PAGE_COPY);
   const label =
-    source === 'quick_add' ? 'AI' : source === 'recurring' ? 'Định kỳ' : null;
+    source === 'quick_add'
+      ? 'AI'
+      : source === 'recurring'
+        ? copy.recurringBadge
+        : null;
   return label ? (
     <span className="inline-flex h-4.5 shrink-0 items-center rounded-badge bg-primary-soft px-2 text-caption font-semibold whitespace-nowrap text-primary">
       {label}
@@ -384,8 +392,9 @@ function TransactionRow({
 }) {
   const { categoryById, walletById, timezone } = names;
   const { Icon, tint } = getTransactionVisual(tx, categoryById);
-  const category = getTransactionCategoryLabel(tx, categoryById);
-  const wallet = getTransactionWalletLabel(tx, walletById);
+  const language = useLanguage();
+  const category = getTransactionCategoryLabel(tx, categoryById, {}, language);
+  const wallet = getTransactionWalletLabel(tx, walletById, language);
   const from = walletById.get(tx.walletId);
   const time = formatTimeInZone(tx.occurredAt, timezone);
   const line = phone
@@ -433,7 +442,7 @@ function TransactionRow({
           <span className="flex min-w-0 flex-1 flex-col gap-px">
             <span className="flex min-w-0 items-center gap-1.5">
               <span className="truncate text-body font-semibold text-text">
-                {getTransactionDisplayTitle(tx, categoryById)}
+                {getTransactionDisplayTitle(tx, categoryById, language)}
               </span>
               <SourceBadge source={tx.source} />
             </span>
@@ -509,10 +518,15 @@ function DayGroup({
   phone: boolean;
   children: ReactNode;
 }) {
-  const [name, date] = formatDayGroupLabel(day.date, todayIso).split(' · ');
+  const copy = useCopy(TRANSACTIONS_PAGE_COPY);
+  const [name, date] = formatDayGroupLabel(
+    day.date,
+    todayIso,
+    useLanguage(),
+  ).split(' · ');
   const detail = [
     date,
-    phone ? undefined : `${day.transactions.length} giao dịch`,
+    phone ? undefined : copy.transactionCount(day.transactions.length),
   ].filter(Boolean);
   const net = formatDayNetTotal(day);
   return (
@@ -551,6 +565,8 @@ function DayGroup({
 
 export function TransactionsPage() {
   const { toast } = useToast();
+  const language = useLanguage();
+  const copy = useCopy(TRANSACTIONS_PAGE_COPY);
   const queryClient = useQueryClient();
   const { openEditTransaction, openDuplicateTransaction, lastQuickSave } =
     useTransactionModal();
@@ -688,7 +704,7 @@ export function TransactionsPage() {
     if (isRowBusy(queryClient, workspaceId, txId)) {
       toast({
         tone: 'compact',
-        title: 'Giao dịch đang được cập nhật, vui lòng đợi',
+        title: copy.rowBusy,
       });
       return;
     }
@@ -704,16 +720,16 @@ export function TransactionsPage() {
         expectedRowEpoch: attemptRowEpoch,
       });
       if (result.superseded) return;
-      toast({ tone: 'compact', title: 'Đã khôi phục giao dịch' });
+      toast({ tone: 'compact', title: copy.restored });
     } catch (error) {
       if (error instanceof ApiRequestError && error.code === 'CONFLICT') {
         // It cannot succeed later, so this offers no retry.
         toast({
           tone: 'error',
-          title: 'Không thể khôi phục',
-          description: 'Khoản này đã bị xóa khi hoàn tác cả lần nhập nhanh.',
+          title: copy.cannotRestore,
+          description: copy.restoreConflict,
           action: {
-            label: 'Tải lại',
+            label: copy.reload,
             onClick: () => {
               void transactionsQuery.refetch();
             },
@@ -724,13 +740,13 @@ export function TransactionsPage() {
       const description =
         error instanceof ApiRequestError
           ? error.userMessage
-          : 'Không thể khôi phục giao dịch.';
+          : copy.restoreFailed;
       toast({
         tone: 'error',
-        title: 'Hoàn tác thất bại',
+        title: copy.undoFailed,
         description,
         action: {
-          label: 'Thử lại',
+          label: copy.retry,
           onClick: () => {
             void handleUndoTransaction(txId, attemptRowEpoch);
           },
@@ -747,7 +763,7 @@ export function TransactionsPage() {
     if (isRowBusy(queryClient, workspaceId, tx.id)) {
       toast({
         tone: 'compact',
-        title: 'Giao dịch đang được cập nhật, vui lòng đợi',
+        title: copy.rowBusy,
       });
       return;
     }
@@ -761,7 +777,7 @@ export function TransactionsPage() {
     if (isRowSnapshotSuperseded(queryClient, workspaceId, tx)) {
       toast({
         tone: 'compact',
-        title: 'Giao dịch đã thay đổi, vui lòng đợi tải lại danh sách',
+        title: copy.rowSuperseded,
       });
       return;
     }
@@ -774,6 +790,7 @@ export function TransactionsPage() {
     const displayTitle = getTransactionDisplayTitle(
       authoritativeTx,
       categoryById,
+      language,
     );
     try {
       const result = await deleteMutation.mutateAsync({
@@ -786,8 +803,8 @@ export function TransactionsPage() {
         setSelectedTx(undefined);
       }
       toast({
-        title: `Đã xóa “${displayTitle}”`,
-        description: 'Bạn có 8 giây để hoàn tác.',
+        title: copy.deleted(displayTitle),
+        description: copy.undoWindow,
         undo: () => {
           void handleUndoTransaction(tx.id, result.rowEpoch);
         },
@@ -796,13 +813,13 @@ export function TransactionsPage() {
       const description =
         error instanceof ApiRequestError
           ? error.userMessage
-          : 'Không thể xóa giao dịch lúc này.';
+          : copy.deleteFailed;
       toast({
         tone: 'error',
-        title: 'Không thể xóa giao dịch',
+        title: copy.deleteFailedTitle,
         description,
         action: {
-          label: 'Thử lại',
+          label: copy.retry,
           onClick: () => {
             void handleDeleteTransaction(tx, attemptRowEpoch);
           },
@@ -882,7 +899,7 @@ export function TransactionsPage() {
       count={each.count(chipSummary)}
       onClick={() => setKindFilter(each.kind)}
     >
-      {each.label}
+      {copy.filters[each.kind]}
     </Chip>
   ));
   const filterButton = (
@@ -906,23 +923,20 @@ export function TransactionsPage() {
   const rows =
     filteredDays.length === 0 ? (
       <div className="flex flex-col items-center gap-2 py-10 text-center">
-        <p className="text-card-title text-text">
-          Không có giao dịch thuộc nhóm này
-        </p>
+        <p className="text-card-title text-text">{copy.noneOfKind}</p>
         <p className="text-small text-text-muted">
-          Chọn “Tất cả” để xem toàn bộ giao dịch trong{' '}
-          {formatMonthChipLabel(monthKey).toLowerCase()}.
+          {copy.chooseAll(formatMonthChipLabel(monthKey, language))}
         </p>
         <Button
           variant="secondary"
           onClick={showAll}
           className="mt-1 max-md:h-11"
         >
-          Xem tất cả
+          {copy.showAll}
         </Button>
       </div>
     ) : (
-      <ul aria-label="Danh sách giao dịch" className="flex flex-col">
+      <ul aria-label={copy.list} className="flex flex-col">
         {filteredDays.map((day) => (
           <DayGroup key={day.date} day={day} todayIso={todayIso} phone={phone}>
             {day.transactions.map((tx) => (
@@ -950,7 +964,10 @@ export function TransactionsPage() {
         today={todayIso}
         counts={
           ready
-            ? `${summary.totalCount} giao dịch trên ${pickableWallets(wallets).length} ví`
+            ? copy.monthCounts(
+                summary.totalCount,
+                pickableWallets(wallets).length,
+              )
             : null
         }
         onMonth={changeMonth}
@@ -999,7 +1016,7 @@ export function TransactionsPage() {
               <>
                 <div
                   role="group"
-                  aria-label="Lọc theo loại"
+                  aria-label={copy.filterByKind}
                   className="flex flex-wrap items-center gap-1.5"
                 >
                   {chips}
@@ -1020,7 +1037,7 @@ export function TransactionsPage() {
                   ) : (
                     <div
                       role="group"
-                      aria-label="Lọc theo loại"
+                      aria-label={copy.filterByKind}
                       className="flex flex-wrap items-center gap-1.5"
                     >
                       {chips}
@@ -1045,10 +1062,12 @@ export function TransactionsPage() {
                             'pr-13 pl-3 pt-1 text-overline tracking-[0.04em] text-text-muted uppercase',
                           )}
                         >
-                          <span>Giao dịch</span>
-                          <span>Ví</span>
-                          <span>Giờ</span>
-                          <span className="text-right">Số tiền</span>
+                          <span>{copy.columns.transaction}</span>
+                          <span>{copy.columns.wallet}</span>
+                          <span>{copy.columns.time}</span>
+                          <span className="text-right">
+                            {copy.columns.amount}
+                          </span>
                         </div>
                       ) : null}
                       {rows}

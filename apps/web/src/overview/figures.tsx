@@ -3,10 +3,11 @@ import {
   TREND_POINTS,
   type BudgetView,
   type DebtsView,
+  type Language,
   type Overview,
   type OverviewInsights,
 } from '@fintrack/shared';
-import { AmountText, Card } from '@fintrack/ui';
+import { AmountText, Card, useCopy, useLanguage } from '@fintrack/ui';
 import {
   ArrowDown,
   ArrowDownLeft,
@@ -17,7 +18,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { formatMonthChipLabel } from '../lib/date.js';
 import {
   Badge,
   BlockError,
@@ -38,10 +38,14 @@ import { TotalChange, type Change } from './total-change.js';
 import { TrendLine } from './trend-line.js';
 
 /** "Tổng tài sản · 4 ví", or without the count while the wallets load. */
-export function totalLabel(wallets: number | undefined): string {
+export function totalLabel(
+  wallets: number | undefined,
+  language: Language = 'vi',
+): string {
+  const copy = OVERVIEW_COPY[language];
   return wallets === undefined
-    ? OVERVIEW_COPY.totalAssets
-    : `${OVERVIEW_COPY.totalAssets} · ${wallets} ${OVERVIEW_COPY.wallets.toLowerCase()}`;
+    ? copy.totalAssets
+    : copy.totalWithWallets(wallets);
 }
 
 export function TotalAssets({
@@ -54,9 +58,12 @@ export function TotalAssets({
   /** Left out while it is read, or where there was no total to compare with. */
   change?: Change | null;
 }) {
+  const language = useLanguage();
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-small text-text-muted">{totalLabel(wallets)}</span>
+      <span className="text-small text-text-muted">
+        {totalLabel(wallets, language)}
+      </span>
       <div className="flex flex-wrap items-center gap-3">
         <AmountText
           amount={overview.totalAssets}
@@ -69,6 +76,7 @@ export function TotalAssets({
 }
 
 function ComparisonLine({ comparison }: { comparison: Comparison }) {
+  const copy = useCopy(OVERVIEW_COPY);
   const { chip, words } = comparison;
   const Arrow = chip?.up ? ArrowUp : ArrowDown;
   return (
@@ -76,7 +84,7 @@ function ComparisonLine({ comparison }: { comparison: Comparison }) {
       {chip ? (
         <Badge tone={chip.good ? 'success' : 'plain'}>
           <Arrow aria-hidden="true" className="size-3" strokeWidth={2.6} />
-          <span className="sr-only">{chip.up ? 'Tăng' : 'Giảm'} </span>
+          <span className="sr-only">{chip.up ? copy.up : copy.down} </span>
           {chip.text}
         </Badge>
       ) : null}
@@ -148,7 +156,8 @@ export function MonthCards({
   /** A wide screen draws a line on each card; a phone none. */
   lines?: boolean;
 }) {
-  const label = formatMonthChipLabel(month).toLowerCase();
+  const copy = useCopy(OVERVIEW_COPY);
+  const language = useLanguage();
   const ratio =
     overview.monthIncome > 0n
       ? (overview.monthExpense * 100n) / overview.monthIncome
@@ -157,7 +166,13 @@ export function MonthCards({
   const read = insights?.month === month ? insights : undefined;
   const income =
     read &&
-    monthComparison(read.income.total, read.income.previousTotal, month, 'up');
+    monthComparison(
+      read.income.total,
+      read.income.previousTotal,
+      month,
+      'up',
+      language,
+    );
   const spending =
     read &&
     monthComparison(
@@ -165,12 +180,13 @@ export function MonthCards({
       read.spending.previousTotal,
       month,
       'down',
+      language,
     );
   const flow = lines ? read?.cashFlow.slice(-TREND_POINTS) : undefined;
   return (
     <>
       <FigureCard
-        label={`Thu ${label}`}
+        label={copy.incomeOfMonth(month)}
         Icon={ArrowUpRight}
         value={overview.monthIncome}
         line={
@@ -186,11 +202,11 @@ export function MonthCards({
         {income ? (
           <ComparisonLine comparison={income} />
         ) : read ? (
-          incomeBreakdown(read.income.categories)
+          incomeBreakdown(read.income.categories, language)
         ) : null}
       </FigureCard>
       <FigureCard
-        label={`Chi ${label}`}
+        label={copy.expenseOfMonth(month)}
         Icon={ArrowDownLeft}
         value={overview.monthExpense}
         line={
@@ -210,11 +226,11 @@ export function MonthCards({
             {ratio === null ? null : (
               <>
                 <Badge tone="plain">{ratio.toString()}%</Badge>
-                <span>{OVERVIEW_COPY.incomeShare}</span>
+                <span>{copy.incomeShare}</span>
                 <span aria-hidden="true">·</span>
               </>
             )}
-            <span>{daysLeftText(today)}</span>
+            <span>{daysLeftText(today, language)}</span>
           </>
         )}
       </FigureCard>
@@ -236,10 +252,10 @@ function UnreadMonthCards({
   month: string;
   error: ReadError;
 }) {
-  const label = formatMonthChipLabel(month).toLowerCase();
+  const copy = useCopy(OVERVIEW_COPY);
   const cards = [
-    { label: `Thu ${label}`, Icon: ArrowUpRight },
-    { label: `Chi ${label}`, Icon: ArrowDownLeft },
+    { label: copy.incomeOfMonth(month), Icon: ArrowUpRight },
+    { label: copy.expenseOfMonth(month), Icon: ArrowDownLeft },
   ];
   return cards.map((card) => (
     <FigureCard key={card.label} label={card.label} Icon={card.Icon}>
@@ -254,9 +270,9 @@ function UnreadMonthCards({
 }
 
 const PACE_BADGE = {
-  on_pace: { tone: 'success', text: OVERVIEW_COPY.onPace },
-  ahead: { tone: 'warning', text: OVERVIEW_COPY.aheadOfPace },
-  over: { tone: 'warning', text: OVERVIEW_COPY.overPlan },
+  on_pace: { tone: 'success', text: 'onPace' },
+  ahead: { tone: 'warning', text: 'aheadOfPace' },
+  over: { tone: 'warning', text: 'overPlan' },
 } as const;
 
 function BudgetLeftCard({
@@ -266,10 +282,12 @@ function BudgetLeftCard({
   budget: BlockData<BudgetView>;
   points: OverviewInsights['trends']['budget'] | undefined;
 }) {
+  const copy = useCopy(OVERVIEW_COPY);
+  const language = useLanguage();
   const figure = budget.data ? budgetLeft(budget.data) : null;
   return (
     <FigureCard
-      label={OVERVIEW_COPY.budgetLeft}
+      label={copy.budgetLeft}
       Icon={ChartPie}
       value={figure?.left}
       line={
@@ -285,18 +303,18 @@ function BudgetLeftCard({
       {figure ? (
         <>
           <Badge tone={PACE_BADGE[figure.state].tone}>
-            {PACE_BADGE[figure.state].text}
+            {copy[PACE_BADGE[figure.state].text]}
           </Badge>
           <span className="tabular-nums">
-            {compactMoney(figure.perDay)}/ngày
+            {copy.perDay(compactMoney(figure.perDay, language))}
           </span>
         </>
       ) : budget.data ? (
-        <span>{OVERVIEW_COPY.noPlanShort}</span>
+        <span>{copy.noPlanShort}</span>
       ) : budget.failed ? (
-        <BlockError message={OVERVIEW_COPY.jarsError} onRetry={budget.retry} />
+        <BlockError message={copy.jarsError} onRetry={budget.retry} />
       ) : (
-        <BlockSkeleton label={OVERVIEW_COPY.jarsLoading} className="flex-1" />
+        <BlockSkeleton label={copy.jarsLoading} className="flex-1" />
       )}
     </FigureCard>
   );
@@ -310,16 +328,19 @@ function DebtCard({
   /** Of this month only. */
   insights: OverviewInsights | undefined;
 }) {
+  const copy = useCopy(OVERVIEW_COPY);
+  const language = useLanguage();
   const owing = debts.data?.debts.filter((each) => each.owed > 0n).length;
   // Without a debt every point is 0, which says nothing.
   const points =
     debts.data && debts.data.debts.length > 0
       ? insights?.trends.debt
       : undefined;
-  const comparison = points && debtComparison(points, insights!.month);
+  const comparison =
+    points && debtComparison(points, insights!.month, language);
   return (
     <FigureCard
-      label={OVERVIEW_COPY.debtOwed}
+      label={copy.debtOwed}
       Icon={CreditCard}
       value={debts.data?.totals.owed}
       line={
@@ -334,11 +355,11 @@ function DebtCard({
     >
       {comparison ? <ComparisonLine comparison={comparison} /> : null}
       {debts.data ? (
-        <span>{owing ? `${owing} khoản nợ` : OVERVIEW_COPY.noDebts}</span>
+        <span>{owing ? copy.debtCount(owing) : copy.noDebts}</span>
       ) : debts.failed ? (
-        <BlockError message={OVERVIEW_COPY.debtsError} onRetry={debts.retry} />
+        <BlockError message={copy.debtsError} onRetry={debts.retry} />
       ) : (
-        <BlockSkeleton label={OVERVIEW_COPY.debtsLoading} className="flex-1" />
+        <BlockSkeleton label={copy.debtsLoading} className="flex-1" />
       )}
     </FigureCard>
   );

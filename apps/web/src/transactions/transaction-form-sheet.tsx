@@ -19,13 +19,14 @@ import {
   TimePicker,
   UNREADABLE_AMOUNT,
   cn,
+  useCopy,
 } from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { RotateCcw } from 'lucide-react';
 import { pickableWallets } from '../lib/wallets.js';
-import { WALLETS_COPY } from '../wallets/copy.js';
 import { WalletForm } from '../wallets/wallet-form.js';
-import { CATEGORY_FORM_COPY, CategoryForm } from './category-form.js';
+import { CategoryForm } from './category-form.js';
+import { CATEGORY_FORM_COPY, TRANSACTION_FORM_COPY } from './copy.js';
 import type { TransactionDraft } from './drafts.js';
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { ApiRequestError } from '../lib/api.js';
@@ -62,31 +63,6 @@ type FieldErrors = Partial<
     string
   >
 >;
-
-const KIND_LABELS: Record<EntryKind, string> = {
-  expense: 'Chi',
-  income: 'Thu',
-  transfer: 'Chuyển ví',
-};
-
-function mapFieldIssueMessage(field: keyof FieldErrors): string {
-  switch (field) {
-    case 'amount':
-      return 'Nhập số tiền lớn hơn 0.';
-    case 'title':
-      return 'Tên giao dịch từ 1 đến 100 ký tự.';
-    case 'categoryId':
-      return 'Chọn danh mục phù hợp.';
-    case 'walletId':
-      return 'Chọn ví nguồn hợp lệ.';
-    case 'toWalletId':
-      return 'Ví đích phải khác ví nguồn.';
-    case 'occurredAt':
-      return 'Nhập ngày và giờ hợp lệ.';
-    case 'note':
-      return 'Ghi chú tối đa 500 ký tự.';
-  }
-}
 
 function getCurrentTimeHHmm(timeZone: string): string {
   return toFormDateTimeParts(new Date().toISOString(), timeZone).time;
@@ -130,6 +106,7 @@ export function TransactionFormSheet({
   onRetryPrepare,
   onSuccess,
 }: TransactionFormSheetProps) {
+  const copy = useCopy(TRANSACTION_FORM_COPY);
   const isEditing = Boolean(editingTransaction);
   const bodyKey = editingTransaction
     ? `${openingId}:edit:${editingTransaction.id}`
@@ -147,14 +124,14 @@ export function TransactionFormSheet({
     <FormOverlay
       open={open}
       onOpenChange={onOpenChange}
-      title={isEditing ? 'Sửa giao dịch' : 'Thêm giao dịch'}
-      hint={isEditing ? null : 'Hoặc dùng Nhập AI để gõ như nhắn tin'}
-      description="Nhập số tiền, loại, ví và thời gian giao dịch"
+      title={isEditing ? copy.editTitle : copy.addTitle}
+      hint={isEditing ? null : copy.hint}
+      description={copy.description}
     >
       {open ? (
         isPreparing ? (
           <div
-            aria-label="Đang chuẩn bị biểu mẫu"
+            aria-label={copy.preparing}
             role="status"
             className="flex flex-col gap-3 py-1"
           >
@@ -165,11 +142,11 @@ export function TransactionFormSheet({
         ) : prepareError || !workspaceId ? (
           <div className="flex flex-col items-center gap-3 py-6 text-center">
             <p className="text-body font-semibold text-text">
-              {prepareError ?? 'Không thể mở biểu mẫu giao dịch.'}
+              {prepareError ?? copy.cannotOpen}
             </p>
             <div className="flex w-full gap-2.5 pt-1 *:flex-1 max-md:*:h-11">
               <Button variant="secondary" onClick={() => onOpenChange(false)}>
-                Đóng
+                {copy.close}
               </Button>
               {onRetryPrepare ? (
                 <Button onClick={onRetryPrepare}>
@@ -178,7 +155,7 @@ export function TransactionFormSheet({
                     className="size-4"
                     strokeWidth={2.2}
                   />
-                  Thử lại
+                  {copy.retry}
                 </Button>
               ) : null}
             </div>
@@ -186,17 +163,15 @@ export function TransactionFormSheet({
         ) : editBusy ? (
           <div className="flex flex-col items-center gap-3 py-6 text-center">
             <p className="text-body font-semibold text-text">
-              Giao dịch này đang lưu thay đổi trước đó.
+              {copy.stillSaving}
             </p>
-            <p className="text-small text-text-muted">
-              Vui lòng đợi cập nhật hoàn tất rồi mở lại để sửa.
-            </p>
+            <p className="text-small text-text-muted">{copy.waitAndReopen}</p>
             <Button
               variant="secondary"
               onClick={closeCurrentOpening}
               className="mt-1 w-full max-md:h-11"
             >
-              Đóng
+              {copy.close}
             </Button>
           </div>
         ) : (
@@ -240,6 +215,9 @@ function TransactionFormBody({
   onSuccess?: (message: string) => void;
 }) {
   const isEditing = Boolean(editingTransaction);
+  const copy = useCopy(TRANSACTION_FORM_COPY);
+  const categoryForm = useCopy(CATEGORY_FORM_COPY);
+  const unreadableAmount = useCopy(UNREADABLE_AMOUNT);
   const confirmDropSplitId = useId();
   const categoryFieldId = useId();
 
@@ -308,7 +286,7 @@ function TransactionFormBody({
   const walletFieldId = useId();
   const toWalletFieldId = useId();
   const addWalletTo = (target: boolean) => ({
-    label: WALLETS_COPY.add,
+    label: copy.addWallet,
     onSelect: () => {
       setAskedByTarget(target);
       setAddingWallet(true);
@@ -353,11 +331,11 @@ function TransactionFormBody({
   const isPending = createMutation.isPending || replaceMutation.isPending;
   const draftBlockedMessage = editingTransaction
     ? draftStatus.isDeleted
-      ? 'Giao dịch này đã bị xóa.'
+      ? copy.deleted
       : draftStatus.isExternalBusy
-        ? 'Giao dịch đang được cập nhật hoặc xóa, vui lòng đợi.'
+        ? copy.busy
         : draftStatus.isSuperseded
-          ? 'Giao dịch đã thay đổi từ một phiên khác. Vui lòng đóng biểu mẫu và mở lại để sửa.'
+          ? copy.superseded
           : null
     : null;
 
@@ -367,19 +345,17 @@ function TransactionFormBody({
 
     if (editingTransaction) {
       if (isRowDeleted(queryClient, workspaceId, editingTransaction.id)) {
-        setFormError('Giao dịch này đã bị xóa.');
+        setFormError(copy.deleted);
         return;
       }
       if (isRowBusy(queryClient, workspaceId, editingTransaction.id)) {
-        setFormError('Giao dịch đang được cập nhật hoặc xóa, vui lòng đợi.');
+        setFormError(copy.busy);
         return;
       }
       if (
         isRowSnapshotSuperseded(queryClient, workspaceId, editingTransaction)
       ) {
-        setFormError(
-          'Giao dịch đã thay đổi từ một phiên khác. Vui lòng đóng biểu mẫu và mở lại để sửa.',
-        );
+        setFormError(copy.superseded);
         return;
       }
     }
@@ -387,34 +363,33 @@ function TransactionFormBody({
     const nextErrors: FieldErrors = {};
     if (amount === null || amount <= 0n) {
       if (amountStatus !== 'invalid') {
-        nextErrors.amount = 'Nhập số tiền lớn hơn 0.';
+        nextErrors.amount = copy.fieldIssues.amount;
       } else {
-        nextErrors.amount = UNREADABLE_AMOUNT;
+        nextErrors.amount = unreadableAmount;
       }
     } else if (
       kind === 'expense' &&
       existingSplit &&
       amount > existingSplit.totalAmount
     ) {
-      nextErrors.amount =
-        'Số tiền phần bạn không được vượt quá tổng chia tiền.';
+      nextErrors.amount = copy.overSplit;
     }
 
     if (!dateStr || !timeStr) {
-      nextErrors.occurredAt = 'Chọn ngày và giờ giao dịch.';
+      nextErrors.occurredAt = copy.chooseDateTime;
     }
 
     if (kind !== 'transfer' && !categoryId) {
-      nextErrors.categoryId = 'Chọn danh mục phù hợp.';
+      nextErrors.categoryId = copy.fieldIssues.categoryId;
     }
     if (!walletId) {
-      nextErrors.walletId = 'Chọn ví.';
+      nextErrors.walletId = copy.chooseWallet;
     }
     if (kind === 'transfer') {
       if (!toWalletId) {
-        nextErrors.toWalletId = 'Chọn ví đích.';
+        nextErrors.toWalletId = copy.chooseTargetWallet;
       } else if (toWalletId === walletId) {
-        nextErrors.toWalletId = 'Ví đích phải khác ví nguồn.';
+        nextErrors.toWalletId = copy.fieldIssues.toWalletId;
       }
     }
 
@@ -424,9 +399,7 @@ function TransactionFormBody({
     }
 
     if (convertingSplitKind && !confirmDropSplit) {
-      setFormError(
-        'Vui lòng xác nhận bỏ thông tin chia tiền khi đổi loại giao dịch.',
-      );
+      setFormError(copy.confirmDropFirst);
       return;
     }
 
@@ -437,10 +410,7 @@ function TransactionFormBody({
       : editingTransaction!.occurredAt;
 
     if (!occurredAt) {
-      setFieldErrors({
-        occurredAt:
-          'Giờ này không tồn tại do chuyển đổi múi giờ. Vui lòng chọn giờ khác.',
-      });
+      setFieldErrors({ occurredAt: copy.timeSkipped });
       return;
     }
 
@@ -498,12 +468,12 @@ function TransactionFormBody({
             key === 'note') &&
           !schemaErrors[key]
         ) {
-          schemaErrors[key] = mapFieldIssueMessage(key);
+          schemaErrors[key] = copy.fieldIssues[key];
         }
       }
       setFieldErrors(schemaErrors);
       if (Object.keys(schemaErrors).length === 0) {
-        setFormError('Vui lòng kiểm tra lại thông tin giao dịch.');
+        setFormError(copy.checkAgain);
       }
       return;
     }
@@ -519,15 +489,11 @@ function TransactionFormBody({
           expectedSnapshot: editingTransaction,
         });
         onClose();
-        onSuccess?.(
-          result.superseded
-            ? 'Giao dịch đã thay đổi từ nguồn khác, đang cập nhật lại'
-            : 'Đã cập nhật giao dịch',
-        );
+        onSuccess?.(result.superseded ? copy.changedElsewhere : copy.updated);
       } else {
         await createMutation.mutateAsync(validInput);
         onClose();
-        onSuccess?.('Đã thêm giao dịch');
+        onSuccess?.(copy.added);
       }
     } catch (error) {
       if (error instanceof ApiRequestError) {
@@ -546,7 +512,7 @@ function TransactionFormBody({
                 key === 'note') &&
               !apiFieldErrors[key]
             ) {
-              apiFieldErrors[key] = mapFieldIssueMessage(key);
+              apiFieldErrors[key] = copy.fieldIssues[key];
             }
           }
           if (Object.keys(apiFieldErrors).length > 0) {
@@ -557,7 +523,7 @@ function TransactionFormBody({
         setFormError(error.userMessage);
         return;
       }
-      setFormError('Không thể lưu giao dịch lúc này. Vui lòng thử lại.');
+      setFormError(copy.saveFailed);
     }
   }
 
@@ -570,14 +536,14 @@ function TransactionFormBody({
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
         <fieldset disabled={isPending} className="contents">
           <SegmentedControl
-            label="Loại giao dịch"
+            label={copy.kindField}
             size="md"
             stretch
             value={kind}
             options={(['expense', 'income', 'transfer'] as const).map(
               (option) => ({
                 value: option,
-                label: KIND_LABELS[option],
+                label: copy.kinds[option],
                 disabled: isPending,
               }),
             )}
@@ -587,7 +553,7 @@ function TransactionFormBody({
           <MoneyInput
             // The board edges the panel, which the sheet in Dark needs.
             className="border border-border"
-            label="Số tiền"
+            label={copy.amount}
             kind={kind}
             value={amount}
             disabled={isPending}
@@ -608,8 +574,10 @@ function TransactionFormBody({
                 )}
               >
                 <span>
-                  Giao dịch này đang chia {existingSplit.peopleCount} người. Đổi
-                  sang {KIND_LABELS[kind]} sẽ xóa thông tin chia tiền.
+                  {copy.dropSplitWarning(
+                    existingSplit.peopleCount,
+                    copy.kinds[kind],
+                  )}
                 </span>
                 <label
                   htmlFor={confirmDropSplitId}
@@ -625,7 +593,7 @@ function TransactionFormBody({
                     }}
                     className="size-4 accent-primary"
                   />
-                  <span>Xác nhận bỏ thông tin chia tiền</span>
+                  <span>{copy.dropSplitConfirm}</span>
                 </label>
               </div>
             ) : (
@@ -635,10 +603,7 @@ function TransactionFormBody({
                   'flex flex-wrap items-baseline gap-1 bg-surface-2 text-text-2 dark:bg-surface-3',
                 )}
               >
-                <span>
-                  Đang giữ thông tin chia {existingSplit.peopleCount} người ·
-                  tổng
-                </span>
+                <span>{copy.keptSplit(existingSplit.peopleCount)}</span>
                 <AmountText
                   amount={existingSplit.totalAmount}
                   className="text-small leading-[19px] font-semibold"
@@ -648,8 +613,8 @@ function TransactionFormBody({
           ) : null}
 
           <Input
-            label="Tên giao dịch"
-            placeholder="Ví dụ: Highlands Coffee"
+            label={copy.name}
+            placeholder={copy.namePlaceholder}
             value={title}
             maxLength={100}
             disabled={isPending}
@@ -665,8 +630,8 @@ function TransactionFormBody({
               <Select
                 key={kind}
                 id={categoryFieldId}
-                label="Danh mục"
-                placeholder="Chọn danh mục"
+                label={copy.category}
+                placeholder={copy.categoryEmpty}
                 options={filteredCategories.map(categoryOption)}
                 value={categoryId || null}
                 disabled={isPending}
@@ -676,15 +641,15 @@ function TransactionFormBody({
                   clearError('categoryId');
                 }}
                 action={{
-                  label: CATEGORY_FORM_COPY.title,
+                  label: categoryForm.title,
                   onSelect: () => setCreatingCategory(true),
                 }}
               />
             ) : null}
             <Select
               id={walletFieldId}
-              label={kind === 'transfer' ? 'Từ ví' : 'Ví'}
-              placeholder="Chọn ví"
+              label={kind === 'transfer' ? copy.fromWallet : copy.wallet}
+              placeholder={copy.walletEmpty}
               options={walletOptions}
               value={walletId || null}
               disabled={isPending}
@@ -698,8 +663,8 @@ function TransactionFormBody({
             {kind === 'transfer' ? (
               <Select
                 id={toWalletFieldId}
-                label="Đến ví"
-                placeholder="Chọn ví đích"
+                label={copy.toWallet}
+                placeholder={copy.toWalletEmpty}
                 options={walletOptions}
                 value={toWalletId || null}
                 disabled={isPending}
@@ -715,13 +680,13 @@ function TransactionFormBody({
 
           {kind === 'transfer' && pickable.length < 2 ? (
             <p className={cn(NOTICE, 'bg-warning-soft text-warning')}>
-              Bạn mới có 1 ví nên chưa thể chuyển sang ví khác.
+              {copy.oneWallet}
             </p>
           ) : null}
 
           <div className="grid grid-cols-2 items-start gap-3">
             <DatePicker
-              label="Ngày"
+              label={copy.date}
               today={getTodayIsoDate(timezone)}
               value={dateStr || null}
               disabled={isPending}
@@ -731,7 +696,7 @@ function TransactionFormBody({
               }}
             />
             <TimePicker
-              label="Giờ"
+              label={copy.time}
               now={getCurrentTimeHHmm(timezone)}
               value={timeStr || null}
               disabled={isPending}
@@ -751,8 +716,8 @@ function TransactionFormBody({
           ) : null}
 
           <Input
-            label="Ghi chú"
-            placeholder="Không bắt buộc"
+            label={copy.note}
+            placeholder={copy.notePlaceholder}
             value={note}
             maxLength={500}
             disabled={isPending}
@@ -775,10 +740,10 @@ function TransactionFormBody({
 
         <DialogActions divided className={FORM_ACTIONS}>
           <Button variant="secondary" onClick={onClose}>
-            Hủy
+            {copy.cancel}
           </Button>
           <Button type="submit" loading={isPending}>
-            {isEditing ? 'Lưu thay đổi' : 'Lưu giao dịch'}
+            {isEditing ? copy.saveChanges : copy.save}
           </Button>
         </DialogActions>
       </form>

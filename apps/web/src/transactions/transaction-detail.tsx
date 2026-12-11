@@ -13,6 +13,8 @@ import {
   DialogDescription,
   DialogTitle,
   cn,
+  useCopy,
+  useLanguage,
 } from '@fintrack/ui';
 import { ChevronLeft, Pencil, Trash2, X } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -25,6 +27,7 @@ import {
   getTransactionVisual,
   getTransactionWalletLabel,
 } from './category-visuals.js';
+import { DETAIL_COPY } from './copy.js';
 import { DetailMenu } from './transaction-menu.js';
 
 interface TransactionDetailBodyProps {
@@ -33,14 +36,6 @@ interface TransactionDetailBodyProps {
   walletById: ReadonlyMap<string, Wallet>;
   timezone: string;
 }
-
-const KIND_LABELS = {
-  expense: 'Chi',
-  income: 'Thu',
-  transfer: 'Chuyển ví',
-  adjustment_in: 'Điều chỉnh',
-  adjustment_out: 'Điều chỉnh',
-} as const;
 
 const BADGE =
   'inline-flex h-5 items-center rounded-badge px-2 text-caption font-semibold whitespace-nowrap';
@@ -52,35 +47,43 @@ function TransactionDetailBody({
   timezone,
 }: TransactionDetailBodyProps) {
   const { Icon, tint } = getTransactionVisual(transaction, categoryById);
-  const title = getTransactionDisplayTitle(transaction, categoryById);
-  const categoryLabel = getTransactionCategoryLabel(transaction, categoryById, {
-    includeParent: true,
-  });
+  const language = useLanguage();
+  const copy = useCopy(DETAIL_COPY);
+  const title = getTransactionDisplayTitle(transaction, categoryById, language);
+  const categoryLabel = getTransactionCategoryLabel(
+    transaction,
+    categoryById,
+    { includeParent: true },
+    language,
+  );
   const source =
     transaction.source === 'quick_add'
       ? 'AI'
       : transaction.source === 'recurring'
-        ? 'Định kỳ'
+        ? copy.recurringBadge
         : null;
 
   const rows: { label: string; value: ReactNode }[] = [
     {
       // What has no category says what kind of move it is.
-      label: isPlainAmount(transaction.kind) ? 'Loại' : 'Danh mục',
+      label: isPlainAmount(transaction.kind) ? copy.type : copy.category,
       value: categoryLabel,
     },
-    { label: 'Ví', value: getTransactionWalletLabel(transaction, walletById) },
     {
-      label: 'Thời gian',
+      label: copy.wallet,
+      value: getTransactionWalletLabel(transaction, walletById, language),
+    },
+    {
+      label: copy.time,
       value: formatDateTimeInZone(transaction.occurredAt, timezone),
     },
   ];
   if (transaction.split) {
     rows.push({
-      label: 'Chia tiền',
+      label: copy.split,
       value: (
         <span className="inline-flex items-baseline gap-1">
-          <span>{transaction.split.peopleCount} người · tổng</span>
+          <span>{copy.splitSummary(transaction.split.peopleCount)}</span>
           <AmountText
             amount={transaction.split.totalAmount}
             className="text-body leading-5 font-semibold"
@@ -90,7 +93,7 @@ function TransactionDetailBody({
     });
   }
   if (transaction.note) {
-    rows.push({ label: 'Ghi chú', value: transaction.note });
+    rows.push({ label: copy.note, value: transaction.note });
   }
 
   return (
@@ -122,7 +125,7 @@ function TransactionDetailBody({
             </span>
           ) : null}
           <span className={cn(BADGE, 'bg-surface-2 text-text-2')}>
-            {KIND_LABELS[transaction.kind]}
+            {copy.kinds[transaction.kind]}
           </span>
         </span>
       </div>
@@ -193,14 +196,15 @@ export function DesktopTransactionDetailPanel({
 }: TransactionDetailProps) {
   const rowLocked = isEditingPending || isDeleting || isUndoing;
   const editable = !isAdjustment(transaction.kind);
+  const copy = useCopy(DETAIL_COPY);
   return (
     <Card
       role="region"
-      aria-label="Chi tiết giao dịch"
+      aria-label={copy.title}
       className="flex min-w-0 flex-col"
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-card-title text-text">Chi tiết giao dịch</h2>
+        <h2 className="text-card-title text-text">{copy.title}</h2>
         <div className="flex gap-2">
           <DetailMenu
             disabled={rowLocked}
@@ -209,7 +213,7 @@ export function DesktopTransactionDetailPanel({
           <Button
             variant="secondary"
             size="icon-sm"
-            aria-label="Đóng chi tiết"
+            aria-label={copy.close}
             onClick={onClose}
           >
             <X aria-hidden="true" strokeWidth={2} />
@@ -233,12 +237,12 @@ export function DesktopTransactionDetailPanel({
             className="flex-1"
           >
             <Pencil aria-hidden="true" className="size-4" strokeWidth={2.2} />
-            Sửa
+            {copy.edit}
           </Button>
         ) : null}
         <Button
           variant="danger"
-          aria-label="Xóa giao dịch"
+          aria-label={copy.removeTransaction}
           disabled={rowLocked}
           loading={isDeleting}
           onClick={() => onDelete?.(transaction)}
@@ -247,7 +251,7 @@ export function DesktopTransactionDetailPanel({
           {isDeleting ? null : (
             <Trash2 aria-hidden="true" className="size-4" strokeWidth={2.2} />
           )}
-          Xóa
+          {copy.remove}
         </Button>
       </div>
     </Card>
@@ -272,6 +276,7 @@ export function MobileTransactionDetailDialog({
 }: TransactionDetailProps & { open: boolean }) {
   const rowLocked = isEditingPending || isDeleting || isUndoing;
   const editable = !isAdjustment(transaction.kind);
+  const copy = useCopy(DETAIL_COPY);
   return (
     <Dialog
       open={open}
@@ -280,29 +285,29 @@ export function MobileTransactionDetailDialog({
       }}
     >
       <DialogContent className="inset-0 m-0 flex h-dvh max-h-dvh w-full max-w-none flex-col items-stretch gap-0 rounded-none border-0 bg-bg p-0 shadow-none dark:bg-bg lg:hidden">
-        <DialogTitle className="sr-only">Chi tiết giao dịch</DialogTitle>
+        <DialogTitle className="sr-only">{copy.title}</DialogTitle>
         <DialogDescription className="sr-only">
-          Xem và chỉnh sửa thông tin giao dịch
+          {copy.description}
         </DialogDescription>
 
         <header className="flex items-center gap-2.5 px-4 pt-4 pb-2">
           <Button
             variant="secondary"
             size="icon-lg"
-            aria-label="Quay lại"
+            aria-label={copy.back}
             onClick={onClose}
             className="[&_svg]:size-[17px]"
           >
             <ChevronLeft aria-hidden="true" strokeWidth={2} />
           </Button>
           <span className="flex-1 text-[17px] leading-6 font-bold">
-            Chi tiết giao dịch
+            {copy.title}
           </span>
           {editable ? (
             <Button
               variant="secondary"
               size="icon-lg"
-              aria-label="Sửa giao dịch"
+              aria-label={copy.editTransaction}
               disabled={rowLocked}
               onClick={() => onEdit?.(transaction)}
               className="[&_svg]:size-[17px]"
@@ -341,7 +346,7 @@ export function MobileTransactionDetailDialog({
                   className="size-4"
                   strokeWidth={2.2}
                 />
-                Sửa
+                {copy.edit}
               </Button>
             ) : null}
             <Button
@@ -359,7 +364,7 @@ export function MobileTransactionDetailDialog({
                   strokeWidth={2.2}
                 />
               )}
-              Xóa giao dịch
+              {copy.removeTransaction}
             </Button>
           </div>
         </div>

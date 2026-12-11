@@ -138,7 +138,7 @@ export function Controls() {
             <Input
               label="Số tiền đang gõ"
               defaultValue="35kk"
-              error={UNREADABLE_AMOUNT}
+              error={UNREADABLE_AMOUNT.vi}
             />
           </Sample>
           <Sample id="new-input-disabled">

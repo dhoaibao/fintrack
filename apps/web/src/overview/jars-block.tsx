@@ -4,7 +4,7 @@ import type {
   BudgetPace,
   BudgetView,
 } from '@fintrack/shared';
-import { cn } from '@fintrack/ui';
+import { cn, useCopy, useLanguage } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
 import {
   METHOD_COPY,
@@ -40,6 +40,7 @@ function BucketRow({
   pace: BudgetPace;
   place: number;
 }) {
+  const language = useLanguage();
   const { Icon } = jarLook(bucket, place);
   const paced = bucket.status !== null;
   const warns = paced && bucket.status !== 'on_pace';
@@ -64,8 +65,8 @@ function BucketRow({
           className="text-caption font-semibold whitespace-nowrap text-text-2 tabular-nums"
           title={`${money(bucket.spent)} / ${money(bucket.limit)}`}
         >
-          {compactMoney(bucket.spent < 0n ? 0n : bucket.spent)} /{' '}
-          {compactMoney(bucket.limit)}
+          {compactMoney(bucket.spent < 0n ? 0n : bucket.spent, language)} /{' '}
+          {compactMoney(bucket.limit, language)}
         </span>
       </div>
       <Bar
@@ -80,7 +81,7 @@ function BucketRow({
         )}
       >
         {bucket.status === null
-          ? jarState(bucket, pace).caption
+          ? jarState(bucket, pace, language).caption
           : paceText(
               bucket.status,
               bucket.spent,
@@ -93,6 +94,8 @@ function BucketRow({
 }
 
 function Summary({ view }: { view: BudgetView }) {
+  const copy = useCopy(OVERVIEW_COPY);
+  const language = useLanguage();
   const figure = budgetLeft(view);
   if (!figure) return null;
   const { elapsedDays, totalDays } = view.pace;
@@ -100,12 +103,12 @@ function Summary({ view }: { view: BudgetView }) {
     <div className="mt-3.5 flex flex-col gap-2 rounded-[12px] bg-surface-2 p-3">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-caption font-medium text-text-muted">
-          {OVERVIEW_COPY.spentThisPeriod}
+          {copy.spentThisPeriod}
         </span>
         <span className="text-small font-bold whitespace-nowrap text-text tabular-nums">
-          {compactMoney(figure.spent < 0n ? 0n : figure.spent)}{' '}
+          {compactMoney(figure.spent < 0n ? 0n : figure.spent, language)}{' '}
           <span className="font-medium text-text-muted">
-            / {compactMoney(figure.income)}
+            / {compactMoney(figure.income, language)}
           </span>
         </span>
       </div>
@@ -114,8 +117,12 @@ function Summary({ view }: { view: BudgetView }) {
         fill={figure.state === 'on_pace' ? 'bg-primary' : 'bg-warning'}
       />
       <span className="text-caption font-medium text-text-muted">
-        Ngày {elapsedDays}/{totalDays} · nhịp {figure.pace}% · còn{' '}
-        {money(figure.perDay)}/ngày
+        {copy.jarsDays(
+          elapsedDays,
+          totalDays,
+          figure.pace,
+          money(figure.perDay),
+        )}
       </span>
     </div>
   );
@@ -128,16 +135,18 @@ export function JarsBlock({
   budget: BlockData<BudgetView>;
   phone: boolean;
 }) {
+  const copy = useCopy(OVERVIEW_COPY);
+  const language = useLanguage();
   const view = budget.data;
   const buckets = view?.buckets.filter((each) => each.parentId === null) ?? [];
   const title = view?.plan
-    ? `${OVERVIEW_COPY.jarsTitle} ${periodText(view.period)}`
-    : OVERVIEW_COPY.jarsTitle;
+    ? copy.jarsPeriod(periodText(view.period, language))
+    : copy.jarsTitle;
   const method = view?.plan ? METHOD_COPY[view.plan.method].name : null;
   const link =
     phone && view?.plan?.method === 'jars'
-      ? `Cả ${buckets.length} lọ`
-      : OVERVIEW_COPY.jarsLink;
+      ? copy.allJars(buckets.length)
+      : copy.jarsLink;
 
   return (
     <BlockCard
@@ -153,32 +162,25 @@ export function JarsBlock({
     >
       {!view ? (
         budget.failed ? (
-          <BlockError
-            message={OVERVIEW_COPY.jarsError}
-            onRetry={budget.retry}
-          />
+          <BlockError message={copy.jarsError} onRetry={budget.retry} />
         ) : (
-          <BlockSkeleton label={OVERVIEW_COPY.jarsLoading} />
+          <BlockSkeleton label={copy.jarsLoading} />
         )
       ) : !view.plan ? (
         <div className="mt-3 flex flex-col items-start gap-2">
           <span className="text-body font-semibold text-text">
-            {OVERVIEW_COPY.noPlanTitle}
+            {copy.noPlanTitle}
           </span>
-          <span className="text-small text-text-muted">
-            {OVERVIEW_COPY.noPlanText}
-          </span>
+          <span className="text-small text-text-muted">{copy.noPlanText}</span>
           <Link
             to="/budget"
             className="mt-1 inline-flex h-9.5 items-center rounded-control bg-primary px-3.5 text-small font-semibold text-on-primary outline-hidden focus-visible:shadow-halo-button max-md:h-11"
           >
-            {OVERVIEW_COPY.noPlanAction}
+            {copy.noPlanAction}
           </Link>
         </div>
       ) : buckets.length === 0 ? (
-        <p className="mt-3 text-small text-text-muted">
-          {OVERVIEW_COPY.noBuckets}
-        </p>
+        <p className="mt-3 text-small text-text-muted">{copy.noBuckets}</p>
       ) : (
         <>
           <Summary view={view} />
@@ -198,7 +200,7 @@ export function JarsBlock({
                 aria-hidden="true"
                 className="h-2.5 w-0.5 rounded-[1px] bg-text opacity-55"
               />
-              {OVERVIEW_COPY.paceLegend}
+              {copy.paceLegend}
             </p>
           ) : null}
         </>

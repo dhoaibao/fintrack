@@ -3,6 +3,7 @@ import {
   formatDateTimeInZone,
   formatDayGroupLabel,
   formatFullDateInZone,
+  formatMonthChipLabel,
   formatMonthTitle,
   formatShortMonth,
   formatTimeInZone,
@@ -75,5 +76,32 @@ describe('workspace timezone date helpers', () => {
     expect(
       localDateTimeToIsoOffset('2026-03-08', '02:30', 'America/New_York'),
     ).toBeNull();
+  });
+});
+
+describe('the date labels in English (ADR-090)', () => {
+  it('names months and days in words and keeps numeric dates', () => {
+    expect(formatMonthTitle('2026-12', 'en')).toBe('December 2026');
+    expect(formatMonthChipLabel('2026-12', 'en')).toBe('December');
+    expect(formatShortMonth('2026-08', 'en')).toBe('Aug');
+    expect(formatDayGroupLabel('2026-12-11', '2026-12-11', 'en')).toBe(
+      'Today · 11/12',
+    );
+    expect(formatDayGroupLabel('2026-12-10', '2026-12-11', 'en')).toBe(
+      'Yesterday · 10/12',
+    );
+    expect(
+      formatFullDateInZone(
+        'Asia/Ho_Chi_Minh',
+        new Date('2026-12-11T05:00:00Z'),
+        'en',
+      ),
+    ).toBe('Friday, 11/12/2026');
+  });
+
+  it('stays Vietnamese without a language', () => {
+    expect(formatMonthTitle('2026-12')).toBe('Tháng 12, 2026');
+    expect(formatMonthChipLabel('2026-12')).toBe('Tháng 12');
+    expect(formatShortMonth('2026-08')).toBe('T8');
   });
 });

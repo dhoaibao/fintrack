@@ -10,6 +10,8 @@ import {
 } from 'react';
 import { formatTime, parseTime } from '../lib/calendar.js';
 import { cn } from '../lib/cn.js';
+import { UI_COPY } from '../lib/copy.js';
+import { useCopy } from '../lib/language.js';
 import { usePhoneViewport } from '../lib/use-phone-viewport.js';
 import { Button } from './button.js';
 import { popoverFooter } from './date-picker-calendar.js';
@@ -144,6 +146,7 @@ export function TimePicker({
   id,
   className,
 }: TimePickerProps) {
+  const copy = useCopy(UI_COPY);
   const generatedId = useId();
   const fieldId = id ?? generatedId;
   const labelId = `${fieldId}-label`;
@@ -213,10 +216,10 @@ export function TimePicker({
         className={height}
         onClick={() => take(now)}
       >
-        Bây giờ
+        {copy.now}
       </Button>
       <Button size={size} className={height} onClick={confirm}>
-        Xong
+        {copy.done}
       </Button>
     </>
   );
@@ -281,7 +284,7 @@ export function TimePicker({
           <div className="md:p-0.5">
             <div className="flex items-center gap-1.5">
               <Column
-                label="Giờ"
+                label={copy.hour}
                 values={HOURS}
                 current={held.hour}
                 onChange={(hour) => setHeld((time) => ({ ...time, hour }))}
@@ -295,7 +298,7 @@ export function TimePicker({
                 :
               </span>
               <Column
-                label="Phút"
+                label={copy.minute}
                 values={MINUTES}
                 current={held.minute}
                 onChange={(minute) => setHeld((time) => ({ ...time, minute }))}

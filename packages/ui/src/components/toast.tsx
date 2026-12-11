@@ -13,6 +13,8 @@ import {
   type ReactNode,
 } from 'react';
 import { cn } from '../lib/cn.js';
+import { UI_COPY } from '../lib/copy.js';
+import { useCopy } from '../lib/language.js';
 
 // C-Feedback.dc.html:158-159.
 const LIMIT = 3;
@@ -80,6 +82,7 @@ function ToastStack({
   items: Item[];
   onClose: (id: string) => void;
 }) {
+  const copy = useCopy(UI_COPY);
   // Radix pauses every toast together, so one flag drives every bar,
   // including the bar of a toast that arrives during a pause.
   const [paused, setPaused] = useState(false);
@@ -169,7 +172,7 @@ function ToastStack({
   );
 
   return (
-    <ToastPrimitive.Provider label="Thông báo" swipeDirection="right">
+    <ToastPrimitive.Provider label={copy.notifications} swipeDirection="right">
       {items.map((item) => (
         <ToastItem
           key={item.id}
@@ -187,7 +190,7 @@ function ToastStack({
       */}
       <ToastPrimitive.Viewport
         ref={watchPointer}
-        label="Thông báo ({hotkey})"
+        label={copy.notificationRegion}
         className="fixed inset-x-4 bottom-26 z-[60] flex flex-col items-center gap-2.5 rounded-notice outline-hidden focus-visible:shadow-halo-button sm:inset-x-auto sm:bottom-6 sm:left-1/2 sm:w-[420px] sm:-translate-x-1/2 in-data-scroll-locked:top-4 in-data-scroll-locked:bottom-auto sm:in-data-scroll-locked:top-6 sm:in-data-scroll-locked:bottom-auto"
       />
     </ToastPrimitive.Provider>
@@ -254,6 +257,7 @@ function ToastItem({
   onPausedChange: (paused: boolean) => void;
   onClose: () => void;
 }) {
+  const copy = useCopy(UI_COPY);
   const duration =
     item.tone === 'error'
       ? Infinity
@@ -330,7 +334,7 @@ function ToastItem({
     item.tone === 'error'
       ? item.action
       : item.undo
-        ? { label: 'Hoàn tác', onClick: item.undo }
+        ? { label: copy.undo, onClick: item.undo }
         : null;
 
   return (
@@ -365,7 +369,7 @@ function ToastItem({
         </ToastPrimitive.Action>
       ) : null}
       <ToastPrimitive.Close
-        aria-label="Đóng"
+        aria-label={copy.close}
         onClick={(event) => {
           releaseAfterClick(event);
           if (swiped.current && event.detail > 0) {

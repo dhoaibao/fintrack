@@ -1,11 +1,12 @@
 /** Spending by category: one bar of parts, and a row for each (ADR-048). */
 import type { Category, OverviewInsights } from '@fintrack/shared';
-import { AmountText, cn } from '@fintrack/ui';
+import { AmountText, cn, useCopy, useLanguage } from '@fintrack/ui';
 import { ArrowUpRight, Tag } from 'lucide-react';
 import {
   getCategoryIcon,
   getCategoryTint,
 } from '../transactions/category-visuals.js';
+import { formatMonthChipLabel } from '../lib/date.js';
 import {
   Badge,
   BlockCard,
@@ -53,16 +54,19 @@ export function CategoryBar({
   insights: OverviewInsights;
   categories: readonly Category[];
 }) {
+  const copy = useCopy(OVERVIEW_COPY);
+  const language = useLanguage();
   const { total } = insights.spending;
   const segments = categorySegments(
     insights.spending.categories,
     categoryColors(categories),
+    language,
   );
   if (segments.length === 0) return null;
   return (
     <span
       role="img"
-      aria-label={`${OVERVIEW_COPY.categoriesTitle}: ${segments
+      aria-label={`${copy.categoriesTitle}: ${segments
         .map((each) => `${each.name} ${sharePercent(each.amount, total)}%`)
         .join(', ')}`}
       className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full"
@@ -86,17 +90,24 @@ function Breakdown({
   insights: OverviewInsights;
   categories: readonly Category[];
 }) {
+  const copy = useCopy(OVERVIEW_COPY);
+  const language = useLanguage();
   const { total, previousTotal } = insights.spending;
   const segments = categorySegments(
     insights.spending.categories,
     categoryColors(categories),
+    language,
   );
-  const change = spendingChange(total, previousTotal, insights.month);
-  const rise = categoryRise(insights.spending.categories, insights.month);
+  const change = spendingChange(total, previousTotal, insights.month, language);
+  const rise = categoryRise(
+    insights.spending.categories,
+    insights.month,
+    language,
+  );
   if (segments.length === 0) {
     return (
       <p className="py-4 text-center text-small text-text-muted">
-        {OVERVIEW_COPY.categoriesEmpty}
+        {copy.categoriesEmpty}
       </p>
     );
   }
@@ -165,6 +176,7 @@ export function CategoriesBody({
   /** The whole list, which the colors come from; undefined while loading. */
   categories: BlockData<readonly Category[]>;
 }) {
+  const copy = useCopy(OVERVIEW_COPY);
   if (insights.data && categories.data) {
     return <Breakdown insights={insights.data} categories={categories.data} />;
   }
@@ -173,14 +185,14 @@ export function CategoriesBody({
     (!categories.data && categories.failed);
   return failed ? (
     <BlockError
-      message={OVERVIEW_COPY.categoriesError}
+      message={copy.categoriesError}
       onRetry={() => {
         if (!insights.data) insights.retry();
         if (!categories.data) categories.retry();
       }}
     />
   ) : (
-    <BlockSkeleton label={OVERVIEW_COPY.categoriesLoading} />
+    <BlockSkeleton label={copy.categoriesLoading} />
   );
 }
 
@@ -191,13 +203,15 @@ export function CategoriesCard({
   insights: BlockData<OverviewInsights>;
   categories: BlockData<readonly Category[]>;
 }) {
+  const copy = useCopy(OVERVIEW_COPY);
+  const language = useLanguage();
   const read = insights.data;
   return (
     <BlockCard
-      title={OVERVIEW_COPY.categoriesTitle}
+      title={copy.categoriesTitle}
       subtitle={
         read
-          ? `Tháng ${Number(read.month.slice(5))} · ${money(read.spending.total)}`
+          ? `${formatMonthChipLabel(read.month, language)} · ${money(read.spending.total)}`
           : undefined
       }
     >

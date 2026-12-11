@@ -1,7 +1,7 @@
 /** The top of S01: the header of the wide screen and the band of a phone. */
 import type { Overview } from '@fintrack/shared';
 import { formatVnd } from '@fintrack/shared';
-import { Button, Skeleton, cn } from '@fintrack/ui';
+import { Button, Skeleton, cn, useCopy } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
 import {
   ArrowLeftRight,
@@ -35,6 +35,7 @@ export function OverviewHeader({
   onCustomize: () => void;
 }) {
   const { openAddTransaction, openQuickAdd } = useTransactionModal();
+  const copy = useCopy(OVERVIEW_COPY);
 
   return (
     <header className="flex flex-wrap items-end justify-between gap-4">
@@ -48,15 +49,15 @@ export function OverviewHeader({
         </span>
         <Button variant="secondary" onClick={onCustomize}>
           <Pencil aria-hidden="true" className="size-4" strokeWidth={2.2} />
-          {OVERVIEW_COPY.customize}
+          {copy.customize}
         </Button>
         <Button variant="secondary" onClick={() => openQuickAdd()}>
           <Sparkle aria-hidden="true" className="size-4" strokeWidth={2.2} />
-          {OVERVIEW_COPY.quickAdd}
+          {copy.quickAdd}
         </Button>
         <Button onClick={() => openAddTransaction('expense')}>
           <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
-          {OVERVIEW_COPY.addTransaction}
+          {copy.addTransaction}
         </Button>
       </div>
     </header>
@@ -93,6 +94,7 @@ export function PhoneBand({
   change?: Change | null;
 }) {
   const shell = useShell();
+  const copy = useCopy(OVERVIEW_COPY);
   const { initials } = useAccount();
   const { openAddTransaction, openQuickAdd } = useTransactionModal();
 
@@ -104,7 +106,7 @@ export function PhoneBand({
             trigger={
               <button
                 type="button"
-                aria-label="Tài khoản"
+                aria-label={copy.account}
                 className={cn(
                   'flex size-11 flex-none cursor-pointer items-center justify-center rounded-full',
                   FOCUS,
@@ -129,7 +131,7 @@ export function PhoneBand({
         <div className="flex flex-none gap-2">
           <button
             type="button"
-            aria-label={OVERVIEW_COPY.search}
+            aria-label={copy.search}
             onClick={shell.openSearch}
             className={cn(
               'flex size-11 cursor-pointer items-center justify-center rounded-[12px] bg-band-fill text-on-band',
@@ -188,7 +190,7 @@ export function PhoneBand({
           className={cn(QUICK, FOCUS)}
         >
           <QuickTile Icon={Sparkle} />
-          {OVERVIEW_COPY.quickAdd}
+          {copy.quickAdd}
         </button>
         <button
           type="button"
@@ -196,11 +198,11 @@ export function PhoneBand({
           className={cn(QUICK, FOCUS)}
         >
           <QuickTile Icon={ArrowLeftRight} />
-          {OVERVIEW_COPY.addWallet}
+          {copy.addWallet}
         </button>
         <Link to={RECURRING_RULES_PATH} className={cn(QUICK, FOCUS)}>
           <QuickTile Icon={Repeat} />
-          {OVERVIEW_COPY.recurring}
+          {copy.recurring}
         </Link>
       </div>
     </header>

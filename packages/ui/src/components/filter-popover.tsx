@@ -2,6 +2,8 @@ import { formatVnd, parseVnMoney } from '@fintrack/shared';
 import { ChevronRight, ListFilter, X } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { cn } from '../lib/cn.js';
+import { UI_COPY, UNREADABLE_AMOUNT } from '../lib/copy.js';
+import { useCopy } from '../lib/language.js';
 import { usePhoneViewport } from '../lib/use-phone-viewport.js';
 import { Button } from './button.js';
 import { Checkbox } from './checkbox.js';
@@ -10,7 +12,6 @@ import { popoverAction, popoverFooter } from './date-picker-calendar.js';
 import { FieldError } from './field-error.js';
 import { FloatingLayer } from './floating-layer.js';
 import { redesignField } from './input.js';
-import { UNREADABLE_AMOUNT } from './money-input.js';
 
 // The filter of a list in the redesign (docs/DESIGN.md, "Filters"). The
 // caller holds the values and builds the sections.
@@ -37,6 +38,7 @@ export function FilterPopover({
   onOpenChange,
   children,
 }: FilterPopoverProps) {
+  const copy = useCopy(UI_COPY);
   const [ownOpen, setOwnOpen] = useState(false);
   const open = openProp ?? ownOpen;
   const phone = usePhoneViewport();
@@ -62,7 +64,7 @@ export function FilterPopover({
           onClear();
         }}
       >
-        Xóa lọc
+        {copy.clearFilter}
       </Button>
       <Button
         size={size}
@@ -79,7 +81,7 @@ export function FilterPopover({
 
   return (
     <FloatingLayer
-      title="Lọc"
+      title={copy.filter}
       open={open}
       onOpenChange={changeOpen}
       popoverClassName="w-72.5"
@@ -94,7 +96,7 @@ export function FilterPopover({
           )}
         >
           <ListFilter aria-hidden="true" className="size-4" strokeWidth={2.2} />
-          {count > 0 ? `Lọc · ${count}` : 'Lọc'}
+          {count > 0 ? copy.filterCount(count) : copy.filter}
         </Button>
       }
     >
@@ -247,6 +249,7 @@ export function FilterAmountRange({
   value,
   onValueChange,
 }: FilterAmountRangeProps) {
+  const copy = useCopy(UI_COPY);
   // The range that the fields last saw or sent. Unreadable text reports null,
   // so a replacement by null shows only in the object.
   const [seen, setSeen] = useState({ range: value, replaced: 0 });
@@ -262,13 +265,13 @@ export function FilterAmountRange({
   return (
     <div className="grid grid-cols-2 gap-2 px-2.5 pt-1 pb-2">
       <Amount
-        label="Từ"
+        label={copy.from}
         value={value.min}
         replaced={seen.replaced}
         onValueChange={(min) => report({ ...value, min })}
       />
       <Amount
-        label="Tối đa"
+        label={copy.upTo}
         value={value.max}
         replaced={seen.replaced}
         onValueChange={(max) => report({ ...value, max })}
@@ -290,6 +293,7 @@ function Amount({
   onValueChange: (value: bigint | null) => void;
 }) {
   const errorId = useId();
+  const unreadable = useCopy(UNREADABLE_AMOUNT);
   const show = (amount: bigint | null) =>
     amount === null ? '' : formatVnd(amount);
   const [draft, setDraft] = useState({ value, replaced, text: show(value) });
@@ -338,9 +342,7 @@ function Amount({
           ₫
         </span>
       </div>
-      {invalid ? (
-        <FieldError id={errorId}>{UNREADABLE_AMOUNT}</FieldError>
-      ) : null}
+      {invalid ? <FieldError id={errorId}>{unreadable}</FieldError> : null}
     </div>
   );
 }
@@ -362,6 +364,7 @@ const reach =
 
 /** The filters that apply, each with a button that takes it away. */
 export function AppliedFilters({ filters, onClearAll }: AppliedFiltersProps) {
+  const copy = useCopy(UI_COPY);
   if (filters.length === 0) return null;
 
   return (
@@ -375,7 +378,7 @@ export function AppliedFilters({ filters, onClearAll }: AppliedFiltersProps) {
             {filter.label}
             <button
               type="button"
-              aria-label={`Xóa lọc ${filter.label}`}
+              aria-label={copy.removeFilter(filter.label)}
               onClick={filter.onRemove}
               className={cn(
                 reach,
@@ -396,7 +399,7 @@ export function AppliedFilters({ filters, onClearAll }: AppliedFiltersProps) {
           'relative max-md:ml-0.5 max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2',
         )}
       >
-        Xóa tất cả
+        {copy.clearAll}
       </button>
     </div>
   );

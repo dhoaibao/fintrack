@@ -16,11 +16,13 @@ import {
   FilterPopover,
   FilterSection,
   cn,
+  useCopy,
   type AppliedFilter,
 } from '@fintrack/ui';
 import { useMemo, useState } from 'react';
 import { pickableWallets } from '../lib/wallets.js';
 import { getCategoryIcon, getCategoryTint } from './category-visuals.js';
+import { ROW_FILTER_COPY } from './copy.js';
 import {
   NO_FILTER,
   filterDays,
@@ -60,6 +62,7 @@ export function RowFilterButton({
   value: RowFilter;
   onChange: (value: RowFilter) => void;
 }) {
+  const copy = useCopy(ROW_FILTER_COPY);
   const [draft, setDraft] = useState(value);
   const [allCategories, setAllCategories] = useState(false);
   const counts = useMemo(() => categoryCounts(days), [days]);
@@ -80,8 +83,10 @@ export function RowFilterButton({
 
   return (
     <FilterPopover
-      count={appliedFilters(value, onChange, { categoryById, wallets }).length}
-      applyLabel={`Áp dụng · ${matching} giao dịch`}
+      count={
+        appliedFilters(value, onChange, { categoryById, wallets }, copy).length
+      }
+      applyLabel={copy.apply(matching)}
       onApply={() => onChange(draft)}
       onClear={() => setDraft(NO_FILTER)}
       onOpenChange={(open) => {
@@ -92,11 +97,11 @@ export function RowFilterButton({
     >
       {listed.length > 0 ? (
         <FilterSection
-          heading="Danh mục"
+          heading={copy.category}
           more={
             rest > 0
               ? {
-                  label: `Xem thêm ${rest} danh mục`,
+                  label: copy.moreCategories(rest),
                   onClick: () => setAllCategories(true),
                 }
               : undefined
@@ -132,15 +137,15 @@ export function RowFilterButton({
                   </span>
                 }
               >
-                {category?.name ?? 'Khác'}
+                {category?.name ?? copy.other}
               </FilterOption>
             );
           })}
         </FilterSection>
       ) : null}
-      <FilterSection heading="Ví">
+      <FilterSection heading={copy.wallet}>
         <FilterChips
-          allLabel="Tất cả"
+          allLabel={copy.all}
           // An archived wallet is listed only while it is chosen.
           options={pickableWallets(
             wallets,
@@ -154,7 +159,7 @@ export function RowFilterButton({
           onValueChange={(next) => setDraft({ ...draft, wallets: next })}
         />
       </FilterSection>
-      <FilterSection heading="Số tiền">
+      <FilterSection heading={copy.amount}>
         <FilterAmountRange
           value={draft.amount}
           onValueChange={(amount) => setDraft({ ...draft, amount })}
@@ -169,13 +174,14 @@ function appliedFilters(
   value: RowFilter,
   onChange: (value: RowFilter) => void,
   { categoryById, wallets }: Names,
+  copy: (typeof ROW_FILTER_COPY)['vi'],
 ): AppliedFilter[] {
   const filters: AppliedFilter[] = [];
   if (value.categories.length > 0) {
     filters.push({
       key: 'categories',
       label: value.categories
-        .map((id) => categoryById.get(id)?.name ?? 'Khác')
+        .map((id) => categoryById.get(id)?.name ?? copy.other)
         .join(', '),
       onRemove: () => onChange({ ...value, categories: [] }),
     });
@@ -184,7 +190,10 @@ function appliedFilters(
     filters.push({
       key: 'wallets',
       label: value.wallets
-        .map((id) => wallets.find((wallet) => wallet.id === id)?.name ?? 'Ví')
+        .map(
+          (id) =>
+            wallets.find((wallet) => wallet.id === id)?.name ?? copy.wallet,
+        )
         .join(', '),
       onRemove: () => onChange({ ...value, wallets: [] }),
     });
@@ -194,8 +203,8 @@ function appliedFilters(
     filters.push({
       key: 'amount',
       label: [
-        min === null ? null : `Từ ${formatVnd(min)} ₫`,
-        max === null ? null : `Tối đa ${formatVnd(max)} ₫`,
+        min === null ? null : copy.from(formatVnd(min)),
+        max === null ? null : copy.upTo(formatVnd(max)),
       ]
         .filter(Boolean)
         .join(' · '),
@@ -210,9 +219,10 @@ export function RowFilterChips({
   onChange,
   ...names
 }: Names & { value: RowFilter; onChange: (value: RowFilter) => void }) {
+  const copy = useCopy(ROW_FILTER_COPY);
   return (
     <AppliedFilters
-      filters={appliedFilters(value, onChange, names)}
+      filters={appliedFilters(value, onChange, names, copy)}
       onClearAll={() => onChange(NO_FILTER)}
     />
   );

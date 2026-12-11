@@ -1,5 +1,5 @@
 import type { Category, Transaction, Wallet } from '@fintrack/shared';
-import { useToast } from '@fintrack/ui';
+import { useCopy, useToast } from '@fintrack/ui';
 import { useNavigate } from '@tanstack/react-router';
 import {
   useCallback,
@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { getTodayIsoDate } from '../lib/date.js';
 import { useUndoQuickAddMutation } from '../lib/workspace.js';
+import { QUICK_ADD_COPY } from './copy.js';
 import { describeQuickAddError } from './errors.js';
 import { QuickAdd, type UnknownSave } from './quick-add.js';
 import type { ParsedSentence } from './use-parse.js';
@@ -68,6 +69,7 @@ export function useQuickAddHost({
   element: ReactNode;
 } {
   const { toast } = useToast();
+  const copy = useCopy(QUICK_ADD_COPY);
   const navigate = useNavigate();
   const undoMutation = useUndoQuickAddMutation(workspaceId ?? '');
   // Null while S02 is closed. A new `key` starts it over.
@@ -127,14 +129,14 @@ export function useQuickAddHost({
     try {
       await undoMutation.mutateAsync(parseId);
       setLastQuickSave(null);
-      toast({ tone: 'compact', title: `Đã hoàn tác ${count} giao dịch` });
+      toast({ tone: 'compact', title: copy.undone(count) });
     } catch (cause) {
       toast({
         tone: 'error',
-        title: 'Hoàn tác thất bại',
+        title: copy.undoFailed,
         description: describeQuickAddError(cause),
         action: {
-          label: 'Thử lại',
+          label: copy.retry,
           onClick: () => void undo(parseId, count),
         },
       });
@@ -174,10 +176,10 @@ export function useQuickAddHost({
     }
     const count = transactions.length;
     offerUndo(
-      `Đã lưu ${count} giao dịch`,
+      copy.saved(count),
       parseId,
       count,
-      waiting > 0 ? `${waiting} khoản chờ ở mục Cần xác nhận.` : undefined,
+      waiting > 0 ? copy.waiting(waiting) : undefined,
     );
     void navigate({ to: '/transactions', search: {} });
   }
@@ -200,10 +202,10 @@ export function useQuickAddHost({
         finish();
         // The save that went unanswered can still be undone.
         offerUndo(
-          'Lần nhập này đã được lưu trước đó',
+          copy.alreadySaved,
           parseId,
           count,
-          waiting > 0 ? `${waiting} khoản chờ ở mục Cần xác nhận.` : undefined,
+          waiting > 0 ? copy.waiting(waiting) : undefined,
         );
       }}
       workspaceId={workspaceId}

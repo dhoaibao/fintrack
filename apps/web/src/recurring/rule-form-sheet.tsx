@@ -25,6 +25,7 @@ import {
   MoneyInput,
   SegmentedControl,
   Select,
+  useCopy,
 } from '@fintrack/ui';
 import { Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
@@ -37,13 +38,13 @@ import {
   updateRecurringRule,
 } from '../lib/api.js';
 import { getTodayIsoDate } from '../lib/date.js';
+import { CategoryForm } from '../transactions/category-form.js';
 import {
   CATEGORY_FORM_COPY,
-  CategoryForm,
-} from '../transactions/category-form.js';
+  TRANSACTION_FORM_COPY,
+} from '../transactions/copy.js';
 import type { RuleDraft } from '../transactions/drafts.js';
 import { pickableWallets } from '../lib/wallets.js';
-import { WALLETS_COPY } from '../wallets/copy.js';
 import { WalletForm } from '../wallets/wallet-form.js';
 import {
   categoryOption,
@@ -197,6 +198,8 @@ function RuleForm({
 }) {
   const removeRef = useRef<HTMLButtonElement>(null);
   const categoryFieldId = useId();
+  const categoryForm = useCopy(CATEGORY_FORM_COPY);
+  const transactionForm = useCopy(TRANSACTION_FORM_COPY);
   const writes = useRuleWrite(userId, workspaceId);
   const today = getTodayIsoDate(timezone);
   const [initial] = useState(() => (rule ? scheduleFromRule(rule) : null));
@@ -446,7 +449,7 @@ function RuleForm({
                 clearError('categoryId');
               }}
               action={{
-                label: CATEGORY_FORM_COPY.title,
+                label: categoryForm.title,
                 onSelect: () => setCreatingCategory(true),
               }}
             />
@@ -463,7 +466,7 @@ function RuleForm({
                 clearError('walletId');
               }}
               action={{
-                label: WALLETS_COPY.add,
+                label: transactionForm.addWallet,
                 onSelect: () => setAddingWallet(true),
               }}
             />

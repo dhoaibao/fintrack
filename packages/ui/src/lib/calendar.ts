@@ -2,6 +2,9 @@
 // "YYYY-MM" months, and "HH:mm" times. The arithmetic runs on UTC dates, so
 // that the zone of the device never moves a day.
 
+import type { Language } from '@fintrack/shared';
+import { UI_COPY } from './copy.js';
+
 export type DateRange = { from: string; to: string };
 
 const pad = (value: number) => String(value).padStart(2, '0');
@@ -68,30 +71,38 @@ export function formatRange({ from, to }: DateRange): string {
 }
 
 /** The title above a calendar. */
-export const formatCalendarTitle = (month: string) =>
-  `Tháng ${monthNumber(month)}, ${yearOf(month)}`;
+export const formatCalendarTitle = (month: string, language: Language = 'vi') =>
+  UI_COPY[language].calendarTitle(monthNumber(month), yearOf(month));
 
 /** The month as a period picker shows it. */
-export const formatMonth = (month: string) =>
-  `Tháng ${monthNumber(month)}/${yearOf(month)}`;
+export const formatMonth = (month: string, language: Language = 'vi') =>
+  UI_COPY[language].month(monthNumber(month), yearOf(month));
 
 export function rangePresets(
   today: string,
+  language: Language = 'vi',
 ): { label: string; range: DateRange }[] {
+  const { presets } = UI_COPY[language];
   const thisMonth = monthOf(today);
   const lastMonth = addMonths(thisMonth, -1);
 
   return [
-    { label: 'Tháng này', range: { from: `${thisMonth}-01`, to: today } },
+    { label: presets.thisMonth, range: { from: `${thisMonth}-01`, to: today } },
     {
-      label: 'Tháng trước',
+      label: presets.lastMonth,
       range: {
         from: `${lastMonth}-01`,
         to: `${lastMonth}-${pad(daysIn(lastMonth))}`,
       },
     },
-    { label: '7 ngày', range: { from: addDays(today, -6), to: today } },
-    { label: '30 ngày', range: { from: addDays(today, -29), to: today } },
+    {
+      label: presets.sevenDays,
+      range: { from: addDays(today, -6), to: today },
+    },
+    {
+      label: presets.thirtyDays,
+      range: { from: addDays(today, -29), to: today },
+    },
   ];
 }
 

@@ -1,7 +1,8 @@
 /** A month, or a book, without a row, as S03-TxEmpty draws it (ADR-049). */
-import { Button, Card } from '@fintrack/ui';
+import { Button, Card, useCopy } from '@fintrack/ui';
 import { ArrowLeftRight, Plus, ScanLine, Sparkle } from 'lucide-react';
 import { useTransactionModal } from './add-transaction-context.js';
+import { EMPTY_COPY } from './copy.js';
 
 const SAMPLE_PROMPTS = [
   'lương 28tr vcb',
@@ -11,6 +12,7 @@ const SAMPLE_PROMPTS = [
 
 export function EmptyTransactions() {
   const { openAddTransaction, openQuickAdd } = useTransactionModal();
+  const copy = useCopy(EMPTY_COPY);
 
   return (
     <Card padding="none" className="flex min-w-0 flex-col p-4 md:p-6">
@@ -23,18 +25,15 @@ export function EmptyTransactions() {
           />
         </span>
         <h2 className="text-[16px] leading-[23px] font-semibold text-text">
-          Chưa có giao dịch nào
+          {copy.title}
         </h2>
         <p className="max-w-90 text-small leading-5 text-text-muted">
-          Gõ như nhắn tin, AI tự tách số tiền, danh mục và ví.
-          <span className="max-md:hidden">
-            {' '}
-            Hoặc thêm từng giao dịch bằng biểu mẫu.
-          </span>
+          {copy.lead}
+          <span className="max-md:hidden"> {copy.orForm}</span>
         </p>
         <Button onClick={() => openAddTransaction()} className="max-md:h-11">
           <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
-          Thêm giao dịch
+          {copy.add}
         </Button>
       </div>
 
@@ -49,12 +48,12 @@ export function EmptyTransactions() {
             className="size-4.5 shrink-0"
             strokeWidth={2}
           />
-          <span className="min-w-0 flex-1 truncate">Gõ thử: cf 35k momo</span>
+          <span className="min-w-0 flex-1 truncate">{copy.tryIt}</span>
         </button>
 
         <div
           role="group"
-          aria-label="Câu mẫu cho nhập nhanh"
+          aria-label={copy.samples}
           className="flex flex-wrap justify-center gap-1.5 max-md:gap-y-4"
         >
           {SAMPLE_PROMPTS.map((sample) => (
@@ -77,9 +76,9 @@ export function EmptyTransactions() {
             className="size-[15px] shrink-0"
             strokeWidth={2}
           />
-          Nhập sao kê ngân hàng
+          {copy.importStatement}
           <span className="inline-flex h-5 items-center rounded-badge bg-surface-2 px-2 text-caption font-semibold text-text-2">
-            Sắp có
+            {copy.comingSoon}
           </span>
         </p>
       </div>

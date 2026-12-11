@@ -7,6 +7,8 @@ import {
   type ReactNode,
 } from 'react';
 import { cn } from '../lib/cn.js';
+import { UNREADABLE_AMOUNT } from '../lib/copy.js';
+import { useCopy } from '../lib/language.js';
 import { FieldError } from './field-error.js';
 
 const QUICK_ADDS = [
@@ -15,9 +17,6 @@ const QUICK_ADDS = [
   { label: '+100k', amount: 100_000n },
   { label: '+500k', amount: 500_000n },
 ];
-
-/** What a field says about text that gives no amount. */
-export const UNREADABLE_AMOUNT = 'Không đọc được số tiền. Thử “35k”.';
 
 const KINDS = {
   expense: { sign: '\u2212' },
@@ -127,6 +126,7 @@ export function MoneyInput({
   disabled = false,
   className,
 }: MoneyInputProps) {
+  const unreadableMessage = useCopy(UNREADABLE_AMOUNT);
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const errorId = `${inputId}-error`;
@@ -175,7 +175,7 @@ export function MoneyInput({
 
   const empty = draft.text.trim() === '';
   const unreadable = !empty && draft.amount === null;
-  const message = unreadable && draft.touched ? UNREADABLE_AMOUNT : error;
+  const message = unreadable && draft.touched ? unreadableMessage : error;
   const invalid = Boolean(message);
   const { sign } = KINDS[kind];
 

@@ -3,6 +3,7 @@ import type {
   BudgetBucketView,
   Category,
   CategoryColorToken,
+  Language,
   OverviewCategory,
   Wallet,
   WalletColor,
@@ -193,7 +194,8 @@ export function categoryColors(
   const free = CHART_TOKENS.filter((token) => !taken.has(token));
   const colors = new Map<string, string>();
   for (const parent of parents) {
-    if (parent.name === OVERVIEW_COPY.otherCategories) continue;
+    // The stored name of the default category, whatever the display language.
+    if (parent.name === OVERVIEW_COPY.vi.otherCategories) continue;
     const color = COLOR_BY_NAME[parent.name] ?? free.shift();
     if (color) colors.set(parent.id, color);
   }
@@ -211,6 +213,7 @@ export interface Segment {
 export function categorySegments(
   spending: readonly OverviewCategory[],
   colors: ReadonlyMap<string, string>,
+  language: Language = 'vi',
 ): Segment[] {
   const segments: Segment[] = [];
   let rest = 0n;
@@ -230,7 +233,7 @@ export function categorySegments(
   if (rest > 0n) {
     segments.push({
       key: 'other',
-      name: OVERVIEW_COPY.otherCategories,
+      name: OVERVIEW_COPY[language].otherCategories,
       amount: rest,
       color: OTHER_COLOR,
     });

@@ -14,6 +14,8 @@ import {
   type RefObject,
 } from 'react';
 import { cn } from '../lib/cn.js';
+import { UI_COPY } from '../lib/copy.js';
+import { useCopy } from '../lib/language.js';
 import { usePhoneViewport } from '../lib/use-phone-viewport.js';
 import { bottomSheetRow } from './bottom-sheet.js';
 import { FieldError } from './field-error.js';
@@ -455,17 +457,21 @@ export function Select({
   value,
   defaultValue,
   onValueChange,
-  placeholder = 'Chọn…',
+  placeholder: givenPlaceholder,
   error,
   disabled,
   searchable = false,
-  searchPlaceholder = 'Tìm kiếm',
-  emptyMessage = 'Không có kết quả',
+  searchPlaceholder: givenSearchPlaceholder,
+  emptyMessage: givenEmptyMessage,
   id,
   className,
   action,
   chipIcon,
 }: SelectProps) {
+  const copy = useCopy(UI_COPY);
+  const placeholder = givenPlaceholder ?? copy.choose;
+  const searchPlaceholder = givenSearchPlaceholder ?? copy.search;
+  const emptyMessage = givenEmptyMessage ?? copy.nothing;
   const generatedId = useId();
   const fieldId = id ?? generatedId;
   const labelId = `${fieldId}-label`;

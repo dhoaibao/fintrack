@@ -13,10 +13,11 @@ export type SameShape<T> = T extends string
       ? boolean
       : T extends (...args: infer A) => infer R
         ? (...args: A) => SameShape<R>
-        : { [K in keyof T]: SameShape<T[K]> };
+        : // A tuple stays one, so that English lists as many parts.
+          { -readonly [K in keyof T]: SameShape<T[K]> };
 
 /** Vietnamese names the shape; English that misses a part of it is a type error. */
-export function defineCopy<T>(
+export function defineCopy<const T>(
   vi: T,
   en: SameShape<NoInfer<T>>,
 ): Copy<SameShape<T>> {

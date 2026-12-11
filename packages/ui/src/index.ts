@@ -1,5 +1,5 @@
 export { AmountText, type AmountTextProps } from './components/amount-text.js';
-export { UNREADABLE_AMOUNT } from './components/money-input.js';
+export { UNREADABLE_AMOUNT } from './lib/copy.js';
 export {
   BottomSheet,
   type BottomSheetProps,

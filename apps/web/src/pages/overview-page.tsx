@@ -4,7 +4,7 @@
  * itself.
  */
 import type { Wallet } from '@fintrack/shared';
-import { Button, Card, Skeleton, cn } from '@fintrack/ui';
+import { Button, Card, Skeleton, cn, useCopy, useLanguage } from '@fintrack/ui';
 import {
   CalendarDays,
   ChartPie,
@@ -107,8 +107,9 @@ function FigureSkeletons() {
 
 /** The figures of a phone, whose total waits in the band. */
 function MonthSkeleton() {
+  const copy = useCopy(OVERVIEW_COPY);
   return (
-    <div aria-label={OVERVIEW_COPY.loading}>
+    <div aria-label={copy.loading}>
       <FigureSkeletons />
     </div>
   );
@@ -116,8 +117,9 @@ function MonthSkeleton() {
 
 /** While the workspace is read, in the order that the wide screen loads in. */
 function WideSkeleton({ wallets }: { wallets: BlockData<readonly Wallet[]> }) {
+  const copy = useCopy(OVERVIEW_COPY);
   return (
-    <div aria-label={OVERVIEW_COPY.loading} className="flex flex-col gap-6">
+    <div aria-label={copy.loading} className="flex flex-col gap-6">
       <div className="flex flex-col gap-3.5">
         <Skeleton className="h-20 rounded-card" />
         <WalletBlock wallets={wallets} phone={false} />
@@ -134,6 +136,7 @@ function ReadFailed({
   message: string;
   onRetry: () => void;
 }) {
+  const copy = useCopy(OVERVIEW_COPY);
   return (
     <Card className="flex flex-col items-center gap-3 p-6 text-center">
       <p role="alert" className="text-body text-text">
@@ -143,9 +146,9 @@ function ReadFailed({
         variant="secondary"
         onClick={onRetry}
         className="max-md:h-11"
-        aria-label={`${OVERVIEW_COPY.retry}: ${message}`}
+        aria-label={`${copy.retry}: ${message}`}
       >
-        {OVERVIEW_COPY.retry}
+        {copy.retry}
       </Button>
     </Card>
   );
@@ -153,7 +156,9 @@ function ReadFailed({
 
 export function OverviewPage() {
   const { data: session } = authClient.useSession();
-  const displayName = session?.user?.name?.trim() || 'bạn';
+  const copy = useCopy(OVERVIEW_COPY);
+  const language = useLanguage();
+  const displayName = session?.user?.name?.trim() || copy.you;
   const phone = useMediaQuery(PHONE_QUERY);
   const [customizing, setCustomizing] = useState(false);
   const [addingWallet, setAddingWallet] = useState(false);
@@ -250,11 +255,8 @@ export function OverviewPage() {
       onLater={() => layout.dismiss(suggestion.key)}
     />
   ) : insights.failed ? (
-    <BlockCard title={OVERVIEW_COPY.suggestionTitle}>
-      <BlockError
-        message={OVERVIEW_COPY.suggestionError}
-        onRetry={insights.retry}
-      />
+    <BlockCard title={copy.suggestionTitle}>
+      <BlockError message={copy.suggestionError} onRetry={insights.retry} />
     </BlockCard>
   ) : null;
 
@@ -262,14 +264,12 @@ export function OverviewPage() {
   function transactionsBlock() {
     if (overviewLoading || !overview) {
       return (
-        <BlockCard
-          title={phone ? OVERVIEW_COPY.todayTitle : OVERVIEW_COPY.recentTitle}
-        >
+        <BlockCard title={phone ? copy.todayTitle : copy.recentTitle}>
           {overviewLoading ? (
-            <BlockSkeleton label={OVERVIEW_COPY.transactionsLoading} />
+            <BlockSkeleton label={copy.transactionsLoading} />
           ) : (
             <BlockError
-              message={OVERVIEW_COPY.transactionsError}
+              message={copy.transactionsError}
               onRetry={() => void overviewQuery.refetch()}
             />
           )}
@@ -306,7 +306,7 @@ export function OverviewPage() {
     message:
       overviewQuery.error instanceof ApiRequestError
         ? overviewQuery.error.userMessage
-        : OVERVIEW_COPY.loadError,
+        : copy.loadError,
     retry: () => void overviewQuery.refetch(),
   };
   const readFailed = (
@@ -316,7 +316,7 @@ export function OverviewPage() {
   function phoneRows(): MoreRow[] {
     const rows: MoreRow[] = [];
     const pending = (failed: boolean) =>
-      failed ? OVERVIEW_COPY.rowError : OVERVIEW_COPY.rowLoading;
+      failed ? copy.rowError : copy.rowLoading;
 
     if (layout.isShown('categories')) {
       const spending = insights.data?.spending;
@@ -325,6 +325,7 @@ export function OverviewPage() {
           ? categorySegments(
               spending.categories,
               categoryColors(categories.data),
+              language,
             )[0]
           : undefined;
       const failed =
@@ -332,15 +333,18 @@ export function OverviewPage() {
         (!categories.data && categories.failed);
       rows.push({
         id: 'categories',
-        title: OVERVIEW_COPY.categoriesTitle,
+        title: copy.categoriesTitle,
         Icon: ChartPie,
         tint: 'bg-primary-soft text-primary',
         summary: !spending
           ? pending(failed)
           : top
-            ? `${top.name} nhiều nhất · ${sharePercent(top.amount, spending.total)}%`
-            : OVERVIEW_COPY.categoriesEmpty,
-        value: spending ? compactMoney(spending.total) : '',
+            ? copy.topCategory(
+                top.name,
+                sharePercent(top.amount, spending.total),
+              )
+            : copy.categoriesEmpty,
+        value: spending ? compactMoney(spending.total, language) : '',
         extra:
           insights.data && categories.data ? (
             // The row's summary says it in words.
@@ -361,18 +365,19 @@ export function OverviewPage() {
       const behind = list.filter((each) => each.status === 'behind').length;
       rows.push({
         id: 'goals',
-        title: OVERVIEW_COPY.goalsTitle,
+        title: copy.goalsTitle,
         Icon: Target,
         tint: 'bg-success-soft text-success',
         summary: !goals.data
           ? pending(goals.failed)
           : list.length === 0
-            ? OVERVIEW_COPY.goalsEmpty
-            : `${list.length} mục tiêu${behind > 0 ? ` · ${behind} cần góp thêm` : ''}`,
+            ? copy.goalsEmpty
+            : copy.goalsSummary(list.length, behind),
         value:
           goals.data && list.length > 0
             ? compactMoney(
                 goals.data.totals.saved < 0n ? 0n : goals.data.totals.saved,
+                language,
               )
             : '',
         failed: goals.failed,
@@ -390,15 +395,15 @@ export function OverviewPage() {
       const first = upcoming?.payments[0];
       rows.push({
         id: 'upcoming',
-        title: OVERVIEW_COPY.upcomingTitle,
+        title: copy.upcomingTitle,
         Icon: CalendarDays,
         tint: 'bg-warning-soft text-warning',
         summary: !upcoming
           ? pending(insights.failed)
           : first
             ? `${first.name} · ${shortDay(first.dueOn)}`
-            : 'Không có khoản nào trong 14 ngày',
-        value: upcoming && first ? compactMoney(upcoming.total) : '',
+            : copy.upcomingNone,
+        value: upcoming && first ? compactMoney(upcoming.total, language) : '',
         failed: !insights.data && insights.failed,
         body: <UpcomingBody insights={insights} today={today} />,
       });
@@ -428,11 +433,9 @@ export function OverviewPage() {
           ) : (
             <>
               <div className="flex items-center justify-between gap-3 px-1">
-                <h2 className="text-h2 text-text">
-                  {OVERVIEW_COPY.thisMonthTitle}
-                </h2>
+                <h2 className="text-h2 text-text">{copy.thisMonthTitle}</h2>
                 <span className="text-small font-semibold text-text-muted">
-                  {formatMonthTitle(currentMonth)}
+                  {formatMonthTitle(currentMonth, language)}
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2.5">
@@ -464,7 +467,7 @@ export function OverviewPage() {
                   <Pencil className="size-[17px]" strokeWidth={2} />
                 </span>
                 <span className="flex-1 text-body text-text">
-                  {OVERVIEW_COPY.customizeRow}
+                  {copy.customizeRow}
                 </span>
                 <ChevronRight
                   aria-hidden="true"
@@ -496,7 +499,7 @@ export function OverviewPage() {
       suggestionBlock ? <div key="suggestion">{suggestionBlock}</div> : null,
       layout.isShown('upcoming') ? (
         <div key="upcoming" data-block="upcoming">
-          <BlockCard title={OVERVIEW_COPY.upcomingTitle}>
+          <BlockCard title={copy.upcomingTitle}>
             <UpcomingBody insights={insights} today={today} />
           </BlockCard>
         </div>
@@ -521,7 +524,7 @@ export function OverviewPage() {
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="min-w-0 flex-1">
               {overviewLoading ? (
-                <div aria-label={OVERVIEW_COPY.loading}>
+                <div aria-label={copy.loading}>
                   <Skeleton className="h-20 rounded-card" />
                 </div>
               ) : overview ? (
@@ -571,7 +574,7 @@ export function OverviewPage() {
     );
   }
 
-  const hello = greeting(hour);
+  const hello = greeting(hour, language);
   const title = `${hello}, ${displayName}`;
   const workspaceFailed =
     workspace.error && !workspaceId ? (
@@ -579,7 +582,7 @@ export function OverviewPage() {
         message={
           workspace.error instanceof ApiRequestError
             ? workspace.error.userMessage
-            : OVERVIEW_COPY.loadError
+            : copy.loadError
         }
         onRetry={() => void workspace.refetch()}
       />
@@ -593,7 +596,7 @@ export function OverviewPage() {
         name={displayName}
         overview={shownOverview}
         loading={waiting || overviewLoading}
-        totalLabel={totalLabel(counted)}
+        totalLabel={totalLabel(counted, language)}
         change={changes?.total}
       />
       {waiting ? (
@@ -612,9 +615,9 @@ export function OverviewPage() {
   ) : (
     <div className="flex flex-col gap-6">
       <OverviewHeader
-        date={formatFullDateInZone(timezone)}
+        date={formatFullDateInZone(timezone, new Date(), language)}
         title={title}
-        month={formatMonthTitle(currentMonth)}
+        month={formatMonthTitle(currentMonth, language)}
         onCustomize={() => setCustomizing(true)}
       />
       {waiting ? (

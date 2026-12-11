@@ -1,4 +1,4 @@
-import { Button, Card, Skeleton, cn } from '@fintrack/ui';
+import { Button, Card, Skeleton, cn, useCopy, useLanguage } from '@fintrack/ui';
 import type { QuickAddAttempt } from '@fintrack/shared';
 import {
   Keyboard,
@@ -11,14 +11,15 @@ import {
 } from 'lucide-react';
 import type { KeyboardEvent, Ref } from 'react';
 import { isApplePlatform } from '../lib/platform.js';
+import { PANEL_COPY } from './copy.js';
 import { describeFallback } from './fallback-copy.js';
 
 const SAMPLES = ['lương 28tr vcb', 'xăng 80k', 'điện 1tr25 hôm qua'] as const;
 
 // Voice input and receipt scanning come later, so they are badges only.
 const COMING_SOON = [
-  { Icon: Mic, label: 'Giọng nói · sắp có' },
-  { Icon: ScanLine, label: 'Quét hóa đơn · sắp có' },
+  { Icon: Mic, key: 'voice' },
+  { Icon: ScanLine, key: 'receipt' },
 ] as const;
 
 const KEY =
@@ -38,6 +39,8 @@ export function SentenceInput({
   onParse: () => void;
   canParse: boolean;
 }) {
+  const copy = useCopy(PANEL_COPY);
+
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     // Enter alone starts a new line, which starts a new item.
     if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return;
@@ -50,7 +53,7 @@ export function SentenceInput({
     <div className="flex min-h-30 shrink-0 flex-col justify-between gap-3 rounded-[12px] border border-border bg-surface px-4 py-3.5 focus-within:border-primary focus-within:shadow-halo-field">
       <textarea
         ref={ref}
-        aria-label="Câu cần nhập"
+        aria-label={copy.sentence}
         value={value}
         rows={2}
         placeholder="cf 35k tiền mặt, grab 52k momo"
@@ -60,13 +63,13 @@ export function SentenceInput({
       />
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <span className="flex flex-wrap gap-1.5">
-          {COMING_SOON.map(({ Icon, label }) => (
+          {COMING_SOON.map(({ Icon, key }) => (
             <span
-              key={label}
+              key={key}
               className="inline-flex h-6 items-center gap-1 rounded-badge bg-surface-2 px-2 text-caption font-semibold whitespace-nowrap text-text-2"
             >
               <Icon aria-hidden="true" className="size-3.25" strokeWidth={2} />
-              {label}
+              {copy[key]}
             </span>
           ))}
         </span>
@@ -79,7 +82,7 @@ export function SentenceInput({
           <span>
             <kbd className={KEY}>{isApplePlatform() ? '⌘' : 'Ctrl'}</kbd>{' '}
             <kbd className={KEY}>↵</kbd>
-            {' để phân tích'}
+            {copy.toParse}
           </span>
         </button>
       </div>
@@ -88,10 +91,11 @@ export function SentenceInput({
 }
 
 export function Samples({ onPick }: { onPick: (sample: string) => void }) {
+  const copy = useCopy(PANEL_COPY);
   return (
     <div className="flex shrink-0 flex-col gap-2">
       <span className="text-caption leading-[17px] font-semibold text-text-muted">
-        Gõ thử
+        {copy.tryIt}
       </span>
       <div className="flex flex-wrap gap-1.5">
         {SAMPLES.map((sample) => (
@@ -118,6 +122,7 @@ export function ParseButton({
   disabled: boolean;
   loading: boolean;
 }) {
+  const copy = useCopy(PANEL_COPY);
   return (
     <Button
       size="lg"
@@ -126,7 +131,7 @@ export function ParseButton({
       loading={loading}
       className="w-full shrink-0"
     >
-      Phân tích
+      {copy.parse}
       {loading ? null : (
         <Sparkle aria-hidden="true" className="size-4" strokeWidth={2.2} />
       )}
@@ -136,6 +141,7 @@ export function ParseButton({
 
 // The second sentence as ADR-023 words it.
 export function NoProviderNotice({ onAdd }: { onAdd: () => void }) {
+  const copy = useCopy(PANEL_COPY);
   return (
     <Card padding="none" className="shrink-0 p-2">
       <div className="flex flex-col items-center gap-2.5 px-4 py-8 text-center">
@@ -146,15 +152,14 @@ export function NoProviderNotice({ onAdd }: { onAdd: () => void }) {
           <Keyboard className="size-6" strokeWidth={2} />
         </span>
         <h3 className="text-[16px] leading-[23px] font-semibold text-text">
-          Chưa kết nối AI
+          {copy.noProvider}
         </h3>
         <p className="max-w-90 text-small leading-5 text-text-muted">
-          Vẫn nhập nhanh được bằng bộ quy tắc: “35k”, “2tr5”, “3 củ”. Thêm API
-          key để AI đọc những khoản bộ quy tắc chưa chắc và tự chia tiền.
+          {copy.noProviderText}
         </p>
         <Button variant="secondary" onClick={onAdd} className="max-md:h-11">
           <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
-          Thêm nhà cung cấp AI
+          {copy.addProvider}
         </Button>
       </div>
     </Card>
@@ -173,10 +178,11 @@ export function FallbackNotice({
   onRetry: () => void;
   onKeep: () => void;
 }) {
-  const { title, text } = describeFallback(attempts);
+  const copy = useCopy(PANEL_COPY);
+  const { title, text } = describeFallback(attempts, useLanguage());
   return (
     <section
-      aria-label="AI không dùng được"
+      aria-label={copy.aiUnavailable}
       className="flex shrink-0 flex-col gap-2"
     >
       <div
@@ -207,7 +213,7 @@ export function FallbackNotice({
           className="max-md:h-11"
         >
           <RotateCcw aria-hidden="true" className="size-4" strokeWidth={2.2} />
-          Thử lại AI
+          {copy.retryAi}
         </Button>
         <Button
           variant="ghost"
@@ -215,14 +221,12 @@ export function FallbackNotice({
           onClick={onKeep}
           className="max-md:h-11"
         >
-          Dùng kết quả này
+          {copy.keepResult}
         </Button>
       </div>
     </section>
   );
 }
-
-const RULES = 'Bộ quy tắc';
 
 export function ParsingSkeleton({
   provider,
@@ -230,6 +234,7 @@ export function ParsingSkeleton({
   /** The profile that is asked first; null when there is none. */
   provider: string | null;
 }) {
+  const copy = useCopy(PANEL_COPY);
   return (
     <Card role="status" className="flex shrink-0 flex-col gap-3">
       <div className="flex items-center gap-3">
@@ -241,10 +246,10 @@ export function ParsingSkeleton({
         </span>
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="text-body font-semibold text-text">
-            Đang phân tích…
+            {copy.parsing}
           </span>
           <span className="text-caption font-medium [overflow-wrap:anywhere] text-text-muted">
-            {provider ?? RULES}
+            {provider ?? copy.rules}
           </span>
         </div>
       </div>
@@ -276,6 +281,7 @@ export function ResultPill({
   elapsedMs: number;
   className?: string;
 }) {
+  const copy = useCopy(PANEL_COPY);
   const seconds = (Math.max(elapsedMs, 100) / 1000)
     .toFixed(1)
     .replace('.', ',');
@@ -293,9 +299,9 @@ export function ResultPill({
       {/* A long name wraps; the time stays whole. */}
       <span className="flex min-w-0 flex-wrap gap-x-1">
         <span className="min-w-0 [overflow-wrap:anywhere]">
-          {provider ?? RULES}
+          {provider ?? copy.rules}
         </span>
-        <span className="whitespace-nowrap">· {seconds} giây</span>
+        <span className="whitespace-nowrap">{copy.seconds(seconds)}</span>
       </span>
     </span>
   );

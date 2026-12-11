@@ -13,6 +13,7 @@ import type {
   Wallet,
   WalletArchiveInput,
 } from '@fintrack/shared';
+import { defineCopy } from '@fintrack/ui';
 import {
   useMutation,
   useQuery,
@@ -21,6 +22,7 @@ import {
 } from '@tanstack/react-query';
 import { useCallback, useSyncExternalStore } from 'react';
 import { useRefreshAiFigures } from '../ai-providers/queries.js';
+import { languageInEffect } from './language-in-effect.js';
 import {
   archiveWallet,
   confirmPendingItem,
@@ -66,6 +68,23 @@ import { budgetQueryKey } from '../budget/queries.js';
 import { goalsQueryKey } from '../goals/queries.js';
 
 export const DEFAULT_TIMEZONE = 'Asia/Ho_Chi_Minh';
+
+const WRITE_ERRORS = defineCopy(
+  {
+    processing: 'Giao dịch đang được xử lý, vui lòng đợi.',
+    deleted: 'Giao dịch này đã bị xóa.',
+    changed:
+      'Giao dịch đã thay đổi từ một phiên khác. Vui lòng đóng biểu mẫu và mở lại để sửa.',
+    updating: 'Giao dịch đang được cập nhật, vui lòng đợi.',
+  },
+  {
+    processing: 'This transaction is being processed. Please wait.',
+    deleted: 'This transaction has been deleted.',
+    changed:
+      'This transaction was changed in another session. Close the form and open it again to edit.',
+    updating: 'This transaction is being updated. Please wait.',
+  },
+);
 
 export const queryKeys = {
   workspaces: (userId: string) => ['user', userId, 'workspaces'] as const,
@@ -1547,18 +1566,16 @@ export function useReplaceTransactionMutation(
           ledger.inFlightDeleteIds.has(transactionId) ||
           ledger.inFlightUndoIds.has(transactionId)
         ) {
-          throw new Error('Giao dịch đang được xử lý, vui lòng đợi.');
+          throw new Error(WRITE_ERRORS[languageInEffect()].processing);
         }
         if (ledger.deletedAtSeq.has(transactionId)) {
-          throw new Error('Giao dịch này đã bị xóa.');
+          throw new Error(WRITE_ERRORS[languageInEffect()].deleted);
         }
         if (
           expectedSnapshot &&
           isRowSnapshotSuperseded(queryClient, workspaceId, expectedSnapshot)
         ) {
-          throw new Error(
-            'Giao dịch đã thay đổi từ một phiên khác. Vui lòng đóng biểu mẫu và mở lại để sửa.',
-          );
+          throw new Error(WRITE_ERRORS[languageInEffect()].changed);
         }
       }
 
@@ -1637,7 +1654,7 @@ export function useSoftDeleteTransactionMutation(workspaceId: string) {
           ledger.inFlightDeleteIds.has(transactionId) ||
           ledger.inFlightUndoIds.has(transactionId)
         ) {
-          throw new Error('Giao dịch đang được cập nhật, vui lòng đợi.');
+          throw new Error(WRITE_ERRORS[languageInEffect()].updating);
         }
 
         const currentRowEpoch = ledger.rowEpochById.get(transactionId) ?? 0;
@@ -1770,7 +1787,7 @@ export function useUndoTransactionMutation(
           ledger.inFlightDeleteIds.has(transactionId) ||
           ledger.inFlightUndoIds.has(transactionId)
         ) {
-          throw new Error('Giao dịch đang được cập nhật, vui lòng đợi.');
+          throw new Error(WRITE_ERRORS[languageInEffect()].updating);
         }
 
         const currentRowEpoch = ledger.rowEpochById.get(transactionId) ?? 0;

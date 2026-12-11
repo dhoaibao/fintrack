@@ -1,6 +1,6 @@
 /** One suggestion at a time, as the warning card of Main draws it (ADR-048). */
 import type { OverviewSuggestion } from '@fintrack/shared';
-import { Button, cn } from '@fintrack/ui';
+import { Button, cn, useCopy, useLanguage } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
 import {
   ChartPie,
@@ -72,11 +72,12 @@ export function SuggestionCard({
   onLater: () => void;
 }) {
   const Icon = ICONS[suggestion.type];
-  const words = suggestionWords(suggestion);
+  const copy = useCopy(OVERVIEW_COPY);
+  const words = suggestionWords(suggestion, useLanguage());
 
   return (
     <section
-      aria-label={OVERVIEW_COPY.suggestionTitle}
+      aria-label={copy.suggestionTitle}
       className="flex items-start gap-3 rounded-card border border-warning-border bg-warning-soft p-4"
     >
       <span
@@ -100,7 +101,7 @@ export function SuggestionCard({
             onClick={onLater}
             className={cn('border-warning-border text-text max-md:h-11')}
           >
-            {OVERVIEW_COPY.suggestionLater}
+            {copy.suggestionLater}
           </Button>
         </div>
       </div>

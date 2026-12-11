@@ -68,7 +68,7 @@ import {
 import {
   describeQuickAddError,
   saveMayHaveHappened,
-  UNKNOWN_SAVE,
+  unknownSaveText,
 } from '../quick-add/errors.js';
 import { useParse } from '../quick-add/use-parse.js';
 import type { QuickAddHandover } from '../quick-add/use-quick-add-host.js';
@@ -450,7 +450,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       onClose();
     } catch (cause) {
       if (saveMayHaveHappened(cause, false)) {
-        const message = `${describeQuickAddError(cause)} ${UNKNOWN_SAVE}`;
+        const message = `${describeQuickAddError(cause)} ${unknownSaveText()}`;
         handOver(text, { unknownSave: { result, input, text, message } });
       } else {
         handOver(text, { result, error: describeQuickAddError(cause) });

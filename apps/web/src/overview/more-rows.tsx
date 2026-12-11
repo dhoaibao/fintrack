@@ -1,5 +1,5 @@
 /** "Xem thêm" on a phone: summary rows that open in place. */
-import { Card, cn } from '@fintrack/ui';
+import { Card, cn, useCopy } from '@fintrack/ui';
 import { ChevronRight, type LucideIcon } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { OVERVIEW_COPY } from './copy.js';
@@ -71,9 +71,10 @@ function Row({ row }: { row: MoreRow }) {
 }
 
 export function MoreRows({ rows }: { rows: readonly MoreRow[] }) {
+  const copy = useCopy(OVERVIEW_COPY);
   return (
-    <section aria-label={OVERVIEW_COPY.more} className="flex flex-col gap-2.5">
-      <h2 className="px-1 text-h2 text-text">{OVERVIEW_COPY.more}</h2>
+    <section aria-label={copy.more} className="flex flex-col gap-2.5">
+      <h2 className="px-1 text-h2 text-text">{copy.more}</h2>
       <Card className="p-0 px-4">
         <ul className="flex flex-col">
           {rows.map((row) => (

@@ -57,5 +57,15 @@ describe('defineCopy', () => {
       // @ts-expect-error: text where Vietnamese has a function
       { count: 'wallets' },
     );
+    defineCopy(
+      { options: ['Sáng', 'Tối'] },
+      // @ts-expect-error: one option fewer than Vietnamese lists
+      { options: ['Light'] },
+    );
+    defineCopy(
+      { options: ['Sáng', 'Tối'] },
+      // @ts-expect-error: one option more than Vietnamese lists
+      { options: ['Light', 'Dark', 'System'] },
+    );
   });
 });
