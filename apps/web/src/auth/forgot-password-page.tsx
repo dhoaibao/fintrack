@@ -1,11 +1,12 @@
 /** Asking for the link that resets a password (ADR-063). */
-import { Button, Input, useCopy, useToast } from '@fintrack/ui';
+import { Button, Input, useCopy, useLanguage, useToast } from '@fintrack/ui';
 import { useEffect, useState, type FormEvent } from 'react';
 import { authClient } from '../lib/auth-client.js';
 import { Redirect } from '../lib/redirect.js';
 import {
   getResetPasswordCallbackUrl,
   mapAuthErrorMessage,
+  type AuthClientError,
 } from './auth-errors.js';
 import { AuthLayout } from './auth-layout.js';
 import { AuthNotice, AuthSwitch, NoticeText } from './auth-notice.js';
@@ -41,12 +42,17 @@ function useWait(seconds: number): [left: number, start: () => void] {
 export function ForgotPasswordPage() {
   const { data: session } = authClient.useSession();
   const { toast } = useToast();
+  const language = useLanguage();
   const shared = useCopy(AUTH_COPY);
   const copy = shared.forgot;
 
   const [email, setEmail] = useState('');
-  const [emailError, setEmailError] = useState<string | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
+  // What is missing and what failed, not their words: those follow the
+  // language, which this screen can change.
+  const [emailMissing, setEmailMissing] = useState(false);
+  const [failure, setFailure] = useState<{
+    error: AuthClientError | null;
+  } | null>(null);
   const [sending, setSending] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [secondsLeft, startWait] = useWait(RESEND_SECONDS);
@@ -57,7 +63,7 @@ export function ForgotPasswordPage() {
 
   /** Whether the request went through. The answer names no account. */
   async function send(to: string): Promise<boolean> {
-    setFormError(null);
+    setFailure(null);
     setSending(true);
     try {
       const result = await authClient.requestPasswordReset({
@@ -65,13 +71,13 @@ export function ForgotPasswordPage() {
         redirectTo: getResetPasswordCallbackUrl(),
       });
       if (result.error) {
-        setFormError(mapAuthErrorMessage(result.error));
+        setFailure({ error: result.error });
         return false;
       }
       startWait();
       return true;
     } catch {
-      setFormError(mapAuthErrorMessage(null));
+      setFailure({ error: null });
       return false;
     } finally {
       setSending(false);
@@ -82,11 +88,11 @@ export function ForgotPasswordPage() {
     event.preventDefault();
     const trimmed = email.trim();
     if (!trimmed) {
-      setEmailError(shared.emailMissing);
-      setFormError(null);
+      setEmailMissing(true);
+      setFailure(null);
       return;
     }
-    setEmailError(null);
+    setEmailMissing(false);
     if (await send(trimmed)) setSentTo(trimmed);
   }
 
@@ -109,8 +115,12 @@ export function ForgotPasswordPage() {
             <NoticeText>{copy.sentLine}</NoticeText>
           </AuthNotice>
 
-          {formError ? (
-            <AuthNotice tone="danger" title={formError} alert />
+          {failure ? (
+            <AuthNotice
+              tone="danger"
+              title={mapAuthErrorMessage(failure.error, language)}
+              alert
+            />
           ) : null}
 
           <Button
@@ -141,12 +151,16 @@ export function ForgotPasswordPage() {
           placeholder={shared.emailPlaceholder}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          error={emailError ?? undefined}
+          error={emailMissing ? shared.emailMissing : undefined}
           className="max-md:h-11"
         />
 
-        {formError ? (
-          <AuthNotice tone="danger" title={formError} alert />
+        {failure ? (
+          <AuthNotice
+            tone="danger"
+            title={mapAuthErrorMessage(failure.error, language)}
+            alert
+          />
         ) : null}
 
         <Button type="submit" size="lg" loading={sending} className="w-full">

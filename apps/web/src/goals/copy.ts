@@ -187,7 +187,7 @@ const WORDS = defineCopy(
     contributing: (amount) => `Auto-contributing ${amount}/month`,
     autoOff: 'Auto-contribution is off',
     toReach: (needed, target, month) =>
-      `${needed}/month is needed to reach ${target} by ${month}.`,
+      `but ${needed}/month is needed to reach ${target} by ${month}.`,
     turnOn: (needed) => `Add ${needed}/month to be on time.`,
     raiseTo: (needed) => `Raise it to ${needed}/month`,
     orPostpone: (month) => `or move the deadline to ${month}`,

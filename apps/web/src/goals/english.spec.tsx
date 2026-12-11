@@ -8,7 +8,13 @@ import { z } from 'zod';
 import { App } from '../app.js';
 import { phoneMedia } from '../overview/test-data.js';
 import { createAppRouter } from '../routes.js';
-import { fundProjection, goalTransfer, shortMoney, subtitle } from './copy.js';
+import {
+  fundProjection,
+  goalTransfer,
+  shortMoney,
+  subtitle,
+  suggestionText,
+} from './copy.js';
 import { FORM_COPY } from './form-copy.js';
 import { fund, id, sinking } from './test-data.js';
 
@@ -188,5 +194,16 @@ describe.each([1440, 390])('S05 in English at %ipx', (width) => {
     expect(screen.getByText('Needs 6.500.000 ₫ more')).toBeTruthy();
     expect(screen.getByText('Needed to be on time')).toBeTruthy();
     expect(screen.getByRole('img', { name: '56% reached' })).toBeTruthy();
+  });
+});
+
+describe('the suggestion for a goal behind, in English', () => {
+  it('joins what is set aside to what is needed, in one sentence', () => {
+    expect(suggestionText(sinking(1), '2026-11-20', 'en')).toBe(
+      'Auto-contributing 1.500.000 ₫/month, but 3.250.000 ₫/month is needed to reach 15.000.000 ₫ by 01/2027.',
+    );
+    expect(suggestionText(sinking(1, { auto: null }), '2026-11-20', 'en')).toBe(
+      'Auto-contribution is off, but 3.250.000 ₫/month is needed to reach 15.000.000 ₫ by 01/2027.',
+    );
   });
 });

@@ -1,9 +1,9 @@
 /** Setting a new password from the mailed link (ADR-063). */
-import { Button, Input, useCopy } from '@fintrack/ui';
+import { Button, Input, useCopy, useLanguage } from '@fintrack/ui';
 import { useLocation } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
 import { authClient } from '../lib/auth-client.js';
-import { mapAuthErrorMessage } from './auth-errors.js';
+import { mapAuthErrorMessage, type AuthClientError } from './auth-errors.js';
 import { AuthLayout } from './auth-layout.js';
 import {
   AuthNotice,
@@ -28,15 +28,21 @@ export function ResetPasswordPage() {
   // The API sends an unusable link here with `error` in place of a token.
   const refused = textOf(search.error) !== null || token === null;
   const { refetch } = authClient.useSession();
+  const language = useLanguage();
   const shared = useCopy(AUTH_COPY);
   const copy = shared.reset;
 
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
-  const [errors, setErrors] = useState<{ password?: string; again?: string }>(
-    {},
-  );
-  const [formError, setFormError] = useState<string | null>(null);
+  // What is wrong and what failed, not their words: those follow the
+  // language, which this screen can change.
+  const [wrong, setWrong] = useState<{
+    password?: 'passwordShort' | 'passwordLong';
+    again?: boolean;
+  }>({});
+  const [failure, setFailure] = useState<{
+    error: AuthClientError | null;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
   /** Of the link whose answer these two are, so a new link starts afresh. */
   const [spent, setSpent] = useState<{
@@ -48,15 +54,15 @@ export function ResetPasswordPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!token) return;
-    const next: typeof errors = {};
+    const next: typeof wrong = {};
     if (password.length < MIN_LENGTH) {
-      next.password = shared.passwordShort;
+      next.password = 'passwordShort';
     } else if (password.length > MAX_LENGTH) {
-      next.password = shared.passwordLong;
+      next.password = 'passwordLong';
     }
-    if (again !== password) next.again = copy.mismatch;
-    setErrors(next);
-    setFormError(null);
+    if (again !== password) next.again = true;
+    setWrong(next);
+    setFailure(null);
     if (Object.keys(next).length > 0) return;
 
     setSaving(true);
@@ -69,7 +75,7 @@ export function ResetPasswordPage() {
         if (result.error.code === 'INVALID_TOKEN') {
           setSpent({ token, outcome: 'refused' });
         } else {
-          setFormError(mapAuthErrorMessage(result.error));
+          setFailure({ error: result.error });
         }
         return;
       }
@@ -78,7 +84,7 @@ export function ResetPasswordPage() {
       // again; "Đăng nhập" must not find it.
       await refetch?.();
     } catch {
-      setFormError(mapAuthErrorMessage(null));
+      setFailure({ error: null });
     } finally {
       setSaving(false);
     }
@@ -127,10 +133,10 @@ export function ResetPasswordPage() {
             autoComplete="new-password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            error={errors.password}
+            error={wrong.password ? shared[wrong.password] : undefined}
             className="max-md:h-11"
           />
-          {errors.password ? null : (
+          {wrong.password ? null : (
             <p className="text-caption font-medium text-text-muted">
               {copy.hint}
             </p>
@@ -143,12 +149,16 @@ export function ResetPasswordPage() {
           autoComplete="new-password"
           value={again}
           onChange={(event) => setAgain(event.target.value)}
-          error={errors.again}
+          error={wrong.again ? copy.mismatch : undefined}
           className="max-md:h-11"
         />
 
-        {formError ? (
-          <AuthNotice tone="danger" title={formError} alert />
+        {failure ? (
+          <AuthNotice
+            tone="danger"
+            title={mapAuthErrorMessage(failure.error, language)}
+            alert
+          />
         ) : null}
 
         <Button type="submit" size="lg" loading={saving} className="w-full">

@@ -1,3 +1,4 @@
+import type { Language } from '@fintrack/shared';
 import { languageInEffect } from '../lib/language-in-effect.js';
 import { AUTH_COPY } from './copy.js';
 
@@ -9,8 +10,9 @@ export interface AuthClientError {
 
 export function mapAuthErrorMessage(
   error: AuthClientError | null | undefined,
+  language: Language = languageInEffect(),
 ): string {
-  const { fallback, codes } = AUTH_COPY[languageInEffect()].errors;
+  const { fallback, codes } = AUTH_COPY[language].errors;
   if (!error) {
     return fallback;
   }

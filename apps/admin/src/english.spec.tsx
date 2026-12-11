@@ -166,3 +166,70 @@ describe('the screens of an English account (ADR-090)', () => {
     expect(screen.getByText('FinTrack Quản trị')).toBeTruthy();
   });
 });
+
+describe('the rest of an English admin app (ADR-090)', () => {
+  beforeEach(() => setSession(OWN_ID, 'en'));
+
+  it('says that the session is loading, then that access is refused', async () => {
+    let answer!: (response: Response) => void;
+    fakeApi(
+      () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    renderAt('/');
+
+    expect(
+      await screen.findByRole('main', { name: 'Loading your session' }),
+    ).toBeTruthy();
+    answer(refusal('FORBIDDEN', 403));
+
+    expect(
+      await screen.findByText('This account has no admin access.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+  });
+
+  it('says that a region did not load, and offers to try again', async () => {
+    fakeApi(() => json({}, 500));
+    renderAt('/');
+
+    expect(
+      (await screen.findByRole('alert', {}, { timeout: 4000 })).textContent,
+    ).toBe('Could not complete the request right now. Please try again.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  it.each([1440, 390])('confirms an action at %ipx', async (width) => {
+    setWidth(width);
+    fakeApi(({ url }) =>
+      url.pathname.includes(OTHER_ID) ? json(other) : page([admin, other]),
+    );
+    const user = userEvent.setup();
+    renderAt(`/users/${OTHER_ID}`);
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Revoke admin' }),
+    );
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Revoke admin',
+      }),
+    );
+
+    expect(await screen.findByText('Admin revoked.')).toBeTruthy();
+  });
+
+  it.each([
+    [account({ role: 'admin' }), 'Revoke the admin role before disabling'],
+    [account({ emailVerified: false }), 'Only an active account'],
+  ])('says in English why an action is off for %#', async (target, reason) => {
+    fakeApi(({ url }) =>
+      url.pathname.includes(OTHER_ID) ? json(target) : page([admin, target]),
+    );
+    renderAt(`/users/${OTHER_ID}`);
+
+    expect(await screen.findByText(new RegExp(reason))).toBeTruthy();
+  });
+});

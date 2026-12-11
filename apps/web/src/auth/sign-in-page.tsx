@@ -1,4 +1,4 @@
-import { Button, Input, useCopy, useToast } from '@fintrack/ui';
+import { Button, Input, useCopy, useLanguage, useToast } from '@fintrack/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { LoaderCircle } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
@@ -7,6 +7,7 @@ import { Redirect } from '../lib/redirect.js';
 import {
   getVerifyEmailCallbackUrl,
   mapAuthErrorMessage,
+  type AuthClientError,
 } from './auth-errors.js';
 import { AuthLayout } from './auth-layout.js';
 import { AuthNotice, AuthSwitch } from './auth-notice.js';
@@ -18,16 +19,18 @@ export function SignInPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const google = useGoogleSignIn('/sign-in');
+  const language = useLanguage();
   const shared = useCopy(AUTH_COPY);
   const copy = shared.signIn;
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [fieldErrors, setFieldErrors] = useState<{
-    email?: string;
-    password?: string;
-  }>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  // What is missing and what failed, not their words: those follow the
+  // language, which this screen can change.
+  const [missing, setMissing] = useState({ email: false, password: false });
+  const [failure, setFailure] = useState<{
+    error: AuthClientError | null;
+  } | null>(null);
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
@@ -40,23 +43,11 @@ export function SignInPage() {
     event.preventDefault();
     if (submitting || google.pending) return;
     const trimmedEmail = email.trim();
-    const nextErrors: typeof fieldErrors = {};
+    const next = { email: !trimmedEmail, password: !password };
+    setMissing(next);
+    setFailure(null);
+    if (next.email || next.password) return;
 
-    if (!trimmedEmail) {
-      nextErrors.email = shared.emailMissing;
-    }
-    if (!password) {
-      nextErrors.password = copy.passwordMissing;
-    }
-
-    if (Object.keys(nextErrors).length > 0) {
-      setFieldErrors(nextErrors);
-      setFormError(null);
-      return;
-    }
-
-    setFieldErrors({});
-    setFormError(null);
     setUnverifiedEmail(null);
     setSubmitting(true);
 
@@ -67,7 +58,7 @@ export function SignInPage() {
       });
 
       if (result.error) {
-        setFormError(mapAuthErrorMessage(result.error));
+        setFailure({ error: result.error });
         if (result.error.code === 'EMAIL_NOT_VERIFIED') {
           setUnverifiedEmail(trimmedEmail);
         }
@@ -76,7 +67,7 @@ export function SignInPage() {
 
       await navigate({ to: '/', replace: true });
     } catch {
-      setFormError(mapAuthErrorMessage(null));
+      setFailure({ error: null });
     } finally {
       setSubmitting(false);
     }
@@ -92,7 +83,7 @@ export function SignInPage() {
         callbackURL: getVerifyEmailCallbackUrl(),
       });
       if (result.error) {
-        setFormError(mapAuthErrorMessage(result.error));
+        setFailure({ error: result.error });
         return;
       }
       toast({
@@ -101,7 +92,7 @@ export function SignInPage() {
         description: copy.resentLine,
       });
     } catch {
-      setFormError(mapAuthErrorMessage(null));
+      setFailure({ error: null });
     } finally {
       setResending(false);
     }
@@ -118,7 +109,7 @@ export function SignInPage() {
           placeholder={shared.emailPlaceholder}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          error={fieldErrors.email}
+          error={missing.email ? shared.emailMissing : undefined}
           className="max-md:h-11"
         />
         <Input
@@ -129,7 +120,7 @@ export function SignInPage() {
           placeholder={copy.passwordPlaceholder}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          error={fieldErrors.password}
+          error={missing.password ? copy.passwordMissing : undefined}
           className="max-md:h-11"
         />
         <div className="-mt-3 flex justify-end">
@@ -141,10 +132,10 @@ export function SignInPage() {
           </Link>
         </div>
 
-        {formError ? (
+        {failure ? (
           <AuthNotice
             tone="danger"
-            title={formError}
+            title={mapAuthErrorMessage(failure.error, language)}
             alert
             action={
               unverifiedEmail ? (

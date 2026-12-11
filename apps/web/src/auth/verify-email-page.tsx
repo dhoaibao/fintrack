@@ -1,4 +1,11 @@
-import { Button, Input, Skeleton, useCopy, useToast } from '@fintrack/ui';
+import {
+  Button,
+  Input,
+  Skeleton,
+  useCopy,
+  useLanguage,
+  useToast,
+} from '@fintrack/ui';
 import { useLocation } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
 import { authClient } from '../lib/auth-client.js';
@@ -6,6 +13,7 @@ import { Redirect } from '../lib/redirect.js';
 import {
   getVerifyEmailCallbackUrl,
   mapAuthErrorMessage,
+  type AuthClientError,
 } from './auth-errors.js';
 import { AuthLayout } from './auth-layout.js';
 import {
@@ -20,6 +28,7 @@ export function VerifyEmailPage() {
   const location = useLocation();
   const { data: session, isPending } = authClient.useSession();
   const { toast } = useToast();
+  const language = useLanguage();
   const shared = useCopy(AUTH_COPY);
   const copy = shared.verify;
 
@@ -31,20 +40,24 @@ export function VerifyEmailPage() {
   const initialEmail = typeof search.email === 'string' ? search.email : '';
 
   const [email, setEmail] = useState(initialEmail);
-  const [emailError, setEmailError] = useState<string | null>(null);
-  const [resendError, setResendError] = useState<string | null>(null);
+  // What is missing and what failed, not their words: those follow the
+  // language, which this screen can change.
+  const [emailMissing, setEmailMissing] = useState(false);
+  const [failure, setFailure] = useState<{
+    error: AuthClientError | null;
+  } | null>(null);
   const [resending, setResending] = useState(false);
 
   async function handleResend(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = email.trim();
     if (!trimmed) {
-      setEmailError(copy.emailMissing);
+      setEmailMissing(true);
       return;
     }
 
-    setEmailError(null);
-    setResendError(null);
+    setEmailMissing(false);
+    setFailure(null);
     setResending(true);
 
     try {
@@ -53,7 +66,7 @@ export function VerifyEmailPage() {
         callbackURL: getVerifyEmailCallbackUrl(),
       });
       if (result.error) {
-        setResendError(mapAuthErrorMessage(result.error));
+        setFailure({ error: result.error });
         return;
       }
       toast({
@@ -62,7 +75,7 @@ export function VerifyEmailPage() {
         description: copy.resentLine,
       });
     } catch {
-      setResendError(mapAuthErrorMessage(null));
+      setFailure({ error: null });
     } finally {
       setResending(false);
     }
@@ -74,7 +87,10 @@ export function VerifyEmailPage() {
         <div className="flex flex-col gap-4">
           <AuthNotice
             tone="danger"
-            title={mapAuthErrorMessage({ code: errorParam.toUpperCase() })}
+            title={mapAuthErrorMessage(
+              { code: errorParam.toUpperCase() },
+              language,
+            )}
             alert
           >
             <NoticeText>{copy.failedLine}</NoticeText>
@@ -93,11 +109,15 @@ export function VerifyEmailPage() {
               placeholder={shared.emailPlaceholder}
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              error={emailError ?? undefined}
+              error={emailMissing ? copy.emailMissing : undefined}
               className="max-md:h-11"
             />
-            {resendError ? (
-              <AuthNotice tone="danger" title={resendError} alert />
+            {failure ? (
+              <AuthNotice
+                tone="danger"
+                title={mapAuthErrorMessage(failure.error, language)}
+                alert
+              />
             ) : null}
             <Button
               type="submit"

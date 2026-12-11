@@ -6,6 +6,7 @@ import { Redirect } from '../lib/redirect.js';
 import {
   getVerifyEmailCallbackUrl,
   mapAuthErrorMessage,
+  type AuthClientError,
 } from './auth-errors.js';
 import { AuthLayout } from './auth-layout.js';
 import { AuthNotice, AuthSwitch, NoticeText } from './auth-notice.js';
@@ -23,12 +24,16 @@ export function SignUpPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [fieldErrors, setFieldErrors] = useState<{
-    name?: string;
-    email?: string;
-    password?: string;
-  }>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  // What is missing and what failed, not their words: those follow the
+  // language, which this screen can change.
+  const [missing, setMissing] = useState({
+    name: false,
+    email: false,
+    password: false,
+  });
+  const [failure, setFailure] = useState<{
+    error: AuthClientError | null;
+  } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
@@ -42,26 +47,15 @@ export function SignUpPage() {
     if (submitting || google.pending) return;
     const trimmedName = name.trim();
     const trimmedEmail = email.trim();
-    const nextErrors: typeof fieldErrors = {};
+    const next = {
+      name: !trimmedName,
+      email: !trimmedEmail,
+      password: password.length < 8,
+    };
+    setMissing(next);
+    setFailure(null);
+    if (next.name || next.email || next.password) return;
 
-    if (!trimmedName) {
-      nextErrors.name = copy.nameMissing;
-    }
-    if (!trimmedEmail) {
-      nextErrors.email = shared.emailMissing;
-    }
-    if (password.length < 8) {
-      nextErrors.password = shared.passwordShort;
-    }
-
-    if (Object.keys(nextErrors).length > 0) {
-      setFieldErrors(nextErrors);
-      setFormError(null);
-      return;
-    }
-
-    setFieldErrors({});
-    setFormError(null);
     setSubmitting(true);
 
     try {
@@ -74,13 +68,13 @@ export function SignUpPage() {
       });
 
       if (result.error) {
-        setFormError(mapAuthErrorMessage(result.error));
+        setFailure({ error: result.error });
         return;
       }
 
       setSubmittedEmail(trimmedEmail);
     } catch {
-      setFormError(mapAuthErrorMessage(null));
+      setFailure({ error: null });
     } finally {
       setSubmitting(false);
     }
@@ -89,7 +83,7 @@ export function SignUpPage() {
   async function handleResend() {
     if (!submittedEmail) return;
     setResending(true);
-    setFormError(null);
+    setFailure(null);
 
     try {
       const result = await authClient.sendVerificationEmail({
@@ -97,7 +91,7 @@ export function SignUpPage() {
         callbackURL: getVerifyEmailCallbackUrl(),
       });
       if (result.error) {
-        setFormError(mapAuthErrorMessage(result.error));
+        setFailure({ error: result.error });
         return;
       }
       toast({
@@ -106,7 +100,7 @@ export function SignUpPage() {
         description: copy.resentLine,
       });
     } catch {
-      setFormError(mapAuthErrorMessage(null));
+      setFailure({ error: null });
     } finally {
       setResending(false);
     }
@@ -120,8 +114,12 @@ export function SignUpPage() {
             <NoticeText>{copy.openLink}</NoticeText>
           </AuthNotice>
 
-          {formError ? (
-            <AuthNotice tone="danger" title={formError} alert />
+          {failure ? (
+            <AuthNotice
+              tone="danger"
+              title={mapAuthErrorMessage(failure.error, language)}
+              alert
+            />
           ) : null}
 
           <Button
@@ -150,7 +148,7 @@ export function SignUpPage() {
           placeholder={copy.namePlaceholder}
           value={name}
           onChange={(event) => setName(event.target.value)}
-          error={fieldErrors.name}
+          error={missing.name ? copy.nameMissing : undefined}
           className="max-md:h-11"
         />
         <Input
@@ -161,7 +159,7 @@ export function SignUpPage() {
           placeholder={shared.emailPlaceholder}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          error={fieldErrors.email}
+          error={missing.email ? shared.emailMissing : undefined}
           className="max-md:h-11"
         />
         <Input
@@ -172,12 +170,16 @@ export function SignUpPage() {
           placeholder={copy.passwordPlaceholder}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          error={fieldErrors.password}
+          error={missing.password ? shared.passwordShort : undefined}
           className="max-md:h-11"
         />
 
-        {formError ? (
-          <AuthNotice tone="danger" title={formError} alert />
+        {failure ? (
+          <AuthNotice
+            tone="danger"
+            title={mapAuthErrorMessage(failure.error, language)}
+            alert
+          />
         ) : null}
 
         <Button

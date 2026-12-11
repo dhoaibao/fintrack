@@ -55,6 +55,12 @@ describe('quick add in English (ADR-091)', () => {
     expect(read(text)).toMatchObject({ amount, merchant, question: null });
   });
 
+  // The words leave the item, so nothing follows the number to doubt it.
+  it('reads a number with no unit that only a date or split word follows', () => {
+    expect(read('xăng 1500 today').amount).toBe(1_500n);
+    expect(read('split 4 tr').amount).toBeNull();
+  });
+
   it('reads an amount where only the English syntax gives one', () => {
     expect(read('vải 2m')).toMatchObject({
       amount: 2_000_000n,

@@ -14,12 +14,12 @@ export const FEATURES: {
    */
   readonly walletManagement: boolean;
   /**
-   * The choice of a display language. Closed until every screen and email has
-   * both: while it is closed the app is Vietnamese (ADR-090).
+   * The choice of a display language, open now that every screen and email has
+   * both (ADR-090). Closed, the app is Vietnamese whatever an account holds.
    */
   readonly languageChoice: boolean;
 } = {
   themeChoice: true,
   walletManagement: true,
-  languageChoice: false,
+  languageChoice: true,
 };
