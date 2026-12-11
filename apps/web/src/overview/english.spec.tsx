@@ -159,6 +159,15 @@ describe('S01 in English', () => {
     expect(screen.getByRole('button', { name: 'Account' })).toBeTruthy();
     expect(screen.getByText('Total assets · 2 wallets')).toBeTruthy();
     expect(screen.getByText('Choose what shows on Overview')).toBeTruthy();
+
+    // Both wrap instead of ending in an ellipsis.
+    for (const line of [
+      await screen.findByText(/· 08:15$/),
+      await screen.findByText(/is the largest ·/),
+    ]) {
+      expect(line.classList.contains('line-clamp-2')).toBe(true);
+      expect(line.classList.contains('truncate')).toBe(false);
+    }
   });
 
   it('stays Vietnamese while the choice is closed', async () => {

@@ -132,7 +132,12 @@ function TransactionRow({
               </span>
               <SourceMark source={tx.source} />
             </span>
-            <span className="truncate text-caption font-medium text-text-muted">
+            <span
+              className={cn(
+                'text-caption font-medium text-text-muted',
+                phone ? 'line-clamp-2' : 'truncate',
+              )}
+            >
               {phone ? `${category} · ${wallet} · ${time}` : category}
             </span>
           </span>

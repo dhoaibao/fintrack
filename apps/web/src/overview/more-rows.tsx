@@ -47,7 +47,7 @@ function Row({ row }: { row: MoreRow }) {
             <span className="text-body font-semibold text-text">
               {row.title}
             </span>
-            <span className="truncate text-caption font-medium text-text-muted">
+            <span className="line-clamp-2 text-caption font-medium text-text-muted">
               {row.summary}
             </span>
           </span>

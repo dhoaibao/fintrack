@@ -226,6 +226,23 @@ test('every route in English fits 1440 and 390px', async ({
       });
     }
   }
+
+  // The page can fit while a line inside it is cut: these two show whole.
+  await test.step('the overview lines at 390px', async () => {
+    await page.goto('/');
+    for (const text of [
+      /^Food and drink · .+ · \d{2}:\d{2}$/,
+      /^Food and drink is the largest · 100%$/,
+    ]) {
+      const line = page.getByText(text);
+      await expect(line).toBeVisible();
+      const cut = await line.evaluate((element) => [
+        element.scrollWidth - element.clientWidth,
+        element.scrollHeight - element.clientHeight,
+      ]);
+      expect(Math.max(...cut)).toBeLessThanOrEqual(0);
+    }
+  });
 });
 
 test('the admin app takes a choice signed out, then follows the account', async ({
