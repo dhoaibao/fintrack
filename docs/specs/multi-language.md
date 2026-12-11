@@ -1,6 +1,7 @@
 # Multi-language display
 
-- Status: draft
+- Status: implemented
+- Opened: 2026-12-11, by run 7. The language choice is shown in the web app and the admin app.
 - Program: `multi-language` (b-flow). This file is its decision record; it grants no approval.
 - Decision: [ADR-090](../decisions/ADR-090-multi-language.md)
 
@@ -116,6 +117,34 @@ Use these English terms for the product's Vietnamese ones.
 - The admin app follows the admin's account language. Its sign-in screen, on another origin, keeps its own device choice.
 - English text can be longer. Each screen run checks the phone width (390px) with the choice mocked open, and run 7 checks it in a browser.
 
+## Follow-ups
+
+Written on 2026-12-11, when the user stopped run 7 and skipped its independent review.
+
+### State of run 7
+
+- Its changes had no independent review.
+- Format, lint, type check, unit tests, and build passed before this note was written.
+- The full browser suite was stopped after 43 tests, all passing. The three English browser tests passed when their file ran alone.
+
+### Before release
+
+- Run the full browser suite to its end.
+- A push to `main` deploys: migration 0028 adds `users.language`, every existing account reads `vi`, and the language choice becomes visible.
+- Not tried: a real Google sign-up, real email delivery, a real AI provider with the English prompt, and the production smoke test.
+
+### Open items
+
+1. In English at 390px, the overview cuts the line under a transaction ("Food and drink · Cash · 16:…") and the line under "Spending by category".
+2. The money fields of the goal and debt forms do not read `2.5m` or `150,000` ([ADR-091](../decisions/ADR-091-english-quick-add.md)).
+3. A toast or a quick-add question already made keeps its language after a switch. Both apps' `index.html` say `lang="vi"` until the app runs.
+4. `apps/web/src/ai-providers/copy.ts` still exports Vietnamese-only aliases for older tests; a screen that imported one would show Vietnamese in English.
+5. Tests not written: the exact Vietnamese AI prompt; a Vietnamese workspace with a category named like an English default; the admin origin's `get-session` sent with its `Origin`.
+6. A wallet update reads the user's language even when it sets no balance.
+7. The API's message for a disabled account is Vietnamese only; both apps word the `BANNED_USER` code themselves.
+8. `apps/eval` was not updated for the English split words (unused since ADR-030).
+9. Commit `6719c4c` alone does not type-check the web; `8d6f30e` completes it. This matters only to a bisect.
+
 ## Decisions
 
 | Run | Phase | Question | Chosen (recommended) | Alternatives | Basis |
@@ -222,3 +251,21 @@ Use these English terms for the product's Vietnamese ones.
 | 6 | clarify | Which slow checks does this run need? | integration once for one new admin-auth case (get-session from the admin origin answers language en; update-user stays 403); no e2e, the Vietnamese DOM is unchanged | e2e (about 8 of 90 minutes); no integration (the one server fact unproven) | Planner, auto-approved |
 | 6 | clarify | How are the English paths tested? | new apps/admin/src/english.spec.tsx mocking the admin flag open and session language en via an optional setSession language, at desktop width and innerWidth 390, plus lib/language.spec.ts; no existing case edited | snapshots; editing Vietnamese cases | Planner, auto-approved |
 | 6 | clarify | Is a deviation recorded? | no new ADR: ADR-090 already names the admin app and the Vietnamese copy of the admin-portal spec stays byte-identical; run 6 rows go in docs/specs/multi-language.md and one S11 sentence in docs/DESIGN.md | a new ADR; editing the admin-portal spec copy table | Planner, auto-approved |
+| 7 | clarify | Split this run? | one run of 8 steps, S-3 and S-5 as b-worker steps | a split (a hard stop of the program) | Planner, auto-approved |
+| 7 | clarify | How is the choice opened? | set FEATURES.languageChoice true in the features.ts of apps/web and apps/admin and keep both flags | removing the flags and their branches (edits about 15 specs that mock them) | Planner, auto-approved |
+| 7 | clarify | Which existing test assertions change when the flags open? | none; with both flags aliased open in a scratchpad vitest config, the web suite (1300 cases) and the admin suite (60 cases) pass unedited | editing specs that assume a closed flag (none found) | Planner, auto-approved |
+| 7 | clarify | run1 R1-2: an error on screen keeps the old language after a switch? | fix; the five web auth screens keep the failure and the missing fields, not their words, and word them at render, as the admin sign-in does since run 6 | leave it (mixed language beside the choice); remount on a switch (loses typed input) | Planner, auto-approved |
+| 7 | clarify | run1 R1-4: a delay after a signed-in choice? | no code; the browser test asserts that Settings changes language within Playwright's default wait and holds over a reload | preferring the device over the account until the session is reread (breaks the account-wins rule) | Planner, auto-approved |
+| 7 | clarify | run2 R1-4 and run4 R1-2? | closed; run2 R1-4 was done in run 3 (joinNames), and run4 R1-2 ends with the open choice, shown by the browser test on the budget setup preview | more code for either | Planner, auto-approved |
+| 7 | clarify | run3 R1-1: Vietnamese-only aliases in ai-providers/copy.ts? | reject; only provider-form.spec.tsx and ai-providers-page.spec.tsx import them and no screen does, so moving them edits two existing specs for no visible change | renaming or moving them | Planner, auto-approved |
+| 7 | clarify | run3 R1-2: the comma splice of the English goal suggestion? | fix; the English toReach starts with but, giving Auto-contribution is off, but {needed}/month is needed to reach {target} by {month}.; Vietnamese unchanged | a semicolon; two sentences that start with a number | Planner, auto-approved |
+| 7 | clarify | run4 R1-1 and R1-3? | reject both; R1-1 is correct and costs one select by id, R1-3 is an optional test of a settled rule with no visible effect | changing the wallet update; the integration case (adds the integration run) | Planner, auto-approved |
+| 7 | clarify | run5 R1-1 and R1-2? | fix R1-1 with one ADR-091 sentence and a rule-engine-english.spec.ts case where xăng 1500 today reads 1500; reject R1-2, the Vietnamese prompt is not touched | an exact-prompt test now | Planner, auto-approved |
+| 7 | clarify | run6 R1-1, R1-2 and R1-5? | fix R1-1 with new admin english.spec cases and R1-5 in DESIGN.md; reject R1-2, the browser test reads an English account's language through the real admin origin | tightening admin-auth.int-spec.ts (adds integration) | Planner, auto-approved |
+| 7 | clarify | How does the browser judge English fit? | each route of theme.spec.ts plus /wallets, at 1440 and 390px, with a budget, a goal and a debt made through the API: main visible, html lang en, and scrollWidth minus clientWidth is 0 | screenshots (no English baseline); per-element box checks (slow, flaky) | Planner, auto-approved |
+| 7 | clarify | What if a route overflows in English? | shorten that English text in its dictionary and rerun the new spec; a fix that needs a layout change or a Vietnamese change stops the run | layout changes inside this run | Planner, auto-approved |
+| 7 | clarify | Where does the English journey live? | a new apps/e2e/tests/english.spec.ts with its own English sign-up and admin steps; sign-up.ts and every existing test file unchanged | a language parameter in sign-up.ts (edits a helper of every test) | Planner, auto-approved |
+| 7 | clarify | Which slow checks does this run need? | the new e2e file alone while it is written, then the full e2e suite once; no integration (no API change) and no smoke test (no image, compose or index.html change) | integration; the smoke test | Planner, auto-approved |
+| 7 | clarify | Which docs change, and how? | AGENTS.md purpose sentence, DESIGN.md line 3 and the S11 control wording, one note under the admin-portal copy line, an added line in ADR-090 and ADR-091, multi-language.md Status implemented with run 7 rows; nothing removed | rewriting earlier text | Planner, auto-approved |
+| 7 | clarify | Is a new ADR needed? | no; opening the choice is what ADR-090 planned, and ADR-090 and ADR-091 gain a line in place as docs/decisions/README.md allows | a new ADR | Planner, auto-approved |
+| 7 | clarify | The first paint of index.html, which holds lang vi? | unchanged in both apps; the language hook sets html lang once the app runs, as run 6 chose for the admin app | a script in index.html (CSP-hashed, outside this run) | Planner, auto-approved |

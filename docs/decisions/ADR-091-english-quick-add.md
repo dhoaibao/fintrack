@@ -33,6 +33,7 @@ The settled rules decide these:
 
 - An item that had no amount and holds `2m`, `2 mil`, `2 million`, or `150,000` now reads one: `vải 2m` is 2.000.000.
 - `today`, `yesterday`, and `split N` are read and leave the title. A learned rule whose words held one no longer matches such an item.
+- Because those words leave the item, a number with no unit that only they follow now reads (`xăng 1500 today` is 1.500, as `xăng 1500 hôm nay` already was), and `split N` takes its count out of the words of an amount (`split 4 tr` reads none).
 
 ## Rejected
 

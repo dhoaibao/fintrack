@@ -76,6 +76,8 @@ The person who runs a FinTrack instance gets a separate admin app to see who has
 
 Product copy is Vietnamese. Approving this spec approves these strings.
 
+Since [ADR-090](../decisions/ADR-090-multi-language.md) these strings are the Vietnamese half of the admin app's dictionaries, which also hold the English.
+
 | Place | Copy |
 | --- | --- |
 | App name | FinTrack Quản trị |

@@ -28,6 +28,8 @@ FinTrack's text was Vietnamese, written in `copy.ts` files and inline. The user 
 
 `FEATURES.languageChoice` is `false`. No choice is shown and the web is Vietnamese, whatever an account holds. The last run opens it.
 
+Opened on 2026-12-11: the flag is `true` in the web app and in the admin app, which has one of its own.
+
 ## Rejected
 
 - i18next with react-i18next: text behind string keys, type safety only through added declarations, and new dependencies in three apps.
