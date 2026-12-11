@@ -267,6 +267,36 @@ describe('admin portal sign-in rules', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('gives the admin origin the language of the account, to read only (ADR-090)', async () => {
+    const { user } = await member();
+    await db.update(users).set({ language: 'en' }).where(eq(users.id, user.id));
+    const agent = request.agent(app.getHttpServer());
+    await agent
+      .post('/api/auth/sign-in/email')
+      .set('origin', ADMIN_ORIGIN)
+      .set('x-forwarded-for', uniqueIp())
+      .send({ email: user.email, password: PASSWORD })
+      .expect(200);
+
+    const session = await agent
+      .get('/api/auth/get-session')
+      .set('x-forwarded-for', uniqueIp())
+      .expect(200);
+    await agent
+      .post('/api/auth/update-user')
+      .set('origin', ADMIN_ORIGIN)
+      .set('x-forwarded-for', uniqueIp())
+      .send({ language: 'vi' })
+      .expect(403);
+
+    expect(session.body.user.language).toBe('en');
+    const [after] = await db
+      .select({ language: users.language })
+      .from(users)
+      .where(eq(users.id, user.id));
+    expect(after!.language).toBe('en');
+  });
+
   it('mails no link to the admin origin', async () => {
     const { user } = await member();
     const send = sender();

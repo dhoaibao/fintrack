@@ -1,4 +1,4 @@
-import { Skeleton } from '@fintrack/ui';
+import { Skeleton, useCopy } from '@fintrack/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Outlet } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
@@ -8,13 +8,15 @@ import { Redirect } from '../lib/redirect.js';
 import { AuthenticatedSessionBoundary } from '../lib/session-query.js';
 import { AdminHeader } from '../shell/admin-header.js';
 import { LoadError } from '../shell/load-error.js';
+import { AUTH_COPY } from './copy.js';
 import { NotAdmin } from './not-admin.js';
 import { useSignOut } from './use-sign-out.js';
 
 function Loading() {
+  const { loadingSession } = useCopy(AUTH_COPY);
   return (
     <main
-      aria-label="Đang tải phiên đăng nhập"
+      aria-label={loadingSession}
       className="mx-auto flex min-h-screen w-full max-w-300 flex-col gap-5 bg-bg px-8 py-8 max-md:px-4"
     >
       <Skeleton className="h-14 w-full rounded-card" />

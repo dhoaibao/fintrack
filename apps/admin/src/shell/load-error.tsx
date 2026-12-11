@@ -1,15 +1,18 @@
-import { Button, Card } from '@fintrack/ui';
-import { OTHER_ERROR_MESSAGE } from '../lib/api.js';
+import { Button, Card, useCopy } from '@fintrack/ui';
+import { API_ERROR_COPY } from '../lib/api.js';
+import { SHELL_COPY } from './copy.js';
 
 /** A region that did not load; it fails by itself (F05). */
 export function LoadError({ onRetry }: { onRetry: () => void }) {
+  const copy = useCopy(SHELL_COPY);
+  const { other } = useCopy(API_ERROR_COPY);
   return (
     <Card className="flex flex-col items-start gap-3">
       <p role="alert" className="text-body text-text-2">
-        {OTHER_ERROR_MESSAGE}
+        {other}
       </p>
       <Button variant="secondary" onClick={onRetry} className="max-md:h-11">
-        Thử lại
+        {copy.retry}
       </Button>
     </Card>
   );

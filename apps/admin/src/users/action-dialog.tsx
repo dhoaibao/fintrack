@@ -8,6 +8,7 @@ import {
   DialogIcon,
   DialogTitle,
   Input,
+  useCopy,
   useToast,
 } from '@fintrack/ui';
 import { ADMIN_DISABLE_REASON_MAX, type AdminUser } from '@fintrack/shared';
@@ -15,11 +16,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import {
   actOnUser,
+  API_ERROR_COPY,
   ApiRequestError,
-  OTHER_ERROR_MESSAGE,
   type UserAction,
 } from '../lib/api.js';
-import { ACTIONS } from './actions.js';
+import { ACTION_ICONS } from './actions.js';
+import { ACTION_COPY, USERS_COPY } from './copy.js';
 
 /** The confirmation of one action (F05). It is open while it is mounted. */
 export function ActionDialog({
@@ -31,7 +33,10 @@ export function ActionDialog({
   userId: AdminUser['id'];
   onClose: () => void;
 }) {
-  const { label, icon: Icon, title, text, done } = ACTIONS[action];
+  const { label, title, text, done } = useCopy(ACTION_COPY)[action];
+  const Icon = ACTION_ICONS[action];
+  const copy = useCopy(USERS_COPY);
+  const { other } = useCopy(API_ERROR_COPY);
   const [reason, setReason] = useState('');
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -64,7 +69,7 @@ export function ActionDialog({
         <form onSubmit={submit} className="flex flex-col gap-4">
           {action === 'disable' ? (
             <Input
-              label="Lý do (chỉ quản trị viên thấy)"
+              label={copy.reasonField}
               maxLength={ADMIN_DISABLE_REASON_MAX}
               value={reason}
               onChange={(event) => setReason(event.target.value)}
@@ -76,14 +81,12 @@ export function ActionDialog({
               role="alert"
               className="rounded-notice bg-danger-soft px-3.5 py-3 text-small font-semibold text-danger"
             >
-              {act.error instanceof ApiRequestError
-                ? act.error.message
-                : OTHER_ERROR_MESSAGE}
+              {act.error instanceof ApiRequestError ? act.error.message : other}
             </p>
           ) : null}
           <DialogActions className="max-md:*:h-11">
             <DialogCancel asChild>
-              <Button variant="secondary">Hủy</Button>
+              <Button variant="secondary">{copy.cancel}</Button>
             </DialogCancel>
             <Button type="submit" loading={act.isPending}>
               {label}

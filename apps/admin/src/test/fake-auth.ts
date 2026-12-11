@@ -1,13 +1,13 @@
 import { useSyncExternalStore } from 'react';
 import { vi, type Mock } from 'vitest';
 
-type Session = { user: { id: string } } | null;
+type Session = { user: { id: string; language?: string } } | null;
 
 let session: Session = null;
 const listeners = new Set<() => void>();
 
-export function setSession(userId: string | null) {
-  session = userId === null ? null : { user: { id: userId } };
+export function setSession(userId: string | null, language?: string) {
+  session = userId === null ? null : { user: { id: userId, language } };
   for (const listener of listeners) listener();
 }
 

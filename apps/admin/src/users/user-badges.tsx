@@ -1,5 +1,6 @@
-import { cn } from '@fintrack/ui';
+import { cn, useCopy } from '@fintrack/ui';
 import type { AdminUser } from '@fintrack/shared';
+import { USERS_COPY } from './copy.js';
 
 const TONES = {
   success: 'bg-success-soft text-success',
@@ -27,7 +28,8 @@ function Badge({
 }
 
 export function RoleBadge() {
-  return <Badge tone="neutral">Quản trị viên</Badge>;
+  const copy = useCopy(USERS_COPY);
+  return <Badge tone="neutral">{copy.admin}</Badge>;
 }
 
 /** A disabled account says only that, whether or not it was verified. */
@@ -36,9 +38,10 @@ export function StatusBadge({
 }: {
   user: Pick<AdminUser, 'disabled' | 'emailVerified'>;
 }) {
-  if (user.disabled) return <Badge tone="warning">Đã vô hiệu hóa</Badge>;
+  const copy = useCopy(USERS_COPY);
+  if (user.disabled) return <Badge tone="warning">{copy.disabled}</Badge>;
   if (!user.emailVerified) {
-    return <Badge tone="neutral">Chưa xác thực email</Badge>;
+    return <Badge tone="neutral">{copy.unverified}</Badge>;
   }
-  return <Badge tone="success">Đang hoạt động</Badge>;
+  return <Badge tone="success">{copy.active}</Badge>;
 }

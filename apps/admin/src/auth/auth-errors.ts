@@ -1,3 +1,6 @@
+import type { Language } from '@fintrack/shared';
+import { AUTH_COPY } from './copy.js';
+
 // The sign-in part of apps/web/src/auth/auth-errors.ts, with the same words.
 export interface AuthClientError {
   code?: string;
@@ -5,22 +8,15 @@ export interface AuthClientError {
   status?: number;
 }
 
-const FALLBACK = 'Không thể thực hiện yêu cầu lúc này. Vui lòng thử lại.';
-const TOO_MANY_REQUESTS =
-  'Bạn thao tác quá nhanh. Vui lòng đợi một lát rồi thử lại.';
-
-const CODE_MESSAGES: Record<string, string> = {
-  EMAIL_NOT_VERIFIED:
-    'Email chưa được xác thực. Vui lòng kiểm tra hộp thư hoặc gửi lại liên kết xác thực.',
-  INVALID_EMAIL_OR_PASSWORD: 'Email hoặc mật khẩu không đúng.',
-  BANNED_USER:
-    'Tài khoản của bạn đã bị vô hiệu hóa. Vui lòng liên hệ quản trị viên.',
-  TOO_MANY_REQUESTS,
-};
-
 export function mapAuthErrorMessage(
   error: AuthClientError | null | undefined,
+  language: Language = 'vi',
 ): string {
-  if (error?.status === 429) return TOO_MANY_REQUESTS;
-  return (error?.code && CODE_MESSAGES[error.code]) || FALLBACK;
+  const { fallback, tooMany, codes } = AUTH_COPY[language].errors;
+  if (error?.status === 429 || error?.code === 'TOO_MANY_REQUESTS') {
+    return tooMany;
+  }
+  return error?.code && Object.hasOwn(codes, error.code)
+    ? codes[error.code as keyof typeof codes]
+    : fallback;
 }

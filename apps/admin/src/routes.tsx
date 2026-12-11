@@ -1,3 +1,4 @@
+import { LanguageProvider } from '@fintrack/ui';
 import {
   createBrowserHistory,
   createRootRoute,
@@ -8,6 +9,7 @@ import {
 } from '@tanstack/react-router';
 import { RequireSession } from './auth/require-session.js';
 import { SignInPage } from './auth/sign-in-page.js';
+import { useAdminLanguage } from './lib/language.js';
 import { Redirect } from './lib/redirect.js';
 import { useAppliedTheme } from './lib/theme.js';
 import { validateListSearch } from './users/list-search.js';
@@ -16,7 +18,11 @@ import { UsersPage } from './users/users-page.js';
 
 function Root() {
   useAppliedTheme();
-  return <Outlet />;
+  return (
+    <LanguageProvider language={useAdminLanguage()}>
+      <Outlet />
+    </LanguageProvider>
+  );
 }
 
 const rootRoute = createRootRoute({

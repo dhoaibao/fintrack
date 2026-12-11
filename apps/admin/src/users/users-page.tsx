@@ -1,4 +1,12 @@
-import { Button, Card, Chip, cn, EmptyState, Skeleton } from '@fintrack/ui';
+import {
+  Button,
+  Card,
+  Chip,
+  cn,
+  EmptyState,
+  Skeleton,
+  useCopy,
+} from '@fintrack/ui';
 import type { AdminUser, AdminUserFilter } from '@fintrack/shared';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
@@ -6,18 +14,11 @@ import { Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { fetchUsers } from '../lib/api.js';
 import { LoadError } from '../shell/load-error.js';
+import { USERS_COPY } from './copy.js';
 import { formatDate } from './format.js';
 import type { ListSearch } from './list-search.js';
 import { RoleBadge, StatusBadge } from './user-badges.js';
 
-const FILTERS: readonly { value: AdminUserFilter; label: string }[] = [
-  { value: 'all', label: 'Tất cả' },
-  { value: 'admin', label: 'Quản trị viên' },
-  { value: 'disabled', label: 'Đã vô hiệu hóa' },
-  { value: 'unverified', label: 'Chưa xác thực' },
-];
-
-const SEARCH_LABEL = 'Tìm theo tên hoặc email';
 const SEARCH_DELAY_MS = 300;
 
 // From 1024px the heads and every row share these columns.
@@ -69,11 +70,12 @@ function UserRow({ user, search }: { user: AdminUser; search: ListSearch }) {
 }
 
 function Placeholder() {
+  const { loading } = useCopy(USERS_COPY);
   return (
     <Card
       padding="none"
       role="status"
-      aria-label="Đang tải…"
+      aria-label={loading}
       className="divide-y divide-border"
     >
       {[0, 1, 2, 3].map((row) => (
@@ -98,6 +100,7 @@ function UserList({
   filter: AdminUserFilter;
   search: ListSearch;
 }) {
+  const copy = useCopy(USERS_COPY);
   const list = useInfiniteQuery({
     queryKey: ['users', filter, query],
     queryFn: ({ pageParam, signal }) =>
@@ -115,7 +118,7 @@ function UserList({
       <EmptyState
         tone="neutral"
         icon={Search}
-        title="Không tìm thấy người dùng nào."
+        title={copy.nobody}
         description={null}
       />
     );
@@ -131,10 +134,9 @@ function UserList({
             COLUMNS,
           )}
         >
-          <span>Tên</span>
-          <span>Vai trò</span>
-          <span>Trạng thái</span>
-          <span>Ngày tạo</span>
+          {copy.columns.map((column) => (
+            <span key={column}>{column}</span>
+          ))}
         </div>
         <ul className="divide-y divide-border">
           {users.map((user) => (
@@ -151,7 +153,7 @@ function UserList({
           onClick={() => void list.fetchNextPage()}
           className="max-md:h-11"
         >
-          Xem thêm
+          {copy.more}
         </Button>
       ) : null}
     </div>
@@ -161,6 +163,7 @@ function UserList({
 export function UsersPage() {
   const search: ListSearch = useSearch({ strict: false });
   const navigate = useNavigate();
+  const copy = useCopy(USERS_COPY);
   const [text, setText] = useState(search.q ?? '');
   const query = useSettled(text.trim());
   const filter = search.filter ?? 'all';
@@ -181,7 +184,7 @@ export function UsersPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-h1 text-text">Người dùng</h1>
+      <h1 className="text-h1 text-text">{copy.title}</h1>
       <div className="relative w-full max-w-90">
         <Search
           aria-hidden="true"
@@ -190,8 +193,8 @@ export function UsersPage() {
         />
         <input
           type="search"
-          aria-label={SEARCH_LABEL}
-          placeholder={SEARCH_LABEL}
+          aria-label={copy.search}
+          placeholder={copy.search}
           maxLength={100}
           value={text}
           onChange={(event) => setText(event.target.value)}
@@ -199,7 +202,7 @@ export function UsersPage() {
         />
       </div>
       <div className="flex flex-wrap gap-2 max-md:gap-y-4">
-        {FILTERS.map(({ value, label }) => (
+        {copy.filters.map(({ value, label }) => (
           <Chip
             key={value}
             selected={filter === value}
@@ -208,7 +211,10 @@ export function UsersPage() {
                 to: '/',
                 search: {
                   q: text.trim() || undefined,
-                  filter: value === 'all' ? undefined : value,
+                  filter:
+                    value === 'all'
+                      ? undefined
+                      : (value as Exclude<AdminUserFilter, 'all'>),
                 },
                 replace: true,
               })

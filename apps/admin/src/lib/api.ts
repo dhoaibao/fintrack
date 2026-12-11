@@ -8,7 +8,9 @@ import {
   type AdminUserList,
   type ApiErrorCode,
 } from '@fintrack/shared';
+import { defineCopy } from '@fintrack/ui';
 import type { z } from 'zod';
+import { languageInEffect } from './language-in-effect.js';
 
 export const OTHER_ERROR_MESSAGE =
   'Không thể thực hiện yêu cầu lúc này. Vui lòng thử lại.';
@@ -27,14 +29,33 @@ export const RULE_MESSAGES = {
   LAST_ADMIN: 'Cần giữ lại ít nhất một quản trị viên.',
 } satisfies Partial<Record<ApiErrorCode, string>>;
 
+const GRANT_REFUSED_EN =
+  'Only an active account with a verified email can be given the role.';
+
+/** The messages above, beside their English (ADR-090). */
+export const API_ERROR_COPY = defineCopy(
+  { other: OTHER_ERROR_MESSAGE, rules: RULE_MESSAGES },
+  {
+    other: 'Could not complete the request right now. Please try again.',
+    rules: {
+      SELF_ACTION: 'You cannot do this to your own account.',
+      TARGET_IS_ADMIN: 'Revoke the admin role before disabling this account.',
+      NOT_VERIFIED: GRANT_REFUSED_EN,
+      TARGET_DISABLED: GRANT_REFUSED_EN,
+      LAST_ADMIN: 'At least one admin has to remain.',
+    },
+  },
+);
+
 export class ApiRequestError extends Error {
   readonly status: number;
   /** Null when the body is not an error of the API. */
   readonly code: ApiErrorCode | null;
 
   constructor(status: number, code: ApiErrorCode | null) {
-    const rules: Partial<Record<ApiErrorCode, string>> = RULE_MESSAGES;
-    super((code && rules[code]) || OTHER_ERROR_MESSAGE);
+    const words = API_ERROR_COPY[languageInEffect()];
+    const rules: Partial<Record<ApiErrorCode, string>> = words.rules;
+    super((code && rules[code]) || words.other);
     this.name = 'ApiRequestError';
     this.status = status;
     this.code = code;

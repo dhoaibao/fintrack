@@ -1,14 +1,14 @@
-import { Button, Input } from '@fintrack/ui';
+import { Button, Input, useCopy, useLanguage } from '@fintrack/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { CircleAlert } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { authClient } from '../lib/auth-client.js';
+import { FEATURES } from '../lib/features.js';
 import { Redirect } from '../lib/redirect.js';
 import { AuthColumn } from './auth-column.js';
-import { mapAuthErrorMessage } from './auth-errors.js';
-
-const SIGN_IN_NOTE =
-  'Trang quản trị chỉ hỗ trợ đăng nhập bằng email và mật khẩu. Nếu bạn chỉ dùng Google, hãy đặt mật khẩu qua mục "Quên mật khẩu" trong ứng dụng FinTrack.';
+import { mapAuthErrorMessage, type AuthClientError } from './auth-errors.js';
+import { AUTH_COPY } from './copy.js';
+import { LanguageChoice } from './language-choice.js';
 
 /** The danger callout of S09. */
 function Failure({ message }: { message: string }) {
@@ -33,14 +33,17 @@ function Failure({ message }: { message: string }) {
 export function SignInPage() {
   const { data: session } = authClient.useSession();
   const navigate = useNavigate();
+  const language = useLanguage();
+  const copy = useCopy(AUTH_COPY);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [fieldErrors, setFieldErrors] = useState<{
-    email?: string;
-    password?: string;
-  }>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  // What is missing and what failed, not their words: those follow the
+  // language, which this screen can change.
+  const [missing, setMissing] = useState({ email: false, password: false });
+  const [failure, setFailure] = useState<{
+    error: AuthClientError | null;
+  } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   if (session?.user) {
@@ -51,13 +54,10 @@ export function SignInPage() {
     event.preventDefault();
     if (submitting) return;
     const trimmedEmail = email.trim();
-    const nextErrors: typeof fieldErrors = {
-      ...(!trimmedEmail && { email: 'Vui lòng nhập email.' }),
-      ...(!password && { password: 'Vui lòng nhập mật khẩu.' }),
-    };
-    setFieldErrors(nextErrors);
-    setFormError(null);
-    if (Object.keys(nextErrors).length > 0) return;
+    const next = { email: !trimmedEmail, password: !password };
+    setMissing(next);
+    setFailure(null);
+    if (next.email || next.password) return;
 
     setSubmitting(true);
     try {
@@ -66,12 +66,12 @@ export function SignInPage() {
         password,
       });
       if (result.error) {
-        setFormError(mapAuthErrorMessage(result.error));
+        setFailure({ error: result.error });
         return;
       }
       await navigate({ to: '/', replace: true });
     } catch {
-      setFormError(mapAuthErrorMessage(null));
+      setFailure({ error: null });
     } finally {
       setSubmitting(false);
     }
@@ -79,34 +79,37 @@ export function SignInPage() {
 
   return (
     <AuthColumn>
-      <h1 className="text-h1 text-text">Đăng nhập quản trị</h1>
+      <h1 className="text-h1 text-text">{copy.title}</h1>
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
         <Input
-          label="Email"
+          label={copy.email}
           name="email"
           type="email"
           autoComplete="email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          error={fieldErrors.email}
+          error={missing.email ? copy.emailMissing : undefined}
           className="max-md:h-11"
         />
         <Input
-          label="Mật khẩu"
+          label={copy.password}
           name="password"
           type="password"
           autoComplete="current-password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          error={fieldErrors.password}
+          error={missing.password ? copy.passwordMissing : undefined}
           className="max-md:h-11"
         />
-        {formError ? <Failure message={formError} /> : null}
+        {failure ? (
+          <Failure message={mapAuthErrorMessage(failure.error, language)} />
+        ) : null}
         <Button type="submit" size="lg" loading={submitting} className="w-full">
-          Đăng nhập
+          {copy.signIn}
         </Button>
-        <p className="text-caption text-text-muted">{SIGN_IN_NOTE}</p>
+        <p className="text-caption text-text-muted">{copy.note}</p>
       </form>
+      {FEATURES.languageChoice ? <LanguageChoice /> : null}
     </AuthColumn>
   );
 }
