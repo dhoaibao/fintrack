@@ -90,6 +90,14 @@ Use these English terms for the product's Vietnamese ones.
 | Dư nợ | Balance owed |
 | Nhà cung cấp AI | AI provider |
 | Thứ tự dự phòng | Fallback order |
+| Quản trị viên | Admin |
+| Người dùng | User |
+| Vô hiệu hóa | Disable |
+| Kích hoạt lại | Re-enable |
+| Cấp quyền quản trị | Grant admin |
+| Thu hồi quyền quản trị | Revoke admin |
+| Đăng xuất mọi thiết bị | Sign out everywhere |
+| FinTrack Quản trị | FinTrack Admin |
 | Chuyển ví | Transfer |
 | Điều chỉnh số dư | Balance adjustment |
 | Cần xác nhận | Needs confirmation |
@@ -197,3 +205,20 @@ Use these English terms for the product's Vietnamese ones.
 | 5 | clarify | Where is the deviation recorded? | a new ADR-091 covering phase-2 spec sections 3 and 4, ADR-005, ADR-028 and ADR-029 for English, plus run 5 rows in docs/specs/multi-language.md | editing the implemented phase-2 spec | Planner, auto-approved |
 | 5 | clarify | Which slow checks does this run need? | integration once (about 1 minute), no e2e: the Vietnamese DOM and flows are unchanged and run 7 browser-tests English | e2e (about 8 of the 90 minutes for no Vietnamese change) | Planner, auto-approved |
 | 5 | clarify | A stored question after a language switch? | a parse keeps its question in the language of the parse, as stored names do | rewording stored questions when shown | Planner, auto-approved |
+| 6 | clarify | Split this run? | one run of 6 steps, no b-worker steps (about 1.000 lines of admin source, cheaper than a child's reload) | a split (a hard stop of the program); worker steps per folder | Planner, auto-approved |
+| 6 | clarify | How does the admin app learn the account language? | its auth client declares the user field language with inferAdditionalFields as the web does, read from get-session, which ADR-089 serves to the admin origin | a new field on the admin API (an API change); a device-only language | Planner, auto-approved |
+| 6 | clarify | Where does a signed-in admin change the language? | not in the admin app; the header keeps theme and sign out, and the web Settings change it, as the admin origin is refused update-user | serving update-user to it (widens ADR-089 trust); a header device override (breaks the settled rule) | Planner, auto-approved |
+| 6 | clarify | Where is the sign-in screen's choice? | the S09 control Tiếng Việt and English, labelled Ngôn ngữ or Language, centered at the end of the sign-in column, kept in fintrack.language on the admin origin, while the admin flag is open | on Not an admin too (the account wins there); in the header | Planner, auto-approved |
+| 6 | clarify | Does the admin sign-in send or change a language? | no; email sign-in takes no language and records nothing, and the admin app has no sign-up | writing the device choice to the account at sign-in (update-user is refused there) | Planner, auto-approved |
+| 6 | clarify | Does the device keep the account language while signed in? | yes, as the web does, so the sign-in screen after a sign-out stays in the admin's language | the device holds only what the sign-in screen chose | Planner, auto-approved |
+| 6 | clarify | Which flag hides it? | a new apps/admin/src/lib/features.ts, languageChoice false; closed, the admin app is Vietnamese whatever account and device hold; run 7 opens it beside the web flag | importing the web flag (cross-app); a flag in packages/shared (changes web and shared) | Planner, auto-approved |
+| 6 | clarify | How is the admin text written? | defineCopy dictionaries in auth/copy.ts, shell/copy.ts and users/copy.ts read with useCopy; pure helpers (refusalOf, mapAuthErrorMessage) take a trailing language defaulting to vi, as runs 2 and 3 | one app-wide file; a translation library | Planner, auto-approved |
+| 6 | clarify | How are API refusals worded? | ApiRequestError keeps its signature and words by languageInEffect(), as run 1 in the web; OTHER_ERROR_MESSAGE and RULE_MESSAGES keep their Vietnamese values beside API_ERROR_COPY | wording by code at render (rewrites api.ts and api.spec.ts); renamed exports | Planner, auto-approved |
+| 6 | clarify | A sign-in failure on screen when the device choice changes? | the screen keeps the error, not its words, and words it at render in the language in effect, so a switch rewords it | keeping the worded string as the web does (the run 1 R1-2 defect) | Planner, auto-approved |
+| 6 | clarify | Dates, counts and stored text in English? | formatDate stays dd/mm/yyyy in Asia/Ho_Chi_Minh, counts unchanged; names, emails and disable reasons as stored; Email, Google and the dash the same in both halves | English date formats; translating stored text | Planner, auto-approved |
+| 6 | clarify | The audit log? | nothing to translate: no admin screen shows it and it stores ids and action codes only (admin-users.service.ts:143) | an audit screen or worded audit rows | Planner, auto-approved |
+| 6 | clarify | The page title and lang attribute? | the language hook sets html lang and document.title (FinTrack Quản trị or FinTrack Admin); index.html is unchanged, so the first paint stays Vietnamese | an index.html script (CSP-hashed); a Vietnamese title in English | Planner, auto-approved |
+| 6 | clarify | New product terms the admin app needs? | add Quản trị viên Admin, Người dùng User, Vô hiệu hóa Disable, Kích hoạt lại Re-enable, Cấp quyền quản trị Grant admin, Thu hồi quyền quản trị Revoke admin, Đăng xuất mọi thiết bị Sign out everywhere; app FinTrack Admin | each string left to the implementer | Planner, auto-approved |
+| 6 | clarify | Which slow checks does this run need? | integration once for one new admin-auth case (get-session from the admin origin answers language en; update-user stays 403); no e2e, the Vietnamese DOM is unchanged | e2e (about 8 of 90 minutes); no integration (the one server fact unproven) | Planner, auto-approved |
+| 6 | clarify | How are the English paths tested? | new apps/admin/src/english.spec.tsx mocking the admin flag open and session language en via an optional setSession language, at desktop width and innerWidth 390, plus lib/language.spec.ts; no existing case edited | snapshots; editing Vietnamese cases | Planner, auto-approved |
+| 6 | clarify | Is a deviation recorded? | no new ADR: ADR-090 already names the admin app and the Vietnamese copy of the admin-portal spec stays byte-identical; run 6 rows go in docs/specs/multi-language.md and one S11 sentence in docs/DESIGN.md | a new ADR; editing the admin-portal spec copy table | Planner, auto-approved |

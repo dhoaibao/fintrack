@@ -638,7 +638,7 @@ Remember me and the eye in a password field are drawn and not built.
 
 Built in `apps/admin`; no release serves it until slice 4 of the portal. The app of its own for admins ([admin portal spec](specs/admin-portal.md), [ADR-089](decisions/ADR-089-admin-access.md)). The spec holds its copy. It uses the tokens and components above and has no F07 shell, command palette, bell, or workspace.
 
-**Sign-in.** The one column of S09 below 1024px, at every width, with no panel: "FinTrack Quản trị" beside the app icon, "Đăng nhập quản trị", "Email", "Mật khẩu", a 44px full-width primary "Đăng nhập", and the sign-in note in `text-caption` `text-muted`. A failure is the danger callout of S09. No Google button and no sign-up link.
+**Sign-in.** The one column of S09 below 1024px, at every width, with no panel: "FinTrack Quản trị" beside the app icon, "Đăng nhập quản trị", "Email", "Mật khẩu", a 44px full-width primary "Đăng nhập", and the sign-in note in `text-caption` `text-muted`. A failure is the danger callout of S09. No Google button and no sign-up link. While the language choice is open, the segmented control "Tiếng Việt" and "English" stands centered under the column and is remembered on the device; signed in, the admin app follows the language of the account, which it does not change ([ADR-090](decisions/ADR-090-multi-language.md)).
 
 **Not an admin.** The same column with the line of the spec and a full-width secondary "Đăng xuất".
 
