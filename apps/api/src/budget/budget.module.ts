@@ -6,9 +6,11 @@ import { WorkspaceAccessModule } from '../workspace/workspace-access.module.js';
 import { BudgetController } from './budget.controller.js';
 import { BudgetService } from './budget.service.js';
 import { BudgetWriteService } from './budget-write.service.js';
+import { UserDirectoryModule } from '../auth/user-directory.module.js';
 
 @Module({
   imports: [
+    UserDirectoryModule,
     WorkspaceAccessModule,
     CategoryModule,
     TransactionModule,

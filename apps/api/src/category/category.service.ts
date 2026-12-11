@@ -3,6 +3,7 @@ import {
   type Category,
   type CategoryKind,
   type CreateCategoryInput,
+  type Language,
 } from '@fintrack/shared';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, sql } from 'drizzle-orm';
@@ -11,7 +12,10 @@ import { DB } from '../database/tokens.js';
 import type { Db, Tx } from '../database/types.js';
 import { runInWorkspace } from '../database/workspace-scope.js';
 import { categories, merchantRules } from './category.schema.js';
-import { DEFAULT_CATEGORIES } from './default-categories.js';
+import {
+  DEFAULT_CATEGORIES,
+  defaultCategoryName,
+} from './default-categories.js';
 
 const CATEGORY_COLUMNS = {
   id: categories.id,
@@ -31,7 +35,11 @@ function nameKey(name: string): string {
 export class CategoryService {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  async createDefaultCategories(tx: Tx, workspaceId: string) {
+  async createDefaultCategories(
+    tx: Tx,
+    workspaceId: string,
+    language: Language,
+  ) {
     const roots = DEFAULT_CATEGORIES.filter((c) => !c.parentName);
     const children = DEFAULT_CATEGORIES.filter((c) => c.parentName);
 
@@ -41,7 +49,7 @@ export class CategoryService {
         roots.map((category) => ({
           workspaceId,
           parentId: null,
-          name: category.name,
+          name: defaultCategoryName(category, language),
           kind: category.kind,
           icon: category.icon,
           colorToken: category.colorToken,
@@ -49,7 +57,15 @@ export class CategoryService {
       )
       .returning();
 
-    const parentIds = new Map(insertedRoots.map((row) => [row.name, row.id]));
+    // By the Vietnamese name, which is how a child names its parent.
+    const parentIds = new Map(
+      roots.map((category) => [
+        category.name,
+        insertedRoots.find(
+          (row) => row.name === defaultCategoryName(category, language),
+        )?.id,
+      ]),
+    );
     if (children.length === 0) return insertedRoots;
 
     const insertedChildren = await tx
@@ -65,7 +81,7 @@ export class CategoryService {
           return {
             workspaceId,
             parentId,
-            name: category.name,
+            name: defaultCategoryName(category, language),
             kind: category.kind,
             icon: category.icon,
             colorToken: category.colorToken,

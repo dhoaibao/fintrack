@@ -17,6 +17,7 @@ import {
   Put,
   UseGuards,
 } from '@nestjs/common';
+import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import { z } from 'zod';
 import { WorkspaceGuard } from '../workspace/workspace.guard.js';
 import { WalletService } from './wallet.service.js';
@@ -57,8 +58,14 @@ export class WalletController {
     @Param('workspaceId') workspaceId: string,
     @Param('walletId') walletId: string,
     @Body({ schema: updateWalletInputSchema }) body: UpdateWalletInput,
+    @Session() session: UserSession,
   ) {
-    const saved = await this.walletService.update(workspaceId, walletId, body);
+    const saved = await this.walletService.update(
+      workspaceId,
+      walletId,
+      body,
+      session.user.id,
+    );
     return z.encode(walletSchema, saved);
   }
 }

@@ -5,6 +5,8 @@ import {
   type UpdateWalletInput,
   type Wallet,
   type WalletType,
+  SYSTEM_NAMES,
+  type Language,
 } from '@fintrack/shared';
 import {
   HttpStatus,
@@ -19,6 +21,7 @@ import type { Db, Tx } from '../database/types.js';
 import { runInWorkspace } from '../database/workspace-scope.js';
 import { TransactionLedgerService } from '../transaction/transaction-ledger.service.js';
 import { wallets } from './wallet.schema.js';
+import { UserDirectoryService } from '../auth/user-directory.service.js';
 
 const WALLET_COLUMNS = {
   id: wallets.id,
@@ -65,15 +68,16 @@ export class WalletService {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly ledger: TransactionLedgerService,
+    private readonly users: UserDirectoryService,
   ) {}
 
-  async createDefaultWallet(tx: Tx, workspaceId: string) {
+  async createDefaultWallet(tx: Tx, workspaceId: string, language: Language) {
     const [wallet] = await tx
       .insert(wallets)
       .values({
         workspaceId,
         type: 'cash',
-        name: 'Tiền mặt',
+        name: SYSTEM_NAMES.cashWallet[language],
         openingBalance: 0n,
         creditLimit: null,
       })
@@ -191,6 +195,7 @@ export class WalletService {
     workspaceId: string,
     walletId: string,
     input: UpdateWalletInput,
+    userId: string,
   ): Promise<Wallet> {
     const validWorkspaceId = idSchema.parse(workspaceId);
     const id = idSchema.safeParse(walletId);
@@ -199,6 +204,9 @@ export class WalletService {
       eq(wallets.workspaceId, validWorkspaceId),
       eq(wallets.id, id.data),
     );
+    // For the title of an adjustment, read before the transaction takes a
+    // connection of its own.
+    const language = await this.users.languageOf(userId);
 
     return runInWorkspace(this.db, validWorkspaceId, async (tx) => {
       const [row] = await tx
@@ -215,7 +223,14 @@ export class WalletService {
         throw invalid('last4', 'A cash wallet has no last digits');
       }
       if (input.balance !== undefined) {
-        await this.adjust(tx, validWorkspaceId, id.data, row, input.balance);
+        await this.adjust(
+          tx,
+          validWorkspaceId,
+          id.data,
+          row,
+          input.balance,
+          language,
+        );
       }
       const [saved] = await tx
         .update(wallets)
@@ -295,6 +310,7 @@ export class WalletService {
     walletId: string,
     row: WalletRow,
     wanted: bigint,
+    language: Language,
   ): Promise<void> {
     // What is owed on a card is edited on its debt.
     if (row.type === 'credit') {
@@ -307,7 +323,13 @@ export class WalletService {
     if (difference > MAX_VND_AMOUNT || difference < -MAX_VND_AMOUNT) {
       throw invalid('balance', 'The difference is more than one entry holds');
     }
-    await this.ledger.recordAdjustment(tx, workspaceId, walletId, difference);
+    await this.ledger.recordAdjustment(
+      tx,
+      workspaceId,
+      walletId,
+      difference,
+      language,
+    );
   }
 
   /** Puts the wallets in the order of `ids`, which names each of them once. */

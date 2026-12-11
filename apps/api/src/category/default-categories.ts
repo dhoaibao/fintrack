@@ -1,6 +1,14 @@
-import type { CategoryColorToken, CategoryKind } from '@fintrack/shared';
+import {
+  DEFAULT_CATEGORY_NAMES as NAMES,
+  type CategoryColorToken,
+  type CategoryKind,
+  type DefaultCategoryKey,
+  type Language,
+} from '@fintrack/shared';
 
 export interface DefaultCategory {
+  readonly key: DefaultCategoryKey;
+  /** The Vietnamese name; `defaultCategoryName` gives it in a language. */
   readonly name: string;
   readonly kind: CategoryKind;
   readonly icon: string;
@@ -9,42 +17,96 @@ export interface DefaultCategory {
 }
 
 export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
-  { name: 'Ăn uống', kind: 'expense', icon: 'utensils', colorToken: 'blue' },
   {
-    name: 'Cà phê',
+    key: 'food',
+    name: NAMES.food.vi,
+    kind: 'expense',
+    icon: 'utensils',
+    colorToken: 'blue',
+  },
+  {
+    key: 'coffee',
+    name: NAMES.coffee.vi,
     kind: 'expense',
     icon: 'coffee',
     colorToken: 'blue',
-    parentName: 'Ăn uống',
+    parentName: NAMES.food.vi,
   },
-  { name: 'Di chuyển', kind: 'expense', icon: 'car', colorToken: 'mint' },
-  { name: 'Hóa đơn', kind: 'expense', icon: 'zap', colorToken: 'amber' },
   {
-    name: 'Mua sắm',
+    key: 'transport',
+    name: NAMES.transport.vi,
+    kind: 'expense',
+    icon: 'car',
+    colorToken: 'mint',
+  },
+  {
+    key: 'bills',
+    name: NAMES.bills.vi,
+    kind: 'expense',
+    icon: 'zap',
+    colorToken: 'amber',
+  },
+  {
+    key: 'shopping',
+    name: NAMES.shopping.vi,
     kind: 'expense',
     icon: 'shopping-bag',
     colorToken: 'peach',
   },
   {
-    name: 'Giải trí',
+    key: 'entertainment',
+    name: NAMES.entertainment.vi,
     kind: 'expense',
     icon: 'clapperboard',
     colorToken: 'pink',
   },
-  { name: 'Sức khỏe', kind: 'expense', icon: 'heart-pulse', colorToken: 'sky' },
   {
-    name: 'Học tập',
+    key: 'health',
+    name: NAMES.health.vi,
+    kind: 'expense',
+    icon: 'heart-pulse',
+    colorToken: 'sky',
+  },
+  {
+    key: 'education',
+    name: NAMES.education.vi,
     kind: 'expense',
     icon: 'graduation-cap',
     colorToken: 'violet',
   },
-  { name: 'Khác', kind: 'expense', icon: 'ellipsis', colorToken: 'sky' },
-  { name: 'Lương', kind: 'income', icon: 'briefcase', colorToken: 'green' },
-  { name: 'Thưởng', kind: 'income', icon: 'gift', colorToken: 'amber' },
   {
-    name: 'Thu nhập khác',
+    key: 'other',
+    name: NAMES.other.vi,
+    kind: 'expense',
+    icon: 'ellipsis',
+    colorToken: 'sky',
+  },
+  {
+    key: 'salary',
+    name: NAMES.salary.vi,
+    kind: 'income',
+    icon: 'briefcase',
+    colorToken: 'green',
+  },
+  {
+    key: 'bonus',
+    name: NAMES.bonus.vi,
+    kind: 'income',
+    icon: 'gift',
+    colorToken: 'amber',
+  },
+  {
+    key: 'otherIncome',
+    name: NAMES.otherIncome.vi,
     kind: 'income',
     icon: 'coins',
     colorToken: 'mint',
   },
 ];
+
+export function defaultCategoryName(
+  category: DefaultCategory,
+  language: Language,
+): string {
+  return NAMES[category.key][language];
+}

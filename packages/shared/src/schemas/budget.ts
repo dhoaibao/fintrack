@@ -1,3 +1,4 @@
+import type { Language } from '../i18n.js';
 import { z } from 'zod';
 import {
   idSchema,
@@ -66,19 +67,65 @@ export type Bucket = z.output<typeof bucketSchema>;
 
 /** The names and default shares that S04 offers before the owner edits them. */
 export const JAR_DEFAULTS = [
-  { key: 'essentials', name: 'Thiết yếu', shareBps: 5500 },
-  { key: 'savings', name: 'Tiết kiệm', shareBps: 1000 },
-  { key: 'education', name: 'Giáo dục', shareBps: 1000 },
-  { key: 'enjoyment', name: 'Hưởng thụ', shareBps: 1000 },
-  { key: 'freedom', name: 'Tự do tài chính', shareBps: 1000 },
-  { key: 'giving', name: 'Cho đi', shareBps: 500 },
+  {
+    key: 'essentials',
+    names: { vi: 'Thiết yếu', en: 'Essentials' },
+    shareBps: 5500,
+  },
+  {
+    key: 'savings',
+    names: { vi: 'Tiết kiệm', en: 'Savings' },
+    shareBps: 1000,
+  },
+  {
+    key: 'education',
+    names: { vi: 'Giáo dục', en: 'Education' },
+    shareBps: 1000,
+  },
+  {
+    key: 'enjoyment',
+    names: { vi: 'Hưởng thụ', en: 'Enjoyment' },
+    shareBps: 1000,
+  },
+  {
+    key: 'freedom',
+    names: { vi: 'Tự do tài chính', en: 'Financial freedom' },
+    shareBps: 1000,
+  },
+  { key: 'giving', names: { vi: 'Cho đi', en: 'Giving' }, shareBps: 500 },
 ] as const;
 
 export const FIFTY_THIRTY_TWENTY_DEFAULTS = [
-  { key: 'needs', name: 'Nhu cầu', shareBps: 5000 },
-  { key: 'wants', name: 'Mong muốn', shareBps: 3000 },
-  { key: 'savings', name: 'Tiết kiệm và trả nợ', shareBps: 2000 },
+  { key: 'needs', names: { vi: 'Nhu cầu', en: 'Needs' }, shareBps: 5000 },
+  { key: 'wants', names: { vi: 'Mong muốn', en: 'Wants' }, shareBps: 3000 },
+  {
+    key: 'savings',
+    names: { vi: 'Tiết kiệm và trả nợ', en: 'Savings and debt repayment' },
+    shareBps: 2000,
+  },
 ] as const;
+
+type PresetKey = (
+  typeof JAR_DEFAULTS | typeof FIFTY_THIRTY_TWENTY_DEFAULTS
+)[number]['key'];
+
+/** The buckets a method starts with, named in a language (ADR-090). */
+export function presetBuckets(
+  method: BudgetMethod,
+  language: Language = 'vi',
+): { key: PresetKey; name: string; shareBps: number }[] {
+  const preset =
+    method === 'jars'
+      ? JAR_DEFAULTS
+      : method === 'fifty_thirty_twenty'
+        ? FIFTY_THIRTY_TWENTY_DEFAULTS
+        : [];
+  return preset.map(({ key, names, shareBps }) => ({
+    key,
+    name: names[language],
+    shareBps,
+  }));
+}
 
 /** The jars whose only job is to be set aside: they have no pace (ADR-032). */
 export const SAVING_JAR_KEYS: readonly string[] = ['savings', 'freedom'];

@@ -19,6 +19,7 @@ import {
   type GoalsView,
   type GoalTransfer,
   type UpdateGoalInput,
+  SYSTEM_NAMES,
 } from '@fintrack/shared';
 import {
   HttpStatus,
@@ -46,10 +47,10 @@ import { TransactionService } from '../transaction/transaction.service.js';
 import { WALLET_ARCHIVED, WalletService } from '../wallet/wallet.service.js';
 import { WorkspaceAccessService } from '../workspace/workspace-access.service.js';
 import { goalContributions, goals } from './goal.schema.js';
+import { UserDirectoryService } from '../auth/user-directory.service.js';
 
 type GoalRow = typeof goals.$inferSelect;
 
-const EMERGENCY_NAME = 'Quỹ khẩn cấp';
 const RECENT_TRANSFERS = 10;
 
 /** The most due dates that one run handles for one goal. The next goes on. */
@@ -188,6 +189,7 @@ export class GoalService {
     private readonly walletService: WalletService,
     private readonly transactionService: TransactionService,
     private readonly budgetService: BudgetService,
+    private readonly users: UserDirectoryService,
   ) {}
 
   private async requireOwner(workspaceId: string, userId: string) {
@@ -400,6 +402,7 @@ export class GoalService {
     const validWorkspaceId = idSchema.parse(workspaceId);
     await this.requireOwner(validWorkspaceId, userId);
     const timezone = await this.workspaceAccess.getTimezone(validWorkspaceId);
+    const language = await this.users.languageOf(userId);
 
     try {
       await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
@@ -442,7 +445,10 @@ export class GoalService {
                 target: input.target,
                 deadline: `${input.deadline}-01`,
               }
-            : { name: EMERGENCY_NAME, months: input.months }),
+            : {
+                name: SYSTEM_NAMES.emergencyFund[language],
+                months: input.months,
+              }),
           walletId,
           ...auto,
           createdBy: userId,

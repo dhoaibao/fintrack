@@ -258,3 +258,151 @@ describe('the email settings of the worker', () => {
     await app.close();
   });
 });
+
+describe('the email of a notification in English', () => {
+  /** No Vietnamese is left once the names that were passed in are gone. */
+  const expectEnglish = (
+    message: ReturnType<typeof buildNotificationEmail>,
+    name: string,
+  ) => {
+    expect(message.html).toContain('<html lang="en">');
+    for (const body of [message.subject, message.text, message.html]) {
+      const rest = body.replaceAll(name, '');
+      expect(rest).not.toMatch(/[À-ỹ]/);
+      expect(rest).not.toMatch(/\b(cho|xem|trang|sau)\b/i);
+    }
+  };
+
+  it('tells a jar alert, with the bucket name as stored', () => {
+    const message = buildNotificationEmail(
+      'a@example.com',
+      JAR_ALERT,
+      ORIGIN,
+      NOW,
+      'en',
+    );
+
+    expect(message.subject).toBe('FinTrack: Thiết yếu jar is 90% used');
+    expect(message.html).toContain('>Budget alert</p>');
+    expect(message.html).toContain('jar has used 90% of its limit</h1>');
+    expect(message.text).toContain(
+      'Spent in the period: 15.840.000 ₫\nLimit 17.600.000 ₫ · 90% of limit',
+    );
+    expect(message.text).toContain(
+      [
+        'Jar: Thiết yếu',
+        'Period: 01/11/2026 – 30/11/2026',
+        'Limit: 17.600.000 ₫',
+        'Spent: 15.840.000 ₫',
+        'Remaining: 1.760.000 ₫',
+      ].join('\n'),
+    );
+    expect(message.text).toContain('See the details on the Budget page.');
+    expect(message.html).toContain('>View budget</a>');
+    expect(message.html).toContain('>Manage notifications</a>');
+    expect(message.text).toContain('for “Jar over 85% used”');
+    expectEnglish(message, JAR_ALERT.bucketName);
+  });
+
+  it.each([
+    [
+      'credit_card',
+      'Pay 6.420.000 ₫ in full to avoid interest.',
+      'Credit card',
+      'Amount due',
+      'To pay',
+    ],
+    [
+      'installment',
+      'Pay at least 6.420.000 ₫.',
+      'Installment loan',
+      'Minimum payment',
+      'Minimum payment',
+    ],
+    [
+      'personal',
+      'Pay at least 6.420.000 ₫.',
+      'Personal loan',
+      'Minimum payment',
+      'Minimum payment',
+    ],
+    [
+      'pay_later',
+      'Pay 6.420.000 ₫ before the due date.',
+      'Pay later',
+      'Amount due',
+      'To pay',
+    ],
+  ] as const)(
+    'tells what a %s asks for',
+    (kind, words, kindName, lead, ask) => {
+      const message = buildNotificationEmail(
+        'a@example.com',
+        { ...DEBT_DUE, kind, debtName: 'Thẻ của Bảo' },
+        ORIGIN,
+        NOW,
+        'en',
+      );
+
+      expect(message.subject).toBe('FinTrack: Thẻ của Bảo is due 05/12');
+      expect(message.html).toContain('>Debt due reminder</p>');
+      expect(message.text).toContain(words);
+      expect(message.text).toContain(
+        `${lead}: 6.420.000 ₫\nDue date 05/12/2026 · 7 days left`,
+      );
+      expect(message.text).toContain(
+        [
+          'Debt: Thẻ của Bảo',
+          `Type: ${kindName}`,
+          'Due date: 05/12/2026',
+          `${ask}: 6.420.000 ₫`,
+        ].join('\n'),
+      );
+      expect(message.html).toContain('>View debt</a>');
+      expect(message.text).toContain('for “Debt due reminders”');
+      expectEnglish(message, 'Thẻ của Bảo');
+    },
+  );
+
+  it.each([
+    ['2026-12-04T17:30:00Z', 'Due today'],
+    ['2026-12-04T16:30:00Z', '1 day left'],
+    ['2026-12-06T03:00:00Z', '1 day overdue'],
+    ['2026-12-07T03:00:00Z', '2 days overdue'],
+  ] as const)('marks a debt sent at %s with %s', (sent, badge) => {
+    const message = buildNotificationEmail(
+      'a@example.com',
+      DEBT_DUE,
+      ORIGIN,
+      new Date(sent),
+      'en',
+    );
+
+    expect(message.html).toContain(`>${badge}</span>`);
+  });
+
+  it.each([
+    [JAR_ALERT, 'Open the Budget page of FinTrack to see the details.'],
+    [DEBT_DUE, 'record it on the Debts page of FinTrack.'],
+  ] as const)('has no link for a $type with no origin', (payload, words) => {
+    const message = buildNotificationEmail(
+      'a@example.com',
+      payload,
+      null,
+      NOW,
+      'en',
+    );
+
+    expect(message.html).not.toContain('<a ');
+    expect(message.text).toContain(words);
+    expectEnglish(message, JAR_ALERT.bucketName);
+  });
+
+  it('stays Vietnamese when asked for it or for nothing', () => {
+    for (const payload of [JAR_ALERT, DEBT_DUE]) {
+      expect(
+        buildNotificationEmail('a@example.com', payload, ORIGIN, NOW, 'vi'),
+      ).toEqual(buildNotificationEmail('a@example.com', payload, ORIGIN, NOW));
+    }
+  });
+});

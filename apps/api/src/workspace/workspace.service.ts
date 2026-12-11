@@ -3,6 +3,7 @@ import {
   idSchema,
   MAX_OWNED_WORKSPACES,
   type CreateWorkspaceInput,
+  SYSTEM_NAMES,
 } from '@fintrack/shared';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { and, asc, count, eq, sql } from 'drizzle-orm';
@@ -17,6 +18,7 @@ import {
   workspaces,
   type WorkspaceRole,
 } from './workspace.schema.js';
+import { UserDirectoryService } from '../auth/user-directory.service.js';
 
 export interface WorkspaceSummary {
   id: string;
@@ -47,6 +49,7 @@ export class WorkspaceService {
     @Inject(DB) private readonly db: Db,
     private readonly walletService: WalletService,
     private readonly categoryService: CategoryService,
+    private readonly users: UserDirectoryService,
   ) {}
 
   async ensurePersonalWorkspace(userId: string): Promise<string> {
@@ -60,6 +63,7 @@ export class WorkspaceService {
       return existing.id;
     }
 
+    const language = await this.users.languageOf(validUserId);
     const candidateId = randomUUID();
     return runInWorkspace(this.db, candidateId, async (tx) => {
       const [inserted] = await tx
@@ -67,7 +71,7 @@ export class WorkspaceService {
         .values({
           id: candidateId,
           personalUserId: validUserId,
-          name: 'Cá nhân',
+          name: SYSTEM_NAMES.personalWorkspace[language],
         })
         .onConflictDoNothing({ target: workspaces.personalUserId })
         .returning({ id: workspaces.id });
@@ -78,8 +82,12 @@ export class WorkspaceService {
           userId: validUserId,
           role: 'owner',
         });
-        await this.walletService.createDefaultWallet(tx, inserted.id);
-        await this.categoryService.createDefaultCategories(tx, inserted.id);
+        await this.walletService.createDefaultWallet(tx, inserted.id, language);
+        await this.categoryService.createDefaultCategories(
+          tx,
+          inserted.id,
+          language,
+        );
         return inserted.id;
       }
 
@@ -109,6 +117,7 @@ export class WorkspaceService {
     // Counted with the others, even when the sign-up hook did not make it.
     await this.ensurePersonalWorkspace(validUserId);
 
+    const language = await this.users.languageOf(validUserId);
     const workspaceId = randomUUID();
     await runInWorkspace(this.db, workspaceId, async (tx) => {
       await tx.execute(
@@ -140,8 +149,12 @@ export class WorkspaceService {
         userId: validUserId,
         role: 'owner',
       });
-      await this.walletService.createDefaultWallet(tx, workspaceId);
-      await this.categoryService.createDefaultCategories(tx, workspaceId);
+      await this.walletService.createDefaultWallet(tx, workspaceId, language);
+      await this.categoryService.createDefaultCategories(
+        tx,
+        workspaceId,
+        language,
+      );
     });
 
     const created = await this.getForMember(validUserId, workspaceId);

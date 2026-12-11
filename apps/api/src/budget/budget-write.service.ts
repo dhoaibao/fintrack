@@ -1,6 +1,4 @@
 import {
-  FIFTY_THIRTY_TWENTY_DEFAULTS,
-  JAR_DEFAULTS,
   MAX_VND_AMOUNT,
   budgetPeriod,
   idSchema,
@@ -18,6 +16,11 @@ import {
   type BudgetSetup,
   type BudgetView,
   type Category,
+  presetBuckets,
+  SYSTEM_NAMES,
+  isDefaultCategoryName,
+  type DefaultCategoryKey,
+  type Language,
 } from '@fintrack/shared';
 import {
   HttpStatus,
@@ -64,12 +67,7 @@ import {
   resolveBudgetPeriod,
 } from './budget.service.js';
 import type { BudgetSnapshot } from './budget.snapshot.js';
-
-/** The income category that the payday split reads, as S08 does. */
-const SALARY_CATEGORY_NAME = 'Lương';
-
-/** As S01 draws the transfer to savings. */
-const LEFTOVER_TRANSFER_TITLE = 'Chuyển sang Tiết kiệm';
+import { UserDirectoryService } from '../auth/user-directory.service.js';
 
 /** The six jars share the whole income. */
 const WHOLE_INCOME_BPS = 10_000;
@@ -78,16 +76,17 @@ const WHOLE_INCOME_BPS = 10_000;
 const RATIO_METHODS: readonly BudgetMethod[] = ['jars', 'fifty_thirty_twenty'];
 
 /**
- * Which categories a method's defaults map, by the names of the default
- * categories (see `category/default-categories.ts`). A renamed or deleted
- * category simply starts unmapped, on a line of its own.
+ * Which default categories a method's defaults map (see
+ * `category/default-categories.ts`), found by name in either language
+ * (ADR-090). A renamed or deleted category simply starts unmapped, on a line of
+ * its own.
  */
-const DEFAULT_MAPPING_BY_KEY: Record<string, readonly string[]> = {
-  essentials: ['Ăn uống', 'Cà phê', 'Di chuyển', 'Hóa đơn', 'Sức khỏe', 'Khác'],
-  education: ['Học tập'],
-  enjoyment: ['Mua sắm', 'Giải trí'],
-  needs: ['Ăn uống', 'Cà phê', 'Di chuyển', 'Hóa đơn', 'Sức khỏe', 'Học tập'],
-  wants: ['Mua sắm', 'Giải trí', 'Khác'],
+const DEFAULT_MAPPING_BY_KEY: Record<string, readonly DefaultCategoryKey[]> = {
+  essentials: ['food', 'coffee', 'transport', 'bills', 'health', 'other'],
+  education: ['education'],
+  enjoyment: ['shopping', 'entertainment'],
+  needs: ['food', 'coffee', 'transport', 'bills', 'health', 'education'],
+  wants: ['shopping', 'entertainment', 'other'],
 };
 
 interface PlanRow {
@@ -151,6 +150,7 @@ export class BudgetWriteService {
     private readonly budgetService: BudgetService,
     private readonly recurringRules: RecurringRuleService,
     private readonly ledger: TransactionLedgerService,
+    private readonly users: UserDirectoryService,
   ) {}
 
   /** Only the owner sets a workspace up, changes it, and confirms a cover. */
@@ -350,10 +350,10 @@ export class BudgetWriteService {
     workspaceId: string,
     method: BudgetMethod,
     categories: readonly Category[],
+    language: Language,
   ): Promise<void> {
     if (!RATIO_METHODS.includes(method)) return;
-    const defaults =
-      method === 'jars' ? JAR_DEFAULTS : FIFTY_THIRTY_TWENTY_DEFAULTS;
+    const defaults = presetBuckets(method, language);
 
     const inserted = await tx
       .insert(budgetBuckets)
@@ -379,14 +379,15 @@ export class BudgetWriteService {
       categoryId: string;
       bucketId: string;
     }[] = [];
-    for (const [key, names] of Object.entries(DEFAULT_MAPPING_BY_KEY)) {
-      const bucketId = byKey.get(key);
+    for (const [key, defaultKeys] of Object.entries(DEFAULT_MAPPING_BY_KEY)) {
+      const bucketId = byKey.get(key as (typeof inserted)[number]['key']);
       if (!bucketId) continue;
-      for (const name of names) {
-        const category = categories.find(
-          (item) => item.kind === 'expense' && item.name === name,
-        );
-        if (!category) continue;
+      const mapped = categories.filter(
+        (item) =>
+          item.kind === 'expense' &&
+          defaultKeys.some((each) => isDefaultCategoryName(item.name, each)),
+      );
+      for (const category of mapped) {
         mappings.push({
           workspaceId,
           method,
@@ -412,6 +413,7 @@ export class BudgetWriteService {
     await this.requireOwner(validWorkspaceId, userId);
     const calendar = await this.workspaceAccess.getCalendar(validWorkspaceId);
     const categories = await this.categoryService.listOrdered(validWorkspaceId);
+    const language = await this.users.languageOf(userId);
 
     try {
       await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
@@ -435,6 +437,7 @@ export class BudgetWriteService {
           validWorkspaceId,
           input.method,
           categories,
+          language,
         );
         // The first confirmation counts from the period that holds today, so the
         // day applies at once; no earlier boundary exists to bridge.
@@ -466,6 +469,7 @@ export class BudgetWriteService {
     await this.requireOwner(validWorkspaceId, userId);
     const calendar = await this.workspaceAccess.getCalendar(validWorkspaceId);
     const categories = await this.categoryService.listOrdered(validWorkspaceId);
+    const language = await this.users.languageOf(userId);
 
     await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
       await this.lockPlan(tx, validWorkspaceId);
@@ -518,7 +522,13 @@ export class BudgetWriteService {
           )
           .limit(1);
         if (existing.length === 0) {
-          await this.createDefaults(tx, validWorkspaceId, method, categories);
+          await this.createDefaults(
+            tx,
+            validWorkspaceId,
+            method,
+            categories,
+            language,
+          );
         }
       }
     });
@@ -1035,7 +1045,10 @@ export class BudgetWriteService {
         (bucket) => bucket.id === input.sourceBucketId,
       );
       if (!source || source.role !== 'other') {
-        throw invalid(['sourceBucketId'], 'No "Khác" to cover from here');
+        throw invalid(
+          ['sourceBucketId'],
+          'No catch-all bucket to cover from here',
+        );
       }
       // A jar is what makes two buckets siblings; two top-level ones are not.
       if (
@@ -1073,7 +1086,7 @@ export class BudgetWriteService {
       }
       const sourceLeft = source.limitAmount - (spent.get(source.id) ?? 0n);
       if (sourceLeft < overPlan) {
-        throw conflict('"Khác" does not have that much left');
+        throw conflict('The catch-all bucket does not have that much left');
       }
       if (target.limitAmount + overPlan > MAX_VND_AMOUNT) {
         throw invalid(
@@ -1343,7 +1356,8 @@ export class BudgetWriteService {
     const salaryIds = categories
       .filter(
         (category) =>
-          category.kind === 'income' && category.name === SALARY_CATEGORY_NAME,
+          category.kind === 'income' &&
+          isDefaultCategoryName(category.name, 'salary'),
       )
       .map((category) => category.id);
     if (salaryIds.length === 0) return false;
@@ -1407,6 +1421,7 @@ export class BudgetWriteService {
   ): Promise<BudgetAutomation> {
     const validWorkspaceId = idSchema.parse(workspaceId);
     await this.requireOwner(validWorkspaceId, userId);
+    const language = await this.users.languageOf(userId);
 
     await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
       await this.lockPlan(tx, validWorkspaceId);
@@ -1422,7 +1437,8 @@ export class BudgetWriteService {
         throw invalid(['amount'], 'Move at most the leftover');
       }
       await this.transactionService.createTransfer(tx, validWorkspaceId, {
-        title: LEFTOVER_TRANSFER_TITLE,
+        // As S01 draws the transfer to savings.
+        title: SYSTEM_NAMES.leftoverTransfer[language],
         amount: input.amount,
         walletId: input.walletId,
         toWalletId: input.toWalletId,

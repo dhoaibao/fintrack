@@ -561,6 +561,34 @@ describe('notifications', () => {
     );
   });
 
+  it('emails each member in their own language, quoting stored names (ADR-090)', async () => {
+    const owner = await member('Minh');
+    const guest = await member('Nam');
+    await join(owner, guest);
+    await db
+      .update(users)
+      .set({ language: 'en' })
+      .where(eq(users.id, guest.userId));
+    await owner.debt('Xe máy', 1);
+    const addresses = new Map(
+      (await db.select({ id: users.id, email: users.email }).from(users)).map(
+        (row) => [row.id, row.email],
+      ),
+    );
+    const { sent } = fakeSender();
+
+    await center.checkWorkspace(owner.workspaceId);
+    await center.sendPendingEmails(owner.workspaceId);
+
+    const to = (userId: string) =>
+      sent.find((message) => message.to === addresses.get(userId))!;
+    expect(to(owner.userId).subject).toContain('Xe máy đến hạn');
+    expect(to(owner.userId).html).toContain('lang="vi"');
+    expect(to(guest.userId).subject).toContain('Xe máy');
+    expect(to(guest.userId).subject).not.toContain('đến hạn');
+    expect(to(guest.userId).html).toContain('lang="en"');
+  });
+
   it('sends a disabled member nothing, and keeps their row (ADR-087)', async () => {
     const owner = await member('Vân');
     await owner.debt('Xe', 1);

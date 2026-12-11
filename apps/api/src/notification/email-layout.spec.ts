@@ -302,3 +302,32 @@ describe('the layout of an email', () => {
     expect(plain.text).toBe('Tiêu đề\n\nNội dung\n\nLý do nhận thư');
   });
 });
+
+describe('the layout of an English email', () => {
+  const content: EmailContent = {
+    to: 'bao@example.com',
+    subject: 'Subject',
+    origin: ORIGIN,
+    label: 'Kind',
+    heading: 'Heading',
+    body: 'Body',
+    action: { label: 'Open', url: URL },
+    footer: 'Reason',
+  };
+  const message = renderEmail(content, NOW, 'en');
+
+  it('says so in the document and in the line over the plain link', () => {
+    expect(message.html).toMatch(/^<!DOCTYPE html><html lang="en">/);
+    expect(message.html).toContain(
+      '>If the button does not open, paste this link into your browser:</p>',
+    );
+    expect(message.html).toContain('>01:05, 01/01/2027</p>');
+    expect(message.subject).toBe('Subject');
+    expect(message.text).toBe(`Heading\n\nBody\n\nOpen:\n${URL}\n\nReason`);
+    expect(message.html).not.toMatch(/[À-ỹ]/);
+  });
+
+  it('is the Vietnamese one when asked for it or for nothing', () => {
+    expect(renderEmail(content, NOW, 'vi')).toEqual(renderEmail(content, NOW));
+  });
+});

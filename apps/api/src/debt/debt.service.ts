@@ -28,6 +28,7 @@ import {
   type SimulatedDebt,
   type UpdateDebtInput,
   type Wallet,
+  SYSTEM_NAMES,
 } from '@fintrack/shared';
 import {
   HttpStatus,
@@ -59,6 +60,7 @@ import {
   debtScheduleEntries,
   debtSettings,
 } from './debt.schema.js';
+import { UserDirectoryService } from '../auth/user-directory.service.js';
 
 type DebtRow = typeof debts.$inferSelect;
 type LastPayment = Debt['lastPayment'];
@@ -139,6 +141,7 @@ export class DebtService {
     private readonly workspaceAccess: WorkspaceAccessService,
     private readonly walletService: WalletService,
     private readonly transactionService: TransactionService,
+    private readonly users: UserDirectoryService,
   ) {}
 
   private async requireOwner(workspaceId: string, userId: string) {
@@ -975,11 +978,12 @@ export class DebtService {
     await this.requireOwner(validWorkspaceId, userId);
     const timezone = await this.workspaceAccess.getTimezone(validWorkspaceId);
     const today = await this.todayIn(timezone);
+    const language = await this.users.languageOf(userId);
 
     await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
       const row = await this.lockDebt(tx, validWorkspaceId, debtId);
       if (row.kind !== 'pay_later' || row.walletId === null) {
-        throw invalid('kind', 'Only a Trả sau takes a purchase');
+        throw invalid('kind', 'Only a pay-later debt takes a purchase');
       }
       const walletId = row.walletId;
       const named = await this.walletService.findForWrite(
@@ -1049,7 +1053,7 @@ export class DebtService {
           row.workspaceId,
           {
             ...expense,
-            title: `Phí trả góp · ${input.title}`,
+            title: `${SYSTEM_NAMES.installmentFee[language]} · ${input.title}`,
             amount: fee,
             categoryId: input.feeCategoryId ?? input.categoryId,
           },

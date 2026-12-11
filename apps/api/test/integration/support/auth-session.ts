@@ -29,8 +29,9 @@ export async function signUpAndSignIn(options: {
   db: Db;
   name: string;
   ip: string;
+  language?: 'vi' | 'en';
 }) {
-  const { app, db, name, ip } = options;
+  const { app, db, name, ip, language } = options;
   const sendSpy = vi
     .spyOn(BrevoEmailSender.prototype, 'send')
     .mockResolvedValue(undefined);
@@ -42,7 +43,7 @@ export async function signUpAndSignIn(options: {
   const signUp = await request(app.getHttpServer())
     .post('/api/auth/sign-up/email')
     .set('x-forwarded-for', ip)
-    .send({ name, email, password });
+    .send({ name, email, password, language });
   expect(signUp.status).toBe(200);
 
   const sent = sendSpy.mock.calls.at(-1)?.[0];

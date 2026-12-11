@@ -17,8 +17,14 @@ export const transactionKindSchema = z.enum([
   'adjustment_out',
 ]);
 
-/** The title that every adjustment is recorded with. */
+/** The Vietnamese title of an adjustment. */
 export const ADJUSTMENT_TITLE = 'Điều chỉnh số dư';
+
+/** The title that an adjustment is recorded with, in a language (ADR-090). */
+export const ADJUSTMENT_TITLES = {
+  vi: ADJUSTMENT_TITLE,
+  en: 'Balance adjustment',
+} as const;
 
 /**
  * Typed in, saved from quick add, created by a recurring rule, or a transfer

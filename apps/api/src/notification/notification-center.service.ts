@@ -349,10 +349,9 @@ export class NotificationCenterService {
         .limit(1);
       const wanted = setting?.email ?? true;
 
-      const emails = wanted
-        ? await this.users.verifiedEmailsOf([row.userId])
-        : new Map<string, string>();
-      const to = emails.get(row.userId);
+      const to = wanted
+        ? (await this.users.verifiedRecipientsOf([row.userId])).get(row.userId)
+        : undefined;
       let attempts = row.emailAttempts;
       let state: 'none' | 'pending' | 'sent' | 'failed' = 'none';
       if (to !== undefined) {
@@ -360,9 +359,11 @@ export class NotificationCenterService {
         try {
           await this.emailSender.send(
             buildNotificationEmail(
-              to,
+              to.email,
               notificationPayloadSchema.parse(row.payload),
               this.appOrigin,
+              undefined,
+              to.language,
             ),
           );
           state = 'sent';

@@ -1,7 +1,8 @@
-/** The email of each notification, in Vietnamese (ADR-038, ADR-070, ADR-081). */
+/** The email of each notification (ADR-038, ADR-070, ADR-081, ADR-090). */
 import {
   formatVnd,
   type DebtKind,
+  type Language,
   type NotificationPayload,
 } from '@fintrack/shared';
 import {
@@ -32,26 +33,163 @@ function daysBetween(from: string, to: string): number {
   return Math.round((time(to) - time(from)) / 86_400_000);
 }
 
-/** How the due date stands on the day the email is sent, in Vietnam. */
-function dueBadge(dueOn: string, now: Date): EmailAmount['badge'] {
-  const days = daysBetween(vietnamDay(now), dueOn);
-  if (days > 0) return { text: `Còn ${days} ngày`, tone: 'warning' };
-  if (days === 0) return { text: 'Hạn hôm nay', tone: 'warning' };
-  return { text: `Quá hạn ${-days} ngày`, tone: 'danger' };
+interface NotificationWords {
+  daysLeft: (days: number) => string;
+  dueToday: string;
+  daysOverdue: (days: number) => string;
+  /** The names of the debt form (`KIND_LABELS` in `apps/web/src/debts`). */
+  kinds: Record<DebtKind, string>;
+  jarTitle: (name: string, percent: number) => string;
+  jarHeading: (name: string, percent: number) => string;
+  jarLabel: string;
+  spentInPeriod: string;
+  limitCaption: (limit: string) => string;
+  limitBadge: (percent: number) => string;
+  jar: string;
+  period: string;
+  limit: string;
+  spent: string;
+  over: string;
+  remaining: string;
+  jarBody: string;
+  jarBodyAlone: string;
+  jarButton: string;
+  jarSetting: string;
+  dueTitle: (name: string, day: string) => string;
+  dueLabel: string;
+  minimum: string;
+  amountDue: string;
+  dueCaption: (date: string) => string;
+  debt: string;
+  kind: string;
+  dueDate: string;
+  toPay: string;
+  payInFull: (amount: string) => string;
+  payByDue: (amount: string) => string;
+  payMinimum: (amount: string) => string;
+  dueBody: (ask: string) => string;
+  dueBodyAlone: (ask: string) => string;
+  dueButton: string;
+  dueSetting: string;
+  manage: string;
+  footer: (setting: string) => string;
 }
 
-/** The names of the debt form (`KIND_LABELS` in `apps/web/src/debts`). */
-const KIND_NAMES: Record<DebtKind, string> = {
-  credit_card: 'Thẻ tín dụng',
-  installment: 'Vay trả góp',
-  personal: 'Vay cá nhân',
-  pay_later: 'Trả sau',
+const WORDS: Record<Language, NotificationWords> = {
+  vi: {
+    daysLeft: (days) => `Còn ${days} ngày`,
+    dueToday: 'Hạn hôm nay',
+    daysOverdue: (days) => `Quá hạn ${days} ngày`,
+    kinds: {
+      credit_card: 'Thẻ tín dụng',
+      installment: 'Vay trả góp',
+      personal: 'Vay cá nhân',
+      pay_later: 'Trả sau',
+    },
+    jarTitle: (name, percent) => `Lọ ${name} đã dùng ${percent}%`,
+    jarHeading: (name, percent) => `Lọ ${name} đã dùng ${percent}% hạn mức`,
+    jarLabel: 'Cảnh báo ngân sách',
+    spentInPeriod: 'Đã chi trong kỳ',
+    limitCaption: (limit) => `Hạn mức ${limit}`,
+    limitBadge: (percent) => `${percent}% hạn mức`,
+    jar: 'Lọ',
+    period: 'Kỳ',
+    limit: 'Hạn mức',
+    spent: 'Đã chi',
+    over: 'Vượt',
+    remaining: 'Còn lại',
+    jarBody: 'Xem chi tiết ở trang Ngân sách.',
+    jarBodyAlone: 'Mở trang Ngân sách của FinTrack để xem chi tiết.',
+    jarButton: 'Xem ngân sách',
+    jarSetting: 'Lọ dùng quá 85%',
+    dueTitle: (name, day) => `${name} đến hạn ${day}`,
+    dueLabel: 'Nhắc hạn trả nợ',
+    minimum: 'Trả tối thiểu',
+    amountDue: 'Số tiền cần trả',
+    dueCaption: (date) => `Hạn trả ${date}`,
+    debt: 'Khoản nợ',
+    kind: 'Loại',
+    dueDate: 'Hạn trả',
+    toPay: 'Cần trả',
+    payInFull: (amount) => `Trả đủ ${amount} để không bị tính lãi.`,
+    payByDue: (amount) => `Cần trả ${amount} trước hạn.`,
+    payMinimum: (amount) => `Trả tối thiểu ${amount}.`,
+    dueBody: (ask) => `${ask} Trả xong, hãy ghi nhận khoản trả ở trang Nợ.`,
+    dueBodyAlone: (ask) =>
+      `${ask} Trả xong, hãy ghi nhận ở trang Nợ của FinTrack.`,
+    dueButton: 'Xem khoản nợ',
+    dueSetting: 'Nhắc hạn trả nợ',
+    manage: 'Quản lý thông báo',
+    footer: (setting) =>
+      `Bạn nhận được email này vì đã bật thông báo qua email cho mục “${setting}” trong FinTrack. Bạn có thể tắt ở Cài đặt › Thông báo.`,
+  },
+  en: {
+    daysLeft: (days) => `${days} ${days === 1 ? 'day' : 'days'} left`,
+    dueToday: 'Due today',
+    daysOverdue: (days) => `${days} ${days === 1 ? 'day' : 'days'} overdue`,
+    kinds: {
+      credit_card: 'Credit card',
+      installment: 'Installment loan',
+      personal: 'Personal loan',
+      pay_later: 'Pay later',
+    },
+    jarTitle: (name, percent) => `${name} jar is ${percent}% used`,
+    jarHeading: (name, percent) =>
+      `${name} jar has used ${percent}% of its limit`,
+    jarLabel: 'Budget alert',
+    spentInPeriod: 'Spent in the period',
+    limitCaption: (limit) => `Limit ${limit}`,
+    limitBadge: (percent) => `${percent}% of limit`,
+    jar: 'Jar',
+    period: 'Period',
+    limit: 'Limit',
+    spent: 'Spent',
+    over: 'Over',
+    remaining: 'Remaining',
+    jarBody: 'See the details on the Budget page.',
+    jarBodyAlone: 'Open the Budget page of FinTrack to see the details.',
+    jarButton: 'View budget',
+    jarSetting: 'Jar over 85% used',
+    dueTitle: (name, day) => `${name} is due ${day}`,
+    dueLabel: 'Debt due reminder',
+    minimum: 'Minimum payment',
+    amountDue: 'Amount due',
+    dueCaption: (date) => `Due date ${date}`,
+    debt: 'Debt',
+    kind: 'Type',
+    dueDate: 'Due date',
+    toPay: 'To pay',
+    payInFull: (amount) => `Pay ${amount} in full to avoid interest.`,
+    payByDue: (amount) => `Pay ${amount} before the due date.`,
+    payMinimum: (amount) => `Pay at least ${amount}.`,
+    dueBody: (ask) =>
+      `${ask} After you pay, record the payment on the Debts page.`,
+    dueBodyAlone: (ask) =>
+      `${ask} After you pay, record it on the Debts page of FinTrack.`,
+    dueButton: 'View debt',
+    dueSetting: 'Debt due reminders',
+    manage: 'Manage notifications',
+    footer: (setting) =>
+      `You received this email because you turned on email notifications for “${setting}” in FinTrack. You can turn them off in Settings › Notifications.`,
+  },
 };
+
+/** How the due date stands on the day the email is sent, in Vietnam. */
+function dueBadge(
+  dueOn: string,
+  now: Date,
+  words: NotificationWords,
+): EmailAmount['badge'] {
+  const days = daysBetween(vietnamDay(now), dueOn);
+  if (days > 0) return { text: words.daysLeft(days), tone: 'warning' };
+  if (days === 0) return { text: words.dueToday, tone: 'warning' };
+  return { text: words.daysOverdue(-days), tone: 'danger' };
+}
 
 /** The web page of the settings that send these emails. */
 const SETTINGS_PATH = '/settings/notifications';
 
-type Words = Pick<
+type Parts = Pick<
   EmailContent,
   'label' | 'amount' | 'meter' | 'heading' | 'rows' | 'total'
 > & {
@@ -67,75 +205,79 @@ type Words = Pick<
   setting: string;
 };
 
-function wordsOf(payload: NotificationPayload, now: Date): Words {
+function partsOf(
+  payload: NotificationPayload,
+  now: Date,
+  words: NotificationWords,
+): Parts {
   if (payload.type === 'jar_alert') {
-    const { spent, limit } = payload;
-    const title = `Lọ ${payload.bucketName} đã dùng ${payload.percent}%`;
+    const { spent, limit, bucketName, percent } = payload;
     const tone = spent >= limit ? 'danger' : 'warning';
     return {
-      title,
-      label: 'Cảnh báo ngân sách',
+      title: words.jarTitle(bucketName, percent),
+      label: words.jarLabel,
       amount: {
-        label: 'Đã chi trong kỳ',
+        label: words.spentInPeriod,
         value: formatVnd(spent),
-        caption: `Hạn mức ${money(limit)}`,
-        badge: { text: `${payload.percent}% hạn mức`, tone },
+        caption: words.limitCaption(money(limit)),
+        badge: { text: words.limitBadge(percent), tone },
       },
-      meter: { percent: payload.percent, tone },
-      heading: `${title} hạn mức`,
+      meter: { percent, tone },
+      heading: words.jarHeading(bucketName, percent),
       rows: [
-        { label: 'Lọ', value: payload.bucketName },
+        { label: words.jar, value: bucketName },
         {
-          label: 'Kỳ',
+          label: words.period,
           value: `${dateText(payload.periodStart)} – ${dateText(payload.periodEnd)}`,
         },
-        { label: 'Hạn mức', value: money(limit) },
-        { label: 'Đã chi', value: money(spent) },
+        { label: words.limit, value: money(limit) },
+        { label: words.spent, value: money(spent) },
       ],
       total:
         spent > limit
-          ? { label: 'Vượt', value: money(spent - limit) }
-          : { label: 'Còn lại', value: money(limit - spent) },
-      body: 'Xem chi tiết ở trang Ngân sách.',
-      bodyAlone: 'Mở trang Ngân sách của FinTrack để xem chi tiết.',
-      button: 'Xem ngân sách',
+          ? { label: words.over, value: money(spent - limit) }
+          : { label: words.remaining, value: money(limit - spent) },
+      body: words.jarBody,
+      bodyAlone: words.jarBodyAlone,
+      button: words.jarButton,
       path: '/budget',
-      setting: 'Lọ dùng quá 85%',
+      setting: words.jarSetting,
     };
   }
-  const title = `${payload.debtName} đến hạn ${dayText(payload.dueOn)}`;
+  const title = words.dueTitle(payload.debtName, dayText(payload.dueOn));
   // A loan names its minimum; a card or a Trả sau what clears the bill.
   const minimum = payload.kind === 'installment' || payload.kind === 'personal';
+  const amount = money(payload.amount);
   const ask =
     payload.kind === 'credit_card'
-      ? `Trả đủ ${money(payload.amount)} để không bị tính lãi.`
+      ? words.payInFull(amount)
       : payload.kind === 'pay_later'
-        ? `Cần trả ${money(payload.amount)} trước hạn.`
-        : `Trả tối thiểu ${money(payload.amount)}.`;
+        ? words.payByDue(amount)
+        : words.payMinimum(amount);
   return {
     title,
-    label: 'Nhắc hạn trả nợ',
+    label: words.dueLabel,
     amount: {
-      label: minimum ? 'Trả tối thiểu' : 'Số tiền cần trả',
+      label: minimum ? words.minimum : words.amountDue,
       value: formatVnd(payload.amount),
-      caption: `Hạn trả ${dateText(payload.dueOn)}`,
-      badge: dueBadge(payload.dueOn, now),
+      caption: words.dueCaption(dateText(payload.dueOn)),
+      badge: dueBadge(payload.dueOn, now, words),
     },
     heading: title,
     rows: [
-      { label: 'Khoản nợ', value: payload.debtName },
-      { label: 'Loại', value: KIND_NAMES[payload.kind] },
-      { label: 'Hạn trả', value: dateText(payload.dueOn) },
+      { label: words.debt, value: payload.debtName },
+      { label: words.kind, value: words.kinds[payload.kind] },
+      { label: words.dueDate, value: dateText(payload.dueOn) },
     ],
     total: {
-      label: minimum ? 'Trả tối thiểu' : 'Cần trả',
-      value: money(payload.amount),
+      label: minimum ? words.minimum : words.toPay,
+      value: amount,
     },
-    body: `${ask} Trả xong, hãy ghi nhận khoản trả ở trang Nợ.`,
-    bodyAlone: `${ask} Trả xong, hãy ghi nhận ở trang Nợ của FinTrack.`,
-    button: 'Xem khoản nợ',
+    body: words.dueBody(ask),
+    bodyAlone: words.dueBodyAlone(ask),
+    button: words.dueButton,
     path: `/debts/${payload.debtId}`,
-    setting: 'Nhắc hạn trả nợ',
+    setting: words.dueSetting,
   };
 }
 
@@ -145,10 +287,13 @@ export function buildNotificationEmail(
   payload: NotificationPayload,
   origin: string | null,
   now: Date = new Date(),
+  language: Language = 'vi',
 ): EmailMessage {
-  const { title, body, bodyAlone, button, path, setting, ...shown } = wordsOf(
+  const words = WORDS[language];
+  const { title, body, bodyAlone, button, path, setting, ...shown } = partsOf(
     payload,
     now,
+    words,
   );
   return renderEmail(
     {
@@ -163,12 +308,13 @@ export function buildNotificationEmail(
         : {
             action: { label: button, url: `${origin}${path}` },
             manage: {
-              label: 'Quản lý thông báo',
+              label: words.manage,
               url: `${origin}${SETTINGS_PATH}`,
             },
           }),
-      footer: `Bạn nhận được email này vì đã bật thông báo qua email cho mục “${setting}” trong FinTrack. Bạn có thể tắt ở Cài đặt › Thông báo.`,
+      footer: words.footer(setting),
     },
     now,
+    language,
   );
 }

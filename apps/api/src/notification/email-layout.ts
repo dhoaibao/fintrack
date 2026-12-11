@@ -5,6 +5,7 @@
  * under the card, why the email arrived. Mail clients are the reason for
  * tables and inline styles. The only image is the app icon, served by the app.
  */
+import type { Language } from '@fintrack/shared';
 import type { EmailMessage } from './email-sender.js';
 import { EMAIL_TOKENS as token } from './email-theme.js';
 import { escapeHtml } from './escape-html.js';
@@ -52,7 +53,19 @@ export interface EmailContent {
   manage?: { label: string; url: string };
 }
 
-const FALLBACK = 'Nếu nút không mở được, hãy dán liên kết sau vào trình duyệt:';
+/** The words of the layout itself; the rest comes with the content. */
+interface LayoutWords {
+  fallback: string;
+}
+
+const WORDS: Record<Language, LayoutWords> = {
+  vi: {
+    fallback: 'Nếu nút không mở được, hãy dán liên kết sau vào trình duyệt:',
+  },
+  en: {
+    fallback: 'If the button does not open, paste this link into your browser:',
+  },
+};
 
 /** The PNG export of the app icon in `apps/web/public`. */
 const LOGO_PATH = '/icon-192.png';
@@ -214,15 +227,15 @@ function button({ label, url }: { label: string; url: string }) {
 }
 
 /** The link in plain sight, for when the button does not open. */
-function fallback(url: string) {
+function fallback(url: string, language: Language) {
   return (
-    paragraph(SMALL, '24px 0 4px', FALLBACK) +
+    paragraph(SMALL, '24px 0 4px', WORDS[language].fallback) +
     // Only the link may break anywhere: words of the sentence must not.
     `<p style="margin:0;word-break:break-all;${SMALL}">${link(url, url, token.primary)}</p>`
   );
 }
 
-function htmlOf(content: EmailContent, now: Date) {
+function htmlOf(content: EmailContent, now: Date, language: Language) {
   const { subject, origin, label, amount, meter: share, heading } = content;
   const { body, rows = [], total, action, footer, manage } = content;
   const lead = amount
@@ -234,7 +247,7 @@ function htmlOf(content: EmailContent, now: Date) {
     lead,
     paragraph(BODY, '0', body),
     rows.length || total ? details(rows, total) : '',
-    action ? button(action) + fallback(action.url) : '',
+    action ? button(action) + fallback(action.url, language) : '',
   ].join('');
   const reason =
     escapeHtml(footer) +
@@ -254,7 +267,7 @@ function htmlOf(content: EmailContent, now: Date) {
   );
   return [
     '<!DOCTYPE html>',
-    '<html lang="vi">',
+    `<html lang="${language}">`,
     '<head>',
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
@@ -295,11 +308,12 @@ function textOf(content: EmailContent) {
 export function renderEmail(
   content: EmailContent,
   now: Date = new Date(),
+  language: Language = 'vi',
 ): EmailMessage {
   return {
     to: content.to,
     subject: content.subject,
     text: textOf(content),
-    html: htmlOf(content, now),
+    html: htmlOf(content, now, language),
   };
 }

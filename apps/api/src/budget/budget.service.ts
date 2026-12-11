@@ -9,6 +9,7 @@ import {
   type BudgetSalarySuggestion,
   type BudgetView,
   type Category,
+  isDefaultCategoryName,
 } from '@fintrack/shared';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, sql } from 'drizzle-orm';
@@ -34,9 +35,6 @@ import {
   budgetStartDays,
 } from './budget.schema.js';
 import type { BudgetSnapshot } from './budget.snapshot.js';
-
-/** The default income category that the salary suggestion comes from. */
-const SALARY_CATEGORY_NAME = 'Lương';
 
 /** A confirmed start day, from the day that it covers. */
 export interface BudgetStartDayChange {
@@ -581,8 +579,10 @@ export class BudgetService {
   ): Promise<BudgetSalarySuggestion | null> {
     const salaryIds = categories
       .filter(
+        // The default category the suggestion comes from, in either language.
         (category) =>
-          category.kind === 'income' && category.name === SALARY_CATEGORY_NAME,
+          category.kind === 'income' &&
+          isDefaultCategoryName(category.name, 'salary'),
       )
       .map((category) => category.id);
     if (salaryIds.length === 0) return null;

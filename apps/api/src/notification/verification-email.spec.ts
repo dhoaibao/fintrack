@@ -50,3 +50,33 @@ describe('buildVerificationEmail', () => {
     expect(message.text.split('\n')).toContain(URL);
   });
 });
+
+describe('buildVerificationEmail in English', () => {
+  const build = (language?: 'vi' | 'en') =>
+    buildVerificationEmail(
+      'bao@example.com',
+      URL,
+      'http://localhost:3000',
+      new Date('2026-12-08T02:20:00Z'),
+      language,
+    );
+  const message = build('en');
+
+  it('writes the subject, the text, and the document in English', () => {
+    expect(message.subject).toBe('Verify the email of your FinTrack account');
+    expect(message.html).toContain('<html lang="en">');
+    expect(message.html).toContain('>Account verification</p>');
+    expect(message.html).toContain('>Verify email</a>');
+    expect(message.text).toContain(
+      'Account: bao@example.com\nRequested at: 09:20, 08/12/2026',
+    );
+    for (const body of [message.subject, message.text, message.html]) {
+      expect(body).not.toMatch(/[À-ỹ]/);
+      expect(body).not.toMatch(/\b(cho|xem|trang|sau)\b/i);
+    }
+  });
+
+  it('stays Vietnamese when asked for it or for nothing', () => {
+    expect(build('vi')).toEqual(build());
+  });
+});

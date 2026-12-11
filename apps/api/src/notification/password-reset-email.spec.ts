@@ -58,3 +58,37 @@ describe('buildPasswordResetEmail', () => {
     expect(message.html).not.toContain('"<b>');
   });
 });
+
+describe('buildPasswordResetEmail in English', () => {
+  const build = (language?: 'vi' | 'en') =>
+    buildPasswordResetEmail(
+      'bao@example.com',
+      URL,
+      'http://localhost:3000',
+      new Date('2026-12-08T02:20:00Z'),
+      language,
+    );
+  const message = build('en');
+
+  it('writes the subject, the text, and the document in English', () => {
+    expect(message.subject).toBe('Reset your FinTrack password');
+    expect(message.html).toContain('<html lang="en">');
+    expect(message.html).toContain('>Account security</p>');
+    expect(message.html).toContain('>Set a new password</a>');
+    expect(message.text).toContain(
+      [
+        'Account: bao@example.com',
+        'Requested at: 09:20, 08/12/2026',
+        'Valid for: 30 minutes, can be used only once',
+      ].join('\n'),
+    );
+    for (const body of [message.subject, message.text, message.html]) {
+      expect(body).not.toMatch(/[À-ỹ]/);
+      expect(body).not.toMatch(/\b(cho|xem|trang|sau)\b/i);
+    }
+  });
+
+  it('stays Vietnamese when asked for it or for nothing', () => {
+    expect(build('vi')).toEqual(build());
+  });
+});

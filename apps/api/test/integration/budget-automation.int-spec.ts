@@ -10,6 +10,7 @@ import { Logger, type INestApplication } from '@nestjs/common';
 import { and, asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../../src/app.module.js';
+import { users } from '../../src/auth/auth.schema.js';
 import { createApp } from '../../src/bootstrap.js';
 import { BudgetWriteService } from '../../src/budget/budget-write.service.js';
 import {
@@ -488,6 +489,20 @@ describe('the automation rules of the budget', () => {
       });
     return { ...m, to, move };
   }
+
+  it('titles the transfer in the owner’s language (ADR-090)', async () => {
+    const m = await withOffer('Uyên');
+    await db
+      .update(users)
+      .set({ language: 'en' })
+      .where(eq(users.id, m.userId));
+
+    await m.move('1000000').expect(200);
+
+    expect((await m.transfers()).map((each) => each.title)).toEqual([
+      'Transfer to Savings',
+    ]);
+  });
 
   it('moves the leftover once, on the owner’s confirmation (AC-5)', async () => {
     const m = await withOffer('Tâm');

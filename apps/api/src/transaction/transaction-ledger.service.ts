@@ -1,4 +1,4 @@
-import { ADJUSTMENT_TITLE, idSchema } from '@fintrack/shared';
+import { ADJUSTMENT_TITLES, idSchema, type Language } from '@fintrack/shared';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { DB } from '../database/tokens.js';
@@ -141,6 +141,7 @@ export class TransactionLedgerService {
     workspaceId: string,
     walletId: string,
     difference: bigint,
+    language: Language,
   ): Promise<void> {
     await tx.insert(transactions).values({
       workspaceId: idSchema.parse(workspaceId),
@@ -148,7 +149,7 @@ export class TransactionLedgerService {
       amount: difference > 0n ? difference : -difference,
       walletId: idSchema.parse(walletId),
       occurredAt: sql`now()`,
-      title: ADJUSTMENT_TITLE,
+      title: ADJUSTMENT_TITLES[language],
       source: 'manual',
     });
   }

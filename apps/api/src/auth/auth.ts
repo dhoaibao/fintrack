@@ -1,4 +1,9 @@
-import { DEFAULT_LANGUAGE, LANGUAGES, languageSchema } from '@fintrack/shared';
+import {
+  DEFAULT_LANGUAGE,
+  LANGUAGES,
+  languageSchema,
+  type Language,
+} from '@fintrack/shared';
 import { Logger } from '@nestjs/common';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
@@ -61,13 +66,28 @@ export function createAuth({
   // routes are all closed below: the admin routes are our own (ADR-089).
   const adminPlugin = admin({ bannedUserMessage: BANNED_MESSAGE });
 
-  /** A disabled user is sent no email and gets no Google link (ADR-087). */
-  async function isDisabled(userId: string): Promise<boolean> {
+  async function accountOf(userId: string) {
     const [row] = await db
-      .select({ banned: users.banned })
+      .select({ banned: users.banned, language: users.language })
       .from(users)
       .where(eq(users.id, userId));
-    return row?.banned ?? false;
+    return row;
+  }
+
+  /** A disabled user is sent no email and gets no Google link (ADR-087). */
+  async function isDisabled(userId: string): Promise<boolean> {
+    return (await accountOf(userId))?.banned ?? false;
+  }
+
+  /**
+   * The language of an email (ADR-090): the stored one, else the one Better
+   * Auth holds for a user whose row is not there to read yet.
+   */
+  function emailLanguage(stored: Language | undefined, user: object): Language {
+    const given = languageSchema.safeParse(
+      stored ?? ('language' in user ? user.language : undefined),
+    );
+    return given.success ? given.data : DEFAULT_LANGUAGE;
   }
 
   return betterAuth({
@@ -147,9 +167,16 @@ export function createAuth({
         void (async () => {
           try {
             // Checked here, after the answer, so that it says nothing.
-            if (await isDisabled(user.id)) return;
+            const account = await accountOf(user.id);
+            if (account?.banned) return;
             await emailSender.send(
-              buildPasswordResetEmail(user.email, url, env.BETTER_AUTH_URL),
+              buildPasswordResetEmail(
+                user.email,
+                url,
+                env.BETTER_AUTH_URL,
+                undefined,
+                emailLanguage(account?.language, user),
+              ),
             );
           } catch (error) {
             // Described without its message, which could quote the link.
@@ -164,9 +191,16 @@ export function createAuth({
       autoSignInAfterVerification: true,
       sendVerificationEmail: async ({ user, url }) => {
         try {
-          if (await isDisabled(user.id)) return;
+          const account = await accountOf(user.id);
+          if (account?.banned) return;
           await emailSender.send(
-            buildVerificationEmail(user.email, url, env.BETTER_AUTH_URL),
+            buildVerificationEmail(
+              user.email,
+              url,
+              env.BETTER_AUTH_URL,
+              undefined,
+              emailLanguage(account?.language, user),
+            ),
           );
         } catch (error) {
           logger.error(describeForLog(error));
