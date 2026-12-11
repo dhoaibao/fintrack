@@ -9,6 +9,7 @@ import {
   type BudgetSalarySuggestion,
   type BudgetView,
   type Category,
+  SYSTEM_NAMES,
   isDefaultCategoryName,
 } from '@fintrack/shared';
 import { Inject, Injectable } from '@nestjs/common';
@@ -16,12 +17,17 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import { CategoryService } from '../category/category.service.js';
 import { DB } from '../database/tokens.js';
 import type { Db, Tx } from '../database/types.js';
+import { GoalWalletsService } from '../goal/goal-wallets.service.js';
 import { TransactionService } from '../transaction/transaction.service.js';
+import { WalletService } from '../wallet/wallet.service.js';
 import { WorkspaceAccessService } from '../workspace/workspace-access.service.js';
 import { runInReadSnapshot } from './read-snapshot.js';
 import { leftoverOffer, newestClosedPeriod } from './budget-automation.js';
 import {
   bucketViewsOf,
+  hasSavingsJar,
+  setAsideOf,
+  withSetAside,
   spendingByBucket,
   unassignedOf,
   unmappedLinesOf,
@@ -251,7 +257,39 @@ export class BudgetService {
     private readonly workspaceAccess: WorkspaceAccessService,
     private readonly categoryService: CategoryService,
     private readonly transactionService: TransactionService,
+    private readonly walletService: WalletService,
+    private readonly goalWallets: GoalWalletsService,
   ) {}
+
+  /**
+   * What the period moved into savings: the wallets of type savings and those of
+   * the live goals, as they are now. The leftover move carries what an earlier
+   * period did not spend, so it is not this one's (ADR-095).
+   */
+  async setAsideIn(
+    reader: Tx,
+    workspaceId: string,
+    method: BudgetMethod,
+    period: BudgetPeriod,
+    timezone: string,
+  ): Promise<bigint> {
+    if (!hasSavingsJar(method)) return 0n;
+    const savings = await this.walletService.savingsWalletIds(
+      workspaceId,
+      reader,
+    );
+    const goals = await this.goalWallets.liveWalletIds(workspaceId, reader);
+    return setAsideOf(
+      await this.transactionService.sumNetTransfersInto(
+        workspaceId,
+        [...new Set([...savings, ...goals])],
+        period,
+        timezone,
+        Object.values(SYSTEM_NAMES.leftoverTransfer),
+        reader,
+      ),
+    );
+  }
 
   /**
    * The spending of the last complete periods of the workspace's schedule, with
@@ -665,6 +703,7 @@ export class BudgetService {
         unmapped: [],
         unassigned: 0n,
         spentTotal: 0n,
+        setAside: 0n,
         // Only S08 needs the salary, and only while there is no plan.
         salarySuggestion:
           firstDay === null
@@ -698,6 +737,13 @@ export class BudgetService {
         .filter((bucket) => bucket.parentId === null)
         .reduce((sum, bucket) => sum + bucket.spent, 0n) +
       unmapped.reduce((sum, line) => sum + line.spent, 0n);
+    const setAside = await this.setAsideIn(
+      tx,
+      workspaceId,
+      plan.method,
+      period,
+      timezone,
+    );
 
     return {
       plan: {
@@ -709,7 +755,7 @@ export class BudgetService {
       },
       period,
       pace,
-      buckets,
+      buckets: withSetAside(buckets, plan.method, setAside),
       mapping: Array.from(mapping, ([categoryId, bucketId]) => ({
         categoryId,
         bucketId,
@@ -719,6 +765,7 @@ export class BudgetService {
         plan.method === 'zero_based' ? unassignedOf(plan.income, buckets) : 0n,
       // S04 reads the plan, not the offer that opens it.
       spentTotal,
+      setAside,
       salarySuggestion: null,
       closedAt: null,
     };
@@ -755,6 +802,7 @@ export class BudgetService {
       })),
       unassigned: BigInt(snapshot.unassigned),
       spentTotal: BigInt(snapshot.spentTotal),
+      setAside: BigInt(snapshot.setAside ?? '0'),
       // A later salary would otherwise change an image that must not move.
       salarySuggestion: null,
       closedAt: closedAt.toISOString(),

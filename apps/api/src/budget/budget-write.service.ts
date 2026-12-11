@@ -49,6 +49,7 @@ import {
   spendingByBucket,
   unassignedOf,
   unmappedLinesOf,
+  withSetAside,
   type BudgetBucketRow,
 } from './budget-calc.js';
 import {
@@ -1187,6 +1188,13 @@ export class BudgetWriteService {
         .filter((bucket) => bucket.parentId === null)
         .reduce((sum, bucket) => sum + bucket.spent, 0n) +
       unmapped.reduce((sum, line) => sum + line.spent, 0n);
+    const setAside = await this.budgetService.setAsideIn(
+      tx,
+      workspaceId,
+      plan.method,
+      period,
+      timezone,
+    );
 
     const snapshot: BudgetSnapshot = {
       method: plan.method,
@@ -1196,7 +1204,8 @@ export class BudgetWriteService {
       startDay,
       period,
       spentTotal: spentTotal.toString(),
-      buckets: views.map((bucket) => ({
+      setAside: setAside.toString(),
+      buckets: withSetAside(views, plan.method, setAside).map((bucket) => ({
         id: bucket.id,
         parentId: bucket.parentId,
         key: bucket.key,

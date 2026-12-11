@@ -50,6 +50,8 @@ export interface BudgetSnapshot {
   period: BudgetPeriod;
   /** Every đồng of spending of the period, mapped or not. */
   spentTotal: string;
+  /** Absent in a period closed before savings were counted (ADR-095). */
+  setAside?: string;
   buckets: BudgetSnapshotBucket[];
   mapping: BudgetSnapshotMapping[];
   unmapped: BudgetSnapshotLine[];

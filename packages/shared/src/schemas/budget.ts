@@ -240,6 +240,11 @@ export const budgetViewSchema = z.object({
   unassigned: vndNonNegativeSchema,
   /** Every đồng of spending in the period, mapped or not. */
   spentTotal: vndTotalSchema,
+  /**
+   * The net moved into savings wallets in the period, never below zero. It is
+   * counted in the savings jar and is no spending (ADR-095).
+   */
+  setAside: vndTotalSchema,
   salarySuggestion: budgetSalarySuggestionSchema.nullable(),
   /** When set, the period was closed and the rest is its frozen image. */
   closedAt: isoDateTimeSchema.nullable(),

@@ -323,6 +323,7 @@ export const BUDGET: BudgetView = {
   unmapped: [],
   unassigned: 0n,
   spentTotal: 17_440_000n,
+  setAside: 0n,
   salarySuggestion: null,
   closedAt: null,
 };

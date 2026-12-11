@@ -5,6 +5,7 @@ import {
   expectedSpend,
   type BudgetBucketRole,
   type BudgetBucketView,
+  type BudgetMethod,
   type BudgetPace,
   type BudgetUnmappedLine,
   type Category,
@@ -121,6 +122,31 @@ export function bucketViewsOf(args: {
       status: kept ? null : bucketStatus(spent, limit, args.pace),
     };
   });
+}
+
+/** What a period set aside: taking out more than was put in saves nothing. */
+export function setAsideOf(net: bigint): bigint {
+  return net > 0n ? net : 0n;
+}
+
+/** The methods that have a jar for savings. */
+export function hasSavingsJar(method: BudgetMethod): boolean {
+  return method === 'jars' || method === 'fifty_thirty_twenty';
+}
+
+/** The savings jar holds what was set aside beside what it spent (ADR-095). */
+export function withSetAside(
+  buckets: readonly BudgetBucketView[],
+  method: BudgetMethod,
+  setAside: bigint,
+): BudgetBucketView[] {
+  return buckets.map((bucket) =>
+    hasSavingsJar(method) &&
+    bucket.parentId === null &&
+    bucket.key === 'savings'
+      ? { ...bucket, spent: bucket.spent + setAside }
+      : bucket,
+  );
 }
 
 /** What zero-based has left to place, never below zero. */

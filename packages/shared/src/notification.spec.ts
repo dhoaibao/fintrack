@@ -51,6 +51,7 @@ function view(
     unmapped: [],
     unassigned: 0n,
     spentTotal: 0n,
+    setAside: 0n,
     salarySuggestion: null,
     closedAt: null,
     ...changes,

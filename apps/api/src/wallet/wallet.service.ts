@@ -130,6 +130,24 @@ export class WalletService {
     );
   }
 
+  /** The wallets of type savings, archived ones too: their money stays saved. */
+  async savingsWalletIds(
+    workspaceId: string,
+    reader: Db | Tx = this.db,
+  ): Promise<string[]> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const rows = await reader
+      .select({ id: wallets.id })
+      .from(wallets)
+      .where(
+        and(
+          eq(wallets.workspaceId, validWorkspaceId),
+          eq(wallets.type, 'savings'),
+        ),
+      );
+    return rows.map((row) => row.id);
+  }
+
   /** The wallets that pickers and quick add may offer, in their order. */
   async listActive(workspaceId: string): Promise<Wallet[]> {
     const all = await this.listWithBalances(workspaceId);

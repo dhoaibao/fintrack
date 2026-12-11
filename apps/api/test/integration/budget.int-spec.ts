@@ -14,6 +14,8 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { AppModule } from '../../src/app.module.js';
 import { BudgetService } from '../../src/budget/budget.service.js';
 import { CategoryService } from '../../src/category/category.service.js';
+import type { GoalWalletsService } from '../../src/goal/goal-wallets.service.js';
+import type { WalletService } from '../../src/wallet/wallet.service.js';
 import { TransactionService } from '../../src/transaction/transaction.service.js';
 import { WorkspaceAccessService } from '../../src/workspace/workspace-access.service.js';
 import {
@@ -1499,6 +1501,18 @@ describe('Budget API integration', () => {
     const db = drizzle(pool);
     const reads: string[] = [];
     const stub = {
+      sumNetTransfersInto: async (
+        _workspaceId: string,
+        _walletIds: readonly string[],
+        _period: unknown,
+        _timezone: string,
+        _exceptTitles: readonly string[],
+        reader = db,
+      ) => {
+        await reader.execute(sql`select 1 as one`);
+        reads.push('net');
+        return 0n;
+      },
       sumExpensesByCategory: async (
         _workspaceId: string,
         _period: unknown,
@@ -1519,17 +1533,24 @@ describe('Budget API integration', () => {
         return null;
       },
     } as unknown as TransactionService;
+    const ids = async (_workspaceId: string, reader = db) => {
+      await reader.execute(sql`select 1 as one`);
+      reads.push('wallets');
+      return [];
+    };
     const service = new BudgetService(
       db,
       new WorkspaceAccessService(db),
       new CategoryService(db),
       stub,
+      { savingsWalletIds: ids } as unknown as WalletService,
+      { liveWalletIds: ids } as unknown as GoalWalletsService,
     );
 
     try {
       const withPlan = await service.getView(m.workspaceId);
       expect(withPlan.plan?.income).toBe(10_000_000n);
-      expect(reads).toEqual(['sum']);
+      expect(reads).toEqual(['sum', 'wallets', 'wallets', 'net']);
 
       // A workspace without a plan reads its salary offer inside the same slot.
       const other = await setupMember('Hạnh');

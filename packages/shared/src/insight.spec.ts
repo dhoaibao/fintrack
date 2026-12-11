@@ -252,6 +252,7 @@ const budget = (buckets: BudgetBucketView[]): BudgetView => ({
   unmapped: [],
   unassigned: 0n,
   spentTotal: 0n,
+  setAside: 0n,
   salarySuggestion: null,
   closedAt: null,
 });

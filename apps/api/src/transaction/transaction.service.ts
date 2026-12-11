@@ -25,6 +25,8 @@ import {
   isNotNull,
   isNull,
   lt,
+  ne,
+  notInArray,
   or,
   sql,
   type SQL,
@@ -1033,6 +1035,57 @@ export class TransactionService {
       }
     }
     return spending;
+  }
+
+  /**
+   * What the transfers of a period moved into `walletIds`, less what they moved
+   * out of them: below zero when more left than came, and nothing for one
+   * between two of them. A transfer that the system itself made under one of
+   * `exceptTitles` is left out.
+   */
+  async sumNetTransfersInto(
+    workspaceId: string,
+    walletIds: readonly string[],
+    period: BudgetPeriod,
+    timezone: string,
+    exceptTitles: readonly string[],
+    reader: Db | Tx = this.db,
+  ): Promise<bigint> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const ids = walletIds.map((id) => idSchema.parse(id));
+    if (ids.length === 0) return 0n;
+    const into = inArray(transactions.toWalletId, ids);
+    const outOf = inArray(transactions.walletId, ids);
+
+    const [row] = await reader
+      .select({
+        net: sql<string>`coalesce(sum(case when ${into} then ${transactions.amount} else 0 end), 0) - coalesce(sum(case when ${outOf} then ${transactions.amount} else 0 end), 0)`,
+      })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.workspaceId, validWorkspaceId),
+          eq(transactions.kind, 'transfer'),
+          isNull(transactions.deletedAt),
+          or(into, outOf),
+          exceptTitles.length > 0
+            ? or(
+                ne(transactions.source, 'transfer'),
+                isNull(transactions.title),
+                notInArray(transactions.title, [...exceptTitles]),
+              )
+            : undefined,
+          gte(
+            transactions.occurredAt,
+            sql`(${period.start}::date::timestamp at time zone ${timezone})`,
+          ),
+          lt(
+            transactions.occurredAt,
+            sql`((${period.end}::date + 1)::timestamp at time zone ${timezone})`,
+          ),
+        ),
+      );
+    return BigInt(row!.net);
   }
 
   /** The most recent income in one of `categoryIds`, and its category. */
