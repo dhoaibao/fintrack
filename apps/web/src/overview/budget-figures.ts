@@ -18,7 +18,9 @@ export function budgetLeft(view: BudgetView): BudgetLeft | null {
   const { income } = view.plan;
   const spent = view.spentTotal;
   const { elapsedDays, totalDays } = view.pace;
-  const left = income > spent ? income - spent : 0n;
+  // What was set aside is not left to spend; the pace is about spending alone.
+  const used = spent + view.setAside;
+  const left = income > used ? income - used : 0n;
   const days = Math.max(totalDays - elapsedDays + 1, 1);
   const expected =
     totalDays > 0 ? (income * BigInt(elapsedDays)) / BigInt(totalDays) : 0n;

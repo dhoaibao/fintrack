@@ -115,7 +115,9 @@ function Summary({ view }: { view: BudgetView }) {
   const language = useLanguage();
   const plan = view.plan!;
   const spent = view.spentTotal;
-  const left = plan.income > spent ? plan.income - spent : 0n;
+  // What was set aside is not spent, and is not left to spend either.
+  const used = spent + view.setAside;
+  const left = plan.income > used ? plan.income - used : 0n;
   const days = daysLeft(view.pace);
   const groups = view.buckets.filter(
     (bucket) => bucket.parentId === null && bucket.shareBps !== null,
@@ -136,6 +138,9 @@ function Summary({ view }: { view: BudgetView }) {
         <div className="flex flex-wrap gap-x-9 gap-y-3 max-md:grid max-md:grid-cols-3 max-md:gap-x-3">
           <Figure label={copy.income} amount={plan.income} />
           <Figure label={copy.spent} amount={spent} />
+          {plan.method === 'jars' || plan.method === 'fifty_thirty_twenty' ? (
+            <Figure label={copy.setAside} amount={view.setAside} />
+          ) : null}
           {plan.method === 'zero_based' ? (
             <Figure label={copy.unassigned} amount={view.unassigned} />
           ) : null}

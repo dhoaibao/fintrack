@@ -11,13 +11,13 @@ import { budgetPeriodSnapshots } from './budget.schema.js';
 export interface ClosedPeriod {
   periodStart: string;
   periodEnd: string;
-  /** Frozen income less frozen spending; below 0 when it overspent. */
+  /** Frozen income less what was spent and set aside; never below 0. */
   leftover: bigint;
 }
 
-/** What income less spending left. A period that overspent left nothing. */
-export function leftoverOf(income: bigint, spentTotal: bigint): bigint {
-  return income > spentTotal ? income - spentTotal : 0n;
+/** What the income left. A period that used up more than it left nothing. */
+export function leftoverOf(income: bigint, used: bigint): bigint {
+  return income > used ? income - used : 0n;
 }
 
 /**
@@ -76,6 +76,10 @@ export async function newestClosedPeriod(
   return {
     periodStart: row.periodStart,
     periodEnd: row.periodEnd,
-    leftover: leftoverOf(row.income, BigInt(row.snapshot.spentTotal)),
+    // What was set aside is saved already, so it is not offered again (ADR-095).
+    leftover: leftoverOf(
+      row.income,
+      BigInt(row.snapshot.spentTotal) + BigInt(row.snapshot.setAside ?? '0'),
+    ),
   };
 }

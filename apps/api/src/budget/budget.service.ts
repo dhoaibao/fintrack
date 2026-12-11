@@ -359,7 +359,7 @@ export class BudgetService {
         periodStart,
       });
       if (!view.plan) continue;
-      const left = view.plan.income - view.spentTotal;
+      const left = view.plan.income - view.spentTotal - view.setAside;
       points.push({ start: view.period.start, left: left > 0n ? left : 0n });
     }
     return points;

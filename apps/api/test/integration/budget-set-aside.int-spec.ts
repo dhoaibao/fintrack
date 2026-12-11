@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../../src/app.module.js';
 import { createApp } from '../../src/bootstrap.js';
 import { BudgetWriteService } from '../../src/budget/budget-write.service.js';
+import { BudgetService } from '../../src/budget/budget.service.js';
 import {
   budgetPeriodSnapshots,
   budgetStartDays,
@@ -303,6 +304,27 @@ describe('what the savings jar counts (ADR-095)', () => {
     expect((await m.counted(m.last.start)).setAside).toBe(0n);
     const automation = await m.agent.get(`${m.budget}/automation`).expect(200);
     expect(automation.body.leftover.amount).toBe('10000000');
+  });
+
+  it('takes what was set aside off the trend and the leftover offer', async () => {
+    const m = await planned('Nam', { ended: 1 });
+    await m.move(m.bank, m.savings, '1000000', m.last.start);
+    await m.move(m.bank, m.savings, '400000');
+    await job.closeDuePeriods(m.workspaceId);
+    await m.agent
+      .patch(`${m.budget}/automation`)
+      .send({ suggestLeftover: true })
+      .expect(200);
+
+    const automation = await m.agent.get(`${m.budget}/automation`).expect(200);
+    expect(automation.body.leftover.amount).toBe('9000000');
+
+    const trend = await app.get(BudgetService).recentLeft(m.workspaceId, {
+      today: localToday(),
+      since: m.last.start,
+      count: 2,
+    });
+    expect(trend.map((point) => point.left)).toEqual([9_000_000n, 9_600_000n]);
   });
 
   it('does not count the leftover of an earlier period (AC-8)', async () => {
