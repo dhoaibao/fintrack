@@ -515,15 +515,18 @@ describe('MoneyInput with English amounts (ADR-092)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it.each(['2 m', '2.500m', '1500,000'])('does not read %s', async (typed) => {
-    const { user, field, value } = setup();
+  it.each(['2 m', '2.500m', '1,500m', '1,500 million', '1500,000'])(
+    'does not read %s',
+    async (typed) => {
+      const { user, field, value } = setup();
 
-    await user.type(field, typed);
-    await user.tab();
+      await user.type(field, typed);
+      await user.tab();
 
-    expect(value()).toBe('null');
-    expect(screen.getByRole('alert').textContent).toBe(UNREADABLE);
-  });
+      expect(value()).toBe('null');
+      expect(screen.getByRole('alert').textContent).toBe(UNREADABLE);
+    },
+  );
 });
 
 describe('MoneyInput look', () => {

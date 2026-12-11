@@ -34,7 +34,7 @@ export function parseVnMoney(text: string): bigint | null {
 
 // The English syntax (ADR-091). "m" only right after its number, since "2 m" is
 // a length.
-const ENGLISH_MILLION = /^(0|[1-9]\d*)(?:([,.])(\d+))?(?:m|\s*mil|\s*million)$/;
+const ENGLISH_MILLION = /^(0|[1-9]\d*)(?:[,.](\d+))?(?:m|\s*mil|\s*million)$/;
 const COMMA_GROUPED = /^[1-9]\d{0,2}(?:,\d{3})+$/;
 
 /**
@@ -64,9 +64,10 @@ function readWith(
 function toEnglishDigits(text: string): string | null {
   const million = ENGLISH_MILLION.exec(text);
   if (million) {
-    const [, whole = '', separator, fraction = ''] = million;
-    // As with "tr", a dot before three digits could be a thousands group.
-    if (separator === '.' && fraction.length > 2) return null;
+    const [, whole = '', fraction = ''] = million;
+    // Before three digits, either separator could group thousands, and taking
+    // "1,500m" for 1.5m would be a thousand times too little (ADR-093).
+    if (fraction.length > 2) return null;
     return shift(whole, fraction, 'tr');
   }
   return COMMA_GROUPED.test(text) ? text.replaceAll(',', '') : null;

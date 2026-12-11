@@ -39,6 +39,10 @@ describe('quick add in English (ADR-091)', () => {
     'tv 2m rưỡi',
     // Two amounts leave no telling which one was paid.
     'cloth 2m 3m',
+    // 1.5 billion or 1.5 million, and never the bare 1,500 (ADR-093).
+    'lunch 1,500m',
+    'lunch 1,500 million',
+    'lunch 2,000 mil yesterday',
   ])('reads no amount in %s', (text) => {
     expect(read(text).amount).toBeNull();
   });

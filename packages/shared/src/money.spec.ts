@@ -149,6 +149,10 @@ describe('parseQuickMoney (ADR-091)', () => {
   it.each([
     ['2.5m', 2_500_000n],
     ['2,5m', 2_500_000n],
+    ['2,25m', 2_250_000n],
+    // The Vietnamese unit keeps its three decimals (ADR-093).
+    ['1,500tr', 1_500_000n],
+    ['1,125k', 1_125n],
     ['2m', 2_000_000n],
     ['2M', 2_000_000n],
     ['0,5m', 500_000n],
@@ -177,6 +181,11 @@ describe('parseQuickMoney (ADR-091)', () => {
     '5m2',
     '2m5',
     '2.500m',
+    // A comma before three digits could group thousands too (ADR-093).
+    '1,500m',
+    '2,000 million',
+    '1,250 mil',
+    '0,125m',
     '1,5',
     '1,50',
     '1,50,000',

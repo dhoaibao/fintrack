@@ -23,4 +23,4 @@
 
 - In a Vietnamese form, `1,500` is now 1.500, where it was an error.
 - `1500m` is 1.500.000.000 in a field that is about money, never metres.
-- In `1,500 million`, the comma before a unit is a decimal mark, so it is 1.500.000, as in quick add.
+- In `1,500 million`, the comma before a unit is a decimal mark, so it is 1.500.000, as in quick add (superseded by [ADR-093](ADR-093-english-million-decimals.md): it reads as nothing).

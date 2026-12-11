@@ -12,7 +12,7 @@ The user asked for English quick add beside the Vietnamese one ([multi-language 
 
 ### Amounts
 
-- `parseQuickMoney` reads what `parseVnMoney` reads, and also `2.5m`, `2 mil`, `2.5 million`, and `150,000`. Quick add alone uses it: the sentence and the amount field of an item card. Every other form keeps `parseVnMoney`.
+- `parseQuickMoney` reads what `parseVnMoney` reads, and also `2.5m`, `2 mil`, `2.5 million`, and `150,000`. Quick add alone uses it: the sentence and the amount field of an item card. Every other form keeps `parseVnMoney` (superseded by [ADR-092](ADR-092-english-money-in-forms.md)).
 - `m` counts only right after its number, and no digits follow a new unit: `2 m` and `5m2` are lengths.
 - The rule engine reads an item with the Vietnamese syntax first, and with the English one only where the first finds no amount at all. So `vải 2m 150k` stays 150.000.
 
@@ -44,6 +44,6 @@ The settled rules decide these:
 
 ## Consequences
 
-- In English, `1,500 million` reads as 1.500.000, because a separator before a unit is a decimal mark. In `lunch 2.5m 35k`, the amount is 35.000.
+- In English, `1,500 million` reads as 1.500.000, because a separator before a unit is a decimal mark (superseded by [ADR-093](ADR-093-english-million-decimals.md): it reads as nothing). In `lunch 2.5m 35k`, the amount is 35.000.
 - The goal and debt forms read the Vietnamese syntax only. Changed by [ADR-092](ADR-092-english-money-in-forms.md): every money field reads both.
 - A stored question keeps the language of its parse.
