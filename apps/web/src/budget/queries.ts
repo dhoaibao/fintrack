@@ -2,6 +2,8 @@ import type { BudgetView } from '@fintrack/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { ApiRequestError, fetchBudget } from '../lib/api.js';
+import { languageInEffect } from '../lib/language-in-effect.js';
+import { BUDGET_COPY } from './copy.js';
 
 export function budgetQueryKey(workspaceId: string) {
   return ['workspaces', workspaceId, 'budget'] as const;
@@ -49,7 +51,7 @@ export function useBudgetWrite(workspaceId: string | undefined) {
         setError(
           cause instanceof ApiRequestError
             ? cause.userMessage
-            : 'Không lưu được ngân sách. Vui lòng thử lại.',
+            : BUDGET_COPY[languageInEffect()].saveError,
         );
         return null;
       } finally {

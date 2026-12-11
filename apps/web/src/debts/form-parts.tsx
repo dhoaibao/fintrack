@@ -1,6 +1,6 @@
 /** What the three debt forms share. */
 import type { DebtsView } from '@fintrack/shared';
-import { Button, DialogActions, cn } from '@fintrack/ui';
+import { Button, DialogActions, cn, useCopy } from '@fintrack/ui';
 import { FORM_ACTIONS, NOTICE } from '../shell/form-overlay.js';
 import { FORM_COPY } from './form-copy.js';
 
@@ -35,10 +35,11 @@ export function FormButtons({
   disabled?: boolean;
   onCancel: () => void;
 }) {
+  const copy = useCopy(FORM_COPY);
   return (
     <DialogActions divided className={FORM_ACTIONS}>
       <Button variant="secondary" disabled={pending} onClick={onCancel}>
-        {FORM_COPY.cancel}
+        {copy.cancel}
       </Button>
       <Button type="submit" loading={pending} disabled={disabled}>
         {submit}

@@ -1,6 +1,6 @@
 /** Screen S07, as its boards draw it (ADR-020, ADR-054). */
 import { MAX_AI_PROVIDERS, type AiProvider } from '@fintrack/shared';
-import { Button, Card, Skeleton } from '@fintrack/ui';
+import { Button, Card, Skeleton, useCopy, useLanguage } from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { Plus, Sparkle } from 'lucide-react';
@@ -16,11 +16,12 @@ import {
   testAiProvider,
   updateAiProvider,
 } from '../lib/api.js';
+import { languageInEffect } from '../lib/language-in-effect.js';
 import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { useActiveWorkspace } from '../lib/workspace.js';
 import { SETTINGS_PATH } from '../settings/path.js';
 import { Chain, ChainNote } from './chain.js';
-import { describeNextInLine, GONE, PAGE } from './copy.js';
+import { describeNextInLine, NOTES, PAGE } from './copy.js';
 import { describeOrderError, describeRowError } from './errors.js';
 import { FigureCards, FiguresLoading } from './figures.js';
 import { inOrder } from './order.js';
@@ -43,6 +44,7 @@ function Alert({
   message: string;
   onRetry?: () => void;
 }) {
+  const copy = useCopy(PAGE);
   return (
     <div
       role="alert"
@@ -56,7 +58,7 @@ function Alert({
           onClick={onRetry}
           className="shrink-0 max-md:h-11"
         >
-          {PAGE.retry}
+          {copy.retry}
         </Button>
       ) : null}
     </div>
@@ -65,10 +67,11 @@ function Alert({
 
 /** The places of the chain and of the list. */
 function ListLoading() {
+  const copy = useCopy(PAGE);
   return (
     <div
       role="status"
-      aria-label={PAGE.loading}
+      aria-label={copy.loading}
       className="flex flex-col gap-3"
     >
       <Skeleton className="h-36 w-full rounded-card" />
@@ -96,6 +99,7 @@ function Empty({
   disabled: boolean;
   onAdd: () => void;
 }) {
+  const copy = useCopy(PAGE);
   return (
     <>
       <Card padding="none" className="px-5 py-2">
@@ -107,24 +111,24 @@ function Empty({
             <Sparkle className="size-6" strokeWidth={2} />
           </span>
           <h2 className="text-[16px] leading-[23px] font-semibold text-text">
-            {PAGE.emptyTitle}
+            {copy.emptyTitle}
           </h2>
           <p className="max-w-90 text-small leading-5 text-text-muted">
-            {phone ? PAGE.emptyPhone : PAGE.emptyWide}
+            {phone ? copy.emptyPhone : copy.emptyWide}
           </p>
           <Button disabled={disabled} onClick={onAdd} className="max-md:h-11">
-            {PAGE.add}
+            {copy.add}
             <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
           </Button>
         </div>
       </Card>
       {phone ? null : (
         <ol className="grid grid-cols-3 gap-3">
-          {PAGE.steps.map((step, index) => (
+          {copy.steps.map((step, index) => (
             <li key={step.title} className="flex">
               <Card padding="none" className="flex w-full flex-col gap-1 p-4">
                 <span className="text-caption leading-[17px] font-bold text-primary">
-                  {PAGE.step(index)}
+                  {copy.step(index)}
                 </span>
                 <h3 className="text-body font-semibold text-text">
                   {step.title}
@@ -163,11 +167,12 @@ function Frame({
   children: ReactNode;
 }) {
   const back = useBack();
+  const copy = useCopy(PAGE);
   return (
     <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-4 max-md:pb-8 md:gap-5">
       <AiHeader phone={phone} line={line} add={add} onBack={back} />
       {phone ? (
-        <p className="text-small leading-[19px] text-text-muted">{PAGE.line}</p>
+        <p className="text-small leading-[19px] text-text-muted">{copy.line}</p>
       ) : null}
       {children}
     </section>
@@ -179,6 +184,7 @@ const NO_ADD: AddProvider = { disabled: true, full: false, onAdd: () => {} };
 export function AiProvidersPage() {
   const { userId, workspaceId, isError, refetch } = useActiveWorkspace();
   const phone = useMediaQuery(PHONE_QUERY);
+  const copy = useCopy(PAGE);
   if (userId && workspaceId) {
     return (
       <AiProviders
@@ -189,9 +195,9 @@ export function AiProvidersPage() {
     );
   }
   return (
-    <Frame phone={phone} line={PAGE.lineProtocols} add={NO_ADD}>
+    <Frame phone={phone} line={copy.lineProtocols} add={NO_ADD}>
       {isError ? (
-        <Alert message={PAGE.loadFailed} onRetry={() => void refetch()} />
+        <Alert message={copy.loadFailed} onRetry={() => void refetch()} />
       ) : (
         <>
           <FiguresLoading phone={phone} />
@@ -210,6 +216,8 @@ function AiProviders({
   workspaceId: string;
 }) {
   const phone = useMediaQuery(PHONE_QUERY);
+  const language = useLanguage();
+  const copy = PAGE[language];
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const router = useRouter();
@@ -265,7 +273,8 @@ function AiProviders({
 
   const closeMissing = useEffectEvent(() => {
     // Not for a delete from this screen, which is why it is missing.
-    if (target && !deletedHere.current.has(target)) setNotice(GONE);
+    if (target && !deletedHere.current.has(target))
+      setNotice(NOTES[languageInEffect()].gone);
     closeForm();
   });
   useEffect(() => {
@@ -335,7 +344,7 @@ function AiProviders({
   return (
     <Frame
       phone={phone}
-      line={empty ? PAGE.line : PAGE.lineProtocols}
+      line={empty ? copy.line : copy.lineProtocols}
       add={{ disabled: addOff, full, onAdd: () => openForm('new') }}
     >
       {notice ? <Alert message={notice} /> : null}
@@ -343,7 +352,7 @@ function AiProviders({
           up. */}
       {figures.isError ? (
         <Alert
-          message={PAGE.figuresFailed}
+          message={copy.figuresFailed}
           onRetry={() => void figures.refetch()}
         />
       ) : null}
@@ -352,7 +361,7 @@ function AiProviders({
       ) : null}
       {figures.isPending ? <FiguresLoading phone={phone} /> : null}
       {query.isError ? (
-        <Alert message={PAGE.loadFailed} onRetry={() => void query.refetch()} />
+        <Alert message={copy.loadFailed} onRetry={() => void query.refetch()} />
       ) : null}
       {query.isPending ? <ListLoading /> : null}
       {empty ? (
@@ -363,7 +372,7 @@ function AiProviders({
           {failing ? (
             <FailureNotice
               provider={failing}
-              next={describeNextInLine(providers, failing)}
+              next={describeNextInLine(providers, failing, language)}
               busy={writes.busy}
               onFix={({ id }) => openForm(id)}
             />
@@ -371,15 +380,15 @@ function AiProviders({
           {phone ? (
             <>
               <div className="flex items-center justify-between gap-3 pt-1">
-                <h2 className="text-h2 text-text">{PAGE.chain}</h2>
+                <h2 className="text-h2 text-text">{copy.chain}</h2>
                 <span className="text-caption font-medium text-text-muted">
-                  {PAGE.hold}
+                  {copy.hold}
                 </span>
               </div>
               {chain}
               <ChainNote />
               <h2 className="pt-1 text-h2 text-text">
-                {PAGE.listShort(providers.length)}
+                {copy.listShort(providers.length)}
               </h2>
               <CompactProviderList
                 providers={providers}
@@ -388,21 +397,21 @@ function AiProviders({
               />
               {full ? (
                 <p className="text-caption font-medium text-text-muted">
-                  {PAGE.fullList}
+                  {copy.fullList}
                 </p>
               ) : null}
             </>
           ) : (
             <>
               <Card className="flex flex-col gap-3.5">
-                <SectionHead title={PAGE.chainWide} line={PAGE.drag} />
+                <SectionHead title={copy.chainWide} line={copy.drag} />
                 {chain}
                 <ChainNote />
               </Card>
               <Card className="flex flex-col gap-1.5">
                 <SectionHead
-                  title={PAGE.list}
-                  line={PAGE.listCount(providers.length)}
+                  title={copy.list}
+                  line={copy.listCount(providers.length)}
                 />
                 <ProviderList
                   providers={providers}

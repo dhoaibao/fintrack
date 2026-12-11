@@ -2,6 +2,7 @@
 import { formatVnd, MAX_VND_AMOUNT, parseVnMoney } from '@fintrack/shared';
 import { useState } from 'react';
 import { ApiRequestError } from '../lib/api.js';
+import { languageInEffect } from '../lib/language-in-effect.js';
 import { FORM_COPY } from './form-copy.js';
 
 /**
@@ -63,6 +64,7 @@ export function serverErrors(
 }
 
 export function errorMessage(cause: unknown): string {
-  if (!(cause instanceof ApiRequestError)) return FORM_COPY.saveError;
-  return cause.code === 'CONFLICT' ? FORM_COPY.conflict : cause.userMessage;
+  const copy = FORM_COPY[languageInEffect()];
+  if (!(cause instanceof ApiRequestError)) return copy.saveError;
+  return cause.code === 'CONFLICT' ? copy.conflict : cause.userMessage;
 }

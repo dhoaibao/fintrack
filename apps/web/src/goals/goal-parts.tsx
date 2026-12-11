@@ -1,6 +1,14 @@
 /** The blocks of S05, as its boards draw them (ADR-052). */
-import type { Goal, GoalsView, GoalTransfer } from '@fintrack/shared';
-import { AmountText, Button, Card, Switch, cn } from '@fintrack/ui';
+import type { Goal, GoalsView, GoalTransfer, Language } from '@fintrack/shared';
+import {
+  AmountText,
+  Button,
+  Card,
+  Switch,
+  cn,
+  useCopy,
+  useLanguage,
+} from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
 import {
   ArrowDown,
@@ -41,6 +49,7 @@ export function StatusBadge({
 }: {
   status: NonNullable<Goal['status']>;
 }) {
+  const statuses = useCopy(STATUS_LABELS);
   return (
     <span
       className={cn(
@@ -50,7 +59,7 @@ export function StatusBadge({
           : 'bg-success-soft text-success',
       )}
     >
-      {STATUS_LABELS[status]}
+      {statuses[status]}
     </span>
   );
 }
@@ -95,7 +104,9 @@ export function FundCard({
   /** The owner's; a member has none. */
   actions?: GoalActions;
 }) {
-  const projection = fundProjection(fund);
+  const actionCopy = useCopy(ACTION_COPY);
+  const language = useLanguage();
+  const projection = fundProjection(fund, language);
   const pill = projection ? (
     <span className={cn(BADGE, 'h-5.5 bg-success-soft text-success')}>
       {projection}
@@ -115,7 +126,7 @@ export function FundCard({
               goal={fund}
               className="text-small font-semibold text-success after:rounded-card"
             >
-              {fundCardHeading(fund)}
+              {fundCardHeading(fund, language)}
             </GoalLink>
           </h2>
           <AmountText
@@ -124,7 +135,7 @@ export function FundCard({
             className="truncate text-[28px] leading-10 md:text-display"
           />
           <p className="text-small leading-[19px] text-text-muted">
-            {fundBasisLine(fund, average)}
+            {fundBasisLine(fund, average, language)}
           </p>
         </div>
         <GoalRing
@@ -142,14 +153,14 @@ export function FundCard({
           <div className="relative z-10 flex flex-wrap gap-2 max-md:*:h-11">
             <Button size="sm" onClick={() => actions.move(fund, 'in')}>
               <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
-              {ACTION_COPY.add}
+              {actionCopy.add}
             </Button>
             <Button
               size="sm"
               variant="secondary"
               onClick={() => actions.move(fund, 'out')}
             >
-              {ACTION_COPY.take}
+              {actionCopy.take}
             </Button>
             {phone ? null : (
               <Button
@@ -157,7 +168,7 @@ export function FundCard({
                 variant="secondary"
                 onClick={() => actions.edit(fund)}
               >
-                {ACTION_COPY.edit}
+                {actionCopy.edit}
               </Button>
             )}
           </div>
@@ -181,6 +192,10 @@ export function FundOffer({
   /** The owner's way to set the fund up. */
   onCreate?: () => void;
 }) {
+  const copy = useCopy(GOALS_COPY);
+  const page = useCopy(GOALS_PAGE);
+  const actionCopy = useCopy(ACTION_COPY);
+  const language = useLanguage();
   return (
     <Card
       padding="none"
@@ -194,16 +209,16 @@ export function FundOffer({
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <h2 className="text-[16px] leading-[23px] font-bold text-text">
-          {onCreate ? GOALS_PAGE.offerTitle : GOALS_COPY.noFund}
+          {onCreate ? page.offerTitle : copy.noFund}
         </h2>
         <p className="text-small leading-[19px] text-text-muted">
-          {onCreate ? offerText(average, phone) : GOALS_COPY.noFundText}
+          {onCreate ? offerText(average, phone, language) : copy.noFundText}
         </p>
       </div>
       {onCreate ? (
         <Button onClick={onCreate} className="max-md:h-11">
           <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
-          {ACTION_COPY.createFund}
+          {actionCopy.createFund}
         </Button>
       ) : null}
     </Card>
@@ -211,16 +226,18 @@ export function FundOffer({
 }
 
 export function SummaryCards({ view }: { view: GoalsView }) {
+  const copy = useCopy(GOALS_COPY);
+  const language = useLanguage();
   const cards = [
     {
-      title: GOALS_COPY.totalSaved,
+      title: copy.totalSaved,
       amount: view.totals.saved,
-      note: savedNote(view),
+      note: savedNote(view, language),
     },
     {
-      title: GOALS_COPY.autoMonthly,
+      title: copy.autoMonthly,
       amount: view.totals.autoMonthly,
-      note: autoNote(view.totals.autoCount),
+      note: autoNote(view.totals.autoCount, language),
     },
   ];
   return (
@@ -266,6 +283,9 @@ export function GoalCard({
   goal: Goal;
   actions?: GoalActions;
 }) {
+  const copy = useCopy(GOALS_COPY);
+  const page = useCopy(GOALS_PAGE);
+  const language = useLanguage();
   const look = lookOf(goal);
   const { auto } = goal;
   return (
@@ -307,27 +327,21 @@ export function GoalCard({
           </div>
         </div>
         <dl className="mt-3.5 border-t border-border pt-1">
-          <CardRow
-            label={GOALS_COPY.deadline}
-            value={monthText(goal.deadline!)}
-          />
-          <CardRow
-            label={GOALS_COPY.neededRow}
-            value={money(goal.neededPerMonth!)}
-          />
+          <CardRow label={copy.deadline} value={monthText(goal.deadline!)} />
+          <CardRow label={copy.neededRow} value={money(goal.neededPerMonth!)} />
         </dl>
         <div className="mt-auto flex items-center justify-between gap-3 pt-2">
           <span className="min-w-0 text-caption leading-[17px] text-text-2">
             {auto
-              ? `Tự góp ${compactMoney(auto.amount)} · ngày ${auto.day}`
-              : GOALS_COPY.noAuto}
+              ? page.autoLine(compactMoney(auto.amount, language), auto.day)
+              : copy.noAuto}
           </span>
           {/* A member sees how it stands, and cannot move it. */}
           <Switch
             checked={auto?.enabled ?? false}
             onChange={() => actions?.toggleAuto(goal)}
             disabled={!actions || actions.busy}
-            label={`Tự góp cho ${goal.name}`}
+            label={page.autoFor(goal.name)}
             // The cards also stand on a tablet, where a switch is touched too.
             className="relative z-10 flex-none max-lg:after:absolute max-lg:after:-inset-x-1 max-lg:after:-inset-y-3"
           />
@@ -339,6 +353,7 @@ export function GoalCard({
 
 /** A goal as the list of a phone shows it. */
 export function GoalRow({ goal }: { goal: Goal }) {
+  const copy = useCopy(GOALS_COPY);
   return (
     <li className="relative flex min-h-18 items-center gap-3 border-t border-border py-2 first:border-t-0">
       <GoalRing percent={goal.percent!} look={lookOf(goal)} size="row" />
@@ -352,7 +367,7 @@ export function GoalRow({ goal }: { goal: Goal }) {
           {money(goal.saved).replace(' ₫', '')} / {money(goal.target!)}
         </p>
         <p className="text-caption font-medium text-text-muted">
-          {GOALS_COPY.deadline} {monthText(goal.deadline!)}
+          {copy.deadline} {monthText(goal.deadline!)}
         </p>
       </div>
       <StatusBadge status={goal.status!} />
@@ -413,19 +428,21 @@ export function TransferList({ rows }: { rows: readonly TransferRow[] }) {
 
 /** The names of the wallets could not be read: said where they are missing. */
 export function WalletsFailed({ onRetry }: { onRetry: () => void }) {
+  const copy = useCopy(GOALS_COPY);
+  const page = useCopy(GOALS_PAGE);
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 py-2">
       <p role="alert" className="text-small text-text-2">
-        {GOALS_PAGE.walletsError}
+        {page.walletsError}
       </p>
       <Button
         size="sm"
         variant="secondary"
         onClick={onRetry}
         className="max-md:h-11"
-        aria-label={`${GOALS_COPY.retry}: ${GOALS_PAGE.walletsError}`}
+        aria-label={`${copy.retry}: ${page.walletsError}`}
       >
-        {GOALS_COPY.retry}
+        {copy.retry}
       </Button>
     </div>
   );
@@ -440,12 +457,13 @@ export function TransfersCard({
   walletsFailed: boolean;
   onRetryWallets: () => void;
 }) {
+  const copy = useCopy(GOALS_COPY);
   return (
     <Card className="min-w-0 max-md:p-4">
-      <h2 className="text-card-title text-text">{GOALS_COPY.recentTitle}</h2>
+      <h2 className="text-card-title text-text">{copy.recentTitle}</h2>
       {walletsFailed ? <WalletsFailed onRetry={onRetryWallets} /> : null}
       {rows.length === 0 ? (
-        <p className="py-4 text-small text-text-muted">{GOALS_COPY.noRecent}</p>
+        <p className="py-4 text-small text-text-muted">{copy.noRecent}</p>
       ) : (
         <TransferList rows={rows} />
       )}
@@ -458,11 +476,17 @@ export function listTransfers(
   view: GoalsView,
   walletName: (id: string) => string | undefined,
   timezone: string,
+  language: Language = 'vi',
 ): TransferRow[] {
   const names = new Map(
     [view.emergency, ...view.goals].flatMap((goal) =>
       goal
-        ? [[goal.id, goal.kind === 'emergency' ? GOALS_PAGE.fund : goal.name]]
+        ? [
+            [
+              goal.id,
+              goal.kind === 'emergency' ? GOALS_PAGE[language].fund : goal.name,
+            ],
+          ]
         : [],
     ),
   );
@@ -479,6 +503,7 @@ export function listTransfers(
           name,
           walletName(transfer.otherWalletId),
           toFormDateTimeParts(transfer.occurredAt, timezone).date,
+          language,
         ),
       },
     ];
@@ -512,6 +537,7 @@ export function SuggestionBlock({
   suggestion: Suggestion;
   actions?: GoalActions;
 }) {
+  const actionCopy = useCopy(ACTION_COPY);
   const { goal } = suggestion;
   return (
     <div className="flex min-w-0 flex-col gap-2">
@@ -523,7 +549,7 @@ export function SuggestionBlock({
             disabled={actions.busy}
             onClick={() => actions.raiseAuto(goal)}
           >
-            {ACTION_COPY.raise}
+            {actionCopy.raise}
           </Button>
           {canPostpone(goal) ? (
             <Button
@@ -532,7 +558,7 @@ export function SuggestionBlock({
               disabled={actions.busy}
               onClick={() => actions.postpone(goal)}
             >
-              {ACTION_COPY.postpone}
+              {actionCopy.postpone}
             </Button>
           ) : null}
         </div>

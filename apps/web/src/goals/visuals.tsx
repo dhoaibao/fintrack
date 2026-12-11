@@ -1,5 +1,6 @@
 /** The looks of a goal, its ring, and the bar of the fund: S05 (ADR-052). */
 import type { Goal, GoalIcon } from '@fintrack/shared';
+import { useCopy } from '@fintrack/ui';
 import {
   BookOpen,
   Gift,
@@ -9,6 +10,7 @@ import {
   TrendingUp,
   type LucideIcon,
 } from 'lucide-react';
+import { GOALS_PAGE } from './copy.js';
 
 export interface GoalLook {
   Icon: LucideIcon;
@@ -87,6 +89,7 @@ export function GoalRing({
   look: GoalLook;
   size: keyof typeof RINGS;
 }) {
+  const copy = useCopy(GOALS_PAGE);
   const ring = RINGS[size];
   const center = ring.size / 2;
   const length = 2 * Math.PI * ring.radius;
@@ -97,7 +100,7 @@ export function GoalRing({
       viewBox={`0 0 ${ring.size} ${ring.size}`}
       role="img"
       aria-label={
-        percent === null ? 'Chưa tính được tiến độ' : `Đạt ${percent}%`
+        percent === null ? copy.noProgress : copy.reachedPercent(percent)
       }
       className="shrink-0"
     >
@@ -146,17 +149,18 @@ export function RunwayBar({
   tenths: number | null;
   months: number;
 }) {
+  const copy = useCopy(GOALS_PAGE);
   const filled = Math.min(100, ((tenths ?? 0) * 10) / months);
   return (
     <div
       role="progressbar"
-      aria-label={`Số tháng đủ sống trên ${months} tháng`}
+      aria-label={copy.runwayBar(months)}
       aria-valuemin={0}
       aria-valuemax={months}
       aria-valuenow={
         tenths === null ? undefined : Math.min(months, tenths / 10)
       }
-      aria-valuetext={tenths === null ? 'Chưa tính được' : undefined}
+      aria-valuetext={tenths === null ? copy.noRunway : undefined}
       className="h-2 overflow-hidden rounded-full bg-surface-3"
     >
       <div

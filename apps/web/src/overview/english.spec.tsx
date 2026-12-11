@@ -116,7 +116,7 @@ describe('S01 in English', () => {
       'Cash flow',
       'Recent transactions',
       'November income',
-      'November spending',
+      'November expenses',
       'Spending by category',
       'Coming up',
     ]) {
@@ -125,6 +125,19 @@ describe('S01 in English', () => {
     expect(screen.getByRole('button', { name: 'Quick add' })).toBeTruthy();
     expect(screen.getByText('Total assets · 2 wallets')).toBeTruthy();
     expect(screen.getByText('Income and spending, last 6 months')).toBeTruthy();
+  });
+
+  it('draws the jars and the goals in English', async () => {
+    open(1440);
+    const jars = await screen.findByRole('region', {
+      name: 'Budget for November',
+    });
+    expect(jars.textContent).toContain('6 jars');
+    expect(jars.textContent).toContain('under pace');
+
+    const goals = await screen.findByRole('region', { name: 'Goals & funds' });
+    await screen.findByText('6 months covered by 06/2027');
+    expect(goals.textContent).toContain('Needs more');
   });
 
   it('draws the phone', async () => {

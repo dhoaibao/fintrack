@@ -15,6 +15,7 @@ import {
   type GoalIcon,
   type GoalKind,
   type GoalsView,
+  type Language,
   type UpdateGoalInput,
   type Wallet,
 } from '@fintrack/shared';
@@ -32,11 +33,13 @@ import {
   MoneyInput,
   Select,
   Switch,
+  useCopy,
+  useLanguage,
 } from '@fintrack/ui';
 import { Trash2 } from 'lucide-react';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { createGoal, deleteGoal, updateGoal } from '../lib/api.js';
-import { getTodayIsoDate } from '../lib/date.js';
+import { formatMonthChipLabel, getTodayIsoDate } from '../lib/date.js';
 import { pickableWallets } from '../lib/wallets.js';
 import { FORM_ACTIONS, NOTICE, walletOption } from '../shell/form-overlay.js';
 import { monthText } from './copy.js';
@@ -61,7 +64,7 @@ const NEW_WALLET = 'new';
 /** How far ahead a deadline can be picked. */
 const DEADLINE_YEARS = 30;
 
-type WalletType = keyof typeof WALLET_TYPE_LABELS;
+type WalletType = keyof typeof WALLET_TYPE_LABELS.vi;
 
 export interface GoalFormProps {
   userId: string;
@@ -80,11 +83,16 @@ export interface GoalFormProps {
   onRemoved?: () => void;
 }
 
-export function goalFormTitle(kind: GoalKind, editing: boolean): string {
+export function goalFormTitle(
+  kind: GoalKind,
+  editing: boolean,
+  language: Language = 'vi',
+): string {
+  const copy = FORM_COPY[language];
   if (kind === 'emergency') {
-    return editing ? FORM_COPY.editFundTitle : FORM_COPY.createFundTitle;
+    return editing ? copy.editFundTitle : copy.createFundTitle;
   }
-  return editing ? FORM_COPY.editTitle : FORM_COPY.createTitle;
+  return editing ? copy.editTitle : copy.createTitle;
 }
 
 /** Wallets that a new goal may take: no credit card, and no goal's wallet. */
@@ -110,6 +118,12 @@ export function GoalForm({
   onSaved,
   onRemoved,
 }: GoalFormProps) {
+  const copy = useCopy(FORM_COPY);
+  const icons = useCopy(ICON_LABELS);
+  const fieldErrors = useCopy(FIELD_ERRORS);
+  const walletTypes = useCopy(WALLET_TYPE_LABELS);
+  const notices = useCopy(NOTICES);
+  const language = useLanguage();
   const writes = useGoalWrite(userId, workspaceId);
   const thisMonth = monthOf(getTodayIsoDate(timezone));
   const stored = goal?.auto ?? null;
@@ -165,9 +179,9 @@ export function GoalForm({
   /** The auto-contribution as the form has it, or the fields that are wrong. */
   function readAuto(found: Record<string, string>): GoalAutoInput | null {
     const amount = autoAmount.read();
-    if (amount === null) found['auto.amount'] = FIELD_ERRORS['auto.amount']!;
+    if (amount === null) found['auto.amount'] = fieldErrors['auto.amount']!;
     if (!chosenSource) {
-      found['auto.walletId'] = FIELD_ERRORS['auto.walletId']!;
+      found['auto.walletId'] = fieldErrors['auto.walletId']!;
     }
     return amount === null || !chosenSource
       ? null
@@ -210,12 +224,12 @@ export function GoalForm({
   function checkOwnFields(found: Record<string, string>) {
     if (kind !== 'sinking') return;
     const trimmed = name.trim();
-    if (!trimmed || trimmed.length > 100) found.name = FIELD_ERRORS.name!;
+    if (!trimmed || trimmed.length > 100) found.name = fieldErrors.name!;
     if (target === null || target <= 0n || target > MAX_VND_AMOUNT) {
-      found.target = FIELD_ERRORS.target!;
+      found.target = fieldErrors.target!;
     }
     if (deadline < thisMonth && deadline !== goal?.deadline) {
-      found.deadline = FIELD_ERRORS.deadline!;
+      found.deadline = fieldErrors.deadline!;
     }
   }
 
@@ -227,7 +241,7 @@ export function GoalForm({
       onSaved(notice);
       return true;
     }
-    const fields = serverErrors(outcome.cause, FIELD_ERRORS);
+    const fields = serverErrors(outcome.cause, fieldErrors);
     if (Object.keys(fields).length > 0) setErrors(fields);
     else setFormError(errorMessage(outcome.cause));
     return false;
@@ -260,7 +274,7 @@ export function GoalForm({
       }
       await finish(
         await writes.run(() => updateGoal(workspaceId, goal.id, patch)),
-        NOTICES.saved,
+        notices.saved,
       );
       return;
     }
@@ -268,14 +282,14 @@ export function GoalForm({
     const balance = opening.read({ zero: true });
     if (walletChoice === NEW_WALLET) {
       if (!newWalletNameSchema.safeParse(walletName).success) {
-        found['newWallet.name'] = FIELD_ERRORS['newWallet.name']!;
+        found['newWallet.name'] = fieldErrors['newWallet.name']!;
       }
       if (balance === null) {
         found['newWallet.openingBalance'] =
-          FIELD_ERRORS['newWallet.openingBalance']!;
+          fieldErrors['newWallet.openingBalance']!;
       }
     } else if (!free.some(({ id }) => id === walletChoice)) {
-      found.walletId = FIELD_ERRORS.walletId!;
+      found.walletId = fieldErrors.walletId!;
     }
     const auto = autoOn ? readAuto(found) : null;
     setErrors(found);
@@ -305,14 +319,14 @@ export function GoalForm({
           };
     await finish(
       await writes.run(() => createGoal(workspaceId, input)),
-      NOTICES.created,
+      notices.created,
     );
   }
 
   async function remove() {
     setConfirming(false);
     const outcome = await writes.run(() => deleteGoal(workspaceId, goal!.id));
-    if (await finish(outcome, NOTICES.removed)) onRemoved?.();
+    if (await finish(outcome, notices.removed)) onRemoved?.();
   }
 
   const [deadlineYear, deadlineMonth] = deadline.split('-') as [string, string];
@@ -347,8 +361,8 @@ export function GoalForm({
         {kind === 'sinking' ? (
           <>
             <Input
-              label={FORM_COPY.name}
-              placeholder={FORM_COPY.namePlaceholder}
+              label={copy.name}
+              placeholder={copy.namePlaceholder}
               value={name}
               maxLength={100}
               error={errors.name}
@@ -362,11 +376,11 @@ export function GoalForm({
                 aria-hidden="true"
                 className="text-small leading-[19px] font-semibold text-text-2"
               >
-                {FORM_COPY.icon}
+                {copy.icon}
               </span>
               <div
                 role="radiogroup"
-                aria-label={FORM_COPY.icon}
+                aria-label={copy.icon}
                 className="flex flex-wrap gap-2.5"
               >
                 {goalIconSchema.options.map((option) => {
@@ -378,7 +392,7 @@ export function GoalForm({
                       type="button"
                       role="radio"
                       aria-checked={selected}
-                      aria-label={ICON_LABELS[option]}
+                      aria-label={icons[option]}
                       onClick={() => setIcon(option)}
                       className={cn(
                         'flex size-11 cursor-pointer items-center justify-center rounded-[12px] outline-hidden focus-visible:shadow-halo-button',
@@ -400,7 +414,7 @@ export function GoalForm({
             </div>
             <MoneyInput
               className="border border-border"
-              label={FORM_COPY.target}
+              label={copy.target}
               kind="transfer"
               value={target}
               disabled={writes.pending}
@@ -412,10 +426,10 @@ export function GoalForm({
             />
             <div className="grid grid-cols-2 items-start gap-3">
               <Select
-                label={FORM_COPY.deadlineMonth}
+                label={copy.deadlineMonth}
                 options={Array.from({ length: 12 }, (_, index) => ({
                   value: String(index + 1).padStart(2, '0'),
-                  label: `Tháng ${index + 1}`,
+                  label: formatMonthChipLabel(`2000-${index + 1}`, language),
                 }))}
                 value={deadlineMonth}
                 disabled={writes.pending}
@@ -426,7 +440,7 @@ export function GoalForm({
                 }}
               />
               <Select
-                label={FORM_COPY.deadlineYear}
+                label={copy.deadlineYear}
                 options={years.map((year) => ({
                   value: String(year),
                   label: String(year),
@@ -442,12 +456,12 @@ export function GoalForm({
           </>
         ) : (
           <Select
-            label={FORM_COPY.months}
+            label={copy.months}
             options={Array.from(
               { length: MAX_EMERGENCY_MONTHS },
               (_, index) => ({
                 value: String(index + 1),
-                label: `${index + 1} tháng`,
+                label: copy.monthCount(index + 1),
               }),
             )}
             value={String(months)}
@@ -462,7 +476,7 @@ export function GoalForm({
 
         {goal ? (
           <Select
-            label={FORM_COPY.wallet}
+            label={copy.wallet}
             options={storedWallet ? [walletOption(storedWallet)] : []}
             placeholder="—"
             value={storedWallet?.id ?? null}
@@ -471,9 +485,9 @@ export function GoalForm({
         ) : (
           <div className="grid grid-cols-2 items-start gap-3">
             <Select
-              label={FORM_COPY.wallet}
+              label={copy.wallet}
               options={[
-                { value: NEW_WALLET, label: FORM_COPY.newWallet },
+                { value: NEW_WALLET, label: copy.newWallet },
                 ...free.map(walletOption),
               ]}
               value={walletChoice}
@@ -486,8 +500,8 @@ export function GoalForm({
             />
             {walletChoice === NEW_WALLET ? (
               <Input
-                label={FORM_COPY.openingBalance}
-                placeholder={FORM_COPY.amountPlaceholder}
+                label={copy.openingBalance}
+                placeholder={copy.amountPlaceholder}
                 autoComplete="off"
                 aria-describedby={`${hintId}-opening`}
                 value={opening.text}
@@ -508,11 +522,11 @@ export function GoalForm({
               id={`${hintId}-opening`}
               className="-mt-2 text-caption leading-[17px] font-medium text-text-muted"
             >
-              {FORM_COPY.openingHint}
+              {copy.openingHint}
             </p>
             <div className="grid grid-cols-2 items-start gap-3">
               <Input
-                label={FORM_COPY.walletName}
+                label={copy.walletName}
                 value={walletName}
                 maxLength={100}
                 error={errors['newWallet.name']}
@@ -522,10 +536,11 @@ export function GoalForm({
                 }}
               />
               <Select
-                label={FORM_COPY.walletType}
-                options={Object.entries(WALLET_TYPE_LABELS).map(
-                  ([value, label]) => ({ value, label }),
-                )}
+                label={copy.walletType}
+                options={Object.entries(walletTypes).map(([value, label]) => ({
+                  value,
+                  label,
+                }))}
                 value={walletType}
                 disabled={writes.pending}
                 onValueChange={(value) => setWalletType(value as WalletType)}
@@ -541,14 +556,14 @@ export function GoalForm({
                 aria-hidden="true"
                 className="text-body font-semibold text-text"
               >
-                {FORM_COPY.auto}
+                {copy.auto}
               </span>
               <span className="text-caption leading-[17px] font-medium text-text-muted">
-                {FORM_COPY.autoHint}
+                {copy.autoHint}
               </span>
             </div>
             <Switch
-              label={FORM_COPY.auto}
+              label={copy.auto}
               checked={autoOn}
               disabled={writes.pending}
               onChange={(next) => {
@@ -571,8 +586,8 @@ export function GoalForm({
               <div className="grid grid-cols-2 items-start gap-3">
                 <div className="flex min-w-0 flex-col gap-1.5">
                   <Input
-                    label={FORM_COPY.autoAmount}
-                    placeholder={FORM_COPY.amountPlaceholder}
+                    label={copy.autoAmount}
+                    placeholder={copy.amountPlaceholder}
                     autoComplete="off"
                     aria-describedby={enough ? `${hintId}-enough` : undefined}
                     value={autoAmount.text}
@@ -588,17 +603,17 @@ export function GoalForm({
                       id={`${hintId}-enough`}
                       className="text-caption font-medium text-text-muted"
                     >
-                      {FORM_COPY.enough(monthText(deadline))}
+                      {copy.enough(monthText(deadline))}
                     </span>
                   ) : null}
                 </div>
                 <Select
-                  label={FORM_COPY.autoDay}
+                  label={copy.autoDay}
                   options={Array.from(
                     { length: MAX_CONTRIBUTION_DAY },
                     (_, index) => ({
                       value: String(index + 1),
-                      label: `Ngày ${index + 1}`,
+                      label: copy.dayOption(index + 1),
                     }),
                   )}
                   value={String(autoDay)}
@@ -607,8 +622,8 @@ export function GoalForm({
                 />
               </div>
               <Select
-                label={FORM_COPY.autoWallet}
-                placeholder={FORM_COPY.walletEmpty}
+                label={copy.autoWallet}
+                placeholder={copy.walletEmpty}
                 options={sources.map(walletOption)}
                 value={chosenSource || null}
                 disabled={writes.pending}
@@ -620,7 +635,7 @@ export function GoalForm({
               />
               {sources.length === 0 ? (
                 <p className={cn(NOTICE, 'bg-warning-soft text-warning')}>
-                  {FORM_COPY.noSource}
+                  {copy.noSource}
                 </p>
               ) : null}
             </>
@@ -643,17 +658,17 @@ export function GoalForm({
             onClick={() => setConfirming(true)}
             className="max-md:h-11 max-md:w-full"
           >
-            {FORM_COPY.remove}
+            {copy.remove}
           </Button>
         </div>
       ) : null}
 
       <DialogActions divided className={FORM_ACTIONS}>
         <Button variant="secondary" disabled={writes.pending} onClick={onClose}>
-          {FORM_COPY.cancel}
+          {copy.cancel}
         </Button>
         <Button type="submit" loading={writes.pending}>
-          {FORM_COPY.save}
+          {copy.save}
         </Button>
       </DialogActions>
 
@@ -672,19 +687,19 @@ export function GoalForm({
               <Trash2 />
             </DialogIcon>
             <DialogTitle className="break-words">
-              {FORM_COPY.removeTitle(goal.name)}
+              {copy.removeTitle(goal.name)}
             </DialogTitle>
-            <DialogDescription>{FORM_COPY.removeText}</DialogDescription>
+            <DialogDescription>{copy.removeText}</DialogDescription>
             <DialogActions className="max-md:*:h-11">
               <DialogCancel asChild>
-                <Button variant="secondary">{FORM_COPY.cancel}</Button>
+                <Button variant="secondary">{copy.cancel}</Button>
               </DialogCancel>
               <Button
                 variant="danger-solid"
                 disabled={writes.pending}
                 onClick={() => void remove()}
               >
-                {FORM_COPY.removeConfirm}
+                {copy.removeConfirm}
               </Button>
             </DialogActions>
           </DialogContent>

@@ -80,7 +80,7 @@ export const OVERVIEW_COPY = defineCopy(
     suggestionTitle: 'Gợi ý',
     suggestionError: 'Không tải được gợi ý.',
     suggestionLater: 'Để sau',
-    goalsTitle: GOALS_COPY.title,
+    goalsTitle: GOALS_COPY.vi.title,
     goalsLink: 'Tất cả mục tiêu',
     goalsLoading: 'Đang tải mục tiêu trên tổng quan',
     goalsError: 'Không tải được mục tiêu.',
@@ -266,7 +266,7 @@ export const OVERVIEW_COPY = defineCopy(
     totalWithWallets: (count) =>
       `Total assets · ${count} ${count === 1 ? 'wallet' : 'wallets'}`,
     incomeOfMonth: (month) => `${formatMonthChipLabel(month, 'en')} income`,
-    expenseOfMonth: (month) => `${formatMonthChipLabel(month, 'en')} spending`,
+    expenseOfMonth: (month) => `${formatMonthChipLabel(month, 'en')} expenses`,
     debtCount: (count) => `${count} ${count === 1 ? 'debt' : 'debts'}`,
     perDay: (amount) => `${amount}/day`,
     sourceAi: 'AI',
@@ -598,9 +598,11 @@ export function jarState(
 /** The third line of a goal; the fund's one follows S05. */
 export function goalLine(goal: Goal, language: Language = 'vi'): string {
   if (goal.kind === 'emergency') {
-    const projection = fundProjection(goal);
+    const projection = fundProjection(goal, language);
     if (projection !== null) return projection;
-    return goal.runwayTenths === null ? GOALS_COPY.noBasis : fundHeading(goal);
+    return goal.runwayTenths === null
+      ? GOALS_COPY[language].noBasis
+      : fundHeading(goal, language);
   }
   if (goal.status === 'behind' && goal.neededPerMonth !== null) {
     return WORDS[language].neededPerMonth(money(goal.neededPerMonth));

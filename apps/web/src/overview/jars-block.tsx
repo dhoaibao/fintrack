@@ -87,6 +87,7 @@ function BucketRow({
               bucket.spent,
               bucket.limit,
               bucket.expected,
+              language,
             )}
       </span>
     </li>
@@ -142,7 +143,9 @@ export function JarsBlock({
   const title = view?.plan
     ? copy.jarsPeriod(periodText(view.period, language))
     : copy.jarsTitle;
-  const method = view?.plan ? METHOD_COPY[view.plan.method].name : null;
+  const method = view?.plan
+    ? METHOD_COPY[language][view.plan.method].name
+    : null;
   const link =
     phone && view?.plan?.method === 'jars'
       ? copy.allJars(buckets.length)

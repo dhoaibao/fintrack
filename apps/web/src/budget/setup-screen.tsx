@@ -6,7 +6,15 @@ import {
   type BudgetMethod,
   type BudgetView,
 } from '@fintrack/shared';
-import { AmountText, Button, Card, Input, MoneyInput, cn } from '@fintrack/ui';
+import {
+  AmountText,
+  Button,
+  Card,
+  Input,
+  MoneyInput,
+  cn,
+  useCopy,
+} from '@fintrack/ui';
 import { useState } from 'react';
 import { setupBudget } from '../lib/api.js';
 import { useActiveWorkspace } from '../lib/workspace.js';
@@ -18,6 +26,7 @@ import {
   dayLabel,
   shareLabel,
 } from './copy.js';
+import { SETUP_COPY } from './form-copy.js';
 import type { BudgetWrite } from './queries.js';
 
 /** The day of that instant in the workspace timezone, not in UTC. */
@@ -76,6 +85,8 @@ export function StartButton({
   write: BudgetWrite;
   phone: boolean;
 }) {
+  const copy = useCopy(SETUP_COPY);
+  const methods = useCopy(METHOD_COPY);
   const { method, income, day, dayIsValid } = setup;
   return (
     <Button
@@ -90,7 +101,7 @@ export function StartButton({
         );
       }}
     >
-      Bắt đầu với {METHOD_COPY[method].name}
+      {copy.startWith(methods[method].name)}
     </Button>
   );
 }
@@ -109,6 +120,8 @@ export function SetupBody({
   setup: Setup;
   error: string | null;
 }) {
+  const words = useCopy(SETUP_COPY);
+  const methods = useCopy(METHOD_COPY);
   const timezone = useActiveWorkspace().timezone;
   const suggestion = view.salarySuggestion;
   const { method, setMethod, income, setIncome, startDay, setStartDay } = setup;
@@ -121,16 +134,18 @@ export function SetupBody({
     <>
       <Card className="flex flex-col gap-3 max-md:p-4 md:flex-row md:items-center md:gap-6">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h2 className="text-card-title text-text">Thu nhập mỗi tháng</h2>
+          <h2 className="text-card-title text-text">{words.income}</h2>
           <p className="text-small text-text-muted">
             {suggestion
-              ? `Lấy từ lương ghi nhận ngày ${dayLabel(localDay(suggestion.occurredAt, timezone))}. Sửa nếu thu nhập thay đổi.`
-              : 'Chưa có giao dịch lương nào. Nhập thu nhập bạn dùng để lập kế hoạch.'}
+              ? words.fromSalary(
+                  dayLabel(localDay(suggestion.occurredAt, timezone)),
+                )
+              : words.noSalary}
           </p>
         </div>
         <MoneyInput
           className="border border-border md:w-85"
-          label="Số tiền"
+          label={words.amount}
           kind="income"
           value={income}
           onValueChange={setIncome}
@@ -139,7 +154,7 @@ export function SetupBody({
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
         {METHOD_ORDER.map((item) => {
-          const copy = METHOD_COPY[item];
+          const copy = methods[item];
           const selected = item === method;
           return (
             <button
@@ -170,7 +185,7 @@ export function SetupBody({
                 </span>
                 {item === 'jars' ? (
                   <span className="ml-auto inline-flex h-5.5 items-center rounded-badge bg-primary-soft px-2 text-caption font-semibold whitespace-nowrap text-primary">
-                    Khuyên dùng
+                    {words.recommended}
                   </span>
                 ) : null}
               </span>
@@ -190,7 +205,7 @@ export function SetupBody({
                 ))}
               </span>
               <span className="mt-auto text-caption font-medium text-text-muted">
-                Hợp với: {copy.forWhom}
+                {words.suits(copy.forWhom)}
               </span>
             </button>
           );
@@ -202,17 +217,15 @@ export function SetupBody({
           <div className="flex min-w-0 flex-col gap-0.5">
             <h2 className="text-card-title text-text">
               {income !== null && parts.length > 0
-                ? `Xem trước · ${METHOD_COPY[method].name} với ${formatVnd(income)} ₫`
-                : `Xem trước · ${METHOD_COPY[method].name}`}
+                ? words.previewWith(methods[method].name, formatVnd(income))
+                : words.preview(methods[method].name)}
             </h2>
-            <p className="text-small text-text-muted">
-              Sửa tỉ lệ và hạn mức sau khi bắt đầu.
-            </p>
+            <p className="text-small text-text-muted">{words.editLater}</p>
           </div>
           <div className="md:w-50">
             <Input
-              label={<span className="sr-only">Ngày bắt đầu kỳ</span>}
-              suffix="ngày bắt đầu kỳ"
+              label={<span className="sr-only">{words.startDay}</span>}
+              suffix={words.startDaySuffix}
               type="number"
               min={1}
               max={28}
@@ -242,7 +255,7 @@ export function SetupBody({
                 </span>
                 <AmountText amount={parts[index]!} size={15} />
                 <span className="text-caption font-medium text-text-muted">
-                  {shareLabel(bucket.shareBps)} · mỗi tháng
+                  {words.monthly(shareLabel(bucket.shareBps))}
                 </span>
               </li>
             ))}
@@ -250,14 +263,12 @@ export function SetupBody({
         ) : (
           <div className="flex flex-col gap-0.5 rounded-icon bg-surface-2 px-4 py-3">
             <span className="text-body font-semibold text-text">
-              {method === 'envelopes'
-                ? 'Mỗi phong bì nhận một hạn mức riêng'
-                : 'Chia từng đồng tới khi còn 0 ₫ chưa phân bổ'}
+              {method === 'envelopes' ? words.envelopes : words.zeroBased}
             </span>
             <span className="text-small text-text-muted">
               {income !== null
-                ? `${formatVnd(income)} ₫ chưa được phân bổ. Thêm phong bì và hạn mức ở màn ngân sách sau khi bắt đầu.`
-                : 'Nhập thu nhập để xem số tiền cần phân bổ.'}
+                ? words.unassigned(formatVnd(income))
+                : words.needIncome}
             </span>
           </div>
         )}
@@ -265,7 +276,7 @@ export function SetupBody({
 
       {!setup.dayIsValid ? (
         <p role="alert" className={cn(NOTICE, 'bg-danger-soft text-danger')}>
-          Ngày bắt đầu kỳ phải từ 1 đến 28 để tháng nào cũng có ngày đó.
+          {words.startDayError}
         </p>
       ) : null}
       {error ? (

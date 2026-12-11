@@ -5,10 +5,9 @@ import {
   type DebtIcon,
   type DebtsView,
 } from '@fintrack/shared';
-import { cn } from '@fintrack/ui';
+import { cn, useLanguage } from '@fintrack/ui';
 import { BookOpen, Car, CreditCard, Gift, type LucideIcon } from 'lucide-react';
-import { monthText } from '../goals/copy.js';
-import { chartMonths, hasShare } from './copy.js';
+import { barLabel, chartLabel, chartMonths, hasShare } from './copy.js';
 
 export interface DebtLook {
   Icon: LucideIcon;
@@ -57,16 +56,13 @@ export function DebtBar({
   debt: Debt;
   className?: string;
 }) {
+  const language = useLanguage();
   // A Trả sau with no limit has nothing to fill (ADR-076).
   if (!hasShare(debt)) return null;
   return (
     <div
       role="progressbar"
-      aria-label={
-        isWalletDebt(debt.kind)
-          ? `Hạn mức đã dùng của ${debt.name}`
-          : `Phần đã trả của ${debt.name}`
-      }
+      aria-label={barLabel(debt, language)}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={debt.percent}
@@ -105,6 +101,7 @@ export function ProjectionChart({
   projection: DebtsView['projection'];
   size: keyof typeof CHARTS;
 }) {
+  const language = useLanguage();
   const box = CHARTS[size];
   const most = projection.reduce(
     (max, point) => (point.owed > max ? point.owed : max),
@@ -133,7 +130,7 @@ export function ProjectionChart({
           viewBox={`0 0 ${box.width} ${box.height}`}
           preserveAspectRatio="none"
           role="img"
-          aria-label={`Dư nợ giảm về 0 vào ${monthText(last.month)}`}
+          aria-label={chartLabel(last.month, language)}
           className="block"
         >
           <path
@@ -163,7 +160,7 @@ export function ProjectionChart({
           aria-hidden="true"
           className="relative h-4 text-caption font-medium text-text-muted"
         >
-          {chartMonths(projection).map((month) => (
+          {chartMonths(projection, language).map((month) => (
             // Under its point: the shift keeps both ends inside the chart.
             <span
               key={month.key}

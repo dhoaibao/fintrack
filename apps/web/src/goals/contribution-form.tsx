@@ -12,6 +12,7 @@ import {
   MoneyInput,
   SegmentedControl,
   Select,
+  useCopy,
 } from '@fintrack/ui';
 import { useState, type FormEvent } from 'react';
 import { contributeToGoal } from '../lib/api.js';
@@ -48,6 +49,10 @@ export function ContributionForm({
   onClose,
   onSaved,
 }: ContributionFormProps) {
+  const copy = useCopy(CONTRIBUTION_COPY);
+  const actionCopy = useCopy(ACTION_COPY);
+  const formCopy = useCopy(FORM_COPY);
+  const notices = useCopy(NOTICES);
   const writes = useGoalWrite(userId, workspaceId);
   const adds = direction === 'in';
   // Money for a goal never comes from a card; it may go to one.
@@ -73,11 +78,9 @@ export function ContributionForm({
 
   const amountProblem = () => {
     if (amount === null || amount <= 0n || amount > MAX_VND_AMOUNT) {
-      return CONTRIBUTION_COPY.amountError;
+      return copy.amountError;
     }
-    return !adds && amount > goal.saved
-      ? CONTRIBUTION_COPY.tooMuch(goal.saved)
-      : null;
+    return !adds && amount > goal.saved ? copy.tooMuch(goal.saved) : null;
   };
 
   async function submit(event: FormEvent) {
@@ -89,7 +92,7 @@ export function ContributionForm({
     const problem = amountProblem();
     if (problem) found.amount = problem;
     if (!choices.some(({ id }) => id === walletId)) {
-      found.walletId = CONTRIBUTION_COPY.walletError;
+      found.walletId = copy.walletError;
     }
     setErrors(found);
     if (Object.keys(found).length > 0) return;
@@ -104,12 +107,12 @@ export function ContributionForm({
     if (!outcome) return;
     if (outcome.ok) {
       onClose();
-      onSaved(adds ? NOTICES.added(amount!) : NOTICES.taken(amount!));
+      onSaved(adds ? notices.added(amount!) : notices.taken(amount!));
       return;
     }
     const fields = serverErrors(outcome.cause, {
-      amount: CONTRIBUTION_COPY.amountError,
-      walletId: CONTRIBUTION_COPY.walletError,
+      amount: copy.amountError,
+      walletId: copy.walletError,
     });
     const refused = fields.amount !== undefined;
     delete fields.amount;
@@ -122,8 +125,8 @@ export function ContributionForm({
     errors.amount ??
     (amountRefused
       ? adds
-        ? CONTRIBUTION_COPY.amountError
-        : CONTRIBUTION_COPY.tooMuch(goal.saved)
+        ? copy.amountError
+        : copy.tooMuch(goal.saved)
       : undefined);
 
   function turn(next: string) {
@@ -138,7 +141,7 @@ export function ContributionForm({
 
   const goalWallet = (
     <Select
-      label={adds ? CONTRIBUTION_COPY.to : CONTRIBUTION_COPY.from}
+      label={adds ? copy.to : copy.from}
       placeholder="—"
       options={own ? [walletOption(own)] : []}
       value={own?.id ?? null}
@@ -147,8 +150,8 @@ export function ContributionForm({
   );
   const otherWallet = (
     <Select
-      label={adds ? CONTRIBUTION_COPY.from : CONTRIBUTION_COPY.to}
-      placeholder={FORM_COPY.walletEmpty}
+      label={adds ? copy.from : copy.to}
+      placeholder={formCopy.walletEmpty}
       options={choices.map(walletOption)}
       value={walletId || null}
       disabled={writes.pending}
@@ -164,19 +167,19 @@ export function ContributionForm({
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       <fieldset disabled={writes.pending} className="contents">
         <SegmentedControl
-          label={CONTRIBUTION_COPY.direction}
+          label={copy.direction}
           size="md"
           stretch
           value={direction}
           options={[
-            { value: 'in', label: ACTION_COPY.add, disabled: writes.pending },
-            { value: 'out', label: ACTION_COPY.take, disabled: writes.pending },
+            { value: 'in', label: actionCopy.add, disabled: writes.pending },
+            { value: 'out', label: actionCopy.take, disabled: writes.pending },
           ]}
           onValueChange={turn}
         />
         <MoneyInput
           className="border border-border"
-          label={CONTRIBUTION_COPY.amount}
+          label={copy.amount}
           kind="transfer"
           value={amount}
           autoFocus
@@ -194,13 +197,11 @@ export function ContributionForm({
           {adds ? goalWallet : otherWallet}
         </div>
         <p className="text-caption leading-[17px] font-medium text-text-muted">
-          {CONTRIBUTION_COPY.hint}
+          {copy.hint}
         </p>
         {empty || choices.length === 0 ? (
           <p className={cn(NOTICE, 'bg-warning-soft text-warning')}>
-            {empty
-              ? CONTRIBUTION_COPY.nothingSaved
-              : CONTRIBUTION_COPY.noWallet}
+            {empty ? copy.nothingSaved : copy.noWallet}
           </p>
         ) : null}
         {formError ? (
@@ -211,14 +212,14 @@ export function ContributionForm({
       </fieldset>
       <DialogActions divided className={FORM_ACTIONS}>
         <Button variant="secondary" disabled={writes.pending} onClick={onClose}>
-          {FORM_COPY.cancel}
+          {formCopy.cancel}
         </Button>
         <Button
           type="submit"
           loading={writes.pending}
           disabled={empty || choices.length === 0}
         >
-          {adds ? CONTRIBUTION_COPY.addSubmit : CONTRIBUTION_COPY.takeSubmit}
+          {adds ? copy.addSubmit : copy.takeSubmit}
         </Button>
       </DialogActions>
     </form>

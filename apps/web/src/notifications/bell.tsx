@@ -1,5 +1,5 @@
 /** The bell of the shell (ADR-038, ADR-047). */
-import { cn } from '@fintrack/ui';
+import { cn, useCopy } from '@fintrack/ui';
 import { Bell } from 'lucide-react';
 import { useState } from 'react';
 import { useActiveWorkspace } from '../lib/workspace.js';
@@ -15,14 +15,15 @@ export function useNotificationCenter() {
   const { userId, workspaceId, timezone } = useActiveWorkspace();
   const unread = useNotificationsQuery(userId, workspaceId).data?.unread ?? 0;
   const [open, setOpen] = useState(false);
+  const copy = useCopy(NOTIFICATION_COPY);
 
   const overlay = (
     <FormOverlay
       open={open}
       onOpenChange={setOpen}
-      title={NOTIFICATION_COPY.title}
-      hint={NOTIFICATION_COPY.description}
-      description={NOTIFICATION_COPY.description}
+      title={copy.title}
+      hint={copy.description}
+      description={copy.description}
     >
       {userId && workspaceId ? (
         <NotificationList
@@ -80,7 +81,8 @@ export function BellButton({
   onClick: () => void;
   look?: BellLook;
 }) {
-  const name = NOTIFICATION_COPY.bell(unread);
+  const copy = useCopy(NOTIFICATION_COPY);
+  const name = copy.bell(unread);
   const { button, icon, dot } = LOOKS[look];
   return (
     <button

@@ -1,5 +1,5 @@
 /** The header of S07, which stands in every state of the screen (ADR-054). */
-import { Button } from '@fintrack/ui';
+import { Button, useCopy } from '@fintrack/ui';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { NARROW_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { AddTransactionButton } from '../shell/add-transaction-button.js';
@@ -23,6 +23,7 @@ export function AiHeader({
   add: AddProvider;
   onBack: () => void;
 }) {
+  const copy = useCopy(PAGE);
   // Below the old wide layout, the screen keeps the add of a transaction.
   const narrow = useMediaQuery(NARROW_QUERY);
   if (phone) {
@@ -31,19 +32,19 @@ export function AiHeader({
         <Button
           variant="secondary"
           size="icon-lg"
-          aria-label={PAGE.back}
+          aria-label={copy.back}
           onClick={onBack}
           className="shrink-0 [&_svg]:size-[17px]"
         >
           <ChevronLeft aria-hidden="true" strokeWidth={2.2} />
         </Button>
         <h1 className="min-w-0 flex-1 text-[17px] leading-6 font-bold text-text">
-          {PAGE.title}
+          {copy.title}
         </h1>
         <Button
           size="icon-lg"
-          aria-label={PAGE.add}
-          title={add.full ? PAGE.fullList : undefined}
+          aria-label={copy.add}
+          title={add.full ? copy.fullList : undefined}
           disabled={add.disabled}
           onClick={add.onAdd}
           className="shrink-0 [&_svg]:size-[17px]"
@@ -57,11 +58,11 @@ export function AiHeader({
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex items-center gap-1.5 text-small leading-[19px] text-text-muted">
-          <span>{PAGE.settings}</span>
+          <span>{copy.settings}</span>
           <ChevronRight aria-hidden="true" className="size-3.5 flex-none" />
-          <span className="font-semibold text-text-2">{PAGE.title}</span>
+          <span className="font-semibold text-text-2">{copy.title}</span>
         </div>
-        <h1 className="text-h1 text-text">{PAGE.title}</h1>
+        <h1 className="text-h1 text-text">{copy.title}</h1>
         <p className="text-body text-text-muted">{line}</p>
       </div>
       <div className="flex flex-col items-end gap-1.5">
@@ -69,12 +70,12 @@ export function AiHeader({
           {narrow ? <AddTransactionButton /> : null}
           <Button disabled={add.disabled} onClick={add.onAdd}>
             <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
-            {PAGE.add}
+            {copy.add}
           </Button>
         </div>
         {add.full ? (
           <span className="text-caption font-medium text-text-muted">
-            {PAGE.fullList}
+            {copy.fullList}
           </span>
         ) : null}
       </div>

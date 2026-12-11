@@ -1,6 +1,13 @@
 /** Screen S05, the list, as its boards draw it (ADR-052). */
 import type { GoalsView } from '@fintrack/shared';
-import { Button, Card, EmptyState, cn } from '@fintrack/ui';
+import {
+  Button,
+  Card,
+  EmptyState,
+  cn,
+  useCopy,
+  useLanguage,
+} from '@fintrack/ui';
 import { PiggyBank, Plus } from 'lucide-react';
 import { getTodayIsoDate } from '../lib/date.js';
 import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
@@ -35,6 +42,8 @@ function isEmpty(view: GoalsView) {
 }
 
 export function GoalsPage() {
+  const page = useCopy(GOALS_PAGE);
+  const language = useLanguage();
   const screen = useGoalsScreen();
   const phone = useMediaQuery(PHONE_QUERY);
   const { view } = screen;
@@ -51,8 +60,8 @@ export function GoalsPage() {
           !view
             ? ''
             : isEmpty(view)
-              ? GOALS_PAGE.emptyLine
-              : subtitle(view.goals)
+              ? page.emptyLine
+              : subtitle(view.goals, language)
         }
         create={
           member ? null : { onCreate: owner && (() => owner.create('sinking')) }
@@ -85,12 +94,16 @@ function Empty({
   phone: boolean;
   actions?: GoalActions;
 }) {
+  const copy = useCopy(GOALS_COPY);
+  const page = useCopy(GOALS_PAGE);
+  const actionCopy = useCopy(ACTION_COPY);
+  const language = useLanguage();
   if (!actions) {
     return (
       <EmptyState
         icon={PiggyBank}
-        title={GOALS_COPY.emptyTitle}
-        description={GOALS_COPY.emptyMember}
+        title={copy.emptyTitle}
+        description={copy.emptyMember}
       />
     );
   }
@@ -108,9 +121,9 @@ function Empty({
     <>
       <EmptyState
         icon={PiggyBank}
-        title={GOALS_COPY.emptyTitle}
-        description={offerText(view.basis.average, true)}
-        action={{ label: ACTION_COPY.createFund, onClick: createFund }}
+        title={copy.emptyTitle}
+        description={offerText(view.basis.average, true, language)}
+        action={{ label: actionCopy.createFund, onClick: createFund }}
       />
       <Button
         variant="secondary"
@@ -119,7 +132,7 @@ function Empty({
         className="w-full"
       >
         <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
-        {GOALS_PAGE.createOther}
+        {page.createOther}
       </Button>
     </>
   );
@@ -136,10 +149,12 @@ function List({
   actions?: GoalActions;
   screen: Screen;
 }) {
+  const copy = useCopy(GOALS_COPY);
+  const language = useLanguage();
   // A phone has no board for it, and had none before.
   const suggestion = phone
     ? null
-    : suggestionOf(view.goals, getTodayIsoDate(screen.timezone));
+    : suggestionOf(view.goals, getTodayIsoDate(screen.timezone), language);
   const fund = view.emergency ? (
     <FundCard
       fund={view.emergency}
@@ -168,11 +183,11 @@ function List({
 
       {view.goals.length === 0 ? (
         <Card className="max-md:p-4">
-          <p className="text-small text-text-muted">{GOALS_COPY.noGoals}</p>
+          <p className="text-small text-text-muted">{copy.noGoals}</p>
         </Card>
       ) : phone ? (
         <Card padding="none" className="px-4 py-0.5">
-          <ul aria-label={GOALS_COPY.goalsLabel}>
+          <ul aria-label={copy.goalsLabel}>
             {view.goals.map((goal) => (
               <GoalRow key={goal.id} goal={goal} />
             ))}
@@ -180,7 +195,7 @@ function List({
         </Card>
       ) : (
         <ul
-          aria-label={GOALS_COPY.goalsLabel}
+          aria-label={copy.goalsLabel}
           className="grid grid-cols-2 gap-4 xl:grid-cols-4"
         >
           {view.goals.map((goal) => (
@@ -196,7 +211,12 @@ function List({
         )}
       >
         <TransfersCard
-          rows={listTransfers(view, screen.walletName, screen.timezone)}
+          rows={listTransfers(
+            view,
+            screen.walletName,
+            screen.timezone,
+            language,
+          )}
           walletsFailed={screen.walletsFailed}
           onRetryWallets={screen.retryWallets}
         />

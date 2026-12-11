@@ -14,6 +14,7 @@ import {
   SegmentedControl,
   Select,
   Switch,
+  useLanguage,
 } from '@fintrack/ui';
 import { Check, Eye, EyeOff, Lock, ShieldCheck, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -25,6 +26,7 @@ import {
   testAiProviderDraft,
   updateAiProvider,
 } from '../lib/api.js';
+import { languageInEffect } from '../lib/language-in-effect.js';
 import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { useCategoriesQuery, useWalletsQuery } from '../lib/workspace.js';
 import {
@@ -33,16 +35,12 @@ import {
 } from '../quick-add/errors.js';
 import { FormOverlay } from '../shell/form-overlay.js';
 import {
-  BASE_URL_DROPPED,
-  FIELD_ERRORS,
+  FIELD_COPY,
+  FORM,
   formatSeconds,
-  FREE_TEXT_NOTE,
-  FULL,
-  KEY_AGAIN,
-  KEY_NOTE,
+  NOTES,
   protocolInfo,
   PROTOCOLS,
-  UNKNOWN_CREATE,
   type FieldName,
 } from './copy.js';
 import {
@@ -60,19 +58,9 @@ import { describeRowError, isGone, refusedFields } from './errors.js';
 import { TestBanner } from './test-banner.js';
 import type { ProviderWrites } from './use-provider-writes.js';
 
-const OPENAI_NOTE =
-  'OpenAI-compatible dùng cho OpenAI, DeepSeek, OpenRouter, Groq, Ollama và các dịch vụ cùng chuẩn.';
-const OPENAI_NOTE_SHORT =
-  'OpenAI-compatible: OpenAI, DeepSeek, OpenRouter, Groq, Ollama…';
-const SAVE_BEFORE_TEST = 'Lưu trước rồi kiểm tra, hoặc nhập lại API key.';
-// The test does not use the name, so a profile can be tested before it has one.
-const UNNAMED = 'Chưa đặt tên';
-
 // The labels and hints of the shared fields, so that all of them match.
 const LABEL = 'text-small font-semibold text-text-2';
 const HINT = 'text-caption font-medium text-text-muted';
-/** What a screen reader alone hears of the form. */
-const DESCRIPTION = 'Chuẩn API, địa chỉ, key và model của nhà cung cấp';
 
 type TestState =
   | { status: 'idle' }
@@ -81,12 +69,13 @@ type TestState =
 
 /** What went wrong with a save, when no field is to blame. */
 function describeSaveFailure(cause: unknown, creating: boolean): string {
+  const notes = NOTES[languageInEffect()];
   const described = describeQuickAddError(cause);
   const code = cause instanceof ApiRequestError ? cause.code : null;
   // A missing master key comes with status 409 too, so the code decides.
-  if (creating && code === 'CONFLICT') return FULL;
+  if (creating && code === 'CONFLICT') return notes.full;
   return creating && saveMayHaveHappened(cause, false)
-    ? `${described} ${UNKNOWN_CREATE}`
+    ? `${described} ${notes.unknownCreate}`
     : described;
 }
 
@@ -106,6 +95,9 @@ export function ProviderForm({
   onDeleting: (providerId: string) => void;
 }) {
   const ids = useId();
+  const language = useLanguage();
+  const copy = FORM[language];
+  const notes = NOTES[language];
   const [values, setValues] = useState(() => initialValues(stored));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -139,7 +131,7 @@ export function ProviderForm({
     };
   }, []);
 
-  const title = stored ? 'Sửa nhà cung cấp' : 'Thêm nhà cung cấp';
+  const title = stored ? copy.editTitle : copy.addTitle;
   const keyBlank = values.apiKey.trim() === '';
   const savedTest =
     stored !== null && keyBlank && testsAsStored(values, stored);
@@ -169,24 +161,26 @@ export function ProviderForm({
   /** Puts a refusal of the API at its fields, or under the form. */
   function explain(cause: unknown, fallback: string) {
     const known = refusedFields(cause).filter((field): field is FieldName =>
-      Object.hasOwn(FIELD_ERRORS, field),
+      Object.hasOwn(FIELD_COPY.vi, field),
     );
     if (known.length === 0) {
       setFormError(fallback);
       return;
     }
     const next: FieldErrors = {};
-    for (const field of known) next[field] = FIELD_ERRORS[field];
+    for (const field of known) next[field] = FIELD_COPY[language][field];
     // Unchanged, and refused: the operator took it off the allowed list.
     if (next.baseUrl && stored && values.baseUrl.trim() === stored.baseUrl) {
-      next.baseUrl = BASE_URL_DROPPED;
+      next.baseUrl = notes.baseUrlDropped;
     }
-    if (next.apiKey && stored && keyBlank) next.apiKey = KEY_AGAIN;
+    if (next.apiKey && stored && keyBlank) next.apiKey = notes.keyAgain;
     setErrors(next);
   }
 
   async function save() {
-    const checked = stored ? checkChange(values, stored) : checkWithKey(values);
+    const checked = stored
+      ? checkChange(values, stored, language)
+      : checkWithKey(values, language);
     if (!checked.ok) {
       setErrors(checked.errors);
       return;
@@ -237,10 +231,10 @@ export function ProviderForm({
     if (savedTest) {
       send = () => testAiProvider(workspaceId, stored!.id, stored!.timeoutMs);
     } else {
-      const checked = checkWithKey({
-        ...values,
-        name: values.name.trim() || UNNAMED,
-      });
+      const checked = checkWithKey(
+        { ...values, name: values.name.trim() || copy.unnamed },
+        language,
+      );
       if (!checked.ok) {
         setErrors(checked.errors);
         return;
@@ -264,7 +258,10 @@ export function ProviderForm({
     } catch (cause) {
       if (current()) {
         setTest({ status: 'idle' });
-        explain(cause, describeRowError(cause, values.name.trim() || UNNAMED));
+        explain(
+          cause,
+          describeRowError(cause, values.name.trim() || copy.unnamed),
+        );
       }
     }
     if (testingVersion.current === started) testingVersion.current = null;
@@ -275,10 +272,10 @@ export function ProviderForm({
   const protocolField = (
     <div className="flex flex-col gap-1.5">
       <span aria-hidden="true" className={LABEL}>
-        Chuẩn API
+        {copy.protocol}
       </span>
       <SegmentedControl
-        label="Chuẩn API"
+        label={copy.protocol}
         size="md"
         stretch
         options={PROTOCOLS.map((protocol) => ({
@@ -291,14 +288,16 @@ export function ProviderForm({
         }
       />
       {values.protocol === 'openai' ? (
-        <span className={HINT}>{phone ? OPENAI_NOTE_SHORT : OPENAI_NOTE}</span>
+        <span className={HINT}>
+          {phone ? copy.openaiNoteShort : copy.openaiNote}
+        </span>
       ) : null}
     </div>
   );
 
   const nameField = (
     <Input
-      label="Tên hiển thị"
+      label={copy.name}
       value={values.name}
       maxLength={60}
       autoComplete="off"
@@ -323,7 +322,7 @@ export function ProviderForm({
         onChange={(event) => change({ baseUrl: event.target.value })}
       />
       <span id={`${ids}-url-hint`} className={HINT}>
-        {info.baseUrlHint}
+        {copy.baseUrlHints[info.value]}
       </span>
     </div>
   );
@@ -331,8 +330,8 @@ export function ProviderForm({
   const keyPlaceholder = !stored
     ? undefined
     : hasMoved(values, stored)
-      ? 'Nhập lại API key'
-      : `•••• ${stored.keyLast4} · để trống để giữ key cũ`;
+      ? copy.keyAgain
+      : copy.keepKey(stored.keyLast4);
   const Reveal = showKey ? EyeOff : Eye;
   const keyField = (
     <div className="relative min-w-0">
@@ -358,7 +357,7 @@ export function ProviderForm({
       {/* 25px: the label and its gap; 40px, and 44px to touch on a phone. */}
       <button
         type="button"
-        aria-label={showKey ? 'Ẩn API key' : 'Hiện API key'}
+        aria-label={showKey ? copy.hideKey : copy.showKey}
         aria-pressed={showKey}
         onClick={() => setShowKey(!showKey)}
         className="absolute top-6.25 right-0 flex size-10 cursor-pointer items-center justify-center rounded-control text-text-muted outline-hidden focus-visible:shadow-halo-button max-md:after:absolute max-md:after:-inset-0.5"
@@ -387,7 +386,7 @@ export function ProviderForm({
       <div className="flex min-w-0 flex-col gap-1.5">
         <span className="flex justify-between gap-3">
           <label htmlFor={`${ids}-temperature`} className={LABEL}>
-            Độ sáng tạo
+            {copy.temperature}
           </label>
           <span aria-hidden="true" className="text-small text-text-muted">
             {String(values.temperature).replace('.', ',')}
@@ -410,9 +409,12 @@ export function ProviderForm({
 
   const timeoutField = (
     <Select
-      label="Chờ tối đa"
+      label={copy.timeout}
       options={timeoutChoices(stored?.timeoutMs ?? values.timeoutMs).map(
-        (ms) => ({ value: String(ms), label: `${formatSeconds(ms)} giây` }),
+        (ms) => ({
+          value: String(ms),
+          label: copy.seconds(formatSeconds(ms)),
+        }),
       )}
       value={String(values.timeoutMs)}
       onValueChange={(next) => change({ timeoutMs: Number(next) })}
@@ -429,7 +431,7 @@ export function ProviderForm({
       onClick={() => void runTest()}
       className={phone ? 'w-full' : undefined}
     >
-      Kiểm tra kết nối
+      {copy.test}
       {test.status === 'running' ? null : (
         <ShieldCheck aria-hidden="true" className="size-4" strokeWidth={2.2} />
       )}
@@ -443,7 +445,7 @@ export function ProviderForm({
       onClick={onClose}
       className={phone ? 'flex-1' : undefined}
     >
-      Hủy
+      {copy.cancel}
     </Button>
   );
 
@@ -455,7 +457,7 @@ export function ProviderForm({
       onClick={() => void save()}
       className={phone ? 'flex-1' : undefined}
     >
-      {phone || stored ? 'Lưu' : 'Lưu và thêm vào cuối chuỗi'}
+      {phone || stored ? copy.save : copy.saveLast}
       {saving ? null : (
         <Check aria-hidden="true" className="size-4" strokeWidth={2.2} />
       )}
@@ -477,15 +479,15 @@ export function ProviderForm({
           <Trash2 />
         </DialogIcon>
         <DialogTitle className="[overflow-wrap:anywhere]">
-          Xóa {stored.name}?
+          {copy.removeTitle(stored.name)}
         </DialogTitle>
-        <DialogDescription>Key đã lưu cũng bị xóa.</DialogDescription>
+        <DialogDescription>{copy.removeText}</DialogDescription>
         <DialogActions className="max-md:*:h-11">
           <DialogCancel asChild>
-            <Button variant="secondary">Hủy</Button>
+            <Button variant="secondary">{copy.cancel}</Button>
           </DialogCancel>
           <Button variant="danger-solid" onClick={() => void remove()}>
-            Xóa nhà cung cấp
+            {copy.remove}
           </Button>
         </DialogActions>
       </DialogContent>
@@ -500,7 +502,7 @@ export function ProviderForm({
       }}
       title={title}
       hint={null}
-      description={DESCRIPTION}
+      description={copy.description}
     >
       {/* No form element: nothing here may submit or keep the key. */}
       <div className="flex flex-col gap-4">
@@ -527,7 +529,7 @@ export function ProviderForm({
               checked={values.enabled}
               onChange={(enabled) => change({ enabled }, false)}
             >
-              Bật
+              {copy.enabled}
             </Switch>
             <Button
               ref={removeButton}
@@ -536,7 +538,7 @@ export function ProviderForm({
               onClick={() => setConfirming(true)}
               className="max-md:h-11"
             >
-              Xóa nhà cung cấp
+              {copy.remove}
               <Trash2 aria-hidden="true" className="size-4" strokeWidth={2.2} />
             </Button>
           </div>
@@ -556,8 +558,8 @@ export function ProviderForm({
             strokeWidth={2}
           />
           <div className="flex min-w-0 flex-col gap-1">
-            <p>{KEY_NOTE}</p>
-            <p>{FREE_TEXT_NOTE}</p>
+            <p>{notes.key}</p>
+            <p>{notes.freeText}</p>
           </div>
         </div>
         {formError ? (
@@ -570,7 +572,7 @@ export function ProviderForm({
         ) : null}
         {testBlocked ? (
           <p id={`${ids}-test-hint`} className={HINT}>
-            {SAVE_BEFORE_TEST}
+            {copy.saveBeforeTest}
           </p>
         ) : null}
         {phone ? (

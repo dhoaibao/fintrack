@@ -3,9 +3,11 @@ import {
   MAX_RECURRENCE_INTERVAL,
   parseRecurrenceRule,
   recurrenceStartProblem,
+  type Language,
   type RecurrenceFrequency,
   type RecurrenceRule,
 } from '@fintrack/shared';
+import { defineCopy } from '@fintrack/ui';
 import { addDaysToIsoDate } from '../lib/date.js';
 import {
   FIELD_ERRORS,
@@ -33,23 +35,48 @@ export type BuiltSchedule =
   | { ok: true; rrule: string; startsOn: string }
   | { ok: false; errors: ScheduleErrors };
 
-const WEEKDAYS = [
-  'Chủ nhật',
-  'Thứ Hai',
-  'Thứ Ba',
-  'Thứ Tư',
-  'Thứ Năm',
-  'Thứ Sáu',
-  'Thứ Bảy',
-] as const;
+const SCHEDULE_COPY = defineCopy(
+  {
+    // Sunday first, as getUTCDay counts.
+    weekdays: [
+      'Chủ nhật',
+      'Thứ Hai',
+      'Thứ Ba',
+      'Thứ Tư',
+      'Thứ Năm',
+      'Thứ Sáu',
+      'Thứ Bảy',
+    ],
+    every: (interval: number, unit: string) => `Mỗi ${interval} ${unit}`,
+    monthDay: (day: number) => `ngày ${day}`,
+    until: (date: string) => `đến ${date}`,
+  },
+  {
+    weekdays: [
+      'Sunday',
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+    ],
+    every: (interval: number, unit: string) => `Every ${interval} ${unit}`,
+    monthDay: (day: number) => `day ${day}`,
+    until: (date: string) => `until ${date}`,
+  },
+);
 
 /** The weekday of a calendar date, read in UTC so no timezone moves it. */
 function utcWeekday(isoDate: string): number {
   return new Date(`${isoDate}T00:00:00Z`).getUTCDay();
 }
 
-export function weekdayName(isoDate: string): string {
-  return WEEKDAYS[utcWeekday(isoDate)] ?? '';
+export function weekdayName(
+  isoDate: string,
+  language: Language = 'vi',
+): string {
+  return SCHEDULE_COPY[language].weekdays[utcWeekday(isoDate)] ?? '';
 }
 
 export function dayAndMonth(isoDate: string): string {
@@ -172,7 +199,9 @@ export function effectiveStartsOn(
 export function buildSchedule(
   values: ScheduleValues,
   today: string,
+  language: Language = 'vi',
 ): BuiltSchedule {
+  const fieldErrors = FIELD_ERRORS[language];
   const errors: ScheduleErrors = {};
   const intervalText = values.interval.trim();
   const interval = Number(intervalText);
@@ -180,16 +209,16 @@ export function buildSchedule(
     !/^[1-9]\d{0,2}$/.test(intervalText) ||
     interval > MAX_RECURRENCE_INTERVAL
   ) {
-    errors.interval = FIELD_ERRORS.interval;
+    errors.interval = fieldErrors.interval;
   }
   if (values.frequency === 'MONTHLY' && values.monthDay === '') {
-    errors.monthDay = FIELD_ERRORS.monthDay;
+    errors.monthDay = fieldErrors.monthDay;
   }
   if (values.startsOn === '' || values.startsOn < today) {
-    errors.startsOn = FIELD_ERRORS.startsOn;
+    errors.startsOn = fieldErrors.startsOn;
   }
   const until = values.endMode === 'onDate' ? values.until : null;
-  if (until === '') errors.until = FIELD_ERRORS.untilMissing;
+  if (until === '') errors.until = fieldErrors.untilMissing;
 
   const rule: RecurrenceRule = {
     frequency: values.frequency,
@@ -199,8 +228,8 @@ export function buildSchedule(
   };
   if (!errors.startsOn) {
     const problem = recurrenceStartProblem(rule, values.startsOn);
-    if (problem?.path === 'startsOn') errors.startsOn = FIELD_ERRORS.leapDay;
-    if (problem?.path === 'rrule') errors.until = FIELD_ERRORS.untilEarly;
+    if (problem?.path === 'startsOn') errors.startsOn = fieldErrors.leapDay;
+    if (problem?.path === 'rrule') errors.until = fieldErrors.untilEarly;
   }
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
@@ -212,24 +241,29 @@ export function buildSchedule(
 }
 
 /** A stored schedule in words, as ADR-035 writes them. */
-export function describeSchedule(rrule: string, startsOn: string): string {
+export function describeSchedule(
+  rrule: string,
+  startsOn: string,
+  language: Language = 'vi',
+): string {
   const parsed = parseRecurrenceRule(rrule);
   if (!parsed.ok) return rrule;
   const { frequency, interval, monthDay, until } = parsed.rule;
+  const words = SCHEDULE_COPY[language];
   const parts = [
     interval === 1
-      ? FREQUENCY_LABELS[frequency]
-      : `Mỗi ${interval} ${FREQUENCY_UNITS[frequency]}`,
+      ? FREQUENCY_LABELS[language][frequency]
+      : words.every(interval, FREQUENCY_UNITS[language][frequency](interval)),
   ];
-  if (frequency === 'WEEKLY') parts.push(weekdayName(startsOn));
+  if (frequency === 'WEEKLY') parts.push(weekdayName(startsOn, language));
   if (frequency === 'MONTHLY' && monthDay !== null) {
     parts.push(
       monthDay === -1
-        ? FORM_COPY.monthDayLast.toLowerCase()
-        : `ngày ${monthDay}`,
+        ? FORM_COPY[language].monthDayLast.toLowerCase()
+        : words.monthDay(monthDay),
     );
   }
   if (frequency === 'YEARLY') parts.push(dayAndMonth(startsOn));
-  if (until !== null) parts.push(`đến ${fullDate(until)}`);
+  if (until !== null) parts.push(words.until(fullDate(until)));
   return parts.join(' · ');
 }

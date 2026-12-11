@@ -2,13 +2,20 @@
  * What the owner can do on S06, for both of its screens: the forms, and the
  * one-click change of the strategy.
  */
-import type { Debt, DebtKind, DebtStrategy, DebtsView } from '@fintrack/shared';
-import { Button, Skeleton, useToast } from '@fintrack/ui';
+import type {
+  Debt,
+  DebtKind,
+  DebtStrategy,
+  DebtsView,
+  Language,
+} from '@fintrack/shared';
+import { Button, Skeleton, useCopy, useLanguage, useToast } from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { serverErrors } from '../goals/fields.js';
 import { ApiRequestError } from '../lib/api.js';
+import { languageInEffect } from '../lib/language-in-effect.js';
 import { useCategoriesQuery, useWalletsQuery } from '../lib/workspace.js';
 import { FormOverlay } from '../shell/form-overlay.js';
 import { getTodayIsoDate } from '../lib/date.js';
@@ -51,29 +58,35 @@ export interface DebtActions {
 }
 
 /** What each form says about a field that the API refused. */
-const FORM_FIELDS: Record<Opening['type'], Record<string, string>> = {
-  form: FIELD_ERRORS,
-  payment: {
-    amount: PAYMENT_COPY.amountError,
-    walletId: PAYMENT_COPY.walletError,
-    categoryId: PAYMENT_COPY.categoryError,
-  },
-  schedule: {},
-  purchase: {
-    title: PURCHASE_COPY.itemError,
-    categoryId: PURCHASE_COPY.categoryError,
-    feeCategoryId: PURCHASE_COPY.categoryError,
-    price: PURCHASE_COPY.priceError,
-    completedOn: PURCHASE_COPY.completedLater,
-    installments: PURCHASE_COPY.overCap,
-  },
-  plan: { extraAmount: PLAN_COPY.error },
-};
+function formFields(
+  language: Language,
+): Record<Opening['type'], Record<string, string>> {
+  const payment = PAYMENT_COPY[language];
+  const purchase = PURCHASE_COPY[language];
+  return {
+    form: FIELD_ERRORS[language],
+    payment: {
+      amount: payment.amountError,
+      walletId: payment.walletError,
+      categoryId: payment.categoryError,
+    },
+    schedule: {},
+    purchase: {
+      title: purchase.itemError,
+      categoryId: purchase.categoryError,
+      feeCategoryId: purchase.categoryError,
+      price: purchase.priceError,
+      completedOn: purchase.completedLater,
+      installments: purchase.overCap,
+    },
+    plan: { extraAmount: PLAN_COPY[language].error },
+  };
+}
 
 function messageOf(cause: unknown): string {
   return cause instanceof ApiRequestError
     ? cause.userMessage
-    : FORM_COPY.saveError;
+    : FORM_COPY[languageInEffect()].saveError;
 }
 
 export function useDebtActions({
@@ -87,6 +100,14 @@ export function useDebtActions({
   view: DebtsView | undefined;
   timezone: string;
 }) {
+  const language = useLanguage();
+  const copy = useCopy(DEBTS_COPY);
+  const formCopy = useCopy(FORM_COPY);
+  const notices = useCopy(NOTICES);
+  const paymentCopy = useCopy(PAYMENT_COPY);
+  const planCopy = useCopy(PLAN_COPY);
+  const scheduleCopy = useCopy(SCHEDULE_COPY);
+  const purchaseCopy = useCopy(PURCHASE_COPY);
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -141,7 +162,7 @@ export function useDebtActions({
     toast({
       tone: 'error',
       title,
-      action: { label: FORM_COPY.close, onClick: () => {} },
+      action: { label: formCopy.close, onClick: () => {} },
     });
 
   /**
@@ -152,7 +173,7 @@ export function useDebtActions({
     if (!(cause instanceof ApiRequestError)) return false;
     if (cause.code === 'NOT_FOUND') {
       void toList();
-      notify(DEBTS_COPY.notFound);
+      notify(copy.notFound);
       return true;
     }
     if (cause.code === 'FORBIDDEN') {
@@ -173,13 +194,13 @@ export function useDebtActions({
       return {
         line:
           cause.details[0]?.path[0] !== 'card'
-            ? FORM_COPY.walletTaken
+            ? formCopy.walletTaken
             : kind === 'pay_later'
-              ? FORM_COPY.payLaterArchived
-              : FORM_COPY.cardArchived,
+              ? formCopy.payLaterArchived
+              : formCopy.cardArchived,
       };
     }
-    const fields = serverErrors(cause, FORM_FIELDS[form]);
+    const fields = serverErrors(cause, formFields(language)[form]);
     return Object.keys(fields).length > 0
       ? { fields }
       : { line: messageOf(cause) };
@@ -213,13 +234,13 @@ export function useDebtActions({
     );
     if (!outcome) return;
     if (outcome.ok) {
-      toast({ tone: 'compact', title: NOTICES.strategy(strategy) });
+      toast({ tone: 'compact', title: notices.strategy(strategy) });
     } else if (!handled(outcome.cause)) {
       toast({
         tone: 'error',
         title: messageOf(outcome.cause),
         action: {
-          label: FORM_COPY.retry,
+          label: formCopy.retry,
           onClick: () => void choose(strategy),
         },
       });
@@ -254,27 +275,27 @@ export function useDebtActions({
   const title = !ready
     ? ''
     : what.type === 'plan'
-      ? PLAN_COPY.title
+      ? planCopy.title
       : what.type === 'payment'
-        ? PAYMENT_COPY.title(debt!.name)
+        ? paymentCopy.title(debt!.name)
         : what.type === 'schedule'
-          ? SCHEDULE_COPY.editTitle(debt!.name)
+          ? scheduleCopy.editTitle(debt!.name)
           : what.type === 'purchase'
-            ? PURCHASE_COPY.title(debt!.name)
+            ? purchaseCopy.title(debt!.name)
             : debt
-              ? FORM_COPY.editTitle
-              : FORM_COPY.createTitle;
+              ? formCopy.editTitle
+              : formCopy.createTitle;
   const description = !ready
     ? ''
     : what.type === 'plan'
-      ? PLAN_COPY.description
+      ? planCopy.description
       : what.type === 'payment'
-        ? PAYMENT_COPY.description
+        ? paymentCopy.description
         : what.type === 'schedule'
-          ? SCHEDULE_COPY.description
+          ? scheduleCopy.description
           : what.type === 'purchase'
-            ? PURCHASE_COPY.description
-            : FORM_COPY.description;
+            ? purchaseCopy.description
+            : formCopy.description;
 
   function body() {
     if (!ready) return null;
@@ -327,7 +348,7 @@ export function useDebtActions({
       return wallets.isError || categories.isError ? (
         <div className="flex flex-col items-center gap-3 py-4 text-center">
           <p role="alert" className="text-small text-text-2">
-            {FORM_COPY.choicesError}
+            {formCopy.choicesError}
           </p>
           <Button
             variant="secondary"
@@ -337,13 +358,13 @@ export function useDebtActions({
               void categories.refetch();
             }}
           >
-            {FORM_COPY.retry}
+            {formCopy.retry}
           </Button>
         </div>
       ) : (
         <div
           role="status"
-          aria-label={FORM_COPY.loadingChoices}
+          aria-label={formCopy.loadingChoices}
           className="flex flex-col gap-3"
         >
           <Skeleton className="h-32 w-full rounded-notice" />
@@ -377,9 +398,9 @@ export function useDebtActions({
   const line = !ready
     ? null
     : what.type === 'plan'
-      ? PLAN_COPY.line
+      ? planCopy.line
       : what.type === 'form' && !debt
-        ? FORM_COPY.line
+        ? formCopy.line
         : null;
 
   const overlay = (

@@ -1,6 +1,7 @@
 import { ApiRequestError } from '../lib/api.js';
 import { describeQuickAddError } from '../quick-add/errors.js';
-import { BASE_URL_DROPPED, GONE, STALE_LIST } from './copy.js';
+import { languageInEffect } from '../lib/language-in-effect.js';
+import { NOTES } from './copy.js';
 
 export function isGone(cause: unknown): boolean {
   return cause instanceof ApiRequestError && cause.status === 404;
@@ -19,9 +20,10 @@ export function refusedFields(cause: unknown): string[] {
  * may have taken off the allowed list.
  */
 export function describeRowError(cause: unknown, name: string): string {
-  if (isGone(cause)) return GONE;
+  const notes = NOTES[languageInEffect()];
+  if (isGone(cause)) return notes.gone;
   if (refusedFields(cause).includes('baseUrl')) {
-    return `${name}: ${BASE_URL_DROPPED}`;
+    return `${name}: ${notes.baseUrlDropped}`;
   }
   return describeQuickAddError(cause);
 }
@@ -30,6 +32,6 @@ export function describeRowError(cause: unknown, name: string): string {
 export function describeOrderError(cause: unknown): string {
   const status = cause instanceof ApiRequestError ? cause.status : null;
   return status === 400 || status === 404 || status === 409
-    ? STALE_LIST
+    ? NOTES[languageInEffect()].staleList
     : describeQuickAddError(cause);
 }

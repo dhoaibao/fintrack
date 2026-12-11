@@ -9,7 +9,7 @@ import type {
   GoalsView,
   UpdateGoalInput,
 } from '@fintrack/shared';
-import { Button, Skeleton, useToast } from '@fintrack/ui';
+import { Button, Skeleton, useCopy, useLanguage, useToast } from '@fintrack/ui';
 import { useRef, useState } from 'react';
 import { updateGoal } from '../lib/api.js';
 import { useWalletsQuery } from '../lib/workspace.js';
@@ -53,19 +53,21 @@ function WalletsState({
   failed: boolean;
   onRetry: () => void;
 }) {
+  const copy = useCopy(GOALS_COPY);
+  const formCopy = useCopy(FORM_COPY);
   return failed ? (
     <div className="flex flex-col items-center gap-3 py-4 text-center">
       <p role="alert" className="text-small text-text-2">
-        {FORM_COPY.walletsError}
+        {formCopy.walletsError}
       </p>
       <Button variant="secondary" onClick={onRetry} className="max-md:h-11">
-        {GOALS_COPY.retry}
+        {copy.retry}
       </Button>
     </div>
   ) : (
     <div
       role="status"
-      aria-label={FORM_COPY.walletsLoading}
+      aria-label={formCopy.walletsLoading}
       className="flex flex-col gap-3"
     >
       <Skeleton className="h-10 w-full rounded-control" />
@@ -88,6 +90,11 @@ export function useGoalActions({
   onRemoved?: () => void;
 }) {
   const { toast } = useToast();
+  const copy = useCopy(GOALS_COPY);
+  const formCopy = useCopy(FORM_COPY);
+  const contribution = useCopy(CONTRIBUTION_COPY);
+  const notices = useCopy(NOTICES);
+  const language = useLanguage();
   const wallets = useWalletsQuery(workspaceId);
   const writes = useGoalWrite(userId ?? '', workspaceId ?? '');
   const [open, setOpen] = useState(false);
@@ -135,7 +142,7 @@ export function useGoalActions({
         tone: 'error',
         title: errorMessage(outcome.cause),
         action: {
-          label: 'Thử lại',
+          label: copy.retry,
           onClick: () => void change(goal, patch, notice),
         },
       });
@@ -157,7 +164,7 @@ export function useGoalActions({
       void change(
         goal,
         { auto: { amount, day, walletId, enabled: !enabled } },
-        enabled ? NOTICES.autoOff : NOTICES.autoOn,
+        enabled ? notices.autoOff : notices.autoOn,
       );
     },
     raiseAuto: (goal) => {
@@ -177,11 +184,11 @@ export function useGoalActions({
             enabled: true,
           },
         },
-        NOTICES.raised,
+        notices.raised,
       );
     },
     postpone: (goal) =>
-      void change(goal, { deadline: goal.projectedMonth! }, NOTICES.postponed),
+      void change(goal, { deadline: goal.projectedMonth! }, notices.postponed),
     busy: writes.pending,
   };
 
@@ -204,14 +211,12 @@ export function useGoalActions({
   const title = !what
     ? ''
     : what.type === 'form'
-      ? goalFormTitle(what.kind, what.goalId !== null)
+      ? goalFormTitle(what.kind, what.goalId !== null, language)
       : what.direction === 'in'
-        ? CONTRIBUTION_COPY.addTitle(goal?.name ?? '')
-        : CONTRIBUTION_COPY.takeTitle(goal?.name ?? '');
+        ? contribution.addTitle(goal?.name ?? '')
+        : contribution.takeTitle(goal?.name ?? '');
   const description =
-    what?.type === 'money'
-      ? CONTRIBUTION_COPY.description
-      : FORM_COPY.description;
+    what?.type === 'money' ? contribution.description : formCopy.description;
 
   const sheet = (
     <FormOverlay
@@ -222,7 +227,7 @@ export function useGoalActions({
         setOpen(next);
       }}
       title={title}
-      hint={what?.type === 'form' ? FORM_COPY.description : null}
+      hint={what?.type === 'form' ? formCopy.description : null}
       description={description}
     >
       {!ready ? null : wallets.data === undefined ? (

@@ -3,10 +3,9 @@
  * on a phone (ADR-024, ADR-054).
  */
 import type { QuickAddFigures } from '@fintrack/shared';
-import { Card, cn, Skeleton } from '@fintrack/ui';
-import { describeCompactFigures, describeFigures } from './copy.js';
+import { Card, cn, Skeleton, useCopy, useLanguage } from '@fintrack/ui';
+import { describeCompactFigures, describeFigures, LIST } from './copy.js';
 
-const NAME = 'Số liệu trong tháng';
 const GRID = 'grid grid-cols-3 gap-3';
 
 export function FigureCards({
@@ -16,10 +15,12 @@ export function FigureCards({
   figures: QuickAddFigures;
   phone: boolean;
 }) {
+  const language = useLanguage();
+  const name = LIST[language].figures;
   if (phone) {
-    const { title, columns } = describeCompactFigures(figures);
+    const { title, columns } = describeCompactFigures(figures, language);
     return (
-      <section aria-label={NAME}>
+      <section aria-label={name}>
         <Card padding="none" className="flex flex-col gap-2.5 p-4">
           <h2 className="text-small leading-[19px] font-semibold text-text-2">
             {title}
@@ -50,8 +51,8 @@ export function FigureCards({
     );
   }
   return (
-    <section aria-label={NAME} className={GRID}>
-      {describeFigures(figures).map(({ title, value, note }) => (
+    <section aria-label={name} className={GRID}>
+      {describeFigures(figures, language).map(({ title, value, note }) => (
         <Card
           key={title}
           padding="none"
@@ -69,10 +70,11 @@ export function FigureCards({
 }
 
 export function FiguresLoading({ phone }: { phone: boolean }) {
+  const copy = useCopy(LIST);
   return (
     <div
       role="status"
-      aria-label="Đang tải số liệu"
+      aria-label={copy.figuresLoading}
       className={phone ? 'flex flex-col' : GRID}
     >
       {phone ? (

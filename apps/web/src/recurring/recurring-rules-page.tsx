@@ -8,6 +8,8 @@ import {
   cn,
   EmptyState,
   Skeleton,
+  useCopy,
+  useLanguage,
   useToast,
 } from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
@@ -31,11 +33,11 @@ import { describeSchedule, fullDate } from './schedule.js';
 
 type RuleFilter = 'all' | 'active' | 'paused';
 
-const FILTERS: readonly { filter: RuleFilter; label: string }[] = [
-  { filter: 'all', label: RECURRING_COPY.filterAll },
-  { filter: 'active', label: RECURRING_COPY.filterActive },
-  { filter: 'paused', label: RECURRING_COPY.filterPaused },
-];
+const FILTERS = [
+  { filter: 'all', label: 'filterAll' },
+  { filter: 'active', label: 'filterActive' },
+  { filter: 'paused', label: 'filterPaused' },
+] as const;
 
 /** "Thêm lịch định kỳ" of the header; `onAdd` absent while it cannot act. */
 interface AddAction {
@@ -54,17 +56,18 @@ function PageHeader({
   /** Null for a member, who cannot add. */
   add: AddAction | null;
 }) {
+  const copy = useCopy(RECURRING_COPY);
   if (phone) {
     return (
       <>
         <header className="flex min-h-11 items-center gap-2.5">
           <h1 className="min-w-0 flex-1 text-[17px] leading-6 font-bold text-text">
-            {RECURRING_COPY.title}
+            {copy.title}
           </h1>
           {add ? (
             <Button
               size="icon-lg"
-              aria-label={RECURRING_COPY.add}
+              aria-label={copy.add}
               disabled={!add.onAdd}
               onClick={add.onAdd}
               className="[&_svg]:size-[17px]"
@@ -83,7 +86,7 @@ function PageHeader({
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1">
           <nav
-            aria-label={RECURRING_COPY.crumbs}
+            aria-label={copy.crumbs}
             className="flex items-center gap-1.5 text-small leading-[19px] text-text-muted"
           >
             <Link
@@ -91,21 +94,21 @@ function PageHeader({
               search={{}}
               className="rounded-badge outline-hidden hover:underline focus-visible:shadow-halo-button"
             >
-              {RECURRING_COPY.crumbParent}
+              {copy.crumbParent}
             </Link>
             <ChevronRight aria-hidden="true" className="size-3.5" />
             <span aria-current="page" className="font-semibold text-text-2">
-              {RECURRING_COPY.title}
+              {copy.title}
             </span>
           </nav>
-          <h1 className="text-h1 text-text">{RECURRING_COPY.title}</h1>
-          <p className="text-body text-text-muted">{RECURRING_COPY.subtitle}</p>
+          <h1 className="text-h1 text-text">{copy.title}</h1>
+          <p className="text-body text-text-muted">{copy.subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {add ? (
             <Button disabled={!add.onAdd} onClick={add.onAdd}>
               <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
-              {RECURRING_COPY.add}
+              {copy.add}
             </Button>
           ) : null}
         </div>
@@ -117,6 +120,7 @@ function PageHeader({
 
 /** The placeholders of the count, the chips, and the rows, in their order. */
 function Loading({ phone }: { phone: boolean }) {
+  const copy = useCopy(RECURRING_COPY);
   const rows = [0, 1, 2].map((row) => (
     <Skeleton key={row} className="h-14 w-full rounded-icon" />
   ));
@@ -129,13 +133,13 @@ function Loading({ phone }: { phone: boolean }) {
   );
   const note = (
     <span className="text-caption font-medium text-text-muted">
-      {RECURRING_COPY.loadingText}
+      {copy.loadingText}
     </span>
   );
   return (
     <div
       role="status"
-      aria-label={RECURRING_COPY.loading}
+      aria-label={copy.loading}
       className="flex flex-col gap-3"
     >
       {phone ? (
@@ -162,16 +166,17 @@ function Loading({ phone }: { phone: boolean }) {
 }
 
 function LoadError({ onRetry }: { onRetry: () => void }) {
+  const copy = useCopy(RECURRING_COPY);
   return (
     <Card
       padding="none"
       className="flex flex-col items-center gap-3 px-4 py-10 text-center"
     >
       <p role="alert" className="text-body font-semibold text-text">
-        {RECURRING_COPY.loadError}
+        {copy.loadError}
       </p>
       <Button variant="secondary" onClick={onRetry} className="max-md:h-11">
-        {RECURRING_COPY.retry}
+        {copy.retry}
       </Button>
     </Card>
   );
@@ -180,12 +185,9 @@ function LoadError({ onRetry }: { onRetry: () => void }) {
 function ruleName(
   rule: RecurringRule,
   categoryById: ReadonlyMap<string, Category>,
+  fallback: string,
 ): string {
-  return (
-    rule.title ??
-    categoryById.get(rule.categoryId)?.name ??
-    RECURRING_COPY.entryLabel
-  );
+  return rule.title ?? categoryById.get(rule.categoryId)?.name ?? fallback;
 }
 
 const BADGE =
@@ -193,15 +195,17 @@ const BADGE =
 
 /** When it runs next, or the word for a rule that does not run. */
 function RuleStatus({ rule }: { rule: RecurringRule }) {
+  const copy = useCopy(RECURRING_COPY);
+  const pauseText = useCopy(PAUSE_REASON_TEXT);
   if (rule.status === 'active') {
     return rule.nextRunOn ? (
       <span className="text-caption leading-[17px] font-semibold whitespace-nowrap text-text-muted tabular-nums">
-        {RECURRING_COPY.nextRun(fullDate(rule.nextRunOn))}
+        {copy.nextRun(fullDate(rule.nextRunOn))}
       </span>
     ) : null;
   }
   const invalid =
-    rule.pauseReason !== null && PAUSE_REASON_TEXT[rule.pauseReason] !== null;
+    rule.pauseReason !== null && pauseText[rule.pauseReason] !== null;
   return (
     <span
       className={cn(
@@ -211,7 +215,7 @@ function RuleStatus({ rule }: { rule: RecurringRule }) {
           : 'bg-surface-2 text-text-2',
       )}
     >
-      {rule.status === 'paused' ? RECURRING_COPY.paused : RECURRING_COPY.ended}
+      {rule.status === 'paused' ? copy.paused : copy.ended}
     </span>
   );
 }
@@ -228,6 +232,9 @@ function RuleRow({
   /** Absent for a member, whose rows do not open. */
   onOpen?: () => void;
 }) {
+  const copy = useCopy(RECURRING_COPY);
+  const pauseText = useCopy(PAUSE_REASON_TEXT);
+  const language = useLanguage();
   const category = categoryById.get(rule.categoryId);
   const tint = getCategoryTint(category?.colorToken ?? 'blue');
   // Picked per row, so it is an element and not a component made in render.
@@ -238,10 +245,10 @@ function RuleRow({
   });
   const reason =
     rule.status === 'paused' && rule.pauseReason
-      ? PAUSE_REASON_TEXT[rule.pauseReason]
+      ? pauseText[rule.pauseReason]
       : null;
   const line = [
-    describeSchedule(rule.rrule, rule.startsOn),
+    describeSchedule(rule.rrule, rule.startsOn, language),
     // A rule without a title is already named by its category (ADR-058).
     rule.title ? category?.name : undefined,
     walletById.get(rule.walletId)?.name,
@@ -262,7 +269,7 @@ function RuleRow({
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-body font-semibold text-text">
-          {ruleName(rule, categoryById)}
+          {ruleName(rule, categoryById, copy.entryLabel)}
         </span>
         <span className="text-caption font-medium text-text-muted">{line}</span>
         {reason ? (
@@ -305,10 +312,11 @@ function RuleRow({
 
 /** "Cách hoạt động": a card from 768px, a callout on a phone. */
 function Help({ phone }: { phone: boolean }) {
+  const copy = useCopy(RECURRING_COPY);
   if (phone) {
     return (
       <section
-        aria-label={RECURRING_COPY.helpTitle}
+        aria-label={copy.helpTitle}
         className="flex items-start gap-3 rounded-notice border border-primary/30 bg-primary-soft px-4 py-3.5"
       >
         <span className="flex size-7.5 flex-none items-center justify-center rounded-icon-sm bg-surface text-primary">
@@ -316,10 +324,10 @@ function Help({ phone }: { phone: boolean }) {
         </span>
         <div className="flex min-w-0 flex-col gap-0.5">
           <h2 className="text-body font-semibold text-text">
-            {RECURRING_COPY.helpTitle}
+            {copy.helpTitle}
           </h2>
           <p className="text-small leading-[19px] text-text-2">
-            {RECURRING_COPY.helpShort}
+            {copy.helpShort}
           </p>
         </div>
       </section>
@@ -327,9 +335,9 @@ function Help({ phone }: { phone: boolean }) {
   }
   return (
     <Card className="flex min-w-0 flex-col gap-2.5">
-      <h2 className="text-card-title text-text">{RECURRING_COPY.helpTitle}</h2>
+      <h2 className="text-card-title text-text">{copy.helpTitle}</h2>
       <ul className="flex list-disc flex-col gap-2 pl-4.5 text-small leading-5 text-text-2">
-        {RECURRING_COPY.help.map((line) => (
+        {copy.help.map((line) => (
           <li key={line}>{line}</li>
         ))}
       </ul>
@@ -398,6 +406,7 @@ function RecurringRules({
   isOwner: boolean;
 }) {
   const phone = useMediaQuery(PHONE_QUERY);
+  const copy = useCopy(RECURRING_COPY);
   const { toast } = useToast();
   const rulesQuery = useRecurringRulesQuery(userId, workspaceId);
   const walletsQuery = useWalletsQuery(workspaceId);
@@ -446,11 +455,11 @@ function RecurringRules({
   ).length;
 
   function listed(all: readonly RecurringRule[]) {
-    const count = RECURRING_COPY.count(all.length);
+    const count = copy.count(all.length);
     const chips = (
       <div
         role="group"
-        aria-label={RECURRING_COPY.filters}
+        aria-label={copy.filters}
         className="flex flex-wrap items-center gap-1.5"
       >
         {FILTERS.map((each) => (
@@ -460,7 +469,7 @@ function RecurringRules({
             count={each.filter === 'paused' ? pausedCount : undefined}
             onClick={() => setFilter(each.filter)}
           >
-            {each.label}
+            {copy[each.label]}
           </Chip>
         ))}
       </div>
@@ -468,19 +477,17 @@ function RecurringRules({
     const rows =
       shown.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-10 text-center">
-          <p className="text-card-title text-text">
-            {RECURRING_COPY.filterEmpty}
-          </p>
+          <p className="text-card-title text-text">{copy.filterEmpty}</p>
           <Button
             variant="secondary"
             onClick={() => setFilter('all')}
             className="max-md:h-11"
           >
-            {RECURRING_COPY.filterReset}
+            {copy.filterReset}
           </Button>
         </div>
       ) : (
-        <ul aria-label={RECURRING_COPY.listLabel} className="flex flex-col">
+        <ul aria-label={copy.listLabel} className="flex flex-col">
           {shown.map((rule) => (
             <RuleRow
               key={rule.id}
@@ -522,7 +529,7 @@ function RecurringRules({
 
       {isOwner ? null : (
         <p className="rounded-control bg-surface-2 px-3.5 py-2.5 text-small font-medium text-text-2">
-          {RECURRING_COPY.memberNote}
+          {copy.memberNote}
         </p>
       )}
 
@@ -534,13 +541,11 @@ function RecurringRules({
         ) : rules.length === 0 ? (
           <EmptyState
             icon={Repeat}
-            title={RECURRING_COPY.emptyTitle}
-            description={
-              isOwner ? RECURRING_COPY.emptyText : RECURRING_COPY.emptyMember
-            }
+            title={copy.emptyTitle}
+            description={isOwner ? copy.emptyText : copy.emptyMember}
             action={
               isOwner
-                ? { label: RECURRING_COPY.add, onClick: () => openForm(null) }
+                ? { label: copy.add, onClick: () => openForm(null) }
                 : undefined
             }
           />
@@ -560,7 +565,11 @@ function RecurringRules({
           wallets={wallets}
           categories={categories}
           rule={opening.rule}
-          ruleName={opening.rule ? ruleName(opening.rule, categoryById) : ''}
+          ruleName={
+            opening.rule
+              ? ruleName(opening.rule, categoryById, copy.entryLabel)
+              : ''
+          }
           onSaved={(title) => toast({ tone: 'compact', title })}
         />
       ) : null}

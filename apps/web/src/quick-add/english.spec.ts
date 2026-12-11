@@ -44,6 +44,22 @@ describe('the words of quick add in English', () => {
     );
   });
 
+  it('words an outcome that is not a timeout and joins three names', () => {
+    const failed = (name: string) => ({
+      id: name,
+      name,
+      outcome: 'network_error' as const,
+      httpStatus: null,
+    });
+
+    expect(
+      describeFallback(['Claude', 'GPT', 'Gemini', 'Groq'].map(failed), 'en'),
+    ).toEqual({
+      title: 'Claude: Could not connect',
+      text: 'Tried GPT, Gemini, and Groq, then used the built-in rules. The results may be less accurate.',
+    });
+  });
+
   it('labels an item that needs an answer and its day', () => {
     const [parsed] = parseWithRules('35k', {
       today: '2026-12-11',

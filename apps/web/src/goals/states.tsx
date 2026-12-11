@@ -1,17 +1,19 @@
 /** What the goal screens show while they have nothing to draw (ADR-052). */
-import { Button, Card, Skeleton } from '@fintrack/ui';
+import { Button, Card, Skeleton, useCopy } from '@fintrack/ui';
 import { GOALS_COPY, GOALS_PAGE } from './copy.js';
 
 function Placeholders({ children }: { children: React.ReactNode }) {
+  const copy = useCopy(GOALS_COPY);
+  const page = useCopy(GOALS_PAGE);
   return (
     <div
       role="status"
-      aria-label={GOALS_COPY.loading}
+      aria-label={copy.loading}
       className="flex flex-col gap-3 md:gap-4"
     >
       {children}
       <span className="text-caption font-medium text-text-muted">
-        {GOALS_PAGE.loadingText}
+        {page.loadingText}
       </span>
     </div>
   );
@@ -55,16 +57,17 @@ export function DetailLoading() {
 }
 
 export function LoadError({ onRetry }: { onRetry: () => void }) {
+  const copy = useCopy(GOALS_COPY);
   return (
     <Card
       padding="none"
       className="flex flex-col items-center gap-3 px-4 py-10 text-center"
     >
       <p role="alert" className="text-body font-semibold text-text">
-        {GOALS_COPY.loadError}
+        {copy.loadError}
       </p>
       <Button variant="secondary" onClick={onRetry} className="max-md:h-11">
-        {GOALS_COPY.retry}
+        {copy.retry}
       </Button>
     </Card>
   );

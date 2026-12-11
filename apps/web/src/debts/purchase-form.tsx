@@ -10,13 +10,26 @@ import {
   type Category,
   type Debt,
 } from '@fintrack/shared';
-import { DatePicker, Input, MoneyInput, Select, cn } from '@fintrack/ui';
+import {
+  DatePicker,
+  Input,
+  MoneyInput,
+  Select,
+  cn,
+  useCopy,
+} from '@fintrack/ui';
 import { useState, type FormEvent } from 'react';
 import { money } from '../goals/copy.js';
 import { buyOnDebt } from '../lib/api.js';
 import { categoryOption } from '../shell/form-overlay.js';
 import { PURCHASE_COPY, SCHEDULE_COPY } from './copy.js';
 import { FormButtons, FormError, type Save } from './form-parts.js';
+
+/**
+ * The default category a fee goes to, found by the name it is stored under,
+ * whatever the display language.
+ */
+const FEE_CATEGORY_NAME = 'Phí trả góp';
 
 /** Each line has a key of its own, which no other line or opening reuses. */
 let lastKey = 0;
@@ -68,6 +81,8 @@ export function PurchaseForm({
   save: Save;
   onClose: () => void;
 }) {
+  const copy = useCopy(PURCHASE_COPY);
+  const schedule = useCopy(SCHEDULE_COPY);
   const billDay =
     debt.statementDay === 14 || debt.statementDay === 24
       ? debt.statementDay
@@ -76,7 +91,7 @@ export function PurchaseForm({
     billDay && completedOn ? installmentDates(completedOn, billDay, count) : [];
   const expenses = categories.filter((category) => category.kind === 'expense');
   const feeDefault = expenses.find(
-    (category) => category.name === PURCHASE_COPY.feeCategoryName,
+    (category) => category.name === FEE_CATEGORY_NAME,
   )?.id;
 
   const [title, setTitle] = useState('');
@@ -119,10 +134,10 @@ export function PurchaseForm({
   const seen = new Map<string, number>();
   const dateProblems = lines.map((line) => {
     if (line.dueOn === null) return null;
-    if (line.dueOn < today) return SCHEDULE_COPY.datePast;
+    if (line.dueOn < today) return schedule.datePast;
     const earlier = seen.get(line.dueOn);
     seen.set(line.dueOn, (earlier ?? 0) + 1);
-    return earlier !== undefined ? PURCHASE_COPY.dateTaken : null;
+    return earlier !== undefined ? copy.dateTaken : null;
   });
   const total = lines.reduce((sum, line) => sum + (line.amount ?? 0n), 0n);
   const fee = price !== null && total > price ? total - price : 0n;
@@ -165,7 +180,7 @@ export function PurchaseForm({
             amount: line.amount!,
           })),
         }),
-      PURCHASE_COPY.saved,
+      copy.saved,
     );
     if (!refusal) return;
     if ('line' in refusal) setFormError(refusal.line);
@@ -189,13 +204,13 @@ export function PurchaseForm({
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       <fieldset disabled={pending} className="contents">
         <Input
-          label={PURCHASE_COPY.item}
+          label={copy.item}
           value={title}
           maxLength={80}
           autoFocus
           error={
             touched && (!trimmed || trimmed.length > 80)
-              ? PURCHASE_COPY.itemError
+              ? copy.itemError
               : undefined
           }
           onChange={(event) => {
@@ -205,14 +220,14 @@ export function PurchaseForm({
         />
         <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 md:gap-3">
           <Select
-            label={PURCHASE_COPY.category}
-            placeholder={PURCHASE_COPY.categoryEmpty}
+            label={copy.category}
+            placeholder={copy.categoryEmpty}
             options={expenses.map(categoryOption)}
             value={categoryId || null}
             disabled={pending}
             error={
               errors.categoryId ??
-              (touched && !categoryId ? PURCHASE_COPY.categoryError : undefined)
+              (touched && !categoryId ? copy.categoryError : undefined)
             }
             onValueChange={(value) => {
               setCategoryId(value);
@@ -221,13 +236,13 @@ export function PurchaseForm({
           />
           <MoneyInput
             className="border border-border"
-            label={PURCHASE_COPY.price}
+            label={copy.price}
             kind="expense"
             value={price}
             disabled={pending}
             error={
               touched && (price === null || price <= 0n)
-                ? PURCHASE_COPY.priceError
+                ? copy.priceError
                 : undefined
             }
             onValueChange={(next) => {
@@ -239,10 +254,10 @@ export function PurchaseForm({
         <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 md:gap-3">
           <div className="flex flex-col gap-1.5">
             <DatePicker
-              label={PURCHASE_COPY.completedOn}
+              label={copy.completedOn}
               today={today}
               value={completedOn}
-              error={completedLater ? PURCHASE_COPY.completedLater : undefined}
+              error={completedLater ? copy.completedLater : undefined}
               disabled={pending}
               onValueChange={(next) => {
                 setCompletedOn(next);
@@ -250,14 +265,14 @@ export function PurchaseForm({
               }}
             />
             <p className="text-caption leading-[17px] font-medium text-text-muted">
-              {PURCHASE_COPY.completedHint}
+              {copy.completedHint}
             </p>
           </div>
           <Select
-            label={PURCHASE_COPY.count}
+            label={copy.count}
             options={PURCHASE_INSTALLMENT_COUNTS.map((each) => ({
               value: String(each),
-              label: PURCHASE_COPY.countOption(each),
+              label: copy.countOption(each),
             }))}
             value={String(count)}
             disabled={pending}
@@ -274,15 +289,15 @@ export function PurchaseForm({
             <li
               key={line.key}
               role="group"
-              aria-label={SCHEDULE_COPY.line(index + 1)}
+              aria-label={schedule.line(index + 1)}
               className="flex flex-col gap-3 rounded-notice border border-border p-3"
             >
               <span className="text-small font-semibold text-text-2">
-                {SCHEDULE_COPY.line(index + 1)}
+                {schedule.line(index + 1)}
               </span>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <DatePicker
-                  label={SCHEDULE_COPY.date}
+                  label={schedule.date}
                   today={today}
                   value={line.dueOn}
                   error={dateProblems[index] ?? undefined}
@@ -293,13 +308,13 @@ export function PurchaseForm({
                 />
                 <MoneyInput
                   className="border border-border"
-                  label={SCHEDULE_COPY.amount}
+                  label={schedule.amount}
                   kind="transfer"
                   value={line.amount}
                   disabled={pending}
                   error={
                     touched && (line.amount === null || line.amount <= 0n)
-                      ? SCHEDULE_COPY.amountError
+                      ? schedule.amountError
                       : undefined
                   }
                   onValueChange={(amount) =>
@@ -312,20 +327,20 @@ export function PurchaseForm({
         </ul>
         {billDay === null ? (
           <p className="text-caption leading-[17px] font-medium text-text-muted">
-            {PURCHASE_COPY.noBillDay}
+            {copy.noBillDay}
           </p>
         ) : null}
 
         <dl className="flex flex-col gap-2 text-small leading-[19px]">
           <div className="flex items-center justify-between gap-3">
-            <dt className="text-text-2">{PURCHASE_COPY.total}</dt>
+            <dt className="text-text-2">{copy.total}</dt>
             <dd className="font-semibold text-text tabular-nums">
               {money(total)}
             </dd>
           </div>
           {fee > 0n ? (
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-text-2">{PURCHASE_COPY.fee}</dt>
+              <dt className="text-text-2">{copy.fee}</dt>
               <dd className="font-semibold text-text tabular-nums">
                 {money(fee)}
               </dd>
@@ -334,13 +349,13 @@ export function PurchaseForm({
         </dl>
         {belowPrice ? (
           <p className={cn('text-small leading-[19px] text-danger')}>
-            {PURCHASE_COPY.belowPrice}
+            {copy.belowPrice}
           </p>
         ) : null}
         {fee > 0n ? (
           <Select
-            label={PURCHASE_COPY.feeCategory}
-            placeholder={PURCHASE_COPY.categoryEmpty}
+            label={copy.feeCategory}
+            placeholder={copy.categoryEmpty}
             options={expenses.map(categoryOption)}
             value={chosenFee || null}
             disabled={pending}
@@ -354,7 +369,7 @@ export function PurchaseForm({
         {formError ? <FormError>{formError}</FormError> : null}
       </fieldset>
       <FormButtons
-        submit={PURCHASE_COPY.save}
+        submit={copy.save}
         pending={pending}
         disabled={incomplete || wrong}
         onCancel={onClose}

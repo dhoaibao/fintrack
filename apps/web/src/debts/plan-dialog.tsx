@@ -1,6 +1,6 @@
 /** The amount paid each month on top of the minimums (ADR-037, ADR-053). */
 import type { DebtsView } from '@fintrack/shared';
-import { MoneyInput, cn } from '@fintrack/ui';
+import { MoneyInput, cn, useCopy, useLanguage } from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { getTodayIsoDate } from '../lib/date.js';
@@ -19,13 +19,15 @@ function Month({
   month: string | null | undefined;
   good?: boolean;
 }) {
+  const language = useLanguage();
+  const copy = useCopy(PLAN_COPY);
   // A month that cannot be counted says so alone, not "Hết nợ" of it.
   const text =
     month === undefined
       ? '—'
       : month === null
-        ? debtFreeText(month)
-        : PLAN_COPY.debtFree(debtFreeText(month));
+        ? debtFreeText(month, language)
+        : copy.debtFree(debtFreeText(month, language));
   return (
     <div className="flex min-w-0 flex-1 flex-col rounded-card border border-border bg-surface p-3.5 shadow-card">
       <dt
@@ -65,6 +67,9 @@ export function PlanForm({
   save: Save;
   onClose: () => void;
 }) {
+  const copy = useCopy(PLAN_COPY);
+  const form = useCopy(FORM_COPY);
+  const notices = useCopy(NOTICES);
   const queryClient = useQueryClient();
   const [opened] = useState(view.plan.extraAmount);
   // The amount the typed text stands for; an empty field is none, as 0 is.
@@ -83,7 +88,7 @@ export function PlanForm({
     if (pending) return;
     setFormError(null);
     if (extraAmount === null) {
-      setError(PLAN_COPY.error);
+      setError(copy.error);
       return;
     }
     // An amount nobody touched must not overwrite a newer one. One that was
@@ -95,11 +100,11 @@ export function PlanForm({
     }
     const refusal = await save(
       planWrite(queryClient, userId, workspaceId, { extraAmount }),
-      NOTICES.extra,
+      notices.extra,
     );
     if (!refusal) return;
     if ('line' in refusal) setFormError(refusal.line);
-    else setError(PLAN_COPY.error);
+    else setError(copy.error);
   }
 
   return (
@@ -107,14 +112,14 @@ export function PlanForm({
       <fieldset disabled={pending} className="contents">
         <MoneyInput
           className="border border-border"
-          label={PLAN_COPY.amount}
+          label={copy.amount}
           kind="transfer"
           allowZero
           value={amount}
           autoFocus
           disabled={pending}
           error={error}
-          hint={PLAN_COPY.hint}
+          hint={copy.hint}
           onValueChange={(next, { text }) => {
             setAmount(next);
             setEmpty(text.trim() === '');
@@ -125,11 +130,11 @@ export function PlanForm({
         />
         <dl className="flex gap-3">
           <Month
-            label={PLAN_COPY.now}
+            label={copy.now}
             month={view.strategies[view.plan.strategy].debtFreeMonth}
           />
           <Month
-            label={PLAN_COPY.then}
+            label={copy.then}
             month={
               extraAmount === null
                 ? undefined
@@ -140,11 +145,7 @@ export function PlanForm({
         </dl>
         {formError ? <FormError>{formError}</FormError> : null}
       </fieldset>
-      <FormButtons
-        submit={FORM_COPY.save}
-        pending={pending}
-        onCancel={onClose}
-      />
+      <FormButtons submit={form.save} pending={pending} onCancel={onClose} />
     </form>
   );
 }

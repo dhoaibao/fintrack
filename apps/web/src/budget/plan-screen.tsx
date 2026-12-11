@@ -16,6 +16,8 @@ import {
   DialogDescription,
   DialogTitle,
   cn,
+  useCopy,
+  useLanguage,
 } from '@fintrack/ui';
 import { Info } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -57,11 +59,13 @@ export function MethodSwitch({
   disabled: boolean;
   write: BudgetWrite;
 }) {
+  const copy = useCopy(BUDGET_COPY);
+  const methods = useCopy(METHOD_COPY);
   return (
     <div className="max-w-full overflow-x-auto max-md:-mx-4 max-md:px-4 max-md:py-1.5">
       <div
         role="group"
-        aria-label={BUDGET_COPY.methods}
+        aria-label={copy.methods}
         className="inline-flex gap-0.5 rounded-control bg-surface-2 p-0.75"
       >
         {METHOD_ORDER.map((each) => (
@@ -83,7 +87,7 @@ export function MethodSwitch({
                 : 'text-text-muted',
             )}
           >
-            {METHOD_COPY[each].name}
+            {methods[each].name}
           </button>
         ))}
       </div>
@@ -107,6 +111,8 @@ function Figure({ label, amount }: { label: string; amount: bigint }) {
 }
 
 function Summary({ view }: { view: BudgetView }) {
+  const copy = useCopy(BUDGET_COPY);
+  const language = useLanguage();
   const plan = view.plan!;
   const spent = view.spentTotal;
   const left = plan.income > spent ? plan.income - spent : 0n;
@@ -119,17 +125,19 @@ function Summary({ view }: { view: BudgetView }) {
     <Card className="flex flex-col gap-4 max-md:p-4">
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="flex flex-col gap-0.5">
-          <span className="text-small text-text-muted">Còn lại kỳ này</span>
+          <span className="text-small text-text-muted">
+            {copy.leftThisPeriod}
+          </span>
           <AmountText amount={left} size={30} className="leading-11" />
           <span className="text-caption font-semibold text-primary">
-            {formatVnd(left / BigInt(days))} ₫/ngày · còn {days} ngày
+            {copy.perDayLeft(formatVnd(left / BigInt(days)), days)}
           </span>
         </div>
         <div className="flex flex-wrap gap-x-9 gap-y-3 max-md:grid max-md:grid-cols-3 max-md:gap-x-3">
-          <Figure label="Thu nhập" amount={plan.income} />
-          <Figure label="Đã chi" amount={spent} />
+          <Figure label={copy.income} amount={plan.income} />
+          <Figure label={copy.spent} amount={spent} />
           {plan.method === 'zero_based' ? (
-            <Figure label="Chưa phân bổ" amount={view.unassigned} />
+            <Figure label={copy.unassigned} amount={view.unassigned} />
           ) : null}
         </div>
       </div>
@@ -144,13 +152,14 @@ function Summary({ view }: { view: BudgetView }) {
                 : 'bg-warning-soft text-warning',
             )}
           >
-            {plan.status === 'active'
-              ? 'Kế hoạch đang chạy'
-              : 'Bản nháp · còn tiền chưa phân bổ'}
+            {plan.status === 'active' ? copy.planActive : copy.planDraft}
           </span>
           <span className="text-caption font-medium text-text-muted">
-            Nhịp {pacePercent(view.pace)}% · ngày {view.pace.elapsedDays}/
-            {view.pace.totalDays}
+            {copy.paceDay(
+              pacePercent(view.pace),
+              view.pace.elapsedDays,
+              view.pace.totalDays,
+            )}
           </span>
         </div>
         {groups.length > 0 ? (
@@ -185,7 +194,8 @@ function Summary({ view }: { view: BudgetView }) {
                     <span className="font-semibold text-text">
                       {group.name}
                     </span>{' '}
-                    {shareLabel(group.shareBps ?? 0)} · {shortVnd(group.limit)}
+                    {shareLabel(group.shareBps ?? 0)} ·{' '}
+                    {shortVnd(group.limit, language)}
                   </span>
                 </li>
               ))}
@@ -198,6 +208,7 @@ function Summary({ view }: { view: BudgetView }) {
 }
 
 function PaceNote({ view }: { view: BudgetView }) {
+  const copy = useCopy(BUDGET_COPY);
   return (
     <div className="flex items-start gap-3 rounded-notice border border-primary/30 bg-primary-soft px-4 py-3.5">
       <span
@@ -208,12 +219,14 @@ function PaceNote({ view }: { view: BudgetView }) {
       </span>
       <div className="flex min-w-0 flex-col gap-0.5">
         <strong className="text-body font-semibold text-text">
-          {BUDGET_COPY.paceTitle}
+          {copy.paceTitle}
         </strong>
         <p className="text-small leading-[19px] text-text-2">
-          Hôm nay là ngày {view.pace.elapsedDays}/{view.pace.totalDays}, nếu chi
-          đều tay thì mỗi lọ đã dùng khoảng {pacePercent(view.pace)}%. Vạch dọc
-          trên thanh đánh dấu mức đó.
+          {copy.paceText(
+            view.pace.elapsedDays,
+            view.pace.totalDays,
+            pacePercent(view.pace),
+          )}
         </p>
       </div>
     </div>
@@ -237,6 +250,8 @@ export function PlanScreen({
   view: BudgetView;
   write: BudgetWrite;
 }) {
+  const copy = useCopy(BUDGET_COPY);
+  const language = useLanguage();
   const plan = view.plan!;
   const { run, pending, error, notice } = write;
   const [covering, setCovering] = useState<Cover | null>(null);
@@ -299,12 +314,8 @@ export function PlanScreen({
 
       {view.unmapped.length > 0 ? (
         <Card className="flex flex-col gap-1 max-md:p-4">
-          <h2 className="text-card-title text-text">
-            {BUDGET_COPY.unmappedTitle}
-          </h2>
-          <p className="text-small text-text-muted">
-            {BUDGET_COPY.unmappedText}
-          </p>
+          <h2 className="text-card-title text-text">{copy.unmappedTitle}</h2>
+          <p className="text-small text-text-muted">{copy.unmappedText}</p>
           <ul className="flex flex-col pt-1">
             {view.unmapped.map((line) => (
               <li
@@ -313,7 +324,7 @@ export function PlanScreen({
               >
                 <span className="text-body text-text">{line.name}</span>
                 <span className="text-body font-semibold text-text tabular-nums">
-                  {shortVnd(line.spent)}
+                  {shortVnd(line.spent, language)}
                 </span>
               </li>
             ))}
@@ -363,16 +374,16 @@ export function PlanScreen({
             }}
           >
             <DialogTitle className="break-words">
-              {BUDGET_COPY.coverTitle(
+              {copy.coverTitle(
                 covering.amount,
                 covering.bucket.name,
                 covering.source.name,
               )}
             </DialogTitle>
-            <DialogDescription>{BUDGET_COPY.coverText}</DialogDescription>
+            <DialogDescription>{copy.coverText}</DialogDescription>
             <DialogActions className="max-md:*:h-11">
               <DialogCancel asChild>
-                <Button variant="secondary">{BUDGET_COPY.cancel}</Button>
+                <Button variant="secondary">{copy.cancel}</Button>
               </DialogCancel>
               <Button
                 loading={pending}
@@ -392,7 +403,7 @@ export function PlanScreen({
                   setCovering(null);
                 }}
               >
-                {BUDGET_COPY.coverConfirm}
+                {copy.coverConfirm}
               </Button>
             </DialogActions>
           </DialogContent>

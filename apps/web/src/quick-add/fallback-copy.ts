@@ -1,6 +1,6 @@
 /** The words of the S02 state in which every provider failed (ADR-023). */
 import type { Language, QuickAddAttempt } from '@fintrack/shared';
-import { describeStatus } from '../ai-providers/copy.js';
+import { describeStatus, joinNames } from '../ai-providers/copy.js';
 import { FALLBACK_COPY } from './copy.js';
 
 /** The title names the one that was asked first, and the rest is named after. */
@@ -22,12 +22,13 @@ export function describeFallback(
       ? copy.noAnswer(name)
       : outcome === 'http_error' && httpStatus !== null
         ? copy.httpError(name, httpStatus)
-        : `${name}: ${describeStatus({ outcome, httpStatus, latencyMs: 0 }).label}`;
+        : `${name}: ${describeStatus({ outcome, httpStatus, latencyMs: 0 }, language).label}`;
   const then =
     others.length > 0
       ? copy.tried(
-          new Intl.ListFormat(copy.listLocale).format(
+          joinNames(
             others.map((other) => other.name),
+            language,
           ),
         )
       : copy.used;

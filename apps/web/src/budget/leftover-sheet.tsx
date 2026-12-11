@@ -11,6 +11,8 @@ import {
   Select,
   Skeleton,
   cn,
+  useCopy,
+  useLanguage,
 } from '@fintrack/ui';
 import { useState, type FormEvent } from 'react';
 import {
@@ -61,6 +63,9 @@ function LeftoverForm({
   }) => void;
   onCancel: () => void;
 }) {
+  const words = useCopy(AUTOMATION_COPY);
+  const copy = useCopy(BUDGET_COPY);
+  const language = useLanguage();
   const [amount, setAmount] = useState<bigint | null>(offer.amount);
   const list = wallets.data ?? [];
   const [walletId, setWalletId] = useState('');
@@ -71,17 +76,17 @@ function LeftoverForm({
     event.preventDefault();
     const found: typeof errors = {};
     if (amount === null || amount <= 0n) {
-      found.amount = AUTOMATION_COPY.needAmount;
+      found.amount = words.needAmount;
     } else if (amount > offer.amount) {
-      found.amount = limitText(offer.amount);
+      found.amount = limitText(offer.amount, language);
     }
     if (!list.some((wallet) => wallet.id === walletId)) {
-      found.walletId = AUTOMATION_COPY.needWallet;
+      found.walletId = words.needWallet;
     }
     if (!list.some((wallet) => wallet.id === toWalletId)) {
-      found.toWalletId = AUTOMATION_COPY.needWallet;
+      found.toWalletId = words.needWallet;
     } else if (toWalletId === walletId) {
-      found.toWalletId = AUTOMATION_COPY.sameWallet;
+      found.toWalletId = words.sameWallet;
     }
     setErrors(found);
     if (Object.keys(found).length > 0 || amount === null) return;
@@ -95,13 +100,13 @@ function LeftoverForm({
       <fieldset disabled={pending} className="contents">
         <MoneyInput
           className="border border-border"
-          label={AUTOMATION_COPY.amount}
+          label={words.amount}
           kind="transfer"
           value={amount}
           autoFocus
           disabled={pending}
           error={errors.amount}
-          hint={`Tối đa ${formatVnd(offer.amount)} ₫`}
+          hint={words.atMost(formatVnd(offer.amount))}
           onValueChange={(next) => {
             setAmount(next);
             setErrors((previous) => without(previous, 'amount'));
@@ -110,8 +115,8 @@ function LeftoverForm({
         {wallets.data ? (
           <div className="grid grid-cols-2 items-start gap-3">
             <Select
-              label={AUTOMATION_COPY.from}
-              placeholder={AUTOMATION_COPY.walletEmpty}
+              label={words.from}
+              placeholder={words.walletEmpty}
               options={options}
               value={walletId || null}
               disabled={pending}
@@ -122,8 +127,8 @@ function LeftoverForm({
               }}
             />
             <Select
-              label={AUTOMATION_COPY.to}
-              placeholder={AUTOMATION_COPY.walletEmpty}
+              label={words.to}
+              placeholder={words.walletEmpty}
               options={options}
               value={toWalletId || null}
               disabled={pending}
@@ -137,24 +142,24 @@ function LeftoverForm({
         ) : wallets.failed ? (
           <div className="flex flex-col items-center gap-3 text-center">
             <p role="alert" className="text-small text-text-2">
-              {BUDGET_COPY.walletsError}
+              {copy.walletsError}
             </p>
             <Button
               variant="secondary"
               className="max-md:h-11"
               onClick={wallets.retry}
             >
-              {BUDGET_COPY.retry}
+              {copy.retry}
             </Button>
           </div>
         ) : (
-          <div role="status" aria-label={BUDGET_COPY.walletsLoading}>
+          <div role="status" aria-label={copy.walletsLoading}>
             <Skeleton className="h-10 w-full rounded-control" />
           </div>
         )}
         {wallets.data && list.length < 2 ? (
           <p className={cn(NOTICE, 'bg-warning-soft text-warning')}>
-            {AUTOMATION_COPY.noWallets}
+            {words.noWallets}
           </p>
         ) : null}
         {error ? (
@@ -165,10 +170,10 @@ function LeftoverForm({
       </fieldset>
       <DialogActions divided className={FORM_ACTIONS}>
         <Button variant="secondary" disabled={pending} onClick={onCancel}>
-          {AUTOMATION_COPY.cancel}
+          {words.cancel}
         </Button>
         <Button type="submit" loading={pending} disabled={list.length < 2}>
-          {AUTOMATION_COPY.submit}
+          {words.submit}
         </Button>
       </DialogActions>
     </form>
@@ -196,19 +201,20 @@ export function LeftoverSheet({
   }) => void;
   onClose: () => void;
 }) {
+  const words = useCopy(AUTOMATION_COPY);
   return (
     <FormOverlay
       open={open}
       onOpenChange={(next) => {
         if (!next && !pending) onClose();
       }}
-      title={AUTOMATION_COPY.offerAction}
-      hint={AUTOMATION_COPY.sheetText}
-      description={AUTOMATION_COPY.sheetText}
+      title={words.offerAction}
+      hint={words.sheetText}
+      description={words.sheetText}
     >
       {open ? (
         <>
-          <SheetNote text={AUTOMATION_COPY.sheetText} />
+          <SheetNote text={words.sheetText} />
           <LeftoverForm
             offer={offer}
             wallets={wallets}

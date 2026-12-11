@@ -1,6 +1,6 @@
 /** Screen S06, the list, as its boards draw it (ADR-053). */
 import { debtKindSchema, type DebtsView } from '@fintrack/shared';
-import { Button, Card } from '@fintrack/ui';
+import { Button, Card, useCopy, useLanguage } from '@fintrack/ui';
 import { CreditCard, Plus } from 'lucide-react';
 import { PlanSwitch } from '../goals/section-switch.js';
 import { getTodayIsoDate } from '../lib/date.js';
@@ -26,6 +26,8 @@ import { useDebtActions, type DebtActions } from './use-debt-actions.js';
 import { useDebtsScreen } from './use-debts-screen.js';
 
 export function DebtsPage() {
+  const language = useLanguage();
+  const page = useCopy(DEBTS_PAGE);
   const screen = useDebtsScreen();
   const phone = useMediaQuery(PHONE_QUERY);
   const { view } = screen;
@@ -43,8 +45,8 @@ export function DebtsPage() {
           !view
             ? ''
             : empty
-              ? DEBTS_PAGE.emptyLine
-              : subtitle(view.plan.strategy)
+              ? page.emptyLine
+              : subtitle(view.plan.strategy, language)
         }
         create={member ? null : { onCreate: owner && (() => owner.create()) }}
       />
@@ -78,6 +80,10 @@ function Empty({
   /** The owner's; a member reads words only. */
   actions?: DebtActions;
 }) {
+  const copy = useCopy(DEBTS_COPY);
+  const page = useCopy(DEBTS_PAGE);
+  const actionCopy = useCopy(ACTION_COPY);
+  const kinds = useCopy(KIND_LABELS);
   return (
     <Card padding="none" className="px-5 py-2">
       <div className="flex flex-col items-center gap-2.5 px-4 py-8 text-center">
@@ -88,19 +94,19 @@ function Empty({
           <CreditCard className="size-6" strokeWidth={2} />
         </span>
         <h2 className="text-[16px] leading-[23px] font-semibold text-text">
-          {DEBTS_PAGE.emptyTitle}
+          {page.emptyTitle}
         </h2>
         <p className="max-w-90 text-small leading-5 text-text-muted">
           {!actions
-            ? DEBTS_COPY.emptyMember
+            ? copy.emptyMember
             : phone
-              ? DEBTS_PAGE.emptyPhone
-              : DEBTS_PAGE.emptyWide}
+              ? page.emptyPhone
+              : page.emptyWide}
         </p>
         {actions ? (
           <Button onClick={() => actions.create()} className="max-md:h-11">
             <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
-            {ACTION_COPY.create}
+            {actionCopy.create}
           </Button>
         ) : null}
       </div>
@@ -113,7 +119,7 @@ function Empty({
               onClick={() => actions.create(kind)}
               className="inline-flex h-7.5 cursor-pointer items-center rounded-full border border-border bg-surface px-3 text-caption font-semibold text-text-2 outline-hidden hover:bg-surface-2 focus-visible:shadow-halo-button"
             >
-              {KIND_LABELS[kind]}
+              {kinds[kind]}
             </button>
           ))}
         </div>

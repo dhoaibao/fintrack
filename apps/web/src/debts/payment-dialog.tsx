@@ -7,7 +7,7 @@ import {
   type Debt,
   type Wallet,
 } from '@fintrack/shared';
-import { MoneyInput, Select, cn } from '@fintrack/ui';
+import { MoneyInput, Select, cn, useCopy } from '@fintrack/ui';
 import { Info } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { without } from '../goals/fields.js';
@@ -54,6 +54,8 @@ export function PaymentForm({
   save,
   onClose,
 }: PaymentFormProps) {
+  const copy = useCopy(PAYMENT_COPY);
+  const notices = useCopy(NOTICES);
   // A card or a Trả sau is paid by a transfer into its wallet (ADR-076).
   const isCard = isWalletDebt(debt.kind);
   // Paying a debt from a card only moves it.
@@ -83,8 +85,8 @@ export function PaymentForm({
     wrong.amount === undefined
       ? undefined
       : wrong.amount === 'tooMuch'
-        ? PAYMENT_COPY.tooMuch(debt.owed)
-        : PAYMENT_COPY.amountError;
+        ? copy.tooMuch(debt.owed)
+        : copy.amountError;
 
   function edited(field: string) {
     setFormError(null);
@@ -99,10 +101,10 @@ export function PaymentForm({
     const problem = amountProblem();
     if (problem) found.amount = problem;
     if (!choices.some(({ id }) => id === walletId)) {
-      found.walletId = PAYMENT_COPY.walletError;
+      found.walletId = copy.walletError;
     }
     if (!isCard && categoryId === '') {
-      found.categoryId = PAYMENT_COPY.categoryError;
+      found.categoryId = copy.categoryError;
     }
     setWrong(found);
     if (Object.keys(found).length > 0) return;
@@ -114,7 +116,7 @@ export function PaymentForm({
           walletId,
           ...(!isCard && { categoryId }),
         }),
-      NOTICES.paid(amount!),
+      notices.paid(amount!),
     );
     if (!refusal) return;
     if ('line' in refusal) {
@@ -133,21 +135,21 @@ export function PaymentForm({
       <fieldset disabled={pending} className="contents">
         <MoneyInput
           className="border border-border"
-          label={PAYMENT_COPY.amount}
+          label={copy.amount}
           kind="transfer"
           value={amount}
           autoFocus
           disabled={pending || paidOff}
           error={amountError}
-          hint={paidOff ? undefined : PAYMENT_COPY.most(debt.owed)}
+          hint={paidOff ? undefined : copy.most(debt.owed)}
           onValueChange={(next) => {
             setAmount(next);
             edited('amount');
           }}
         />
         <Select
-          label={PAYMENT_COPY.wallet}
-          placeholder={PAYMENT_COPY.walletEmpty}
+          label={copy.wallet}
+          placeholder={copy.walletEmpty}
           options={choices.map(walletOption)}
           value={walletId || null}
           disabled={pending}
@@ -159,8 +161,8 @@ export function PaymentForm({
         />
         {isCard ? null : (
           <Select
-            label={PAYMENT_COPY.category}
-            placeholder={PAYMENT_COPY.categoryEmpty}
+            label={copy.category}
+            placeholder={copy.categoryEmpty}
             options={expenses.map(categoryOption)}
             value={categoryId || null}
             disabled={pending}
@@ -180,21 +182,21 @@ export function PaymentForm({
           </span>
           <p className="min-w-0 text-small leading-[19px] text-text-2">
             {debt.kind === 'pay_later'
-              ? PAYMENT_COPY.laterHint
+              ? copy.laterHint
               : isCard
-                ? PAYMENT_COPY.cardHint
-                : PAYMENT_COPY.loanHint}
+                ? copy.cardHint
+                : copy.loanHint}
           </p>
         </div>
         {paidOff || choices.length === 0 ? (
           <p className={cn(NOTICE, 'bg-warning-soft text-warning')}>
-            {paidOff ? PAYMENT_COPY.nothingOwed : PAYMENT_COPY.noWallet}
+            {paidOff ? copy.nothingOwed : copy.noWallet}
           </p>
         ) : null}
         {formError ? <FormError>{formError}</FormError> : null}
       </fieldset>
       <FormButtons
-        submit={PAYMENT_COPY.submit}
+        submit={copy.submit}
         pending={pending}
         disabled={paidOff || choices.length === 0}
         onCancel={onClose}

@@ -1,6 +1,6 @@
 /** The list behind the bell (ADR-038), as its boards draw it (ADR-055). */
 import type { Notification, NotificationList as List } from '@fintrack/shared';
-import { Button, Chip, cn, Skeleton } from '@fintrack/ui';
+import { Button, Chip, cn, Skeleton, useCopy, useLanguage } from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Bell, CreditCard, PieChart, SlidersHorizontal } from 'lucide-react';
@@ -31,6 +31,7 @@ export function NotificationList({
   /** A row or the settings link was followed. */
   onLeave: () => void;
 }) {
+  const copy = useCopy(NOTIFICATION_COPY);
   const queryClient = useQueryClient();
   const query = useNotificationsQuery(userId, workspaceId);
   const phone = useOverlayPhone();
@@ -76,7 +77,7 @@ export function NotificationList({
     <div className="flex min-h-0 flex-col gap-4">
       <div
         role="group"
-        aria-label={NOTIFICATION_COPY.filters}
+        aria-label={copy.filters}
         // Room for the 44px touch areas of a phone, which a sheet would cut.
         className="flex shrink-0 items-center gap-1.5 max-md:pt-1.25"
       >
@@ -86,7 +87,7 @@ export function NotificationList({
           disabled={!rows}
           onClick={() => setOnlyUnread(false)}
         >
-          {NOTIFICATION_COPY.all}
+          {copy.all}
         </Chip>
         <Chip
           selected={onlyUnread}
@@ -94,27 +95,27 @@ export function NotificationList({
           disabled={markedRows.length === 0}
           onClick={() => setOnlyUnread(true)}
         >
-          {NOTIFICATION_COPY.unread}
+          {copy.unread}
         </Chip>
       </div>
       {!shown ? (
         query.isError && !query.isFetching ? (
           <div className="flex flex-col items-center gap-3 py-6 text-center">
             <p role="alert" className="text-body font-semibold text-text">
-              {NOTIFICATION_COPY.loadError}
+              {copy.loadError}
             </p>
             <Button
               variant="secondary"
               onClick={() => void openRead()}
               className="max-md:h-11"
             >
-              {NOTIFICATION_COPY.retry}
+              {copy.retry}
             </Button>
           </div>
         ) : (
           <div
             role="status"
-            aria-label={NOTIFICATION_COPY.loading}
+            aria-label={copy.loading}
             className="flex flex-col"
           >
             {[0, 1, 2].map((row) => (
@@ -142,15 +143,15 @@ export function NotificationList({
             <Bell className="size-6" strokeWidth={2} />
           </span>
           <h3 className="text-[16px] leading-[23px] font-semibold text-text">
-            {NOTIFICATION_COPY.empty}
+            {copy.empty}
           </h3>
           <p className="max-w-90 text-small leading-5 text-text-muted">
-            {NOTIFICATION_COPY.emptyLine}
+            {copy.emptyLine}
           </p>
         </div>
       ) : (
         <ul
-          aria-label={NOTIFICATION_COPY.title}
+          aria-label={copy.title}
           // A sheet scrolls itself; a dialog keeps its head and end in place.
           className={cn(!phone && 'max-h-[50dvh] overflow-y-auto')}
         >
@@ -182,7 +183,7 @@ export function NotificationList({
               : 'h-9.5 border-transparent px-3.5 text-small text-text-2 hover:bg-surface-2',
           )}
         >
-          {NOTIFICATION_COPY.settings}
+          {copy.settings}
           <SlidersHorizontal
             aria-hidden="true"
             className="size-4"
@@ -210,8 +211,10 @@ function Row({
   today: string;
   onLeave: () => void;
 }) {
+  const copy = useCopy(NOTIFICATION_COPY);
+  const language = useLanguage();
   const { payload } = row;
-  const words = rowWords(payload);
+  const words = rowWords(payload, language);
   const when = toFormDateTimeParts(row.createdAt, timezone);
   const Icon = payload.type === 'jar_alert' ? PieChart : CreditCard;
   const content = (
@@ -238,12 +241,12 @@ function Row({
           {words.text}
         </span>
         <span className="text-caption font-medium text-text-muted">
-          {whenText(when.date, when.time, today)}
+          {whenText(when.date, when.time, today, language)}
         </span>
       </span>
       {unread ? (
         <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary">
-          <span className="sr-only">{NOTIFICATION_COPY.unread}</span>
+          <span className="sr-only">{copy.unread}</span>
         </span>
       ) : null}
     </>

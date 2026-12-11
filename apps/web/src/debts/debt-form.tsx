@@ -25,6 +25,8 @@ import {
   Input,
   SegmentedControl,
   Select,
+  useCopy,
+  useLanguage,
 } from '@fintrack/ui';
 import { Trash2 } from 'lucide-react';
 import { useId, useRef, useState, type FormEvent } from 'react';
@@ -48,16 +50,9 @@ import { DEBT_LOOKS } from './visuals.js';
 const NEW_WALLET = 'new';
 /** The choice of a loan between people that has no due day. */
 const NO_DAY = 'none';
-const DAYS = Array.from({ length: 31 }, (_, index) => ({
-  value: String(index + 1),
-  label: `Ngày ${index + 1}`,
-}));
-/** The bill days of a Trả sau (ADR-077); none is a choice. */
-const BILL_DAYS = [
-  { value: NO_DAY, label: 'Không có' },
-  { value: '14', label: 'Ngày 14' },
-  { value: '24', label: 'Ngày 24' },
-];
+const DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
+/** The bill days of a Trả sau (ADR-077). */
+const BILL_DAYS = [14, 24];
 
 /** The look a new debt of each kind starts with. */
 const KIND_ICONS: Record<DebtKind, DebtIcon> = {
@@ -104,14 +99,17 @@ function DaySelect({
   error?: string;
   onChange: (value: string) => void;
 }) {
+  const copy = useCopy(FORM_COPY);
+  const days = DAYS.map((day) => ({
+    value: String(day),
+    label: copy.dayOption(day),
+  }));
   return (
     <Select
       label={label}
-      placeholder={FORM_COPY.dayEmpty}
+      placeholder={copy.dayEmpty}
       options={
-        flexible
-          ? [{ value: NO_DAY, label: FORM_COPY.flexible }, ...DAYS]
-          : DAYS
+        flexible ? [{ value: NO_DAY, label: copy.flexible }, ...days] : days
       }
       value={value || (flexible ? NO_DAY : null)}
       disabled={disabled}
@@ -135,11 +133,12 @@ function Amount({
   describedBy?: string;
   onChange: (text: string) => void;
 }) {
+  const copy = useCopy(FORM_COPY);
   return (
     <Input
       label={label}
       suffix="₫"
-      placeholder={FORM_COPY.amountPlaceholder}
+      placeholder={copy.amountPlaceholder}
       inputMode="text"
       autoComplete="off"
       aria-describedby={describedBy}
@@ -165,6 +164,12 @@ export function DebtForm({
   onRemoved,
   onCreatedPayLater,
 }: DebtFormProps) {
+  const language = useLanguage();
+  const copy = useCopy(FORM_COPY);
+  const kindLabels = useCopy(KIND_LABELS);
+  const iconLabels = useCopy(ICON_LABELS);
+  const notices = useCopy(NOTICES);
+  const fieldErrors: Record<string, string> = FIELD_ERRORS[language];
   // What the form opened with. Only what differs from it is sent, so a read
   // that arrives while the form is open overwrites nothing.
   const [original] = useState(debt);
@@ -236,7 +241,7 @@ export function DebtForm({
   }
 
   const wrong = (found: Record<string, string>, field: string) => {
-    found[field] = FIELD_ERRORS[field]!;
+    found[field] = fieldErrors[field]!;
   };
 
   /** Reads every field of the kind, noting the wrong ones in `found`. */
@@ -323,7 +328,7 @@ export function DebtForm({
     await finish(
       await save(
         () => updateDebt(workspaceId, stored.id, patch),
-        NOTICES.saved,
+        notices.saved,
       ),
     );
   }
@@ -399,7 +404,7 @@ export function DebtForm({
         view.debts.find((each) => !before.has(each.id) && each.kind === kind)
           ?.id ?? null;
       return view;
-    }, NOTICES.created);
+    }, notices.created);
     await finish(outcome);
     if (!outcome && created.id !== null && isLater) {
       onCreatedPayLater?.(created.id);
@@ -421,13 +426,13 @@ export function DebtForm({
         // Leave before the debts are read again, or this screen would say for
         // a moment that its debt cannot be found.
         await onRemoved(original!.id);
-      }, NOTICES.removed),
+      }, notices.removed),
     );
   }
 
   const lenderField = (
     <Input
-      label={optional ? FORM_COPY.lenderOptional : FORM_COPY.lender}
+      label={optional ? copy.lenderOptional : copy.lender}
       value={lender}
       maxLength={100}
       error={errors.lender}
@@ -443,13 +448,13 @@ export function DebtForm({
       <fieldset disabled={pending} className="contents">
         {original ? null : (
           <SegmentedControl
-            label={FORM_COPY.kind}
+            label={copy.kind}
             size="md"
             stretch
             value={kind}
             options={debtKindSchema.options.map((option) => ({
               value: option,
-              label: KIND_LABELS[option],
+              label: kindLabels[option],
               disabled: pending,
             }))}
             onValueChange={(value) => {
@@ -470,8 +475,8 @@ export function DebtForm({
           />
         )}
         <Input
-          label={FORM_COPY.name}
-          placeholder={FORM_COPY.namePlaceholder}
+          label={copy.name}
+          placeholder={copy.namePlaceholder}
           value={name}
           maxLength={100}
           error={errors.name}
@@ -485,11 +490,11 @@ export function DebtForm({
             aria-hidden="true"
             className="text-small leading-[19px] font-semibold text-text-2"
           >
-            {FORM_COPY.icon}
+            {copy.icon}
           </span>
           <div
             role="radiogroup"
-            aria-label={FORM_COPY.icon}
+            aria-label={copy.icon}
             className="flex flex-wrap gap-2.5"
           >
             {debtIconSchema.options.map((option) => {
@@ -501,7 +506,7 @@ export function DebtForm({
                   type="button"
                   role="radio"
                   aria-checked={selected}
-                  aria-label={ICON_LABELS[option]}
+                  aria-label={iconLabels[option]}
                   onClick={() => setPickedIcon(option)}
                   className={cn(
                     'flex size-11 cursor-pointer items-center justify-center rounded-[12px] outline-hidden focus-visible:shadow-halo-button',
@@ -531,13 +536,11 @@ export function DebtForm({
               )}
             >
               <Select
-                label={isLater ? FORM_COPY.laterWallet : FORM_COPY.cardWallet}
+                label={isLater ? copy.laterWallet : copy.cardWallet}
                 options={[
                   {
                     value: NEW_WALLET,
-                    label: isLater
-                      ? FORM_COPY.newLaterWallet
-                      : FORM_COPY.newWallet,
+                    label: isLater ? copy.newLaterWallet : copy.newWallet,
                   },
                   ...free.map(walletOption),
                 ]}
@@ -551,7 +554,7 @@ export function DebtForm({
               />
               {isCard && wallet === NEW_WALLET ? (
                 <Amount
-                  label={FORM_COPY.creditLimit}
+                  label={copy.creditLimit}
                   text={creditLimit.text}
                   error={errors['newWallet.creditLimit']}
                   onChange={(text) => {
@@ -564,7 +567,7 @@ export function DebtForm({
             {walletsFailed && !wallets ? (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p role="alert" className="text-small text-text-2">
-                  {FORM_COPY.walletsError}
+                  {copy.walletsError}
                 </p>
                 <Button
                   size="sm"
@@ -572,15 +575,13 @@ export function DebtForm({
                   onClick={onRetryWallets}
                   className="max-md:h-11"
                 >
-                  {FORM_COPY.retry}
+                  {copy.retry}
                 </Button>
               </div>
             ) : null}
             {wallet === NEW_WALLET ? (
               <Input
-                label={
-                  isLater ? FORM_COPY.laterWalletName : FORM_COPY.walletName
-                }
+                label={isLater ? copy.laterWalletName : copy.walletName}
                 value={walletName}
                 maxLength={100}
                 error={errors['newWallet.name']}
@@ -597,7 +598,7 @@ export function DebtForm({
           <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 md:gap-3">
             {lenderField}
             <Amount
-              label={FORM_COPY.principal}
+              label={copy.principal}
               text={principal.text}
               error={errors.principal}
               onChange={(text) => {
@@ -610,7 +611,7 @@ export function DebtForm({
 
         <div className="flex flex-col gap-1.5">
           <Amount
-            label={FORM_COPY.owed}
+            label={copy.owed}
             describedBy={`${hintId}-owed`}
             text={owed.text}
             error={errors.owed}
@@ -623,13 +624,13 @@ export function DebtForm({
             id={`${hintId}-owed`}
             className="text-caption leading-[17px] font-medium text-text-muted"
           >
-            {FORM_COPY.owedHint}
+            {copy.owedHint}
           </p>
         </div>
         <div className="grid grid-cols-2 items-start gap-3">
           <Input
-            label={FORM_COPY.apr}
-            placeholder={FORM_COPY.aprPlaceholder}
+            label={copy.apr}
+            placeholder={copy.aprPlaceholder}
             inputMode="decimal"
             autoComplete="off"
             value={apr}
@@ -642,9 +643,7 @@ export function DebtForm({
             className="tabular-nums"
           />
           <Amount
-            label={
-              optional ? FORM_COPY.minPaymentOptional : FORM_COPY.minPayment
-            }
+            label={optional ? copy.minPaymentOptional : copy.minPayment}
             text={minPayment.text}
             error={errors.minPayment}
             onChange={(text) => {
@@ -656,7 +655,7 @@ export function DebtForm({
         <div className="grid grid-cols-2 items-start gap-3">
           {isCard ? (
             <DaySelect
-              label={FORM_COPY.statementDay}
+              label={copy.statementDay}
               value={statementDay}
               flexible={false}
               disabled={pending}
@@ -669,8 +668,14 @@ export function DebtForm({
           ) : null}
           {isLater ? (
             <Select
-              label={FORM_COPY.billDay}
-              options={BILL_DAYS}
+              label={copy.billDay}
+              options={[
+                { value: NO_DAY, label: copy.noBillDay },
+                ...BILL_DAYS.map((day) => ({
+                  value: String(day),
+                  label: copy.dayOption(day),
+                })),
+              ]}
               value={statementDay || NO_DAY}
               disabled={pending}
               error={errors.statementDay}
@@ -683,7 +688,7 @@ export function DebtForm({
           ) : null}
           <div className="flex flex-col gap-1.5">
             <DaySelect
-              label={FORM_COPY.dueDay}
+              label={copy.dueDay}
               value={shownDueDay}
               flexible={optional}
               disabled={pending || billDay !== null}
@@ -695,7 +700,7 @@ export function DebtForm({
             />
             {billDay !== null ? (
               <p className="text-caption leading-[17px] font-medium text-text-muted">
-                {FORM_COPY.dueFromBill}
+                {copy.dueFromBill}
               </p>
             ) : null}
           </div>
@@ -712,16 +717,12 @@ export function DebtForm({
             onClick={() => setConfirming(true)}
             className="max-md:h-11 max-md:w-full"
           >
-            {FORM_COPY.remove}
+            {copy.remove}
           </Button>
         </div>
       ) : null}
 
-      <FormButtons
-        submit={FORM_COPY.save}
-        pending={pending}
-        onCancel={onClose}
-      />
+      <FormButtons submit={copy.save} pending={pending} onCancel={onClose} />
 
       {original ? (
         <Dialog open={confirming} onOpenChange={setConfirming}>
@@ -738,15 +739,15 @@ export function DebtForm({
               <Trash2 />
             </DialogIcon>
             <DialogTitle className="break-words">
-              {FORM_COPY.removeTitle(original.name)}
+              {copy.removeTitle(original.name)}
             </DialogTitle>
-            <DialogDescription>{FORM_COPY.removeText}</DialogDescription>
+            <DialogDescription>{copy.removeText}</DialogDescription>
             <DialogActions className="max-md:*:h-11">
               <DialogCancel asChild>
-                <Button variant="secondary">{FORM_COPY.cancel}</Button>
+                <Button variant="secondary">{copy.cancel}</Button>
               </DialogCancel>
               <Button variant="danger-solid" onClick={() => void remove()}>
-                {FORM_COPY.removeConfirm}
+                {copy.removeConfirm}
               </Button>
             </DialogActions>
           </DialogContent>

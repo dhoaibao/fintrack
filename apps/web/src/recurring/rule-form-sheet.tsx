@@ -26,6 +26,7 @@ import {
   SegmentedControl,
   Select,
   useCopy,
+  useLanguage,
 } from '@fintrack/ui';
 import { Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
@@ -87,23 +88,13 @@ type Field =
   | 'until';
 type FieldErrors = Partial<Record<Field, string>>;
 
-const MONTH_DAYS = [
-  ...Array.from({ length: 28 }, (_, index) => {
-    const day = String(index + 1);
-    return { value: day, label: FORM_COPY.monthDayOption(day) };
-  }),
-  { value: '-1', label: FORM_COPY.monthDayLast },
-];
-
-const END_OPTIONS = [
-  { value: 'never', label: FORM_COPY.endNever },
-  { value: 'onDate', label: FORM_COPY.endOnDate },
-];
+const MONTH_DAYS = Array.from({ length: 28 }, (_, index) => String(index + 1));
 
 /** The first message for each field of an API validation error. */
 function serverFieldErrors(
   cause: unknown,
   values: ScheduleValues,
+  fieldErrors: (typeof FIELD_ERRORS)['vi'],
 ): FieldErrors {
   if (!(cause instanceof ApiRequestError)) return {};
   if (cause.code !== 'VALIDATION_FAILED') return {};
@@ -112,7 +103,7 @@ function serverFieldErrors(
     const path = detail.path[0];
     if (path === 'rrule') {
       // The form builds the rule, so only the end date can still be wrong.
-      if (values.endMode === 'onDate') errors.until = FIELD_ERRORS.untilEarly;
+      if (values.endMode === 'onDate') errors.until = fieldErrors.untilEarly;
     } else if (
       path === 'amount' ||
       path === 'title' ||
@@ -121,16 +112,14 @@ function serverFieldErrors(
       path === 'note' ||
       path === 'startsOn'
     ) {
-      errors[path] = FIELD_ERRORS[path];
+      errors[path] = fieldErrors[path];
     }
   }
   return errors;
 }
 
-function errorMessage(cause: unknown): string {
-  return cause instanceof ApiRequestError
-    ? cause.userMessage
-    : FORM_COPY.saveError;
+function errorMessage(cause: unknown, fallback: string): string {
+  return cause instanceof ApiRequestError ? cause.userMessage : fallback;
 }
 
 export interface RuleFormSheetProps {
@@ -158,6 +147,7 @@ export function RuleFormSheet({
   onOpenChange,
   ...body
 }: RuleFormSheetProps) {
+  const copy = useCopy(FORM_COPY);
   // A write that ends late closes its own opening, never a later one.
   const latest = useRef(openingId);
   useEffect(() => {
@@ -171,9 +161,9 @@ export function RuleFormSheet({
     <FormOverlay
       open={open}
       onOpenChange={onOpenChange}
-      title={body.rule ? FORM_COPY.editTitle : FORM_COPY.createTitle}
-      hint={body.rule ? null : FORM_COPY.description}
-      description={FORM_COPY.description}
+      title={body.rule ? copy.editTitle : copy.createTitle}
+      hint={body.rule ? null : copy.description}
+      description={copy.description}
     >
       {open ? (
         <RuleForm key={openingId} {...body} onClose={closeOpening(openingId)} />
@@ -200,6 +190,13 @@ function RuleForm({
   const categoryFieldId = useId();
   const categoryForm = useCopy(CATEGORY_FORM_COPY);
   const transactionForm = useCopy(TRANSACTION_FORM_COPY);
+  const copy = useCopy(FORM_COPY);
+  const fieldErrors = useCopy(FIELD_ERRORS);
+  const notices = useCopy(NOTICES);
+  const kindLabels = useCopy(KIND_LABELS);
+  const frequencyLabels = useCopy(FREQUENCY_LABELS);
+  const frequencyUnits = useCopy(FREQUENCY_UNITS);
+  const language = useLanguage();
   const writes = useRuleWrite(userId, workspaceId);
   const today = getTodayIsoDate(timezone);
   const [initial] = useState(() => (rule ? scheduleFromRule(rule) : null));
@@ -290,9 +287,9 @@ function RuleForm({
       onSaved(notice);
       return;
     }
-    const fields = serverFieldErrors(outcome.cause, schedule);
+    const fields = serverFieldErrors(outcome.cause, schedule, fieldErrors);
     if (Object.keys(fields).length > 0) setErrors(fields);
-    else setFormError(errorMessage(outcome.cause));
+    else setFormError(errorMessage(outcome.cause, copy.saveError));
   }
 
   function changes(from: RecurringRule, rrule: string | null) {
@@ -315,9 +312,9 @@ function RuleForm({
   /** The schema also holds the money cap, which the form's checks do not. */
   function refuse(issues: readonly { path: readonly PropertyKey[] }[]) {
     if (issues.some((issue) => issue.path[0] === 'amount')) {
-      setErrors({ amount: FIELD_ERRORS.amount });
+      setErrors({ amount: fieldErrors.amount });
     } else {
-      setFormError(FORM_COPY.saveError);
+      setFormError(copy.saveError);
     }
   }
 
@@ -327,14 +324,16 @@ function RuleForm({
     setFormError(null);
 
     const next: FieldErrors = {};
-    if (amount === null || amount <= 0n) next.amount = FIELD_ERRORS.amount;
-    if (trimmedTitle.length > 100) next.title = FIELD_ERRORS.title;
-    if (!chosenCategory) next.categoryId = FIELD_ERRORS.categoryId;
-    if (!chosenWallet) next.walletId = FIELD_ERRORS.walletId;
-    if (trimmedNote.length > 500) next.note = FIELD_ERRORS.note;
+    if (amount === null || amount <= 0n) next.amount = fieldErrors.amount;
+    if (trimmedTitle.length > 100) next.title = fieldErrors.title;
+    if (!chosenCategory) next.categoryId = fieldErrors.categoryId;
+    if (!chosenWallet) next.walletId = fieldErrors.walletId;
+    if (trimmedNote.length > 500) next.note = fieldErrors.note;
 
     // An unchanged schedule is not sent, so its past start date is fine.
-    const built = changedSchedule ? buildSchedule(schedule, today) : null;
+    const built = changedSchedule
+      ? buildSchedule(schedule, today, language)
+      : null;
     if (built && !built.ok) Object.assign(next, built.errors);
     setErrors(next);
     if (Object.keys(next).length > 0) return;
@@ -357,7 +356,7 @@ function RuleForm({
         await writes.run(() =>
           updateRecurringRule(workspaceId, rule.id, parsed.data),
         ),
-        NOTICES.saved,
+        notices.saved,
       );
       return;
     }
@@ -378,7 +377,7 @@ function RuleForm({
     }
     await finish(
       await writes.run(() => createRecurringRule(workspaceId, parsed.data)),
-      NOTICES.created,
+      notices.created,
     );
   }
 
@@ -397,13 +396,13 @@ function RuleForm({
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <fieldset disabled={writes.pending} className="contents">
           <SegmentedControl
-            label={FORM_COPY.kindLabel}
+            label={copy.kindLabel}
             size="md"
             stretch
             value={kind}
             options={(['expense', 'income'] as const).map((option) => ({
               value: option,
-              label: KIND_LABELS[option],
+              label: kindLabels[option],
               disabled: writes.pending,
             }))}
             onValueChange={(next) => chooseKind(next as RecurringRuleKind)}
@@ -411,7 +410,7 @@ function RuleForm({
 
           <MoneyInput
             className="border border-border"
-            label={FORM_COPY.amount}
+            label={copy.amount}
             kind={kind}
             value={amount}
             disabled={writes.pending}
@@ -423,8 +422,8 @@ function RuleForm({
           />
 
           <Input
-            label={FORM_COPY.name}
-            placeholder={FORM_COPY.namePlaceholder}
+            label={copy.name}
+            placeholder={copy.namePlaceholder}
             value={title}
             maxLength={100}
             error={errors.title}
@@ -438,8 +437,8 @@ function RuleForm({
             <Select
               key={kind}
               id={categoryFieldId}
-              label={FORM_COPY.category}
-              placeholder={FORM_COPY.categoryEmpty}
+              label={copy.category}
+              placeholder={copy.categoryEmpty}
               options={options.map(categoryOption)}
               value={chosenCategory || null}
               disabled={writes.pending}
@@ -455,8 +454,8 @@ function RuleForm({
             />
             <Select
               id={walletFieldId}
-              label={FORM_COPY.wallet}
-              placeholder={FORM_COPY.walletEmpty}
+              label={copy.wallet}
+              placeholder={copy.walletEmpty}
               options={pickable.map(walletOption)}
               value={chosenWallet || null}
               disabled={writes.pending}
@@ -471,10 +470,10 @@ function RuleForm({
               }}
             />
             <Select
-              label={FORM_COPY.frequency}
+              label={copy.frequency}
               options={recurrenceFrequencies.map((option) => ({
                 value: option,
-                label: FREQUENCY_LABELS[option],
+                label: frequencyLabels[option],
               }))}
               value={frequency}
               disabled={writes.pending}
@@ -483,8 +482,8 @@ function RuleForm({
               }
             />
             <Input
-              label={FORM_COPY.interval}
-              suffix={FREQUENCY_UNITS[frequency]}
+              label={copy.interval}
+              suffix={frequencyUnits[frequency](Number(schedule.interval))}
               inputMode="numeric"
               maxLength={3}
               value={schedule.interval}
@@ -496,9 +495,15 @@ function RuleForm({
             />
             {monthly ? (
               <Select
-                label={FORM_COPY.monthDay}
-                placeholder={FORM_COPY.monthDayEmpty}
-                options={MONTH_DAYS}
+                label={copy.monthDay}
+                placeholder={copy.monthDayEmpty}
+                options={[
+                  ...MONTH_DAYS.map((day) => ({
+                    value: day,
+                    label: copy.monthDayOption(day),
+                  })),
+                  { value: '-1', label: copy.monthDayLast },
+                ]}
                 value={schedule.monthDay || null}
                 disabled={writes.pending}
                 error={errors.monthDay}
@@ -510,7 +515,7 @@ function RuleForm({
             ) : null}
             <div className={cn(!monthly && 'col-span-2')}>
               <DatePicker
-                label={FORM_COPY.startsOn}
+                label={copy.startsOn}
                 today={today}
                 value={schedule.startsOn || null}
                 disabled={writes.pending}
@@ -524,16 +529,19 @@ function RuleForm({
           (frequency === 'WEEKLY' || frequency === 'YEARLY') ? (
             <p className="-mt-2 text-small text-text-muted">
               {frequency === 'WEEKLY'
-                ? FORM_COPY.weeklyHint(weekdayName(schedule.startsOn))
-                : FORM_COPY.yearlyHint(dayAndMonth(schedule.startsOn))}
+                ? copy.weeklyHint(weekdayName(schedule.startsOn, language))
+                : copy.yearlyHint(dayAndMonth(schedule.startsOn))}
             </p>
           ) : null}
 
           <div className="grid grid-cols-2 items-start gap-3">
             <div className={cn(schedule.endMode !== 'onDate' && 'col-span-2')}>
               <Select
-                label={FORM_COPY.end}
-                options={END_OPTIONS}
+                label={copy.end}
+                options={[
+                  { value: 'never', label: copy.endNever },
+                  { value: 'onDate', label: copy.endOnDate },
+                ]}
                 value={schedule.endMode}
                 disabled={writes.pending}
                 onValueChange={(value) =>
@@ -543,7 +551,7 @@ function RuleForm({
             </div>
             {schedule.endMode === 'onDate' ? (
               <DatePicker
-                label={FORM_COPY.until}
+                label={copy.until}
                 today={today}
                 value={schedule.until || null}
                 disabled={writes.pending}
@@ -554,8 +562,8 @@ function RuleForm({
           </div>
 
           <Input
-            label={FORM_COPY.note}
-            placeholder={FORM_COPY.notePlaceholder}
+            label={copy.note}
+            placeholder={copy.notePlaceholder}
             value={note}
             maxLength={500}
             error={errors.note}
@@ -567,7 +575,7 @@ function RuleForm({
 
           {rule && changedSchedule ? (
             <p className={cn(NOTICE, 'bg-warning-soft text-warning')}>
-              {FORM_COPY.scheduleWarning}
+              {copy.scheduleWarning}
             </p>
           ) : null}
 
@@ -584,15 +592,11 @@ function RuleForm({
         {rule ? (
           <div className="flex flex-col gap-2.5 border-t border-border pt-3 dark:border-border-strong">
             {rule.status === 'paused' ? (
-              <p className="text-small text-text-muted">
-                {FORM_COPY.resumeHint}
-              </p>
+              <p className="text-small text-text-muted">{copy.resumeHint}</p>
             ) : null}
             {rule.status !== 'ended' && dirty ? (
               // Pausing or resuming would close the form over unsaved changes.
-              <p className="text-small text-text-muted">
-                {FORM_COPY.saveFirst}
-              </p>
+              <p className="text-small text-text-muted">{copy.saveFirst}</p>
             ) : null}
             <div className="flex gap-2 *:flex-1 max-md:*:h-11">
               {rule.status === 'active' ? (
@@ -602,11 +606,11 @@ function RuleForm({
                   onClick={() =>
                     void act(
                       () => pauseRecurringRule(workspaceId, rule.id),
-                      NOTICES.paused,
+                      notices.paused,
                     )
                   }
                 >
-                  {FORM_COPY.pause}
+                  {copy.pause}
                 </Button>
               ) : null}
               {rule.status === 'paused' ? (
@@ -616,11 +620,11 @@ function RuleForm({
                   onClick={() =>
                     void act(
                       () => resumeRecurringRule(workspaceId, rule.id),
-                      NOTICES.resumed,
+                      notices.resumed,
                     )
                   }
                 >
-                  {FORM_COPY.resume}
+                  {copy.resume}
                 </Button>
               ) : null}
               <Button
@@ -629,7 +633,7 @@ function RuleForm({
                 disabled={writes.pending}
                 onClick={() => setConfirming(true)}
               >
-                {FORM_COPY.remove}
+                {copy.remove}
               </Button>
             </div>
             <Dialog open={confirming} onOpenChange={setConfirming}>
@@ -645,12 +649,12 @@ function RuleForm({
                   <Trash2 />
                 </DialogIcon>
                 <DialogTitle className="break-words">
-                  {FORM_COPY.removeTitle(ruleName)}
+                  {copy.removeTitle(ruleName)}
                 </DialogTitle>
-                <DialogDescription>{FORM_COPY.removeText}</DialogDescription>
+                <DialogDescription>{copy.removeText}</DialogDescription>
                 <DialogActions className="max-md:*:h-11">
                   <DialogCancel asChild>
-                    <Button variant="secondary">{FORM_COPY.cancel}</Button>
+                    <Button variant="secondary">{copy.cancel}</Button>
                   </DialogCancel>
                   <Button
                     variant="danger-solid"
@@ -658,11 +662,11 @@ function RuleForm({
                       setConfirming(false);
                       void act(
                         () => deleteRecurringRule(workspaceId, rule.id),
-                        NOTICES.removed,
+                        notices.removed,
                       );
                     }}
                   >
-                    {FORM_COPY.removeConfirm}
+                    {copy.removeConfirm}
                   </Button>
                 </DialogActions>
               </DialogContent>
@@ -676,10 +680,10 @@ function RuleForm({
             disabled={writes.pending}
             onClick={onClose}
           >
-            {FORM_COPY.cancel}
+            {copy.cancel}
           </Button>
           <Button type="submit" loading={writes.pending}>
-            {rule ? FORM_COPY.editSubmit : FORM_COPY.createSubmit}
+            {rule ? copy.editSubmit : copy.createSubmit}
           </Button>
         </DialogActions>
       </form>

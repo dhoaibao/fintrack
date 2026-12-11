@@ -1,5 +1,5 @@
 /** The header of /debts, which stands from loading to loaded (ADR-053). */
-import { Button } from '@fintrack/ui';
+import { Button, useCopy } from '@fintrack/ui';
 import { Plus, Search } from 'lucide-react';
 import { NARROW_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { BellButton } from '../notifications/bell.js';
@@ -19,6 +19,9 @@ export function DebtsHeader({
   /** Null for a member; off until the debts say what there is. */
   create: { onCreate?: () => void } | null;
 }) {
+  const copy = useCopy(DEBTS_COPY);
+  const page = useCopy(DEBTS_PAGE);
+  const actionCopy = useCopy(ACTION_COPY);
   const shell = useShell();
   const narrow = useMediaQuery(NARROW_QUERY);
 
@@ -26,13 +29,13 @@ export function DebtsHeader({
     return (
       <header className="flex items-end justify-between gap-3">
         <h1 className="min-w-0 text-[24px] leading-[30px] font-bold tracking-[-0.025em] text-text">
-          {DEBTS_COPY.title}
+          {copy.title}
         </h1>
         <div className="flex flex-none gap-2">
           <Button
             variant="secondary"
             size="icon-lg"
-            aria-label={DEBTS_PAGE.search}
+            aria-label={page.search}
             onClick={shell.openSearch}
             className="[&_svg]:size-[17px]"
           >
@@ -42,7 +45,7 @@ export function DebtsHeader({
           {create ? (
             <Button
               size="icon-lg"
-              aria-label={ACTION_COPY.create}
+              aria-label={actionCopy.create}
               disabled={!create.onCreate}
               onClick={create.onCreate}
               className="[&_svg]:size-[17px]"
@@ -58,7 +61,7 @@ export function DebtsHeader({
   return (
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="flex min-w-0 flex-col gap-1">
-        <h1 className="text-h1 text-text">{DEBTS_COPY.title}</h1>
+        <h1 className="text-h1 text-text">{copy.title}</h1>
         <p className="min-h-5 text-body text-text-muted">{line}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -66,7 +69,7 @@ export function DebtsHeader({
         {create ? (
           <Button disabled={!create.onCreate} onClick={create.onCreate}>
             <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
-            {ACTION_COPY.create}
+            {actionCopy.create}
           </Button>
         ) : null}
       </div>

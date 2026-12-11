@@ -1,6 +1,13 @@
 /** One goal or the fund, as S05-GoalDetail draws it (ADR-036, ADR-052). */
-import type { Goal, GoalsView } from '@fintrack/shared';
-import { AmountText, Button, Card, cn } from '@fintrack/ui';
+import type { Goal, GoalsView, Language } from '@fintrack/shared';
+import {
+  AmountText,
+  Button,
+  Card,
+  cn,
+  useCopy,
+  useLanguage,
+} from '@fintrack/ui';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight, Pencil, Plus } from 'lucide-react';
 import { getTodayIsoDate, toFormDateTimeParts } from '../lib/date.js';
@@ -13,7 +20,6 @@ import {
   money,
   monthText,
   STATUS_LABELS,
-  tenthsText,
 } from './copy.js';
 import { ACTION_COPY } from './form-copy.js';
 import {
@@ -32,6 +38,7 @@ import { GoalRing, lookOf } from './visuals.js';
 type Screen = ReturnType<typeof useGoalsScreen>;
 
 export function GoalDetailPage() {
+  const copy = useCopy(GOALS_COPY);
   const screen = useGoalsScreen();
   const navigate = useNavigate();
   const phone = useMediaQuery(PHONE_QUERY);
@@ -80,11 +87,9 @@ export function GoalDetailPage() {
           padding="none"
           className="flex flex-col items-center gap-3 px-4 py-10 text-center"
         >
-          <p className="text-body font-semibold text-text">
-            {GOALS_COPY.notFound}
-          </p>
+          <p className="text-body font-semibold text-text">{copy.notFound}</p>
           <Button variant="secondary" onClick={toList} className="max-md:h-11">
-            {GOALS_COPY.backToList}
+            {copy.backToList}
           </Button>
         </Card>
       )}
@@ -104,7 +109,10 @@ function Header({
   writing: { goal?: Goal; actions?: GoalActions } | null;
   onBack: () => void;
 }) {
-  const title = goal?.name ?? GOALS_COPY.phoneTitle;
+  const copy = useCopy(GOALS_COPY);
+  const page = useCopy(GOALS_PAGE);
+  const actionCopy = useCopy(ACTION_COPY);
+  const title = goal?.name ?? copy.phoneTitle;
   const ready = Boolean(writing?.actions && writing.goal);
   const act = (run: (actions: GoalActions, goal: Goal) => void) => () => {
     if (writing?.actions && writing.goal) run(writing.actions, writing.goal);
@@ -116,7 +124,7 @@ function Header({
         <Button
           variant="secondary"
           size="icon-lg"
-          aria-label={GOALS_COPY.back}
+          aria-label={copy.back}
           onClick={onBack}
           className="[&_svg]:size-[17px]"
         >
@@ -129,7 +137,7 @@ function Header({
           <Button
             variant="secondary"
             size="icon-lg"
-            aria-label={ACTION_COPY.edit}
+            aria-label={actionCopy.edit}
             disabled={!ready}
             onClick={act((actions, each) => actions.edit(each))}
             className="[&_svg]:size-[17px]"
@@ -152,18 +160,14 @@ function Header({
             to={GOALS_PATH}
             className="flex-none rounded-badge outline-hidden hover:text-text focus-visible:shadow-halo-button"
           >
-            {GOALS_COPY.title}
+            {copy.title}
           </Link>
           <ChevronRight aria-hidden="true" className="size-3.5 flex-none" />
           <span className="truncate font-semibold text-text-2">{title}</span>
         </div>
         <h1 className="truncate text-h1 text-text">{title}</h1>
         <p className="min-h-5 text-body text-text-muted">
-          {goal
-            ? goal.kind === 'emergency'
-              ? GOALS_PAGE.fund
-              : GOALS_PAGE.sinking
-            : ''}
+          {goal ? (goal.kind === 'emergency' ? page.fund : page.sinking) : ''}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -171,26 +175,26 @@ function Header({
           <>
             <Button
               variant="secondary"
-              aria-label={ACTION_COPY.edit}
+              aria-label={actionCopy.edit}
               disabled={!ready}
               onClick={act((actions, each) => actions.edit(each))}
             >
               <Pencil aria-hidden="true" className="size-4" strokeWidth={2.2} />
-              {GOALS_PAGE.edit}
+              {page.edit}
             </Button>
             <Button
               variant="secondary"
               disabled={!ready}
               onClick={act((actions, each) => actions.move(each, 'out'))}
             >
-              {ACTION_COPY.take}
+              {actionCopy.take}
             </Button>
             <Button
               disabled={!ready}
               onClick={act((actions, each) => actions.move(each, 'in'))}
             >
               <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
-              {ACTION_COPY.add}
+              {actionCopy.add}
             </Button>
           </>
         ) : null}
@@ -200,29 +204,35 @@ function Header({
 }
 
 /** What the badge under the figure says: how the goal or the fund stands. */
-function standing(goal: Goal): { text: string; warns: boolean } | null {
+function standing(
+  goal: Goal,
+  language: Language,
+): { text: string; warns: boolean } | null {
+  const page = GOALS_PAGE[language];
+  const statuses = STATUS_LABELS[language];
   if (goal.status === null) {
     return goal.runwayTenths === null
       ? null
       : {
-          text: `Đủ sống ${tenthsText(goal.runwayTenths)} tháng`,
+          text: page.runway(goal.runwayTenths),
           warns: false,
         };
   }
   if (goal.status !== 'behind') {
-    return { text: STATUS_LABELS[goal.status], warns: false };
+    return { text: statuses[goal.status], warns: false };
   }
   return {
-    text: `${STATUS_LABELS.behind} ${money(goal.target! - goal.saved)}`,
+    text: page.behindBy(money(goal.target! - goal.saved)),
     warns: true,
   };
 }
 
-function targetLine(goal: Goal): string {
-  if (goal.target === null) return GOALS_COPY.noBasis;
+function targetLine(goal: Goal, language: Language): string {
+  const page = GOALS_PAGE[language];
+  if (goal.target === null) return GOALS_COPY[language].noBasis;
   return goal.deadline === null
-    ? `trên ${money(goal.target)} · ${goal.months} tháng chi tiêu`
-    : `trên ${money(goal.target)} · hạn ${monthText(goal.deadline)}`;
+    ? page.ofFund(money(goal.target), goal.months!)
+    : page.ofGoal(money(goal.target), monthText(goal.deadline));
 }
 
 function Detail({
@@ -239,26 +249,25 @@ function Detail({
   actions?: GoalActions;
 }) {
   const { walletName, walletsFailed, retryWallets, timezone } = screen;
-  const state = standing(goal);
+  const copy = useCopy(GOALS_COPY);
+  const page = useCopy(GOALS_PAGE);
+  const actionCopy = useCopy(ACTION_COPY);
+  const language = useLanguage();
+  const state = standing(goal, language);
   const { auto } = goal;
   const named = (id: string) => walletName(id) ?? '…';
   const rows: [string, string][] = [
     [
-      GOALS_COPY.detailAuto,
-      auto?.enabled
-        ? `${money(auto.amount)} · ngày ${auto.day}`
-        : GOALS_COPY.off,
+      copy.detailAuto,
+      auto?.enabled ? page.autoRow(money(auto.amount), auto.day) : copy.off,
     ],
-    [
-      GOALS_COPY.detailFrom,
-      auto?.enabled ? named(auto.walletId) : GOALS_COPY.off,
-    ],
-    [GOALS_PAGE.heldAt, named(goal.walletId)],
+    [copy.detailFrom, auto?.enabled ? named(auto.walletId) : copy.off],
+    [page.heldAt, named(goal.walletId)],
   ];
   if (goal.neededPerMonth !== null) {
-    rows.push([GOALS_COPY.detailNeeded, `${money(goal.neededPerMonth)}/tháng`]);
+    rows.push([copy.detailNeeded, page.perMonth(money(goal.neededPerMonth))]);
   } else if (view.basis.average !== null) {
-    rows.push([GOALS_COPY.detailAverage, `${money(view.basis.average)}/tháng`]);
+    rows.push([copy.detailAverage, page.perMonth(money(view.basis.average))]);
   }
   const transfers: TransferRow[] = view.recent
     .filter((transfer) => transfer.goalId === goal.id)
@@ -270,6 +279,7 @@ function Detail({
         transfer,
         walletName(transfer.otherWalletId),
         toFormDateTimeParts(transfer.occurredAt, timezone).date,
+        language,
       ),
     }));
   // The boards of a phone leave the callout out; its badge says the amount.
@@ -300,7 +310,7 @@ function Detail({
               className="max-w-full truncate leading-11"
             />
             <p className="text-small leading-[19px] text-text-muted">
-              {targetLine(goal)}
+              {targetLine(goal, language)}
             </p>
             {state ? (
               <span
@@ -338,8 +348,8 @@ function Detail({
           <div className="flex min-w-0 flex-col gap-3 md:gap-4">
             {behind ? (
               <BehindNote
-                title={GOALS_PAGE.behindTitle}
-                text={behindText(goal, getTodayIsoDate(timezone))}
+                title={page.behindTitle}
+                text={behindText(goal, getTodayIsoDate(timezone), language)}
               />
             ) : null}
             {transfers.length > 0 ? (
@@ -360,7 +370,7 @@ function Detail({
             onClick={() => actions.move(goal, 'out')}
             className="flex-1"
           >
-            {ACTION_COPY.take}
+            {actionCopy.take}
           </Button>
           <Button
             size="lg"
@@ -368,7 +378,7 @@ function Detail({
             className="flex-1"
           >
             <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
-            {ACTION_COPY.add}
+            {actionCopy.add}
           </Button>
         </div>
       ) : null}

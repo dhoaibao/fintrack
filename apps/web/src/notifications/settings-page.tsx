@@ -1,6 +1,13 @@
 /** The notification switches of a member (ADR-038), as S07b draws them. */
 import type { NotificationSetting } from '@fintrack/shared';
-import { Button, Card, Skeleton, Switch, useToast } from '@fintrack/ui';
+import {
+  Button,
+  Card,
+  Skeleton,
+  Switch,
+  useCopy,
+  useToast,
+} from '@fintrack/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import {
@@ -34,6 +41,7 @@ import {
 
 /** The settings of a member, under the header that every state has. */
 export function NotificationSettingsPage() {
+  const copy = useCopy(SETTINGS_COPY);
   const phone = useMediaQuery(PHONE_QUERY);
   // Below the old wide layout, the screen keeps the add of a transaction.
   const narrow = useMediaQuery(NARROW_QUERY);
@@ -51,7 +59,7 @@ export function NotificationSettingsPage() {
           <Button
             variant="secondary"
             size="icon-lg"
-            aria-label={SETTINGS_COPY.back}
+            aria-label={copy.back}
             onClick={() => {
               if (router.history.canGoBack()) router.history.back();
               else void navigate({ to: SETTINGS_PATH });
@@ -61,21 +69,19 @@ export function NotificationSettingsPage() {
             <ChevronLeft aria-hidden="true" strokeWidth={2.2} />
           </Button>
           <h1 className="min-w-0 flex-1 text-[17px] leading-6 font-bold text-text">
-            {SETTINGS_COPY.title}
+            {copy.title}
           </h1>
         </header>
       ) : (
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-1">
             <div className="flex items-center gap-1.5 text-small leading-[19px] text-text-muted">
-              <span>{SETTINGS_COPY.settings}</span>
+              <span>{copy.settings}</span>
               <ChevronRight aria-hidden="true" className="size-3.5 flex-none" />
-              <span className="font-semibold text-text-2">
-                {SETTINGS_COPY.title}
-              </span>
+              <span className="font-semibold text-text-2">{copy.title}</span>
             </div>
-            <h1 className="text-h1 text-text">{SETTINGS_COPY.title}</h1>
-            <p className="text-body text-text-muted">{SETTINGS_COPY.intro}</p>
+            <h1 className="text-h1 text-text">{copy.title}</h1>
+            <p className="text-body text-text-muted">{copy.intro}</p>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
             {narrow ? <AddTransactionButton /> : null}
@@ -84,7 +90,7 @@ export function NotificationSettingsPage() {
       )}
       {phone ? (
         <p className="text-small leading-[19px] text-text-muted">
-          {SETTINGS_COPY.intro}
+          {copy.intro}
         </p>
       ) : null}
       <div className="flex flex-col gap-3 md:max-w-180 md:gap-4">
@@ -97,6 +103,7 @@ export function NotificationSettingsPage() {
 
 /** Why the email switches are locked, and the way to unlock them. */
 function Unverified({ email }: { email: string }) {
+  const copy = useCopy(SETTINGS_COPY);
   const { toast } = useToast();
   const [sending, setSending] = useState(false);
 
@@ -106,7 +113,7 @@ function Unverified({ email }: { email: string }) {
       toast({
         tone: 'error',
         title: description,
-        action: { label: SETTINGS_COPY.close, onClick: () => {} },
+        action: { label: copy.close, onClick: () => {} },
       });
     try {
       const result = await authClient.sendVerificationEmail({
@@ -118,8 +125,8 @@ function Unverified({ email }: { email: string }) {
       } else {
         toast({
           tone: 'success',
-          title: SETTINGS_COPY.resent,
-          description: SETTINGS_COPY.resentLine,
+          title: copy.resent,
+          description: copy.resentLine,
         });
       }
     } catch {
@@ -139,10 +146,10 @@ function Unverified({ email }: { email: string }) {
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <h2 className="text-body font-semibold text-text">
-          {SETTINGS_COPY.unverifiedTitle}
+          {copy.unverifiedTitle}
         </h2>
         <p className="text-small leading-[19px] [overflow-wrap:anywhere] text-text-2">
-          {SETTINGS_COPY.unverified(email)}
+          {copy.unverified(email)}
         </p>
         <Button
           loading={sending}
@@ -150,7 +157,7 @@ function Unverified({ email }: { email: string }) {
           className="mt-2 self-start max-md:h-11"
         >
           <MailCheck aria-hidden="true" className="size-4" strokeWidth={2.2} />
-          {SETTINGS_COPY.resend}
+          {copy.resend}
         </Button>
       </div>
     </div>
@@ -158,8 +165,8 @@ function Unverified({ email }: { email: string }) {
 }
 
 const CHANNELS = [
-  ['inApp', SETTINGS_COPY.inApp, Bell],
-  ['email', SETTINGS_COPY.email, MailCheck],
+  ['inApp', Bell],
+  ['email', MailCheck],
 ] as const;
 
 /**
@@ -167,6 +174,8 @@ const CHANNELS = [
  * the stored choice stands, and a change of another switch sends it unchanged.
  */
 function Switches({ emailLocked }: { emailLocked: boolean }) {
+  const copy = useCopy(SETTINGS_COPY);
+  const typeCopy = useCopy(TYPE_COPY);
   const { userId, workspaceId } = useActiveWorkspace();
   const query = useNotificationSettingsQuery(userId, workspaceId);
   const queryClient = useQueryClient();
@@ -181,7 +190,7 @@ function Switches({ emailLocked }: { emailLocked: boolean }) {
     return query.isError && !query.isFetching ? (
       <Card className="flex flex-col items-center gap-3 py-8 text-center">
         <p role="alert" className="text-body font-semibold text-text">
-          {SETTINGS_COPY.loadError}
+          {copy.loadError}
         </p>
         <Button
           variant="secondary"
@@ -189,13 +198,13 @@ function Switches({ emailLocked }: { emailLocked: boolean }) {
           className="max-md:h-11"
         >
           <RotateCcw aria-hidden="true" className="size-4" strokeWidth={2.2} />
-          {SETTINGS_COPY.retry}
+          {copy.retry}
         </Button>
       </Card>
     ) : (
       <div
         role="status"
-        aria-label={SETTINGS_COPY.loading}
+        aria-label={copy.loading}
         className="flex flex-col gap-3 md:gap-4"
       >
         <Skeleton className="h-45 w-full rounded-card" />
@@ -222,8 +231,8 @@ function Switches({ emailLocked }: { emailLocked: boolean }) {
     } catch {
       toast({
         tone: 'error',
-        title: SETTINGS_COPY.saveError,
-        action: { label: SETTINGS_COPY.close, onClick: () => {} },
+        title: copy.saveError,
+        action: { label: copy.close, onClick: () => {} },
       });
       // The switch goes back at once. The server may or may not have taken
       // the change, so the switches stay off limits until it is read again.
@@ -240,7 +249,7 @@ function Switches({ emailLocked }: { emailLocked: boolean }) {
       {query.data.settings.map((stored) => {
         // What is being saved shows at once.
         const setting = saving?.type === stored.type ? saving : stored;
-        const words = TYPE_COPY[setting.type];
+        const words = typeCopy[setting.type];
         return (
           <Card key={setting.type} className="flex flex-col">
             <h2 className="text-card-title text-text">{words.title}</h2>
@@ -248,7 +257,8 @@ function Switches({ emailLocked }: { emailLocked: boolean }) {
               {words.description}
             </p>
             <div className="mt-2">
-              {CHANNELS.map(([channel, label, Icon]) => {
+              {CHANNELS.map(([channel, Icon]) => {
+                const label = copy[channel];
                 const locked = emailLocked && channel === 'email';
                 return (
                   <div
@@ -266,7 +276,7 @@ function Switches({ emailLocked }: { emailLocked: boolean }) {
                         <span aria-hidden="true">{label}</span>
                         {locked ? (
                           <span className="text-caption font-medium text-text-muted">
-                            {SETTINGS_COPY.needsVerified}
+                            {copy.needsVerified}
                           </span>
                         ) : null}
                       </span>
@@ -274,7 +284,7 @@ function Switches({ emailLocked }: { emailLocked: boolean }) {
                     <Switch
                       checked={locked ? false : setting[channel]}
                       disabled={busy || locked}
-                      label={SETTINGS_COPY.switchLabel(words.title, label)}
+                      label={copy.switchLabel(words.title, label)}
                       onChange={(checked) =>
                         void change({ ...stored, [channel]: checked })
                       }

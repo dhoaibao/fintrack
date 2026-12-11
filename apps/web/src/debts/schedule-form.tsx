@@ -4,7 +4,7 @@ import {
   type Debt,
   type DebtScheduleInput,
 } from '@fintrack/shared';
-import { Button, DatePicker, MoneyInput, cn } from '@fintrack/ui';
+import { Button, DatePicker, MoneyInput, cn, useCopy } from '@fintrack/ui';
 import { Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { setDebtSchedule } from '../lib/api.js';
@@ -24,7 +24,11 @@ interface Line {
 }
 
 /** The faults of the dates, by line: a repeated one and a past one. */
-function dateProblems(lines: readonly Line[], today: string) {
+function dateProblems(
+  lines: readonly Line[],
+  today: string,
+  copy: { datePast: string; dateTaken: string },
+) {
   const count = new Map<string, number>();
   for (const line of lines) {
     if (line.dueOn) count.set(line.dueOn, (count.get(line.dueOn) ?? 0) + 1);
@@ -33,9 +37,9 @@ function dateProblems(lines: readonly Line[], today: string) {
     line.dueOn === null
       ? null
       : line.dueOn < today
-        ? SCHEDULE_COPY.datePast
+        ? copy.datePast
         : (count.get(line.dueOn) ?? 0) > 1
-          ? SCHEDULE_COPY.dateTaken
+          ? copy.dateTaken
           : null,
   );
 }
@@ -55,6 +59,7 @@ export function ScheduleForm({
   save: Save;
   onClose: () => void;
 }) {
+  const copy = useCopy(SCHEDULE_COPY);
   // Saving counts payments again from now, so a row that is covered is left
   // out, and one that is part paid starts at what is left of it.
   const [lines, setLines] = useState<Line[]>(() =>
@@ -69,7 +74,7 @@ export function ScheduleForm({
   );
   const [formError, setFormError] = useState<string | null>(null);
 
-  const problems = dateProblems(lines, today);
+  const problems = dateProblems(lines, today, copy);
   const incomplete = lines.some(
     (line) => line.dueOn === null || line.amount === null || line.amount <= 0n,
   );
@@ -97,7 +102,7 @@ export function ScheduleForm({
     }));
     const refusal = await save(
       () => setDebtSchedule(workspaceId, debt.id, { entries }),
-      SCHEDULE_COPY.saved,
+      copy.saved,
     );
     if (!refusal) return;
     setFormError(
@@ -113,17 +118,17 @@ export function ScheduleForm({
             <li
               key={line.key}
               role="group"
-              aria-label={SCHEDULE_COPY.line(index + 1)}
+              aria-label={copy.line(index + 1)}
               className="flex flex-col gap-3 rounded-notice border border-border p-3"
             >
               <div className="flex items-center justify-between gap-3">
                 <span className="text-small font-semibold text-text-2">
-                  {SCHEDULE_COPY.line(index + 1)}
+                  {copy.line(index + 1)}
                 </span>
                 <Button
                   variant="ghost"
                   size="icon-lg"
-                  aria-label={SCHEDULE_COPY.removeRow}
+                  aria-label={copy.removeRow}
                   disabled={pending}
                   onClick={() =>
                     setLines((previous) =>
@@ -136,7 +141,7 @@ export function ScheduleForm({
               </div>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <DatePicker
-                  label={SCHEDULE_COPY.date}
+                  label={copy.date}
                   today={today}
                   value={line.dueOn}
                   error={problems[index] ?? undefined}
@@ -145,14 +150,14 @@ export function ScheduleForm({
                 />
                 <MoneyInput
                   className="border border-border"
-                  label={SCHEDULE_COPY.amount}
+                  label={copy.amount}
                   kind="transfer"
                   value={line.amount}
                   disabled={pending}
                   error={
                     line.amountTouched &&
                     (line.amount === null || line.amount <= 0n)
-                      ? SCHEDULE_COPY.amountError
+                      ? copy.amountError
                       : undefined
                   }
                   onValueChange={(amount) =>
@@ -182,7 +187,7 @@ export function ScheduleForm({
             className="max-md:h-11"
           >
             <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
-            {SCHEDULE_COPY.addRow}
+            {copy.addRow}
           </Button>
           <span
             className={cn(
@@ -191,14 +196,14 @@ export function ScheduleForm({
             )}
           >
             {full
-              ? `${SCHEDULE_COPY.cap} ${SCHEDULE_COPY.counter(lines.length, MAX_SCHEDULE_ENTRIES)}`
-              : SCHEDULE_COPY.counter(lines.length, MAX_SCHEDULE_ENTRIES)}
+              ? `${copy.cap} ${copy.counter(lines.length, MAX_SCHEDULE_ENTRIES)}`
+              : copy.counter(lines.length, MAX_SCHEDULE_ENTRIES)}
           </span>
         </div>
         {formError ? <FormError>{formError}</FormError> : null}
       </fieldset>
       <FormButtons
-        submit={SCHEDULE_COPY.save}
+        submit={copy.save}
         pending={pending}
         disabled={incomplete || wrong || nothing}
         onCancel={onClose}

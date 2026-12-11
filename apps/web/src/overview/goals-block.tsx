@@ -37,6 +37,7 @@ function colorsOf(goal: Goal) {
 
 function GoalRow({ goal }: { goal: Goal }) {
   const language = useLanguage();
+  const statuses = useCopy(STATUS_LABELS);
   const colors = colorsOf(goal);
   const Icon = goal.kind === 'emergency' ? PiggyBank : Target;
   const saved = goal.saved < 0n ? 0n : goal.saved;
@@ -67,7 +68,7 @@ function GoalRow({ goal }: { goal: Goal }) {
           </span>
           {goal.status ? (
             <Badge tone={goal.status === 'behind' ? 'warning' : 'primary'}>
-              {STATUS_LABELS[goal.status]}
+              {statuses[goal.status]}
             </Badge>
           ) : null}
           <span

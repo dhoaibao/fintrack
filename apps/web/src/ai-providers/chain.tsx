@@ -18,35 +18,39 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import type { AiProvider } from '@fintrack/shared';
-import { Card, cn } from '@fintrack/ui';
+import type { AiProvider, Language } from '@fintrack/shared';
+import { Card, cn, useCopy, useLanguage } from '@fintrack/ui';
 import { ArrowRight, GripVertical } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { CHAIN_NOTE, describeStatus, RULES_NOTE } from './copy.js';
+import { CHAIN, describeStatus, NOTES, PAGE } from './copy.js';
 import { moveId } from './order.js';
 import { StatusPill } from './status-pill.js';
 
-const INSTRUCTIONS =
-  'Để đổi thứ tự, nhấn phím cách, dùng phím mũi tên để di chuyển, rồi nhấn phím cách lần nữa để đặt xuống. Nhấn Esc để hủy.';
-
 /** What a screen reader hears, with names and places instead of ids. */
-export function announcements(providers: readonly AiProvider[]): Announcements {
+export function announcements(
+  providers: readonly AiProvider[],
+  language: Language = 'vi',
+): Announcements {
+  const copy = CHAIN[language];
   const nameOf = (id: UniqueIdentifier) =>
-    providers.find((provider) => provider.id === id)?.name ?? 'Nhà cung cấp';
+    providers.find((provider) => provider.id === id)?.name ?? copy.provider;
   const placeOf = (id: UniqueIdentifier) =>
-    `vị trí ${providers.findIndex((provider) => provider.id === id) + 1} trên ${providers.length}`;
+    copy.place(
+      providers.findIndex((provider) => provider.id === id) + 1,
+      providers.length,
+    );
   return {
     onDragStart: ({ active }) =>
-      `Đã nhấc ${nameOf(active.id)}, ${placeOf(active.id)}.`,
+      copy.lifted(nameOf(active.id), placeOf(active.id)),
     onDragOver: ({ active, over }) =>
       over
-        ? `${nameOf(active.id)} đang ở ${placeOf(over.id)}.`
-        : `${nameOf(active.id)} đang ở ngoài chuỗi.`,
+        ? copy.over(nameOf(active.id), placeOf(over.id))
+        : copy.outside(nameOf(active.id)),
     onDragEnd: ({ active, over }) =>
       over
-        ? `Đã đặt ${nameOf(active.id)} ở ${placeOf(over.id)}.`
-        : `Đã đặt ${nameOf(active.id)} về chỗ cũ.`,
-    onDragCancel: ({ active }) => `Đã hủy, ${nameOf(active.id)} về chỗ cũ.`,
+        ? copy.dropped(nameOf(active.id), placeOf(over.id))
+        : copy.returned(nameOf(active.id)),
+    onDragCancel: ({ active }) => copy.cancelled(nameOf(active.id)),
   };
 }
 
@@ -84,6 +88,7 @@ function SortableEntry({
     dragging: boolean;
   }) => ReactNode;
 }) {
+  const copy = useCopy(CHAIN);
   const {
     attributes,
     listeners,
@@ -95,7 +100,7 @@ function SortableEntry({
   } = useSortable({
     id,
     disabled,
-    attributes: { roleDescription: 'mục kéo được' },
+    attributes: { roleDescription: copy.draggable },
   });
   return (
     <li
@@ -116,9 +121,11 @@ function SortableEntry({
 const HANDLE =
   'touch-manipulation select-none outline-hidden [-webkit-touch-callout:none] focus-visible:shadow-halo-button aria-disabled:cursor-default';
 
-function badgeOf(provider: AiProvider) {
-  if (!provider.enabled) return { tone: 'neutral' as const, label: 'Đã tắt' };
-  const { tone, compactLabel } = describeStatus(provider.lastCall);
+function badgeOf(provider: AiProvider, language: Language) {
+  if (!provider.enabled) {
+    return { tone: 'neutral' as const, label: CHAIN[language].off };
+  }
+  const { tone, compactLabel } = describeStatus(provider.lastCall, language);
   return { tone, label: compactLabel };
 }
 
@@ -132,6 +139,7 @@ function CardEntry({
   position: number;
   disabled: boolean;
 }) {
+  const language = useLanguage();
   return (
     <SortableEntry
       id={provider.id}
@@ -157,7 +165,7 @@ function CardEntry({
             <span className="min-w-0 flex-auto text-body font-semibold [overflow-wrap:anywhere] text-text">
               {provider.name}
             </span>
-            <StatusPill {...badgeOf(provider)} />
+            <StatusPill {...badgeOf(provider, language)} />
           </div>
           <ArrowRight
             aria-hidden="true"
@@ -180,6 +188,7 @@ function RowEntry({
   position: number;
   disabled: boolean;
 }) {
+  const language = useLanguage();
   return (
     <SortableEntry
       id={provider.id}
@@ -203,7 +212,7 @@ function RowEntry({
           <span className="min-w-0 flex-1 text-body font-semibold [overflow-wrap:anywhere]">
             {provider.name}
           </span>
-          <StatusPill {...badgeOf(provider)} className="max-w-1/2" />
+          <StatusPill {...badgeOf(provider, language)} className="max-w-1/2" />
         </div>
       )}
     </SortableEntry>
@@ -224,6 +233,9 @@ export function Chain({
   compact: boolean;
   onReorder: (ids: string[]) => void;
 }) {
+  const language = useLanguage();
+  const copy = CHAIN[language];
+  const label = PAGE[language].chain;
   const sensors = useSensors(
     // The distance lets a click, and the delay a swipe, not start a drag.
     useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
@@ -250,8 +262,8 @@ export function Chain({
       sensors={sensors}
       collisionDetection={closestCenter}
       accessibility={{
-        screenReaderInstructions: { draggable: INSTRUCTIONS },
-        announcements: announcements(providers),
+        screenReaderInstructions: { draggable: copy.instructions },
+        announcements: announcements(providers, language),
       }}
       onDragEnd={({ active, over }) => {
         const next = moveId(ids, String(active.id), over && String(over.id));
@@ -264,7 +276,7 @@ export function Chain({
       >
         {compact ? (
           <Card padding="none" className="px-4 py-0.5">
-            <ol aria-label="Thứ tự dự phòng">
+            <ol aria-label={label}>
               {entries}
               <li className="flex min-h-13 items-center gap-3 py-2">
                 <span className="flex shrink-0 items-center gap-2">
@@ -272,23 +284,23 @@ export function Chain({
                   <Place position={providers.length + 1} />
                 </span>
                 <span className="flex-1 text-body font-semibold">
-                  Bộ quy tắc
+                  {copy.rules}
                 </span>
                 <span className="text-caption font-semibold text-text-muted">
-                  Luôn có
+                  {copy.always}
                 </span>
               </li>
             </ol>
           </Card>
         ) : (
-          <ol aria-label="Thứ tự dự phòng" className="flex flex-wrap gap-2.5">
+          <ol aria-label={label} className="flex flex-wrap gap-2.5">
             {entries}
             <li className="flex min-h-12 flex-col justify-center rounded-badge bg-surface-2 px-3.5 py-2">
               <span className="text-caption font-semibold text-text-2">
-                Bộ quy tắc có sẵn
+                {copy.builtIn}
               </span>
               <span className="text-caption font-medium text-text-muted">
-                Luôn chạy được
+                {copy.alwaysRuns}
               </span>
             </li>
           </ol>
@@ -300,9 +312,10 @@ export function Chain({
 
 /** What stands under the chain. */
 export function ChainNote() {
+  const notes = useCopy(NOTES);
   return (
     <p className="text-caption leading-[18px] font-medium text-text-muted">
-      {CHAIN_NOTE} {RULES_NOTE}
+      {notes.chain} {notes.rules}
     </p>
   );
 }

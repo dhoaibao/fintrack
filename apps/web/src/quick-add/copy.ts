@@ -174,7 +174,6 @@ export const ERRORS_COPY = defineCopy(
 /** The words of the state in which every provider failed. */
 export const FALLBACK_COPY = defineCopy(
   {
-    listLocale: 'vi',
     noAnswer: (name: string) => `${name} không phản hồi`,
     httpError: (name: string, status: number) => `${name} trả về lỗi ${status}`,
     tried: (names: string) => `Đã thử ${names} rồi dùng bộ quy tắc có sẵn.`,
@@ -185,7 +184,6 @@ export const FALLBACK_COPY = defineCopy(
     chain: (first: string, next: string) => `${first} · dự phòng: ${next}`,
   },
   {
-    listLocale: 'en',
     noAnswer: (name: string) => `${name} did not respond`,
     httpError: (name: string, status: number) =>
       `${name} returned error ${status}`,

@@ -1,4 +1,4 @@
-import { Button, Card, Skeleton } from '@fintrack/ui';
+import { Button, Card, Skeleton, useCopy, useLanguage } from '@fintrack/ui';
 import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { useActiveWorkspace } from '../lib/workspace.js';
 import { BudgetHeader } from './budget-header.js';
@@ -9,9 +9,10 @@ import { SetupBody, StartButton, useSetup } from './setup-screen.js';
 
 /** The placeholders of the summary, the note, and the cards, in their order. */
 function BudgetSkeleton() {
+  const copy = useCopy(BUDGET_COPY);
   return (
     <div
-      aria-label={BUDGET_COPY.loading}
+      aria-label={copy.loading}
       role="status"
       className="flex flex-col gap-3 md:gap-6"
     >
@@ -23,23 +24,24 @@ function BudgetSkeleton() {
         ))}
       </div>
       <span className="text-caption font-medium text-text-muted">
-        {BUDGET_COPY.loadingText}
+        {copy.loadingText}
       </span>
     </div>
   );
 }
 
 function LoadError({ onRetry }: { onRetry: () => void }) {
+  const copy = useCopy(BUDGET_COPY);
   return (
     <Card
       padding="none"
       className="flex flex-col items-center gap-3 px-4 py-10 text-center"
     >
       <p role="alert" className="text-body font-semibold text-text">
-        {BUDGET_COPY.loadError}
+        {copy.loadError}
       </p>
       <Button variant="secondary" onClick={onRetry} className="max-md:h-11">
-        {BUDGET_COPY.retry}
+        {copy.retry}
       </Button>
     </Card>
   );
@@ -51,6 +53,8 @@ function LoadError({ onRetry }: { onRetry: () => void }) {
  * One header stands over every state, so what it holds is never remounted.
  */
 export function BudgetPage() {
+  const copy = useCopy(BUDGET_COPY);
+  const language = useLanguage();
   const workspace = useActiveWorkspace();
   const workspaceId = workspace.workspaceId ?? undefined;
   const budget = useBudgetQuery(workspaceId);
@@ -82,14 +86,19 @@ export function BudgetPage() {
     <section className="flex flex-col gap-3 max-md:px-4 max-md:pt-5 md:gap-6">
       <BudgetHeader
         phone={phone}
-        title={settingUp ? BUDGET_COPY.setupTitle : BUDGET_COPY.title}
+        title={settingUp ? copy.setupTitle : copy.title}
         line={
           settingUp
             ? phone
-              ? BUDGET_COPY.setupShort
-              : BUDGET_COPY.setupLine
+              ? copy.setupShort
+              : copy.setupLine
             : plan && view
-              ? periodLine(view.period, plan.method, view.closedAt !== null)
+              ? periodLine(
+                  view.period,
+                  plan.method,
+                  view.closedAt !== null,
+                  language,
+                )
               : ''
         }
         switcher={

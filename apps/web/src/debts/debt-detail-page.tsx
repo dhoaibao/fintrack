@@ -1,6 +1,7 @@
 /** One debt, as S06-DebtDetail draws it (ADR-037, ADR-053). */
 import type { Debt, DebtStrategy } from '@fintrack/shared';
-import { AmountText, Button, Card } from '@fintrack/ui';
+import { AmountText, Button, Card, useCopy, useLanguage } from '@fintrack/ui';
+import type { Language } from '@fintrack/shared';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { Check, ChevronLeft, ChevronRight, Pencil } from 'lucide-react';
 import { money } from '../goals/copy.js';
@@ -13,6 +14,7 @@ import {
   detailUsedLine,
   dueHeading,
   dueIsOverdue,
+  everyMonth,
   fullDateText,
   nextRowOf,
   priorityOf,
@@ -27,6 +29,7 @@ import { useDebtsScreen } from './use-debts-screen.js';
 import { DebtBar } from './visuals.js';
 
 export function DebtDetailPage() {
+  const copy = useCopy(DEBTS_COPY);
   const screen = useDebtsScreen();
   const navigate = useNavigate();
   const phone = useMediaQuery(PHONE_QUERY);
@@ -70,11 +73,9 @@ export function DebtDetailPage() {
           padding="none"
           className="flex flex-col items-center gap-3 px-4 py-10 text-center"
         >
-          <p className="text-body font-semibold text-text">
-            {DEBTS_COPY.notFound}
-          </p>
+          <p className="text-body font-semibold text-text">{copy.notFound}</p>
           <Button variant="secondary" onClick={toList} className="max-md:h-11">
-            {DEBTS_COPY.backToList}
+            {copy.backToList}
           </Button>
         </Card>
       )}
@@ -96,7 +97,11 @@ function Header({
   writing: { debt?: Debt; actions?: DebtActions } | null;
   onBack: () => void;
 }) {
-  const title = debt?.name ?? DEBTS_COPY.title;
+  const language = useLanguage();
+  const copy = useCopy(DEBTS_COPY);
+  const page = useCopy(DEBTS_PAGE);
+  const actionCopy = useCopy(ACTION_COPY);
+  const title = debt?.name ?? copy.title;
   const ready = Boolean(writing?.actions && writing.debt);
   const act = (run: (actions: DebtActions, debt: Debt) => void) => () => {
     if (writing?.actions && writing.debt) run(writing.actions, writing.debt);
@@ -108,7 +113,7 @@ function Header({
         <Button
           variant="secondary"
           size="icon-lg"
-          aria-label={DEBTS_COPY.back}
+          aria-label={copy.back}
           onClick={onBack}
           className="[&_svg]:size-[17px]"
         >
@@ -121,7 +126,7 @@ function Header({
           <Button
             variant="secondary"
             size="icon-lg"
-            aria-label={ACTION_COPY.edit}
+            aria-label={actionCopy.edit}
             disabled={!ready}
             onClick={act((actions, each) => actions.edit(each))}
             className="[&_svg]:size-[17px]"
@@ -146,14 +151,14 @@ function Header({
             to={DEBTS_PATH}
             className="flex-none rounded-badge outline-hidden hover:text-text focus-visible:shadow-halo-button"
           >
-            {DEBTS_COPY.title}
+            {copy.title}
           </Link>
           <ChevronRight aria-hidden="true" className="size-3.5 flex-none" />
           <span className="truncate font-semibold text-text-2">{title}</span>
         </div>
         <h1 className="text-h1 break-words text-text">{title}</h1>
         <p className="min-h-5 text-body text-text-muted">
-          {debt && strategy ? kindLine(debt, strategy) : ''}
+          {debt && strategy ? kindLine(debt, strategy, language) : ''}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -161,12 +166,12 @@ function Header({
           <>
             <Button
               variant="secondary"
-              aria-label={ACTION_COPY.edit}
+              aria-label={actionCopy.edit}
               disabled={!ready}
               onClick={act((actions, each) => actions.edit(each))}
             >
               <Pencil aria-hidden="true" className="size-4" strokeWidth={2.2} />
-              {DEBTS_PAGE.edit}
+              {page.edit}
             </Button>
             {owing ? (
               <Button
@@ -178,7 +183,7 @@ function Header({
                   className="size-4"
                   strokeWidth={2.4}
                 />
-                {ACTION_COPY.pay}
+                {actionCopy.pay}
               </Button>
             ) : null}
           </>
@@ -188,41 +193,35 @@ function Header({
   );
 }
 
-const everyMonth = (day: number) => `ngày ${day} hằng tháng`;
-
-function rowsOf(debt: Debt): [string, string][] {
+function rowsOf(debt: Debt, language: Language): [string, string][] {
+  const copy = DEBTS_COPY[language];
   const next = nextRowOf(debt);
   const rows: [string, string][] = [
+    [copy.detailMin, debt.minPayment === null ? '—' : money(debt.minPayment)],
     [
-      DEBTS_COPY.detailMin,
-      debt.minPayment === null ? '—' : money(debt.minPayment),
-    ],
-    [
-      DEBTS_COPY.detailDue,
+      copy.detailDue,
       next
         ? fullDateText(next.dueOn)
         : debt.dueDay === null
-          ? DEBTS_COPY.flexible
-          : everyMonth(debt.dueDay),
+          ? copy.flexible
+          : everyMonth(debt.dueDay, language),
     ],
   ];
   if (debt.statementDay !== null) {
     rows.push([
       // A Trả sau's statement day is its bill day (ADR-077).
-      debt.kind === 'pay_later'
-        ? DEBTS_COPY.detailBillDay
-        : DEBTS_COPY.detailStatement,
-      everyMonth(debt.statementDay),
+      debt.kind === 'pay_later' ? copy.detailBillDay : copy.detailStatement,
+      everyMonth(debt.statementDay, language),
     ]);
   }
   if (debt.lender !== null) {
-    rows.push([DEBTS_COPY.detailLender, debt.lender]);
+    rows.push([copy.detailLender, debt.lender]);
   }
   rows.push([
-    DEBTS_COPY.detailLast,
+    copy.detailLast,
     debt.lastPayment
       ? `${money(debt.lastPayment.amount)} · ${dayText(debt.lastPayment.date)}`
-      : DEBTS_COPY.noPayment,
+      : copy.noPayment,
   ]);
   return rows;
 }
@@ -240,7 +239,10 @@ function Detail({
   phone: boolean;
   actions?: DebtActions;
 }) {
-  const priority = priorityOf(debt, strategy);
+  const language = useLanguage();
+  const copy = useCopy(DEBTS_COPY);
+  const actionCopy = useCopy(ACTION_COPY);
+  const priority = priorityOf(debt, strategy, language);
   // The boards of a phone leave the payment note out; its button stays.
   const due =
     !phone &&
@@ -264,9 +266,7 @@ function Detail({
               <DebtTile debt={debt} size="summary" />
               <div className="flex min-w-0 flex-col gap-0.5">
                 <h2 className="text-small leading-[19px] text-text-muted">
-                  {debt.rank === null
-                    ? DEBTS_COPY.paidOff
-                    : DEBTS_COPY.owedHeading}
+                  {debt.rank === null ? copy.paidOff : copy.owedHeading}
                 </h2>
                 <AmountText
                   amount={debt.owed}
@@ -278,14 +278,14 @@ function Detail({
             <DebtBar debt={debt} className="mt-4 h-2" />
             <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3">
               <span className="text-caption leading-[17px] font-medium text-text-muted">
-                {detailUsedLine(debt)}
+                {detailUsedLine(debt, language)}
               </span>
               <Rate debt={debt} />
             </div>
           </Card>
           <Card padding="none" className="px-5 py-1">
             <dl>
-              {rowsOf(debt).map(([label, value]) => (
+              {rowsOf(debt, language).map(([label, value]) => (
                 <div
                   key={label}
                   className="flex min-h-12 items-center justify-between gap-3 border-t border-border first:border-t-0"
@@ -307,7 +307,7 @@ function Detail({
             {due ? (
               <DueNote
                 debt={debt}
-                title={dueHeading(debt, today)}
+                title={dueHeading(debt, today, language)}
                 actions={actions}
                 overdue={dueIsOverdue(debt, today)}
               />
@@ -332,7 +332,7 @@ function Detail({
           className="w-full"
         >
           <Check aria-hidden="true" className="size-4" strokeWidth={2.4} />
-          {ACTION_COPY.pay}
+          {actionCopy.pay}
         </Button>
       ) : null}
     </>

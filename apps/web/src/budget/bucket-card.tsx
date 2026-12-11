@@ -1,5 +1,13 @@
 /** A jar of S04 with its envelopes, as S04-BudgetPlan draws it (ADR-051). */
-import { AmountText, Button, Card, MoneyInput, cn } from '@fintrack/ui';
+import {
+  AmountText,
+  Button,
+  Card,
+  MoneyInput,
+  cn,
+  useCopy,
+  useLanguage,
+} from '@fintrack/ui';
 import {
   MAX_VND_AMOUNT,
   formatVnd,
@@ -11,6 +19,7 @@ import { jarLook } from '../overview/visuals.js';
 import {
   BUDGET_COPY,
   STATUS_COPY,
+  STATUS_TONES,
   cardPaceText,
   pacePercent,
   percentOf,
@@ -59,9 +68,7 @@ const LOOKS = {
 } as const;
 
 function lookOf(bucket: BudgetBucketView) {
-  return LOOKS[
-    bucket.status === null ? 'saving' : STATUS_COPY[bucket.status].tone
-  ];
+  return LOOKS[bucket.status === null ? 'saving' : STATUS_TONES[bucket.status]];
 }
 
 function BucketBar({
@@ -125,6 +132,7 @@ function LimitEditor({
   draft: ReturnType<typeof useLimitDraft>;
   onLimit: OnLimit;
 }) {
+  const copy = useCopy(BUDGET_COPY);
   return (
     <div className="flex flex-col gap-2 py-1">
       <MoneyInput
@@ -143,10 +151,10 @@ function LimitEditor({
             void onLimit(bucket, draft.limit, draft.base).then(draft.close);
           }}
         >
-          {BUDGET_COPY.saveLimit}
+          {copy.saveLimit}
         </Button>
         <Button size="sm" variant="secondary" onClick={draft.close}>
-          {BUDGET_COPY.cancel}
+          {copy.cancel}
         </Button>
       </div>
     </div>
@@ -191,6 +199,8 @@ function Envelope({
   onCover: OnCover;
   onLimit: OnLimit;
 }) {
+  const copy = useCopy(BUDGET_COPY);
+  const language = useLanguage();
   const draft = useLimitDraft(child);
   const source = coverSourceOf(view, child);
 
@@ -201,12 +211,18 @@ function Envelope({
           {child.name}
         </span>
         <span className="text-caption font-semibold whitespace-nowrap text-text tabular-nums">
-          {shortVnd(child.spent)} / {shortVnd(child.limit)}
+          {shortVnd(child.spent, language)} / {shortVnd(child.limit, language)}
         </span>
       </div>
       <BucketBar view={view} bucket={child} />
       <span className={cn('text-caption font-medium', lookOf(child).line)}>
-        {cardPaceText(child.status, child.spent, child.limit, child.expected)}
+        {cardPaceText(
+          child.status,
+          child.spent,
+          child.limit,
+          child.expected,
+          language,
+        )}
       </span>
       <div className="flex flex-wrap items-center gap-3">
         {coverIsOffered(child, source) ? (
@@ -215,7 +231,7 @@ function Envelope({
             className={LINK}
             onClick={() => onCover(child, source)}
           >
-            {BUDGET_COPY.coverFrom(source.name)}
+            {copy.coverFrom(source.name)}
           </button>
         ) : null}
         <button
@@ -223,12 +239,12 @@ function Envelope({
           className={LINK}
           onClick={draft.editing ? draft.close : draft.open}
         >
-          {draft.editing ? BUDGET_COPY.stopEditing : BUDGET_COPY.editLimit}
+          {draft.editing ? copy.stopEditing : copy.editLimit}
         </button>
       </div>
       {draft.editing ? (
         <LimitEditor
-          label={BUDGET_COPY.envelopeLimit}
+          label={copy.envelopeLimit}
           bucket={child}
           draft={draft}
           onLimit={onLimit}
@@ -252,6 +268,9 @@ export function BucketCard({
   onCover: OnCover;
   onLimit: OnLimit;
 }) {
+  const copy = useCopy(BUDGET_COPY);
+  const statuses = useCopy(STATUS_COPY);
+  const language = useLanguage();
   const draft = useLimitDraft(bucket);
   const saving = bucket.status === null;
   const look = lookOf(bucket);
@@ -282,9 +301,7 @@ export function BucketCard({
           {bucket.name}
         </h2>
         <span className={cn(BADGE, look.badge)}>
-          {bucket.status === null
-            ? BUDGET_COPY.saving
-            : STATUS_COPY[bucket.status].label}
+          {bucket.status === null ? copy.saving : statuses[bucket.status]}
         </span>
       </div>
 
@@ -308,11 +325,12 @@ export function BucketCard({
             bucket.spent,
             bucket.limit,
             bucket.expected,
+            language,
           )}
         </span>
         {saving ? null : (
           <span className="text-text-muted tabular-nums">
-            {perDayText(bucket.limit, bucket.spent, view.pace)}
+            {perDayText(bucket.limit, bucket.spent, view.pace, language)}
           </span>
         )}
       </div>
@@ -336,14 +354,14 @@ export function BucketCard({
           <div className="border-t border-border pt-1.5">
             {draft.editing ? (
               <LimitEditor
-                label={BUDGET_COPY.newLimit}
+                label={copy.newLimit}
                 bucket={bucket}
                 draft={draft}
                 onLimit={onLimit}
               />
             ) : (
               <button type="button" className={LINK} onClick={draft.open}>
-                {BUDGET_COPY.editLimit}
+                {copy.editLimit}
               </button>
             )}
           </div>

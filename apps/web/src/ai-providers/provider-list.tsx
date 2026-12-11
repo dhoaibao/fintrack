@@ -1,10 +1,11 @@
 import type { AiProvider } from '@fintrack/shared';
-import { Button, Card, cn, Switch } from '@fintrack/ui';
+import { Button, Card, cn, Switch, useLanguage } from '@fintrack/ui';
 import { CircleAlert, Pencil, ShieldCheck } from 'lucide-react';
 import {
   describeFailure,
   describeStatus,
   failureTitle,
+  LIST,
   needsNewKey,
   PAGE,
   protocolInfo,
@@ -46,8 +47,10 @@ export function ProviderList({
   onEdit,
   onToggle,
 }: ProviderActions & { providers: readonly AiProvider[] }) {
+  const language = useLanguage();
+  const copy = LIST[language];
   return (
-    <ul aria-label={PAGE.list}>
+    <ul aria-label={PAGE[language].list}>
       {providers.map((provider) => (
         <li
           key={provider.id}
@@ -60,7 +63,7 @@ export function ProviderList({
               <span className="min-w-0 text-[15px] leading-[21px] font-semibold [overflow-wrap:anywhere]">
                 {provider.name}
               </span>
-              <StatusPill {...describeStatus(provider.lastCall)} />
+              <StatusPill {...describeStatus(provider.lastCall, language)} />
             </div>
             <p className="text-caption font-medium [overflow-wrap:anywhere] text-text-muted">
               {providerLine(provider)}
@@ -70,7 +73,7 @@ export function ProviderList({
             <Switch
               checked={provider.enabled}
               disabled={busy}
-              label={`Bật ${provider.name}`}
+              label={copy.enable(provider.name)}
               onChange={() => onToggle(provider)}
             />
             <Button
@@ -78,9 +81,9 @@ export function ProviderList({
               size="sm"
               loading={testing.has(provider.id)}
               onClick={() => onTest(provider)}
-              aria-label={`Kiểm tra ${provider.name}`}
+              aria-label={copy.testNamed(provider.name)}
             >
-              Kiểm tra
+              {copy.test}
               {testing.has(provider.id) ? null : (
                 <ShieldCheck
                   aria-hidden="true"
@@ -94,7 +97,7 @@ export function ProviderList({
               size="icon-sm"
               disabled={busy}
               onClick={() => onEdit(provider)}
-              aria-label={`Sửa ${provider.name}`}
+              aria-label={copy.editNamed(provider.name)}
               className="size-8.5"
             >
               <Pencil aria-hidden="true" strokeWidth={2} />
@@ -114,11 +117,12 @@ export function CompactProviderList({
 }: Pick<ProviderActions, 'busy' | 'onEdit'> & {
   providers: readonly AiProvider[];
 }) {
+  const language = useLanguage();
   return (
     <Card padding="none" className="px-4 py-0.5">
-      <ul aria-label={PAGE.list}>
+      <ul aria-label={PAGE[language].list}>
         {providers.map((provider) => {
-          const status = describeStatus(provider.lastCall);
+          const status = describeStatus(provider.lastCall, language);
           return (
             <li
               key={provider.id}
@@ -175,9 +179,11 @@ export function FailureNotice({
   busy: boolean;
   onFix: (provider: AiProvider) => void;
 }) {
+  const language = useLanguage();
+  const copy = LIST[language];
   return (
     <section
-      aria-label="Nhà cung cấp đang lỗi"
+      aria-label={copy.failing}
       className="flex flex-wrap items-start gap-3 rounded-notice border border-danger/30 bg-danger-soft px-4 py-3.5"
     >
       <span
@@ -188,10 +194,11 @@ export function FailureNotice({
       </span>
       <div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
         <h2 className="text-body font-semibold [overflow-wrap:anywhere]">
-          {failureTitle(provider)}
+          {failureTitle(provider, language)}
         </h2>
         <p className="text-small leading-[19px] [overflow-wrap:anywhere] text-text-2">
-          {describeFailure(provider.lastCall!, provider.timeoutMs)} {next}
+          {describeFailure(provider.lastCall!, provider.timeoutMs, language)}{' '}
+          {next}
         </p>
       </div>
       <Button
@@ -201,7 +208,7 @@ export function FailureNotice({
         onClick={() => onFix(provider)}
         className="ml-auto shrink-0 max-md:h-11"
       >
-        {needsNewKey(provider.lastCall!) ? 'Cập nhật key' : 'Sửa'}
+        {needsNewKey(provider.lastCall!) ? copy.updateKey : copy.edit}
       </Button>
     </section>
   );

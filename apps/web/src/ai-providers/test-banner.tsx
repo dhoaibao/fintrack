@@ -1,7 +1,12 @@
 import { formatVnd, type AiProviderTest } from '@fintrack/shared';
-import { cn } from '@fintrack/ui';
+import { cn, useLanguage } from '@fintrack/ui';
 import { Check, CircleAlert } from 'lucide-react';
-import { describeFailure, describeSample, describeStatus } from './copy.js';
+import {
+  describeFailure,
+  describeSample,
+  describeStatus,
+  LIST,
+} from './copy.js';
 
 // A server can send any number.
 const MAX_SHOWN_MS = 999_999;
@@ -19,15 +24,18 @@ export function TestBanner({
   wallets: readonly { id: string; name: string }[];
 }) {
   const passed = test.outcome === 'success';
-  const title = passed ? 'Kết nối được' : describeStatus(test).label;
+  const language = useLanguage();
+  const copy = LIST[language];
+  const title = passed ? copy.connected : describeStatus(test, language).label;
   const text = passed
-    ? test.result && describeSample(test.result, categories, wallets, formatVnd)
-    : describeFailure(test, timeoutMs);
+    ? test.result &&
+      describeSample(test.result, categories, wallets, formatVnd, language)
+    : describeFailure(test, timeoutMs, language);
   const Icon = passed ? Check : CircleAlert;
   return (
     <div
       role="status"
-      aria-label="Kết quả kiểm tra"
+      aria-label={copy.testResult}
       className={cn(
         'flex items-start gap-3 rounded-notice border px-4 py-3.5',
         passed

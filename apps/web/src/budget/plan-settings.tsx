@@ -14,6 +14,7 @@ import {
   Select,
   Skeleton,
   cn,
+  useCopy,
 } from '@fintrack/ui';
 import {
   Banknote,
@@ -39,45 +40,19 @@ import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { useActiveWorkspace, useCategoriesQuery } from '../lib/workspace.js';
 import { FORM_ACTIONS, FormOverlay, NOTICE } from '../shell/form-overlay.js';
 import { BUDGET_COPY, parseShareBps, shareLabel } from './copy.js';
+import { PANEL_COPY, SETTINGS_COPY } from './form-copy.js';
 import type { BudgetWrite } from './queries.js';
 
 export type SettingsPanel =
   'income' | 'start-day' | 'mapping' | 'add' | 'shares' | 'close';
 
-const PANELS: Record<
-  SettingsPanel,
-  { title: string; Icon: LucideIcon; text: string }
-> = {
-  income: {
-    title: 'Thu nhập của kỳ',
-    Icon: Banknote,
-    text: 'Số tiền mà kế hoạch chia ra. Với 6 lọ và 50/30/20, hạn mức các lọ đổi theo; với Zero-based, số chưa phân bổ đổi theo. Giao dịch thu mới không tự đổi số này. Kỳ đã kết thúc phải được chốt trước khi sửa.',
-  },
-  'start-day': {
-    title: 'Ngày bắt đầu kỳ',
-    Icon: CalendarDays,
-    text: 'Ngày mới áp dụng ngay cho kỳ đang mở. Kỳ đã chốt giữ nguyên, nên khi ngày mới chạm vào kỳ đã chốt, kỳ đang mở vẫn bắt đầu như cũ. Kỳ bị cắt ngắn phải được chốt trước khi sửa kế hoạch.',
-  },
-  mapping: {
-    title: 'Ánh xạ danh mục',
-    Icon: Tags,
-    text: 'Mỗi phương pháp giữ ánh xạ riêng. Đổi ánh xạ chỉ gom lại chi tiêu của kỳ mở. Một phong bì trong lọ cũng nhận được danh mục.',
-  },
-  add: {
-    title: 'Thêm hạn mức',
-    Icon: Plus,
-    text: 'Một phong bì mới, đứng riêng hay nằm trong một lọ.',
-  },
-  shares: {
-    title: 'Tỉ lệ 6 lọ',
-    Icon: Percent,
-    text: 'Các lọ phải cộng lại đúng 100%. Sửa xong thì lưu cùng lúc.',
-  },
-  close: {
-    title: 'Chốt kỳ đã kết thúc',
-    Icon: Lock,
-    text: 'Chốt kỳ sẽ giữ nguyên kế hoạch và số đã chi của kỳ đó. Giao dịch ghi lùi ngày sau đó không làm kỳ đã chốt thay đổi. Kỳ đã kết thúc phải được chốt trước khi đổi phương pháp, hạn mức hay ánh xạ.',
-  },
+const PANEL_ICONS: Record<SettingsPanel, LucideIcon> = {
+  income: Banknote,
+  'start-day': CalendarDays,
+  mapping: Tags,
+  add: Plus,
+  shares: Percent,
+  close: Lock,
 };
 
 /**
@@ -116,6 +91,7 @@ function SettingForm({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const copy = useCopy(BUDGET_COPY);
   async function send(event: FormEvent) {
     event.preventDefault();
     if (disabled || write.pending) return;
@@ -134,7 +110,7 @@ function SettingForm({
       </fieldset>
       <DialogActions divided className={FORM_ACTIONS}>
         <Button variant="secondary" disabled={write.pending} onClick={onClose}>
-          {BUDGET_COPY.cancel}
+          {copy.cancel}
         </Button>
         <Button type="submit" loading={write.pending} disabled={disabled}>
           {submit}
@@ -145,12 +121,13 @@ function SettingForm({
 }
 
 function IncomeForm({ workspaceId, view, write, onClose }: FormProps) {
+  const words = useCopy(SETTINGS_COPY);
   const current = view.plan!.income;
   const [income, setIncome] = useState<bigint | null>(current);
   return (
     <SettingForm
       write={write}
-      submit="Lưu thu nhập"
+      submit={words.saveIncome}
       disabled={income === null || income <= 0n || income === current}
       onClose={onClose}
       onSubmit={async () =>
@@ -161,7 +138,7 @@ function IncomeForm({ workspaceId, view, write, onClose }: FormProps) {
     >
       <MoneyInput
         className="border border-border"
-        label="Số tiền"
+        label={words.amount}
         kind="income"
         value={income}
         onValueChange={setIncome}
@@ -171,13 +148,14 @@ function IncomeForm({ workspaceId, view, write, onClose }: FormProps) {
 }
 
 function StartDayForm({ workspaceId, view, write, onClose }: FormProps) {
+  const words = useCopy(SETTINGS_COPY);
   const current = view.plan!.startDay;
   const [startDay, setStartDay] = useState(String(current));
   const day = Number(startDay);
   return (
     <SettingForm
       write={write}
-      submit="Lưu ngày"
+      submit={words.saveDay}
       disabled={
         !Number.isInteger(day) || day < 1 || day > 28 || day === current
       }
@@ -189,7 +167,7 @@ function StartDayForm({ workspaceId, view, write, onClose }: FormProps) {
       }
     >
       <Input
-        label="Ngày"
+        label={words.day}
         type="number"
         min={1}
         max={28}
@@ -203,9 +181,10 @@ function StartDayForm({ workspaceId, view, write, onClose }: FormProps) {
 
 /** Written as each category changes, so it has no save of its own. */
 function MappingForm({ workspaceId, view, write }: FormProps) {
+  const copy = useCopy(BUDGET_COPY);
   const categories = useCategoriesQuery(workspaceId);
   const options = [
-    { value: 'none', label: BUDGET_COPY.unmappedTitle },
+    { value: 'none', label: copy.unmappedTitle },
     ...view.buckets
       .filter((bucket) => bucket.parentId === null)
       .map((bucket) => ({ value: bucket.id, label: bucket.name })),
@@ -218,20 +197,20 @@ function MappingForm({ workspaceId, view, write }: FormProps) {
     return categories.isError ? (
       <div className="flex flex-col items-center gap-3 py-4 text-center">
         <p role="alert" className="text-small text-text-2">
-          {BUDGET_COPY.categoriesError}
+          {copy.categoriesError}
         </p>
         <Button
           variant="secondary"
           className="max-md:h-11"
           onClick={() => void categories.refetch()}
         >
-          {BUDGET_COPY.retry}
+          {copy.retry}
         </Button>
       </div>
     ) : (
       <div
         role="status"
-        aria-label={BUDGET_COPY.categoriesLoading}
+        aria-label={copy.categoriesLoading}
         className="flex flex-col gap-3"
       >
         <Skeleton className="h-10 w-full rounded-control" />
@@ -277,6 +256,7 @@ function MappingForm({ workspaceId, view, write }: FormProps) {
 }
 
 function AddForm({ workspaceId, view, write, onClose }: FormProps) {
+  const words = useCopy(SETTINGS_COPY);
   const [name, setName] = useState('');
   const [limit, setLimit] = useState<bigint | null>(null);
   const [parent, setParent] = useState('');
@@ -294,7 +274,7 @@ function AddForm({ workspaceId, view, write, onClose }: FormProps) {
   return (
     <SettingForm
       write={write}
-      submit="Thêm"
+      submit={words.add}
       disabled={incomplete}
       onClose={onClose}
       onSubmit={async () =>
@@ -309,32 +289,29 @@ function AddForm({ workspaceId, view, write, onClose }: FormProps) {
       }
     >
       <Input
-        label="Tên"
+        label={words.name}
         value={name}
         onChange={(event) => setName(event.target.value)}
       />
       <MoneyInput
         className="border border-border"
-        label="Hạn mức"
+        label={words.limit}
         kind="transfer"
         value={limit}
         onValueChange={setLimit}
       />
       <Select
-        label="Thuộc lọ"
-        placeholder="Chọn một lọ"
+        label={words.parent}
+        placeholder={words.parentEmpty}
         options={[
-          ...(ratio ? [] : [{ value: 'none', label: 'Ngoài cùng' }]),
+          ...(ratio ? [] : [{ value: 'none', label: words.topLevel }]),
           ...groups.map((group) => ({ value: group.id, label: group.name })),
         ]}
         value={chosen || (ratio ? null : 'none')}
         onValueChange={setParent}
       />
       {ratio ? (
-        <p className="-mt-2 text-small text-text-muted">
-          Phương pháp này đã chia hết thu nhập cho các lọ, nên hạn mức mới nằm
-          trong một lọ.
-        </p>
+        <p className="-mt-2 text-small text-text-muted">{words.ratioNote}</p>
       ) : null}
       {chosen !== '' ? (
         <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-body text-text">
@@ -342,7 +319,7 @@ function AddForm({ workspaceId, view, write, onClose }: FormProps) {
             checked={isOther}
             onChange={(event) => setIsOther(event.target.checked)}
           />
-          Đây là “Khác” của lọ này, nơi bù hạn mức cho phong bì vượt kế hoạch
+          {words.isOther}
         </label>
       ) : null}
     </SettingForm>
@@ -351,6 +328,7 @@ function AddForm({ workspaceId, view, write, onClose }: FormProps) {
 
 /** The shares of the six jars, edited together because they are the income. */
 function SharesForm({ workspaceId, view, write, onClose }: FormProps) {
+  const words = useCopy(SETTINGS_COPY);
   const groups = view.buckets.filter((bucket) => bucket.role === 'group');
   const [text, setText] = useState<Record<string, string>>(() =>
     Object.fromEntries(
@@ -371,7 +349,7 @@ function SharesForm({ workspaceId, view, write, onClose }: FormProps) {
   return (
     <SettingForm
       write={write}
-      submit="Lưu tỉ lệ"
+      submit={words.saveShares}
       disabled={!valid}
       onClose={onClose}
       onSubmit={async () =>
@@ -404,31 +382,33 @@ function SharesForm({ workspaceId, view, write, onClose }: FormProps) {
           valid ? 'text-text-muted' : 'text-danger',
         )}
       >
-        Tổng: {shareLabel(total)} / 100%
+        {words.total(shareLabel(total))}
       </p>
     </SettingForm>
   );
 }
 
 function CloseForm({ workspaceId, write, onClose }: FormProps) {
+  const copy = useCopy(BUDGET_COPY);
+  const words = useCopy(SETTINGS_COPY);
   const timezone = useActiveWorkspace().timezone;
   const today = getTodayIsoDate(timezone);
   const [day, setDay] = useState(today);
   return (
     <SettingForm
       write={write}
-      submit="Chốt kỳ"
+      submit={words.closePeriod}
       disabled={day === ''}
       onClose={onClose}
       onSubmit={async () =>
         (await write.run(() => closeBudgetPeriod(workspaceId, day), {
           refreshCurrent: true,
-          notice: BUDGET_COPY.closedNotice,
+          notice: copy.closedNotice,
         })) !== null
       }
     >
       <DatePicker
-        label="Ngày trong kỳ"
+        label={words.dayInPeriod}
         today={today}
         value={day}
         onValueChange={setDay}
@@ -459,6 +439,9 @@ export function PlanSettings({
   panel: SettingsPanel | null;
   onPanel: (panel: SettingsPanel | null) => void;
 }) {
+  const copy = useCopy(BUDGET_COPY);
+  const words = useCopy(SETTINGS_COPY);
+  const panels = useCopy(PANEL_COPY);
   // The last one stays named while its layer closes.
   const [last, setLast] = useState<SettingsPanel>('start-day');
   const shown = panel ?? last;
@@ -484,14 +467,13 @@ export function PlanSettings({
   }
 
   return (
-    <section aria-label={BUDGET_COPY.settingsTitle} className="flex flex-col">
+    <section aria-label={copy.settingsTitle} className="flex flex-col">
       <Card className="flex flex-col max-md:p-4">
-        <h2 className="pb-1 text-card-title text-text">
-          {BUDGET_COPY.settingsTitle}
-        </h2>
+        <h2 className="pb-1 text-card-title text-text">{copy.settingsTitle}</h2>
         <ul className="flex flex-col">
           {rows.map((row) => {
-            const { title, Icon } = PANELS[row];
+            const { title } = panels[row];
+            const Icon = PANEL_ICONS[row];
             return (
               <li key={row} className="border-t border-border first:border-t-0">
                 <button
@@ -504,7 +486,7 @@ export function PlanSettings({
                   </span>
                   <span className="min-w-0 flex-1 text-body text-text">
                     {row === 'start-day'
-                      ? `${title} · ngày ${view.plan!.startDay}`
+                      ? words.startDayRow(title, view.plan!.startDay)
                       : row === 'income'
                         ? `${title} · ${formatVnd(view.plan!.income)} ₫`
                         : title}
@@ -524,13 +506,13 @@ export function PlanSettings({
         onOpenChange={(next) => {
           if (!next && !write.pending) close();
         }}
-        title={PANELS[shown].title}
-        hint={PANELS[shown].text}
-        description={PANELS[shown].text}
+        title={panels[shown].title}
+        hint={panels[shown].text}
+        description={panels[shown].text}
       >
         {panel ? (
           <>
-            <SheetNote text={PANELS[panel].text} />
+            <SheetNote text={panels[panel].text} />
             <Form
               // The shares are read again when the plan changed under them.
               key={panel === 'shares' ? `shares-${view.plan!.revision}` : panel}

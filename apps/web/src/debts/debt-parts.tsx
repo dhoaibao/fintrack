@@ -1,6 +1,13 @@
 /** The blocks of S06, as its boards draw them (ADR-053). */
-import type { Debt, DebtsView, DebtStrategy } from '@fintrack/shared';
-import { AmountText, Button, Card, cn } from '@fintrack/ui';
+import type { Debt, DebtsView, DebtStrategy, Language } from '@fintrack/shared';
+import {
+  AmountText,
+  Button,
+  Card,
+  cn,
+  useCopy,
+  useLanguage,
+} from '@fintrack/ui';
 import { Link } from '@tanstack/react-router';
 import { ChevronRight, CircleAlert, TrendingUp } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -48,7 +55,8 @@ function WithOverdue({
   debt: Debt;
   today: string;
 }) {
-  const overdue = overdueTextOf(debt, today);
+  const language = useLanguage();
+  const overdue = overdueTextOf(debt, today, language);
   if (!overdue || !text.endsWith(overdue)) return text;
   return (
     <>
@@ -59,9 +67,10 @@ function WithOverdue({
 }
 
 /** The line that stands for the chart when there is nothing to project. */
-function forecastText(view: DebtsView): string | null {
-  if (owingOf(view.debts).length === 0) return DEBTS_COPY.nothingOwed;
-  return chosenOf(view).debtFreeMonth === null ? DEBTS_COPY.neverEnds : null;
+function forecastText(view: DebtsView, language: Language): string | null {
+  const copy = DEBTS_COPY[language];
+  if (owingOf(view.debts).length === 0) return copy.nothingOwed;
+  return chosenOf(view).debtFreeMonth === null ? copy.neverEnds : null;
 }
 
 const FOCUS = 'outline-hidden focus-visible:shadow-halo-button';
@@ -120,14 +129,16 @@ export function TotalCard({
   phone: boolean;
   today: string;
 }) {
+  const language = useLanguage();
+  const copy = useCopy(DEBTS_COPY);
   const owing = owingOf(view.debts);
-  const paid = paidThisMonthText(view.totals.paidThisMonth);
+  const paid = paidThisMonthText(view.totals.paidThisMonth, language);
   const { debtFreeMonth, totalInterest } = chosenOf(view);
-  const text = forecastText(view);
+  const text = forecastText(view, language);
   return (
     <Card className="flex min-w-0 flex-col max-md:p-4">
       <h2 className="text-small leading-[19px] text-text-muted">
-        {totalHeading(owing.length)}
+        {totalHeading(owing.length, language)}
       </h2>
       <AmountText
         amount={view.totals.owed}
@@ -141,7 +152,7 @@ export function TotalCard({
           </span>
         ) : null}
         <span className="text-caption leading-[17px] text-text-2">
-          {DEBTS_COPY.debtFreeRow} {debtFreeText(debtFreeMonth)}
+          {copy.debtFreeRow} {debtFreeText(debtFreeMonth, language)}
         </span>
       </div>
       {!phone && owing.length > 0 ? (
@@ -171,7 +182,7 @@ export function TotalCard({
               />
               <p className="text-[11px] leading-[14px] font-medium text-text-muted">
                 <WithOverdue
-                  text={rowLine(debt, today)}
+                  text={rowLine(debt, today, language)}
                   debt={debt}
                   today={today}
                 />
@@ -192,13 +203,13 @@ export function TotalCard({
       </div>
       <dl className="mt-3 flex flex-wrap justify-between gap-x-4 gap-y-1 text-caption font-medium text-text-muted">
         <div className="flex gap-1">
-          <dt>{DEBTS_COPY.minPerMonth}</dt>
+          <dt>{copy.minPerMonth}</dt>
           <dd className="font-semibold text-text tabular-nums">
             {money(view.totals.minPayment)}
           </dd>
         </div>
         <div className="flex gap-1">
-          <dt>{DEBTS_COPY.interestLeft}</dt>
+          <dt>{copy.interestLeft}</dt>
           <dd className="font-semibold text-text tabular-nums">
             {totalInterest === null ? '—' : money(totalInterest)}
           </dd>
@@ -261,6 +272,9 @@ export function DueNote({
   /** The next row of its schedule is past. */
   overdue?: boolean;
 }) {
+  const language = useLanguage();
+  const copy = useCopy(DEBTS_COPY);
+  const actionCopy = useCopy(ACTION_COPY);
   return (
     <Callout tone="warning" title={title}>
       <p
@@ -269,7 +283,7 @@ export function DueNote({
           overdue ? 'text-danger' : 'text-text-2',
         )}
       >
-        {dueText(debt)}
+        {dueText(debt, language)}
       </p>
       <div className="mt-2.5 flex flex-wrap gap-2 max-md:*:h-11">
         {actions ? (
@@ -278,7 +292,7 @@ export function DueNote({
             disabled={actions.busy}
             onClick={() => actions.pay(debt)}
           >
-            {ACTION_COPY.pay}
+            {actionCopy.pay}
           </Button>
         ) : null}
         {/* Reminders are each member's own, so a member has it too. */}
@@ -290,7 +304,7 @@ export function DueNote({
             FOCUS,
           )}
         >
-          {DEBTS_COPY.remindMe}
+          {copy.remindMe}
         </Link>
       </div>
     </Callout>
@@ -306,10 +320,11 @@ export function DueBlock({
   today: string;
   actions?: DebtActions;
 }) {
+  const language = useLanguage();
   return (
     <DueNote
       debt={debt}
-      title={namedDueHeading(debt, today)}
+      title={namedDueHeading(debt, today, language)}
       actions={actions}
       overdue={dueIsOverdue(debt, today)}
     />
@@ -323,11 +338,15 @@ export function ExtraCard({
   view: DebtsView;
   actions?: DebtActions;
 }) {
-  const note = extraShort(view);
+  const language = useLanguage();
+  const copy = useCopy(DEBTS_COPY);
+  const page = useCopy(DEBTS_PAGE);
+  const actionCopy = useCopy(ACTION_COPY);
+  const note = extraShort(view, language);
   return (
     <Card padding="none" className="flex min-w-0 flex-col p-4.5">
       <h2 className="text-small leading-[19px] text-text-muted">
-        {DEBTS_COPY.extraTitle}
+        {copy.extraTitle}
       </h2>
       <AmountText
         amount={view.plan.extraAmount}
@@ -347,11 +366,11 @@ export function ExtraCard({
           <Button
             size="sm"
             variant="secondary"
-            aria-label={ACTION_COPY.extra}
+            aria-label={actionCopy.extra}
             disabled={actions.busy}
             onClick={actions.editExtra}
           >
-            {DEBTS_PAGE.changeExtra}
+            {page.changeExtra}
           </Button>
         </div>
       ) : null}
@@ -368,7 +387,11 @@ function StrategyCard({
   strategy: DebtStrategy;
   actions?: DebtActions;
 }) {
-  const words = STRATEGIES[strategy];
+  const language = useLanguage();
+  const copy = useCopy(DEBTS_COPY);
+  const page = useCopy(DEBTS_PAGE);
+  const actionCopy = useCopy(ACTION_COPY);
+  const words = useCopy(STRATEGIES)[strategy];
   const result = view.strategies[strategy];
   const chosen = view.plan.strategy === strategy;
   const byId = new Map(view.debts.map((debt) => [debt.id, debt]));
@@ -397,7 +420,7 @@ function StrategyCard({
           {actions && !chosen ? (
             <button
               type="button"
-              aria-label={ACTION_COPY.choose(strategy)}
+              aria-label={actionCopy.choose(strategy)}
               disabled={actions.busy}
               onClick={() => actions.choose(strategy)}
               // Its target covers the whole card.
@@ -411,7 +434,7 @@ function StrategyCard({
         </h3>
         {chosen ? (
           <span className="inline-flex h-5.5 flex-none items-center rounded-badge bg-primary-soft px-2 text-caption font-semibold text-primary">
-            {DEBTS_COPY.inUse}
+            {copy.inUse}
           </span>
         ) : null}
       </div>
@@ -421,17 +444,17 @@ function StrategyCard({
       <dl className="flex flex-wrap gap-6">
         <div className="flex flex-col">
           <dt className="text-caption leading-[17px] font-medium text-text-muted">
-            {DEBTS_COPY.debtFree}
+            {copy.debtFree}
           </dt>
           <dd className="text-[16px] leading-[23px] font-bold text-text tabular-nums">
             {result.debtFreeMonth === null
               ? '—'
-              : debtFreeText(result.debtFreeMonth)}
+              : debtFreeText(result.debtFreeMonth, language)}
           </dd>
         </div>
         <div className="flex min-w-0 flex-col">
           <dt className="text-caption leading-[17px] font-medium text-text-muted">
-            {DEBTS_COPY.totalInterest}
+            {copy.totalInterest}
           </dt>
           <dd className="text-[16px] leading-[23px] font-bold break-all text-text tabular-nums">
             {result.totalInterest === null ? '—' : money(result.totalInterest)}
@@ -440,10 +463,10 @@ function StrategyCard({
       </dl>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-caption leading-[17px] font-medium text-text-muted">
-          {DEBTS_PAGE.order}
+          {page.order}
         </span>
         <ol
-          aria-label={`${DEBTS_COPY.orderLabel} theo ${words.name}`}
+          aria-label={listLine(strategy, language)}
           className="flex flex-wrap gap-1.5"
         >
           {order.map((debt, index) => (
@@ -467,13 +490,13 @@ export function StrategyCompare({
   view: DebtsView;
   actions?: DebtActions;
 }) {
-  const line = savingLine(view);
+  const language = useLanguage();
+  const copy = useCopy(DEBTS_COPY);
+  const line = savingLine(view, language);
   return (
     <Card className="flex flex-col gap-3.5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h2 className="text-card-title text-text">
-          {DEBTS_COPY.strategyTitle}
-        </h2>
+        <h2 className="text-card-title text-text">{copy.strategyTitle}</h2>
         {line ? (
           <p className="text-small leading-[19px] font-semibold text-success">
             {line}
@@ -502,17 +525,19 @@ export function PhoneStrategy({
   view: DebtsView;
   actions?: DebtActions;
 }) {
-  const { lead, compare } = phoneSaving(view);
+  const language = useLanguage();
+  const copy = useCopy(DEBTS_COPY);
+  const actionCopy = useCopy(ACTION_COPY);
+  const strategies = useCopy(STRATEGIES);
+  const { lead, compare } = phoneSaving(view, language);
   return (
     <Card padding="none" className="flex flex-col p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-body font-semibold text-text">
-          {DEBTS_COPY.strategy}
-        </h2>
+        <h2 className="text-body font-semibold text-text">{copy.strategy}</h2>
         {/* Buttons and not radios: a press writes the plan. */}
         <div
           role="group"
-          aria-label={DEBTS_COPY.strategy}
+          aria-label={copy.strategy}
           className="inline-flex gap-0.5 rounded-control bg-surface-2 p-0.75"
         >
           {STRATEGY_KEYS.map((strategy) => (
@@ -531,7 +556,7 @@ export function PhoneStrategy({
                   : 'text-text-muted',
               )}
             >
-              {STRATEGIES[strategy].name}
+              {strategies[strategy].name}
             </button>
           ))}
         </div>
@@ -560,7 +585,7 @@ export function PhoneStrategy({
               FOCUS,
             )}
           >
-            {ACTION_COPY.extraRow(view.plan.extraAmount)}
+            {actionCopy.extraRow(view.plan.extraAmount)}
             <ChevronRight
               aria-hidden="true"
               className="size-4 flex-none text-text-muted"
@@ -584,6 +609,9 @@ function TableRow({
   costliest: number;
   today: string;
 }) {
+  const language = useLanguage();
+  const copy = useCopy(DEBTS_COPY);
+  const page = useCopy(DEBTS_PAGE);
   const paid = debt.rank === null;
   const stressed = !paid && debt.aprBps > 0 && debt.aprBps === costliest;
   return (
@@ -614,7 +642,7 @@ function TableRow({
             <DebtLink debt={debt} className="after:rounded-icon-sm" />
           </h3>
           <p className="text-caption leading-[17px] font-medium break-words text-text-muted">
-            {sourceLine(debt)}
+            {sourceLine(debt, language)}
           </p>
         </div>
       </div>
@@ -628,28 +656,28 @@ function TableRow({
           {aprText(debt.aprBps)}
         </span>
         <span className="text-caption leading-[17px] font-medium text-text-muted">
-          {DEBTS_PAGE.perYear}
+          {page.perYear}
         </span>
       </p>
       <div className="flex min-w-0 flex-col gap-1.5">
         <span className="text-caption leading-[17px] font-medium text-text-muted">
-          {usedLine(debt)}
+          {usedLine(debt, language)}
         </span>
         <DebtBar debt={debt} />
       </div>
       <div className="flex min-w-0 flex-col">
         {paid ? (
           <span className="text-small font-semibold text-success">
-            {DEBTS_COPY.paidOff}
+            {copy.paidOff}
           </span>
         ) : (
           <>
             <span className="text-caption leading-[17px] font-medium text-text-muted">
-              {DEBTS_COPY.minAndDue}
+              {copy.minAndDue}
             </span>
             <span className="text-small leading-[19px] font-semibold text-text tabular-nums">
               <WithOverdue
-                text={minAndDue(debt, today)}
+                text={minAndDue(debt, today, language)}
                 debt={debt}
                 today={today}
               />
@@ -673,12 +701,15 @@ function costliestOf(debts: readonly Debt[]): number {
 }
 
 export function DebtTable({ view, today }: { view: DebtsView; today: string }) {
+  const language = useLanguage();
+  const copy = useCopy(DEBTS_COPY);
+  const page = useCopy(DEBTS_PAGE);
   const costliest = costliestOf(view.debts);
   return (
     <Card className="flex flex-col">
-      <h2 className="text-card-title text-text">{DEBTS_COPY.listLabel}</h2>
+      <h2 className="text-card-title text-text">{copy.listLabel}</h2>
       <p className="text-small leading-[19px] text-text-muted">
-        {listLine(view.plan.strategy)}
+        {listLine(view.plan.strategy, language)}
       </p>
       <div
         aria-hidden="true"
@@ -687,18 +718,18 @@ export function DebtTable({ view, today }: { view: DebtsView; today: string }) {
           'pt-3 pb-1 text-[11px] leading-[14px] font-semibold tracking-[0.04em] text-text-muted uppercase',
         )}
       >
-        {DEBTS_PAGE.columns.map((column, index) => (
+        {page.columns.map((column, index) => (
           <span
             key={column}
             className={
-              index === DEBTS_PAGE.columns.length - 1 ? 'text-right' : undefined
+              index === page.columns.length - 1 ? 'text-right' : undefined
             }
           >
             {column}
           </span>
         ))}
       </div>
-      <ul aria-label={DEBTS_COPY.listLabel}>
+      <ul aria-label={copy.listLabel}>
         {view.debts.map((debt) => (
           <TableRow
             key={debt.id}
@@ -714,9 +745,11 @@ export function DebtTable({ view, today }: { view: DebtsView; today: string }) {
 
 /** The rows of a screen too narrow for the table, in the strategy's order. */
 export function DebtRows({ view, today }: { view: DebtsView; today: string }) {
+  const language = useLanguage();
+  const copy = useCopy(DEBTS_COPY);
   return (
     <Card padding="none" className="px-4 py-0.5">
-      <ul aria-label={DEBTS_COPY.listLabel}>
+      <ul aria-label={copy.listLabel}>
         {view.debts.map((debt) => (
           <li
             key={debt.id}
@@ -730,7 +763,7 @@ export function DebtRows({ view, today }: { view: DebtsView; today: string }) {
                 </h3>
                 <p className="text-caption leading-[17px] font-medium text-text-muted">
                   <WithOverdue
-                    text={rowLine(debt, today)}
+                    text={rowLine(debt, today, language)}
                     debt={debt}
                     today={today}
                   />
@@ -752,6 +785,7 @@ export function DebtRows({ view, today }: { view: DebtsView; today: string }) {
 
 /** "28%/năm", in the color of what costs money. */
 export function Rate({ debt }: { debt: Debt }) {
+  const language = useLanguage();
   return (
     <span
       className={cn(
@@ -759,7 +793,7 @@ export function Rate({ debt }: { debt: Debt }) {
         debt.aprBps > 0 ? 'text-danger' : 'text-text-muted',
       )}
     >
-      {aprPerYear(debt.aprBps)}
+      {aprPerYear(debt.aprBps, language)}
     </span>
   );
 }

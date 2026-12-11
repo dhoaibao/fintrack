@@ -1,5 +1,5 @@
 /** The header of /budget, which stands from loading to loaded (ADR-051). */
-import { Button } from '@fintrack/ui';
+import { Button, useCopy } from '@fintrack/ui';
 import { Search } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { PlanSwitch } from '../goals/section-switch.js';
@@ -26,6 +26,7 @@ export function BudgetHeader({
   action: ReactNode;
 }) {
   const shell = useShell();
+  const copy = useCopy(BUDGET_COPY);
   const narrow = useMediaQuery(NARROW_QUERY);
 
   if (phone) {
@@ -42,7 +43,7 @@ export function BudgetHeader({
             <Button
               variant="secondary"
               size="icon-lg"
-              aria-label={BUDGET_COPY.search}
+              aria-label={copy.search}
               onClick={shell.openSearch}
               className="[&_svg]:size-[17px]"
             >

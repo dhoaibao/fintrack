@@ -5,11 +5,12 @@ import {
   type AiProtocol,
   type AiProvider,
   type CreateAiProviderInput,
+  type Language,
   type UpdateAiProviderInput,
 } from '@fintrack/shared';
 import {
-  FIELD_ERRORS,
-  KEY_AGAIN,
+  FIELD_COPY,
+  NOTES,
   protocolInfo,
   PROTOCOLS,
   type FieldName,
@@ -102,13 +103,16 @@ export function testsAsStored(values: FormValues, stored: AiProvider): boolean {
 
 type Checked<T> = { ok: true; input: T } | { ok: false; errors: FieldErrors };
 
-function fieldErrors(issues: readonly { path: PropertyKey[] }[]): FieldErrors {
+function fieldErrors(
+  issues: readonly { path: PropertyKey[] }[],
+  language: Language,
+): FieldErrors {
   const errors: FieldErrors = {};
   for (const { path } of issues) {
     const field = String(path[0]);
     // The schema's own message is in English, and may not be shown.
-    if (Object.hasOwn(FIELD_ERRORS, field)) {
-      errors[field as FieldName] = FIELD_ERRORS[field as FieldName];
+    if (Object.hasOwn(FIELD_COPY.vi, field)) {
+      errors[field as FieldName] = FIELD_COPY[language][field as FieldName];
     }
   }
   return errors;
@@ -117,25 +121,27 @@ function fieldErrors(issues: readonly { path: PropertyKey[] }[]): FieldErrors {
 /** Settings with a key: a new profile, or a test of what the form shows. */
 export function checkWithKey(
   values: FormValues,
+  language: Language = 'vi',
 ): Checked<CreateAiProviderInput> {
   const parsed = createAiProviderInputSchema.safeParse(values);
   return parsed.success
     ? { ok: true, input: parsed.data }
-    : { ok: false, errors: fieldErrors(parsed.error.issues) };
+    : { ok: false, errors: fieldErrors(parsed.error.issues, language) };
 }
 
 /** A change of a stored profile. */
 export function checkChange(
   values: FormValues,
   stored: AiProvider,
+  language: Language = 'vi',
 ): Checked<UpdateAiProviderInput> {
   if (values.apiKey.trim() === '' && hasMoved(values, stored)) {
-    return { ok: false, errors: { apiKey: KEY_AGAIN } };
+    return { ok: false, errors: { apiKey: NOTES[language].keyAgain } };
   }
   const parsed = updateAiProviderInputSchema.safeParse(values);
   return parsed.success
     ? { ok: true, input: parsed.data }
-    : { ok: false, errors: fieldErrors(parsed.error.issues) };
+    : { ok: false, errors: fieldErrors(parsed.error.issues, language) };
 }
 
 export const TIMEOUTS_MS = [5000, 10_000, 15_000, 20_000, 30_000] as const;
