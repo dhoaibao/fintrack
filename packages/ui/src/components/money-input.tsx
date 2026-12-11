@@ -1,4 +1,4 @@
-import { formatVnd, MAX_VND_AMOUNT, parseQuickMoney } from '@fintrack/shared';
+import { formatVnd, MAX_VND_AMOUNT, parseMoneyField } from '@fintrack/shared';
 import {
   useId,
   useLayoutEffect,
@@ -135,9 +135,8 @@ export function MoneyInput({
   const lastDeleteKeyRef = useRef<'backspace' | 'delete' | null>(null);
   const pendingCaretRef = useRef<number | null>(null);
 
-  // `amount` is what the text stands for. It is kept beside the text because
-  // not every formatted amount can be read back: "500" is below the bare
-  // minimum of the parser.
+  // `amount` is what the text stands for. It is kept beside the text because a
+  // zero that the caller gave stays 0 even where the field reads none.
   const [draft, setDraft] = useState(() => ({
     seenValue: value,
     amount: value,
@@ -181,7 +180,7 @@ export function MoneyInput({
 
   // The parser reads no zero: an amount of a transaction is never nothing.
   const read = (text: string) =>
-    allowZero && /^0+$/.test(text.trim()) ? 0n : parseQuickMoney(text);
+    allowZero && /^0+$/.test(text.trim()) ? 0n : parseMoneyField(text);
 
   function change(
     text: string,
@@ -296,12 +295,10 @@ export function MoneyInput({
   }
 
   function commit() {
-    const formatted = display(draft.amount);
-    // Keep the typed text when the formatted form could not be read again.
-    const readable = draft.amount !== null && read(formatted) === draft.amount;
     setDraft({
       ...draft,
-      text: readable ? formatted : draft.text,
+      // Text that gave no amount stays, with its message.
+      text: draft.amount === null ? draft.text : display(draft.amount),
       touched: true,
       autoGrouped: false,
       decimalDot: false,

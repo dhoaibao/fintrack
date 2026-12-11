@@ -8,7 +8,9 @@ describe('readAmount of the goal and debt forms', () => {
     ['2 million', 2_000_000n],
     ['2tr5', 2_500_000n],
     ['1500k', 1_500_000n],
-  ])('reads %s (ADR-092)', (text, amount) => {
+    ['1', 1n],
+    ['999', 999n],
+  ])('reads %s (ADR-092, ADR-094)', (text, amount) => {
     expect(readAmount(text)).toBe(amount);
   });
 
@@ -17,7 +19,7 @@ describe('readAmount of the goal and debt forms', () => {
     expect(readAmount('0')).toBeNull();
   });
 
-  it.each(['2 m', '1.500k', '500'])('does not read %s', (text) => {
+  it.each(['2 m', '1.500k', '007', '1,5'])('does not read %s', (text) => {
     expect(readAmount(text)).toBeNull();
   });
 });

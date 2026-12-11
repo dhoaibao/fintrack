@@ -3,6 +3,7 @@ import {
   formatVnd,
   MAX_VND_AMOUNT,
   parseVnMoney,
+  parseMoneyField,
   parseQuickMoney,
 } from './money.js';
 
@@ -196,5 +197,31 @@ describe('parseQuickMoney (ADR-091)', () => {
     '2 millions',
   ])('does not read %s', (text) => {
     expect(parseQuickMoney(text)).toBeNull();
+  });
+});
+
+describe('parseMoneyField (ADR-094)', () => {
+  it.each<[string, bigint]>([
+    ['1', 1n],
+    ['20', 20n],
+    ['999', 999n],
+    ['20đ', 20n],
+    ['20 ₫', 20n],
+    ['35k', 35_000n],
+    ['1000', 1_000n],
+    ['2.5m', 2_500_000n],
+  ])('reads %s', (text, amount) => {
+    expect(parseMoneyField(text)).toBe(amount);
+  });
+
+  it.each(['0', '007', '-5', '1,5', '1.5', '2 m', '2.500m', 'abc', ''])(
+    'reads no amount in "%s"',
+    (text) => {
+      expect(parseMoneyField(text)).toBeNull();
+    },
+  );
+
+  it('leaves a bare number below 1000 unread in a sentence', () => {
+    expect(parseQuickMoney('20')).toBeNull();
   });
 });

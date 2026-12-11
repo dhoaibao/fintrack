@@ -131,7 +131,7 @@ describe('MoneyInput', () => {
 
     await user.type(field, '100');
     expect(field.value).toBe('100');
-    expect(value()).toBe('null');
+    expect(value()).toBe('100');
 
     await user.type(field, '0');
     expect(field.value).toBe('1.000');
@@ -164,7 +164,7 @@ describe('MoneyInput', () => {
 
     await user.keyboard('{Backspace}');
     expect(field.value).toBe('100');
-    expect(value()).toBe('null');
+    expect(value()).toBe('100');
 
     await user.type(field, '0');
     expect(field.value).toBe('1.000');
@@ -257,7 +257,7 @@ describe('MoneyInput', () => {
     expect(field.getAttribute('aria-describedby')).toBe(alert.id);
   });
 
-  it.each(['500', '35kk'])(
+  it.each(['007', '35kk'])(
     'rejects "%s" with the canvas message',
     async (typed) => {
       const { user, field, value } = setup();
@@ -275,7 +275,7 @@ describe('MoneyInput', () => {
 
   it('keeps the error while the text stays unreadable', async () => {
     const { user, field } = setup();
-    await user.type(field, '500');
+    await user.type(field, '007');
     await user.tab();
 
     await user.type(field, 'x');
@@ -314,16 +314,25 @@ describe('MoneyInput', () => {
     expect(screen.getByRole('alert').textContent).toBe(UNREADABLE);
   });
 
-  it('keeps typed text whose formatted form could not be read', async () => {
-    const { user, field, value } = setup();
+  it.each([
+    ['1', '1', '1'],
+    ['20', '20', '20'],
+    ['999', '999', '999'],
+    ['20đ', '20', '20'],
+    ['0,5k', '500', '500'],
+  ])(
+    'reads %s, an amount below 1000 (ADR-094)',
+    async (typed, amount, shown) => {
+      const { user, field, value } = setup();
 
-    await user.type(field, '0,5k');
-    await user.tab();
+      await user.type(field, typed);
+      await user.tab();
 
-    expect(value()).toBe('500');
-    expect(field.value).toBe('0,5k');
-    expect(screen.queryByRole('alert')).toBeNull();
-  });
+      expect(value()).toBe(amount);
+      expect(field.value).toBe(shown);
+      expect(screen.queryByRole('alert')).toBeNull();
+    },
+  );
 
   it('reads zeros as 0 only where the amount may be nothing', async () => {
     const { user, field, value, onValueChange } = setup({ allowZero: true });

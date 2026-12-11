@@ -29,7 +29,7 @@ The web app serves Be Vietnam Pro itself through `@fontsource/be-vietnam-pro`, w
 
 ### MoneyInput
 
-`MoneyInput` is the F02 "Ô số tiền" panel: a typeable large amount with its sign and ₫, the quick-add chips, and an error line. It reads text with `parseVnMoney` (superseded by [ADR-092](ADR-092-english-money-in-forms.md)), so an amount below 1000 such as "500" is an error. A form takes the amount from its callback; the field takes no part in native form submission. The Chi/Thu toggle is left to the transaction form.
+`MoneyInput` is the F02 "Ô số tiền" panel: a typeable large amount with its sign and ₫, the quick-add chips, and an error line. It reads text with `parseVnMoney` (superseded by [ADR-092](ADR-092-english-money-in-forms.md)), so an amount below 1000 such as "500" is an error (superseded by [ADR-094](ADR-094-amount-fields-from-one.md)). A form takes the amount from its callback; the field takes no part in native form submission. The Chi/Thu toggle is left to the transaction form.
 
 ### States the canvas does not show
 

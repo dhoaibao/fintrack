@@ -1,4 +1,4 @@
-import { formatVnd, parseQuickMoney } from '@fintrack/shared';
+import { formatVnd, parseMoneyField } from '@fintrack/shared';
 import { ChevronRight, ListFilter, X } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { cn } from '../lib/cn.js';
@@ -327,7 +327,7 @@ function Amount({
           value={draft.text}
           onChange={(event) => {
             const text = event.target.value;
-            const amount = parseQuickMoney(text);
+            const amount = parseMoneyField(text);
             setDraft({ value: amount, replaced, text });
             setLeft(false);
             onValueChange(amount);

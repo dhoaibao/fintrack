@@ -11,6 +11,7 @@ export * from './i18n.js';
 export {
   formatVnd,
   MAX_VND_AMOUNT,
+  parseMoneyField,
   parseQuickMoney,
   parseVnMoney,
 } from './money.js';

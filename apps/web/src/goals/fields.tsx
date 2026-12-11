@@ -1,5 +1,5 @@
 /** The controls that the two goal forms share. */
-import { formatVnd, MAX_VND_AMOUNT, parseQuickMoney } from '@fintrack/shared';
+import { formatVnd, MAX_VND_AMOUNT, parseMoneyField } from '@fintrack/shared';
 import { useState } from 'react';
 import { ApiRequestError } from '../lib/api.js';
 import { languageInEffect } from '../lib/language-in-effect.js';
@@ -15,7 +15,7 @@ export function readAmount(
 ): bigint | null {
   const trimmed = text.trim();
   if (options.zero && (trimmed === '' || trimmed === '0')) return 0n;
-  const amount = parseQuickMoney(trimmed);
+  const amount = parseMoneyField(trimmed);
   return amount === null || amount <= 0n || amount > MAX_VND_AMOUNT
     ? null
     : amount;
@@ -23,8 +23,8 @@ export function readAmount(
 
 /**
  * The text of a second amount of a form, which a plain field takes. `stored` is
- * shown formatted, and is kept as it is while the text is untouched, because not
- * every formatted amount can be read back.
+ * shown formatted, and is kept as it is while the text is untouched, because a
+ * zero cannot be read back by a field that takes none.
  */
 export function useAmountText(stored: bigint | null) {
   const [initial] = useState(() => (stored === null ? '' : formatVnd(stored)));

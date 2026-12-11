@@ -10,7 +10,7 @@
 
 ## Decision
 
-- `MoneyInput`, the plain amount fields of the goal and debt forms, and the amount filter read with `parseQuickMoney`, whatever the display language.
+- `MoneyInput`, the plain amount fields of the goal and debt forms, and the amount filter read with `parseQuickMoney` (superseded by [ADR-094](ADR-094-amount-fields-from-one.md): `parseMoneyField`), whatever the display language.
 - `parseVnMoney` is unchanged and still comes first, so text that it reads keeps its amount. The rule engine and its order do not change.
 - An amount is still written back in dot groups: `2.5m` shows as `2.500.000` after the field is left.
 

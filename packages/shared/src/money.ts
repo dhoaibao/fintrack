@@ -39,11 +39,24 @@ const COMMA_GROUPED = /^[1-9]\d{0,2}(?:,\d{3})+$/;
 
 /**
  * Like `parseVnMoney`, and also "2.5m", "2 million", and "150,000". What the
- * Vietnamese syntax reads keeps its reading. Quick add and every money field
- * read with this one (ADR-092).
+ * Vietnamese syntax reads keeps its reading. For the words of a quick add
+ * sentence (ADR-091).
  */
 export function parseQuickMoney(text: string): bigint | null {
   return parseVnMoney(text) ?? readWith(text, toEnglishDigits);
+}
+
+const BELOW_THOUSAND = /^[1-9]\d{0,2}$/;
+
+/**
+ * What an amount field holds: as `parseQuickMoney`, and also a bare number below
+ * 1000, since all that is typed there is the amount (ADR-094).
+ */
+export function parseMoneyField(text: string): bigint | null {
+  return (
+    parseQuickMoney(text) ??
+    readWith(text, (digits) => (BELOW_THOUSAND.test(digits) ? digits : null))
+  );
 }
 
 function readWith(

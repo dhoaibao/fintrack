@@ -182,7 +182,8 @@ describe('FilterPopover', () => {
   it.each([
     ['150,000', 150_000n],
     ['2.5m', 2_500_000n],
-  ])('reads the English amount %s (ADR-092)', async (typed, amount) => {
+    ['5', 5n],
+  ])('reads the amount %s (ADR-092, ADR-094)', async (typed, amount) => {
     const change = vi.fn();
     function Kept() {
       const [range, setRange] = useState<AmountRange>({ min: null, max: null });
