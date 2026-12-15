@@ -13,7 +13,7 @@ FinTrack shows its UI in Vietnamese or English, in the web app, the emails, and 
 
 - The language is `vi` or `en`, kept on the account. Signed-out screens remember it on the device.
 - Someone who never chose sees Vietnamese. The browser language is not read.
-- Names the system creates (default categories, the cash wallet, the personal workspace, and the like) are written in the language chosen at sign-up. Existing data is not renamed.
+- Names the system creates (default categories, the cash wallet, the personal workspace, and the like) are written in the language chosen at sign-up. Existing data is not renamed. (The names of the default categories now follow the reader's language: [ADR-097](../decisions/ADR-097-default-category-language.md).)
 - Money and dates keep `8.500.000 ₫` and `25/12/2026` in both languages.
 - Quick add understands English syntax as well as Vietnamese.
 - The choice stays hidden (`FEATURES.languageChoice`) until the last run, so that no one meets a half-translated app.
