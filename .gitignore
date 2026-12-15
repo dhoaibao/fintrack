@@ -5,6 +5,7 @@ coverage/
 *.tsbuildinfo
 test-results/
 playwright-report/
+.codegraph/
 
 .env
 .env.*
