@@ -39,6 +39,8 @@ An account that switches to English reads the default categories in English, and
 
 ## Later runs
 
+The note [default-names-remaining-runs](default-names-remaining-runs.md) holds what the user decided for them.
+
 | Run | Covers |
 | --- | --- |
 | `workspace-rename-delete` | Rename and soft delete of a workspace (its ADR, ADR-098, is written by that run). |
