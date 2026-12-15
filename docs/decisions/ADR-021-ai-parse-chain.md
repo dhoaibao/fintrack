@@ -1,6 +1,6 @@
 # ADR-021: Parsing with AI providers
 
-- Status: Accepted
+- Status: Accepted; [ADR-096](ADR-096-quick-add-model-only.md) removes the rule engine from the chain.
 - Date: 2026-11-29
 - Supersedes: [ADR-018](ADR-018-command-palette.md) (the 20 seconds of a parse; the rest of ADR-018 stands), [ADR-017](ADR-017-quick-add-screen-deviations.md) (the name on the result pill and the skeleton; the rest stands), [ADR-020](ADR-020-ai-providers-screen.md) (the sentence under the chain; the rest stands)
 

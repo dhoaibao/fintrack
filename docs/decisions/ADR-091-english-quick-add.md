@@ -1,6 +1,6 @@
 # ADR-091: Quick add also reads English
 
-- Status: Accepted
+- Status: Accepted; [ADR-096](ADR-096-quick-add-model-only.md) removes the rule engine; what a provider is told stands.
 - Date: 2026-12-11
 - Supersedes: for what is named here, sections 3 and 4 of [the phase 2 spec](../specs/phase-2-ai-quick-add.md) (the amounts, date words, and split words of the rule engine; what a provider is told), [ADR-005](ADR-005-quick-input-and-split-rules.md) (a comma-grouped number reads as nothing), and [ADR-028](ADR-028-split-only-piece.md) and [ADR-029](ADR-029-split-people-piece.md) (which parts join the item before them)
 

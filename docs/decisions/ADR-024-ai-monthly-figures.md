@@ -1,6 +1,6 @@
 # ADR-024: The monthly figures of the provider settings screen
 
-- Status: Accepted
+- Status: Accepted; [ADR-096](ADR-096-quick-add-model-only.md) no longer records a parse without a result.
 - Date: 2026-11-29
 - Supersedes: [ADR-020](ADR-020-ai-providers-screen.md) (that the monthly figures are not shown; the rest stands)
 

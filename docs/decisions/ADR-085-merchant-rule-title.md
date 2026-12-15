@@ -1,6 +1,6 @@
 # ADR-085: A merchant rule keeps the title the user saved
 
-- Status: Accepted
+- Status: Accepted; [ADR-096](ADR-096-quick-add-model-only.md) removes merchant rules.
 - Date: 2026-12-09
 - Supersedes: in [the phase 2 spec](../specs/phase-2-ai-quick-add.md), section 3, that the merchant of an item is always its left-over words, and section 7, that a rule holds only the words, the category, and the wallet
 

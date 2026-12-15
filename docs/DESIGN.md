@@ -368,7 +368,7 @@ Values are `YYYY-MM-DD`, `YYYY-MM`, and `HH:mm`; the caller gives today and now 
 
 **Plan switch and transaction tabs.** Links between sibling screens in a `surface` pill with a stroke, padding 4: 34px links (44px to touch), `text-small` 600, the current one `primary-soft` and `primary`, the others `text-muted`. "Kế hoạch" (Ngân sách, Mục tiêu, Nợ) stands under the phone header of the three plan screens, and not from 768px. "Giao dịch" (Giao dịch, Định kỳ) stands under the header of S03 and of the rules at every width.
 
-**Command palette.** Opens with ⌘K, Ctrl+K (from 768px), or a search button. "Màn hình" lists Tổng quan, Giao dịch, Định kỳ, Ví (while the wallets are open), Ngân sách, Mục tiêu, Nợ, Cài đặt, Nhà cung cấp AI, and Cài đặt thông báo. A 600px panel near the top, `radius-card`. A 52px head with a `primary` search icon, the field "Tìm màn hình hoặc gõ khoản chi", and an "Esc" key, on a phone a close button. Text with an amount shows a `primary-soft` preview with a faint `primary` stroke: a 32px `primary` icon box, "Thêm giao dịch", who read the text ("Bộ quy tắc đã hiểu câu bạn gõ"), a key "↵ Lưu" or "↵ Kiểm tra", and the values (amount, category, wallet, date); chosen, it has a halo. "Màn hình" and "Thao tác" rows are 44px with a 28px icon box and a 15px icon; the chosen one is `primary-soft` with a chevron. From 768px a line of keys closes it. "G" then "T" opens transactions.
+**Command palette.** Opens with ⌘K, Ctrl+K (from 768px), or a search button. "Màn hình" lists Tổng quan, Giao dịch, Định kỳ, Ví (while the wallets are open), Ngân sách, Mục tiêu, Nợ, Cài đặt, Nhà cung cấp AI, and Cài đặt thông báo. A 600px panel near the top, `radius-card`. A 52px head with a `primary` search icon, the field "Tìm màn hình hoặc gõ khoản chi", and an "Esc" key, on a phone a close button. Text with a digit shows first a `primary-soft` row with a faint `primary` stroke: a 32px `primary` icon box with `Sparkle`, "Nhập AI" over "AI đọc câu này, bạn kiểm tra rồi mới lưu", and a key "↵ Phân tích"; chosen, it has a halo ([ADR-096](decisions/ADR-096-quick-add-model-only.md)). "Màn hình" and "Thao tác" rows are 44px with a 28px icon box and a 15px icon; the chosen one is `primary-soft` with a chevron. From 768px a line of keys closes it. "G" then "T" opens transactions.
 
 ## Screens
 
@@ -399,9 +399,9 @@ Rules: [ADR-048](decisions/ADR-048-redesign-overview.md). Each block loads and f
 
 ### S02 AI quick add
 
-Opened by "Nhập AI", the palette, or a long press on Add. Rules: [ADR-054](decisions/ADR-054-redesign-ai.md), [ADR-017](decisions/ADR-017-quick-add-screen-deviations.md), [ADR-023](decisions/ADR-023-quick-add-ai-states.md), [ADR-031](decisions/ADR-031-pending-items.md), [ADR-027](decisions/ADR-027-toast-placement-and-key-hints.md), [ADR-021](decisions/ADR-021-ai-parse-chain.md).
+Opened by "Nhập AI", the palette, or a long press on Add. Rules: [ADR-054](decisions/ADR-054-redesign-ai.md), [ADR-017](decisions/ADR-017-quick-add-screen-deviations.md), [ADR-023](decisions/ADR-023-quick-add-ai-states.md), [ADR-031](decisions/ADR-031-pending-items.md), [ADR-027](decisions/ADR-027-toast-placement-and-key-hints.md), [ADR-021](decisions/ADR-021-ai-parse-chain.md), [ADR-096](decisions/ADR-096-quick-add-model-only.md).
 
-**Head.** A 40px `primary` tile (12px), "Nhập nhanh bằng AI" (18px), under it a 7px `text-muted` dot and the chain in words ("{first} · dự phòng: {next or bộ quy tắc}", or "Đang dùng bộ quy tắc"; the description while the list is unread), and close.
+**Head.** A 40px `primary` tile (12px), "Nhập nhanh bằng AI" (18px), under it a 7px `text-muted` dot and the chain in words ("{first}", or "{first} · dự phòng: {next}"; the description, with no dot, while the list is unread or no profile is on), and close.
 
 **From 768px:** a 760px dialog on `bg`, 20px corners, padding 20, gap 16.
 - Sentence field: `surface`, 12px corners, stroke, `primary` stroke and halo on focus, at least 120px, text 16px 600; the off badges "Giọng nói · sắp có" and "Quét hóa đơn · sắp có"; the hint button "{⌘|Ctrl} ↵ để phân tích" with the keys in caps.
@@ -415,7 +415,7 @@ Opened by "Nhập AI", the palette, or a long press on Add. Rules: [ADR-054](dec
 
 **Item card.** `surface`, stroke, `radius-card`, padding 14: a 36px tint tile, title, "từ “…”", the amount (16px, press to type), a 30px remove button (44px on a phone), except on the only item. Picker chips (F04, "Pickers") for category, wallet, and date: the category list under "Chi" and "Thu" with icon boxes, ending in "Tạo danh mục mới"; the wallets with a color square and balance; the date reading "Hôm nay", "Hôm qua", or `dd/mm/yyyy`. The confidence badge ends the row. Under a line: for a split, "Chia N người · tổng …" and "Phần của bạn được ghi là khoản chi"; a question with its answers as chips (44px on a phone) and the helper line. The cards of "Cần xác nhận" on S03 are the same, with "Lưu giao dịch".
 
-**States:** parsing shows a card with "Đang phân tích…", the provider, a 4px progress bar and two skeleton rows, with the field still editable and one parse at a time. When every provider fails, a warning notice with "Thử lại AI" and "Dùng kết quả này" stands above the items. No provider: a card "Chưa kết nối AI" with "Thêm nhà cung cấp AI". A failed read or parse is said on `danger-soft` with "Thử lại". An edited sentence: "Câu đã sửa. Kết quả bên dưới là của câu trước." A save without an answer locks the items and allows only the same save again.
+**States:** parsing shows a card with "Đang phân tích…", the provider, a 4px progress bar and two skeleton rows, with the field still editable and one parse at a time. When no provider gives a result, the error on `danger-soft` says to retry, to add or check an API key, or to enter the transaction by hand; the sentence stays ([ADR-096](decisions/ADR-096-quick-add-model-only.md)). No provider: a card "Chưa kết nối AI" with "Thêm nhà cung cấp AI". A failed read or parse is said on `danger-soft` with "Thử lại". An edited sentence: "Câu đã sửa. Kết quả bên dưới là của câu trước." A save without an answer locks the items and allows only the same save again.
 
 ### S03 Transactions
 
@@ -546,13 +546,13 @@ Rules: [ADR-053](decisions/ADR-053-redesign-debts.md), [ADR-037](decisions/ADR-0
 
 **The page "Tài khoản"** (`/account`, the phone tab). Below 768px "Tài khoản" (17px) alone, with the phone bar; from 768px "Tài khoản" (`text-h1`) and below 1024px "Thêm giao dịch", and no entry of the side is current. A card with a 40px avatar, name, and email; "Không gian" (`text-overline`) over a card of 56px rows, each with a 36px icon box of `radius-icon`: the current workspace with `Check` on `primary-soft` and "(đang dùng)", each other one with its initial in `text-small` 700 `text-2` on `surface-2`, and "Tạo không gian mới" with `Plus` on `primary-soft`, off at 5 owned; a card of the rows of `/settings`: "Ví" (while the wallets are open) and "Cài đặt", then "Đăng xuất" over a line.
 
-The AI providers ([ADR-054](decisions/ADR-054-redesign-ai.md)) and the notification settings ([ADR-055](decisions/ADR-055-redesign-notifications.md)). Provider rules: [ADR-019](decisions/ADR-019-ai-provider-calls.md), [ADR-020](decisions/ADR-020-ai-providers-screen.md), [ADR-021](decisions/ADR-021-ai-parse-chain.md), [ADR-023](decisions/ADR-023-quick-add-ai-states.md), [ADR-024](decisions/ADR-024-ai-monthly-figures.md), [ADR-026](decisions/ADR-026-provider-empty-wallet.md). The status words of a last call are listed in ADR-020.
+The AI providers ([ADR-054](decisions/ADR-054-redesign-ai.md)) and the notification settings ([ADR-055](decisions/ADR-055-redesign-notifications.md)). Provider rules: [ADR-019](decisions/ADR-019-ai-provider-calls.md), [ADR-020](decisions/ADR-020-ai-providers-screen.md), [ADR-021](decisions/ADR-021-ai-parse-chain.md), [ADR-023](decisions/ADR-023-quick-add-ai-states.md), [ADR-024](decisions/ADR-024-ai-monthly-figures.md), [ADR-026](decisions/ADR-026-provider-empty-wallet.md), [ADR-096](decisions/ADR-096-quick-add-model-only.md). The status words of a last call are listed in ADR-020.
 
 **From 768px**
 - Header: the way "Cài đặt" › "Nhà cung cấp AI", the title, a line; below 1024px "Thêm giao dịch", whose hold opens quick add; "Thêm nhà cung cấp" (at 5: off, "Tối đa 5 nhà cung cấp"). There is no bell and no settings card.
 - Three figure cards (22px): parses of the month, correct without edits, average time.
 - The failure notice on `danger-soft` with "Cập nhật key" or "Sửa".
-- "Thứ tự dự phòng khi nhập nhanh": draggable `surface-2` tiles (12px) with a grip, a number, the name, and a status badge, arrows between, wrapping; the rule engine last, no handle; the explanation under it.
+- "Thứ tự dự phòng khi nhập nhanh": draggable `surface-2` tiles (12px) with a grip, a number, the name, and a status badge, arrows between, wrapping; the explanation under it.
 - "Nhà cung cấp đã thêm" with "Đang dùng N trên tối đa 5 nhà cung cấp": rows of at least 72px with a 40px letter tile tinted by protocol (Gemini sky, OpenAI-compatible violet, Anthropic peach), name and status badge, "{protocol} · {model} · •••• {last4} · {URL}", the switch, "Kiểm tra", and edit.
 
 **Below 768px**
@@ -672,5 +672,5 @@ Built in `apps/admin`; no release serves it until slice 4 of the portal. The app
   - Color: tint pairs are not mixed; secondary text suits its ground; no red expenses.
   - Composition: reuses the grid and card patterns; no new surface style, border, or shadow beyond the rules above.
   - Interaction: hover, focus, disabled, loading, empty, and error states exist; every control does something or is visibly off.
-  - Truth: copy claims only what happened (for example, no AI claim when the rules read the text); no invented figures.
+  - Truth: copy claims only what happened (for example, no AI claim when no provider read the text); no invented figures.
   - Responsive and access: 44px targets, keyboard reach, accessible names, text beside color and beside the pace marker.

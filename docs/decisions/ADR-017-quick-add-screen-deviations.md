@@ -1,6 +1,6 @@
 # ADR-017: Quick-add screen before AI, and where it leaves the canvas
 
-- Status: Accepted; [ADR-054](ADR-054-redesign-ai.md) rebuilds the screen.
+- Status: Accepted; [ADR-054](ADR-054-redesign-ai.md) rebuilds the screen; [ADR-096](ADR-096-quick-add-model-only.md) removes the rule engine that its result line names.
 - Date: 2026-11-28
 - Supersedes: —
 

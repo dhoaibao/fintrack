@@ -1,6 +1,6 @@
 # ADR-026: A wallet that the provider leaves empty
 
-- Status: Accepted
+- Status: Accepted; [ADR-096](ADR-096-quick-add-model-only.md) gives an empty wallet the first active one.
 - Date: 2026-11-29
 
 ## Context

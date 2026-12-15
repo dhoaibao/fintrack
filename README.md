@@ -7,7 +7,7 @@ FinTrack is a web app for Vietnamese users to track spending and plan their pers
 - **Accounts:** sign-up with email verification, sign-in, and password reset.
 - **Wallets:** cash, bank, e-wallet, savings, and credit wallets; ordering, a default wallet, archive and restore, and balance adjustments.
 - **Transactions:** income, expenses, transfers between wallets, split expenses, custom categories, and recurring rules.
-- **Quick add:** type a sentence such as `cf 35k, grab 52k momo, lẩu 420k chia 4` (coffee 35k, a 52k ride paid with MoMo, a 420k hotpot split four ways). A rule engine reads it first. When that is not certain enough, the app can call the user's own AI providers (OpenAI-compatible, Anthropic, or Gemini). Quick add also works without any AI provider.
+- **Quick add:** type a sentence such as `cf 35k, grab 52k momo, lẩu 420k chia 4` (coffee 35k, a 52k ride paid with MoMo, a 420k hotpot split four ways). The user's own AI providers (OpenAI-compatible, Anthropic, or Gemini) read it, so quick add needs at least one.
 - **Budget:** 6 jars, 50/30/20, envelopes, or zero-based, with the spending pace, period close, and optional automation rules.
 - **Goals:** an emergency fund and savings goals, with automatic contributions.
 - **Debts:** credit cards, installments, and personal debts, with Avalanche and Snowball repayment orders.
