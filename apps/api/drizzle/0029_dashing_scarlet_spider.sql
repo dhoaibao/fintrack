@@ -1,0 +1,3 @@
+ALTER TABLE "categories" ADD COLUMN "default_key" text;--> statement-breakpoint
+ALTER TABLE "categories" ADD CONSTRAINT "categories_workspace_default_key_unique" UNIQUE("workspace_id","default_key");--> statement-breakpoint
+ALTER TABLE "categories" ADD CONSTRAINT "categories_default_key_check" CHECK ("categories"."default_key" in ('food', 'coffee', 'transport', 'bills', 'shopping', 'entertainment', 'health', 'education', 'other', 'salary', 'bonus', 'otherIncome'));

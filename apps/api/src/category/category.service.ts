@@ -1,4 +1,5 @@
 import {
+  DEFAULT_CATEGORY_NAMES,
   idSchema,
   type Category,
   type CategoryKind,
@@ -15,6 +16,7 @@ import { categories } from './category.schema.js';
 import {
   DEFAULT_CATEGORIES,
   defaultCategoryName,
+  defaultNameOf,
 } from './default-categories.js';
 
 const CATEGORY_COLUMNS = {
@@ -24,6 +26,11 @@ const CATEGORY_COLUMNS = {
   kind: categories.kind,
   icon: categories.icon,
   colorToken: categories.colorToken,
+};
+
+const KEYED_COLUMNS = {
+  ...CATEGORY_COLUMNS,
+  defaultKey: categories.defaultKey,
 };
 
 /** One form of a name, so that case and Unicode composition do not differ. */
@@ -53,6 +60,7 @@ export class CategoryService {
           kind: category.kind,
           icon: category.icon,
           colorToken: category.colorToken,
+          defaultKey: category.key,
         })),
       )
       .returning();
@@ -85,6 +93,7 @@ export class CategoryService {
             kind: category.kind,
             icon: category.icon,
             colorToken: category.colorToken,
+            defaultKey: category.key,
           };
         }),
       )
@@ -93,13 +102,39 @@ export class CategoryService {
     return [...insertedRoots, ...insertedChildren];
   }
 
-  async listOrdered(workspaceId: string): Promise<Category[]> {
+  /**
+   * A default category is named in `language` while its row still holds its
+   * key; any other row, and every row without a `language`, keeps its stored
+   * name. The order is the database's, unless a name changed.
+   */
+  async listOrdered(
+    workspaceId: string,
+    language?: Language,
+  ): Promise<Category[]> {
     const validWorkspaceId = idSchema.parse(workspaceId);
-    return this.db
-      .select(CATEGORY_COLUMNS)
+    const rows = await this.db
+      .select(KEYED_COLUMNS)
       .from(categories)
       .where(eq(categories.workspaceId, validWorkspaceId))
       .orderBy(asc(categories.kind), asc(categories.name), asc(categories.id));
+
+    let renamed = false;
+    const shown = rows.map(({ defaultKey, ...category }) => {
+      if (language === undefined || defaultKey === null) return category;
+      const name = defaultNameOf(defaultKey, language);
+      if (name === category.name) return category;
+      renamed = true;
+      return { ...category, name };
+    });
+    if (!renamed || language === undefined) return shown;
+
+    const collator = new Intl.Collator(language);
+    return shown.sort(
+      (a, b) =>
+        a.kind.localeCompare(b.kind) ||
+        collator.compare(a.name, b.name) ||
+        a.id.localeCompare(b.id),
+    );
   }
 
   /**
@@ -117,13 +152,23 @@ export class CategoryService {
         sql`select pg_advisory_xact_lock(hashtext(${'category:' + id})::bigint)`,
       );
       const taken = await tx
-        .select({ name: categories.name })
+        .select({ name: categories.name, defaultKey: categories.defaultKey })
         .from(categories)
         .where(
           and(eq(categories.workspaceId, id), eq(categories.kind, input.kind)),
         );
       const key = nameKey(input.name);
-      if (taken.some((row) => nameKey(row.name) === key)) {
+      // A default category is taken in both languages, whichever one its row
+      // was written in.
+      const names = taken.flatMap((row) =>
+        row.defaultKey === null
+          ? [row.name]
+          : [
+              row.name,
+              ...Object.values(DEFAULT_CATEGORY_NAMES[row.defaultKey]),
+            ],
+      );
+      if (names.some((name) => nameKey(name) === key)) {
         throw new AppError(
           'CONFLICT',
           HttpStatus.CONFLICT,

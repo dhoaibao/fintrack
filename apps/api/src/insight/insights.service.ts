@@ -11,6 +11,7 @@ import {
   TREND_POINTS,
   trendMonths,
   type Category,
+  type Language,
   type OverviewCategory,
   type OverviewInsights,
   type UpcomingPayment,
@@ -79,7 +80,10 @@ export class InsightsService {
     private readonly debts: DebtService,
   ) {}
 
-  async insights(workspaceId: string): Promise<OverviewInsights> {
+  async insights(
+    workspaceId: string,
+    language?: Language,
+  ): Promise<OverviewInsights> {
     const id = idSchema.parse(workspaceId);
     const timezone = await this.workspaceAccess.getTimezone(id);
     const today = await this.budget.localToday(timezone);
@@ -135,8 +139,8 @@ export class InsightsService {
       this.ledger.sumIncomeByCategory(id, thisMonth, timezone),
       this.transactionService.sumExpensesByCategory(id, thisMonth, timezone),
       this.transactionService.sumExpensesByCategory(id, lastMonth, timezone),
-      this.categoryService.listOrdered(id),
-      this.budget.getView(id, { today }),
+      this.categoryService.listOrdered(id, language),
+      this.budget.getView(id, { today, language }),
       this.goals.view(id),
       this.debts.dueList(id),
       this.recurringRules.list(id),

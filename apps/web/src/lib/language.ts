@@ -3,7 +3,8 @@ import {
   languageSchema,
   type Language,
 } from '@fintrack/shared';
-import { useEffect, useSyncExternalStore } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
+import { useContext, useEffect, useSyncExternalStore } from 'react';
 import { authClient } from './auth-client.js';
 import { FEATURES } from './features.js';
 import { keepLanguageInEffect } from './language-in-effect.js';
@@ -84,6 +85,8 @@ export function useAppLanguage(): Language {
 export function useChooseLanguage() {
   const { data: session } = authClient.useSession();
   const signedIn = Boolean(session?.user);
+  // Not `useQueryClient`: the sign-in screens have no client, and need none.
+  const queryClient = useContext(QueryClientContext);
 
   return async (language: Language): Promise<boolean> => {
     if (signedIn) {
@@ -95,6 +98,9 @@ export function useChooseLanguage() {
       }
     }
     keepOnDevice(language);
+    // The server names the default categories in the reader's language, so what
+    // it has already sent is stale. Signed out, nothing was fetched.
+    if (signedIn) void queryClient?.invalidateQueries();
     return true;
   };
 }

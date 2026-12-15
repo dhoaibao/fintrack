@@ -9,6 +9,7 @@ import {
   type BudgetSalarySuggestion,
   type BudgetView,
   type Category,
+  type Language,
   SYSTEM_NAMES,
   isDefaultCategoryName,
 } from '@fintrack/shared';
@@ -644,14 +645,22 @@ export class BudgetService {
    */
   async getView(
     workspaceId: string,
-    options: { today?: string; periodStart?: string } = {},
+    options: {
+      today?: string;
+      periodStart?: string;
+      /** The reader's: names a default category in it. */
+      language?: Language;
+    } = {},
   ): Promise<BudgetView> {
     const validWorkspaceId = idSchema.parse(workspaceId);
     const calendar = await this.workspaceAccess.getCalendar(validWorkspaceId);
     const today = options.today ?? (await this.localToday(calendar.timezone));
     // Category names travel with the view but are not part of the plan; they are
     // read once, outside the snapshot.
-    const categories = await this.categoryService.listOrdered(validWorkspaceId);
+    const categories = await this.categoryService.listOrdered(
+      validWorkspaceId,
+      options.language,
+    );
 
     return runInReadSnapshot(this.db, validWorkspaceId, async (tx) =>
       this.viewIn(tx, {

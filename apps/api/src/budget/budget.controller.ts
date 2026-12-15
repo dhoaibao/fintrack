@@ -42,6 +42,7 @@ import {
 } from '@nestjs/common';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import { z } from 'zod';
+import { UserDirectoryService } from '../auth/user-directory.service.js';
 import { WorkspaceGuard } from '../workspace/workspace.guard.js';
 import { BudgetService } from './budget.service.js';
 import { BudgetWriteService } from './budget-write.service.js';
@@ -52,15 +53,18 @@ export class BudgetController {
   constructor(
     private readonly budgetService: BudgetService,
     private readonly budgetWriteService: BudgetWriteService,
+    private readonly users: UserDirectoryService,
   ) {}
 
   @Get()
   async view(
+    @Session() session: UserSession,
     @Param('workspaceId') workspaceId: string,
     @Query({ schema: budgetViewQuerySchema }) query: BudgetViewQuery,
   ) {
     const view = await this.budgetService.getView(workspaceId, {
       periodStart: query.periodStart,
+      language: await this.users.languageOf(session.user.id),
     });
     return z.encode(budgetViewSchema, view);
   }

@@ -1,6 +1,10 @@
 import { categorySchema } from '@fintrack/shared';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CATEGORIES } from './default-categories.js';
+import {
+  DEFAULT_CATEGORIES,
+  defaultCategoryName,
+  defaultNameOf,
+} from './default-categories.js';
 
 const entrySchema = categorySchema.omit({ id: true, parentId: true });
 const EMOJI_PATTERN = /\p{Extended_Pictographic}/u;
@@ -33,5 +37,14 @@ describe('DEFAULT_CATEGORIES', () => {
     expect(food).toBeDefined();
     expect(coffee?.parentName).toBe('Ăn uống');
     expect(coffee?.kind).toBe(food?.kind);
+  });
+
+  it('names every default in both languages, and the Vietnamese name is the stored one', () => {
+    for (const category of DEFAULT_CATEGORIES) {
+      expect(defaultNameOf(category.key, 'vi')).toBe(category.name);
+      expect(defaultCategoryName(category, 'vi')).toBe(category.name);
+      expect(defaultNameOf(category.key, 'en')).not.toBe(category.name);
+    }
+    expect(defaultNameOf('food', 'en')).toBe('Food and drink');
   });
 });

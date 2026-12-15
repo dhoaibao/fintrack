@@ -1,8 +1,10 @@
 import {
   categoryColorTokenSchema,
   categoryKindSchema,
+  DEFAULT_CATEGORY_NAMES,
   type CategoryColorToken,
   type CategoryKind,
+  type DefaultCategoryKey,
 } from '@fintrack/shared';
 import {
   check,
@@ -29,10 +31,18 @@ export const categories = pgTable(
     kind: text('kind').$type<CategoryKind>().notNull(),
     icon: text('icon').notNull(),
     colorToken: text('color_token').$type<CategoryColorToken>().notNull(),
+    // Which default category the row is, until its name is the user's; null for
+    // every other row. The API shows a keyed row in the reader's language.
+    defaultKey: text('default_key').$type<DefaultCategoryKey>(),
     ...timestamps(),
   },
   (table) => [
     unique('categories_workspace_id_id_unique').on(table.workspaceId, table.id),
+    // Nulls never collide, so any number of user categories may have no key.
+    unique('categories_workspace_default_key_unique').on(
+      table.workspaceId,
+      table.defaultKey,
+    ),
     // Includes workspace_id, so a parent cannot belong to another workspace.
     foreignKey({
       name: 'categories_parent_fk',
@@ -46,6 +56,10 @@ export const categories = pgTable(
     check(
       'categories_color_token_check',
       isOneOf(table.colorToken, categoryColorTokenSchema.options),
+    ),
+    check(
+      'categories_default_key_check',
+      isOneOf(table.defaultKey, Object.keys(DEFAULT_CATEGORY_NAMES)),
     ),
   ],
 );

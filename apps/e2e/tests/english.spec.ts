@@ -155,17 +155,90 @@ test('an English visitor signs up, adds a sentence, and switches language', asyn
   });
 
   await test.step('Settings changes the language and keeps it', async () => {
-    await page.goto('/settings');
     const heading = (name: string) =>
       page.getByRole('heading', { level: 1, name });
+    const words = {
+      en: {
+        navigation: 'Navigation',
+        overview: 'Overview',
+        transactions: 'Transactions',
+        settings: 'Settings',
+        food: 'Food and drink',
+      },
+      vi: {
+        navigation: 'Điều hướng',
+        overview: 'Tổng quan',
+        transactions: 'Giao dịch',
+        settings: 'Cài đặt',
+        food: 'Ăn uống',
+      },
+    } as const;
+    type Language = keyof typeof words;
+    // A row of its own, dated now. The sentence of the step above is of
+    // yesterday, which both screens leave out on the first of a month, and
+    // its save keeps the transactions screen on that month for a few seconds.
+    const { base, wallets, categories } = await workspaceOf(page);
+    await create(page, `${base}/transactions`, {
+      kind: 'expense',
+      amount: '45000',
+      walletId: wallets[0]!.id,
+      categoryId: categories.find((each) => each.name === 'Food and drink')!.id,
+      occurredAt: new Date().toISOString(),
+      title: 'tea break',
+    });
+    // One full load, so that the list of categories is fetched in English.
+    // Every move after it is a link of the sidebar, never `goto`: that list
+    // stays in the cache for minutes, so only the refetch that follows the
+    // switch can change a name on the screen (ADR-097).
+    await page.goto('/');
+    const go = (
+      language: Language,
+      entry: 'overview' | 'transactions' | 'settings',
+    ) =>
+      page
+        .getByRole('navigation', {
+          name: words[language].navigation,
+          exact: true,
+        })
+        .getByRole('link', { name: words[language][entry] })
+        .click();
+    // The category of that row on one of the two screens that list it.
+    const seeFood = async (
+      language: Language,
+      screen: 'overview' | 'transactions',
+    ) => {
+      await go(language, screen);
+      const row = page
+        .getByRole('main')
+        .getByRole(screen === 'overview' ? 'link' : 'button')
+        .filter({ hasText: 'tea break' })
+        .first();
+      await expect(row).toContainText(words[language].food);
+      await expect(row).not.toContainText(
+        words[language === 'en' ? 'vi' : 'en'].food,
+      );
+    };
+
+    await seeFood('en', 'overview');
+    await seeFood('en', 'transactions');
+    await go('en', 'settings');
     await expect(heading('Settings')).toBeVisible();
     await page.getByRole('radio', { name: 'Tiếng Việt' }).click();
     await expect(heading('Cài đặt')).toBeVisible();
     await expect(html(page)).toHaveAttribute('lang', 'vi');
+    await seeFood('vi', 'overview');
+    await seeFood('vi', 'transactions');
+
+    // The choice stays after a reload, and so does the name.
     await page.reload();
+    await expect(html(page)).toHaveAttribute('lang', 'vi');
+    await seeFood('vi', 'overview');
+    await go('vi', 'settings');
     await expect(heading('Cài đặt')).toBeVisible();
     await page.getByRole('radio', { name: 'English' }).click();
     await expect(heading('Settings')).toBeVisible();
+    await seeFood('en', 'overview');
+    await seeFood('en', 'transactions');
   });
 });
 

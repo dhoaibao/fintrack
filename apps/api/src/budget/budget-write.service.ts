@@ -154,6 +154,18 @@ export class BudgetWriteService {
     private readonly users: UserDirectoryService,
   ) {}
 
+  /** The view a write answers with, naming categories for whoever wrote. */
+  private async viewFor(
+    workspaceId: string,
+    userId: string,
+    options: { periodStart?: string } = {},
+  ): Promise<BudgetView> {
+    return this.budgetService.getView(workspaceId, {
+      ...options,
+      language: await this.users.languageOf(userId),
+    });
+  }
+
   /** Only the owner sets a workspace up, changes it, and confirms a cover. */
   private async requireOwner(workspaceId: string, userId: string) {
     if (!(await this.workspaceAccess.isOwner(userId, workspaceId))) {
@@ -458,7 +470,7 @@ export class BudgetWriteService {
       throw error;
     }
 
-    return this.budgetService.getView(validWorkspaceId);
+    return this.viewFor(validWorkspaceId, userId);
   }
 
   async updatePlan(
@@ -534,7 +546,7 @@ export class BudgetWriteService {
       }
     });
 
-    return this.budgetService.getView(validWorkspaceId);
+    return this.viewFor(validWorkspaceId, userId);
   }
 
   /**
@@ -608,7 +620,7 @@ export class BudgetWriteService {
         );
     });
 
-    return this.budgetService.getView(validWorkspaceId);
+    return this.viewFor(validWorkspaceId, userId);
   }
 
   /**
@@ -690,7 +702,7 @@ export class BudgetWriteService {
       await this.bumpRevision(tx, validWorkspaceId, plan.id);
     });
 
-    return this.budgetService.getView(validWorkspaceId);
+    return this.viewFor(validWorkspaceId, userId);
   }
 
   /** The next free position among a method's buckets. */
@@ -767,7 +779,7 @@ export class BudgetWriteService {
       await this.bumpRevision(tx, validWorkspaceId, plan.id);
     });
 
-    return this.budgetService.getView(validWorkspaceId);
+    return this.viewFor(validWorkspaceId, userId);
   }
 
   async updateBucket(
@@ -835,7 +847,7 @@ export class BudgetWriteService {
       await this.bumpRevision(tx, validWorkspaceId, plan.id);
     });
 
-    return this.budgetService.getView(validWorkspaceId);
+    return this.viewFor(validWorkspaceId, userId);
   }
 
   async deleteBucket(
@@ -887,7 +899,7 @@ export class BudgetWriteService {
       await this.bumpRevision(tx, validWorkspaceId, plan.id);
     });
 
-    return this.budgetService.getView(validWorkspaceId);
+    return this.viewFor(validWorkspaceId, userId);
   }
 
   /** Recomputes zero-based draft or active from the limits as they now stand. */
@@ -992,7 +1004,7 @@ export class BudgetWriteService {
       await this.bumpRevision(tx, validWorkspaceId, plan.id);
     });
 
-    return this.budgetService.getView(validWorkspaceId);
+    return this.viewFor(validWorkspaceId, userId);
   }
 
   /**
@@ -1136,7 +1148,7 @@ export class BudgetWriteService {
       await this.bumpRevision(tx, validWorkspaceId, plan.id);
     });
 
-    return this.budgetService.getView(validWorkspaceId);
+    return this.viewFor(validWorkspaceId, userId);
   }
 
   /**
@@ -1312,7 +1324,7 @@ export class BudgetWriteService {
       throw error;
     }
 
-    return this.budgetService.getView(validWorkspaceId, { periodStart });
+    return this.viewFor(validWorkspaceId, userId, { periodStart });
   }
 
   /**

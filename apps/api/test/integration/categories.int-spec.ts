@@ -38,12 +38,13 @@ describe('Custom categories integration', () => {
     await app.close();
   });
 
-  async function setupMember(name: string) {
+  async function setupMember(name: string, language?: 'vi' | 'en') {
     const { agent } = await signUpAndSignIn({
       app,
       db,
       name,
       ip: uniqueIp(),
+      language,
     });
     const workspaces = await agent.get('/api/workspaces').expect(200);
     const workspaceId = workspaces.body.workspaces[0].id as string;
@@ -93,6 +94,49 @@ describe('Custom categories integration', () => {
     await m.create(INPUT).expect(201);
     const other = await setupMember('Chi');
     await other.create(INPUT).expect(201);
+  });
+
+  it('refuses either language name of a default of the same kind (ADR-097)', async () => {
+    const vietnamese = await setupMember('Em');
+    for (const name of ['Salary', 'salary', 'SALARY ']) {
+      const response = await vietnamese
+        .create({ ...INPUT, name, kind: 'income' })
+        .expect(409);
+      expect(apiErrorSchema.parse(response.body).code).toBe('CONFLICT');
+    }
+    await vietnamese.create({ ...INPUT, name: 'Food and drink' }).expect(409);
+    await vietnamese.create({ ...INPUT, name: 'Coffee' }).expect(409);
+    // The other kind has no such default, so the name is free there.
+    await vietnamese
+      .create({ ...INPUT, name: 'Food and drink', kind: 'income' })
+      .expect(201);
+
+    const english = await setupMember('Fan', 'en');
+    await english.create({ ...INPUT, name: 'Ăn uống' }).expect(409);
+    await english
+      .create({ ...INPUT, name: 'LƯƠNG', kind: 'income' })
+      .expect(409);
+    await english
+      .create({ ...INPUT, name: 'Ăn uống', kind: 'income' })
+      .expect(201);
+  });
+
+  it('keys the defaults of a new workspace and no category a user makes (ADR-097)', async () => {
+    const m = await setupMember('Gấm', 'en');
+    const own = categorySchema.parse((await m.create(INPUT).expect(201)).body);
+    const rows = await db
+      .select({
+        id: categories.id,
+        name: categories.name,
+        defaultKey: categories.defaultKey,
+      })
+      .from(categories)
+      .where(eq(categories.workspaceId, m.workspaceId));
+
+    expect(rows.filter((row) => row.defaultKey !== null)).toHaveLength(12);
+    expect(new Set(rows.map((row) => row.defaultKey)).size).toBe(13);
+    expect(rows.find((row) => row.id === own.id)!.defaultKey).toBeNull();
+    expect(await m.list()).toHaveLength(13);
   });
 
   it('stores one of two creates that run at once (AC-2)', async () => {

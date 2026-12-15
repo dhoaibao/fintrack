@@ -396,6 +396,140 @@ describe('migrations', () => {
     }
   });
 
+  it('keys the default categories made with their workspace, and no other', async () => {
+    const name = `default_keys_${randomBytes(8).toString('hex')}`;
+    const url = new URL(inject('testDatabaseUrl'));
+    url.pathname = `/${name}`;
+    const quoted = pg.escapeIdentifier(name);
+    await client.query(`create database ${quoted}`);
+    const target = new pg.Client({ connectionString: url.href });
+    try {
+      await target.connect();
+      const files = (await readdir(join(apiRoot, 'drizzle')))
+        .filter((file) => file.endsWith('.sql'))
+        .sort();
+      const apply = async (file: string) => {
+        const text = await readFile(join(apiRoot, 'drizzle', file), 'utf8');
+        for (const statement of text.split('--> statement-breakpoint')) {
+          await target.query(statement);
+        }
+      };
+      const column = files.findIndex((file) => file.startsWith('0029_'));
+      const backfill = files.indexOf('0030_default_category_keys.sql');
+      expect(column).toBeGreaterThan(0);
+      expect(backfill).toBe(column + 1);
+      for (const file of files.slice(0, column)) await apply(file);
+
+      // A workspace and its defaults are written in one transaction, so that
+      // their created_at is the same, as when the API makes them.
+      const made = async (
+        workspace: string,
+        rows: [string, string, string | null][],
+      ) => {
+        await target.query('begin');
+        const { rows: made } = await target.query(
+          `insert into workspaces (name) values ($1) returning id`,
+          [workspace],
+        );
+        const workspaceId = made[0].id as string;
+        const ids = new Map<string, string>();
+        for (const [label, kind, parent] of rows) {
+          const { rows: inserted } = await target.query(
+            `insert into categories
+               (workspace_id, parent_id, name, kind, icon, color_token)
+             values ($1, $2, $3, $4, 'gift', 'blue') returning id`,
+            [
+              workspaceId,
+              parent === null ? null : ids.get(parent),
+              label,
+              kind,
+            ],
+          );
+          ids.set(label, inserted[0].id as string);
+        }
+        await target.query('commit');
+        return workspaceId;
+      };
+      const vietnamese = await made('Việt', [
+        ['Ăn uống', 'expense', null],
+        ['Cà phê', 'expense', 'Ăn uống'],
+        ['Khác', 'expense', null],
+        ['Lương', 'income', null],
+        ['Thu nhập khác', 'income', null],
+      ]);
+      const english = await made('English', [
+        ['Food and drink', 'expense', null],
+        ['Coffee', 'expense', 'Food and drink'],
+        ['Other', 'expense', null],
+        ['Salary', 'income', null],
+      ]);
+      // Made later by a user: look-alikes of a default, in another workspace
+      // of each language, and of the wrong kind.
+      for (const [workspaceId, label, kind] of [
+        [vietnamese, 'Salary', 'income'],
+        [vietnamese, 'Thưởng', 'expense'],
+        [english, 'Bills', 'expense'],
+      ] as const) {
+        await target.query(
+          `insert into categories (workspace_id, name, kind, icon, color_token)
+           values ($1, $2, $3, 'gift', 'blue')`,
+          [workspaceId, label, kind],
+        );
+      }
+      const read = async () =>
+        (
+          await target.query(
+            `select w.name as workspace, c.name, c.kind
+             from categories c join workspaces w on w.id = c.workspace_id
+             order by w.name, c.kind, c.name`,
+          )
+        ).rows;
+      const before = await read();
+
+      await apply(files[column]!);
+      await apply(files[backfill]!);
+
+      expect(await read()).toEqual(before);
+      const { rows } = await target.query(
+        `select w.name as workspace, c.name, c.default_key
+         from categories c join workspaces w on w.id = c.workspace_id`,
+      );
+      expect(
+        Object.fromEntries(
+          rows.map((row) => [`${row.workspace}/${row.name}`, row.default_key]),
+        ),
+      ).toEqual({
+        'English/Bills': null,
+        'English/Coffee': 'coffee',
+        'English/Food and drink': 'food',
+        'English/Other': 'other',
+        'English/Salary': 'salary',
+        'Việt/Ăn uống': 'food',
+        'Việt/Cà phê': 'coffee',
+        'Việt/Khác': 'other',
+        'Việt/Lương': 'salary',
+        'Việt/Salary': null,
+        'Việt/Thu nhập khác': 'otherIncome',
+        'Việt/Thưởng': null,
+      });
+
+      await expect(
+        target.query(`update categories set default_key = 'rent'`),
+      ).rejects.toMatchObject({ constraint: 'categories_default_key_check' });
+      await expect(
+        target.query(
+          `update categories set default_key = 'food'
+           where name = 'Thưởng'`,
+        ),
+      ).rejects.toMatchObject({
+        constraint: 'categories_workspace_default_key_unique',
+      });
+    } finally {
+      await target.end();
+      await client.query(`drop database ${quoted} with (force)`);
+    }
+  });
+
   it('widens the kinds for adjustments, and rewrites no transaction', async () => {
     const name = `adjustments_${randomBytes(8).toString('hex')}`;
     const url = new URL(inject('testDatabaseUrl'));

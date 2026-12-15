@@ -1,4 +1,6 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { languageInEffect } from './language-in-effect.js';
 import { LANGUAGE_KEY, useAppLanguage, useChooseLanguage } from './language.js';
@@ -120,5 +122,38 @@ describe('the language in effect', () => {
 
     expect(kept).toBe(false);
     expect(window.localStorage.getItem(LANGUAGE_KEY)).toBe('vi');
+  });
+
+  it('refetches what the server sent once the account takes the choice', async () => {
+    useSessionMock.mockReturnValue(account('vi'));
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client: queryClient }, children);
+    const { result } = renderHook(() => useChooseLanguage(), { wrapper });
+
+    await act(async () => {
+      await result.current('en');
+    });
+    expect(invalidate).toHaveBeenCalledTimes(1);
+
+    updateUserMock.mockResolvedValue({ error: { status: 400 } });
+    await act(async () => {
+      await result.current('vi');
+    });
+    expect(invalidate).toHaveBeenCalledTimes(1);
+  });
+
+  it('has nothing to refetch for someone signed out', async () => {
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client: queryClient }, children);
+    const { result } = renderHook(() => useChooseLanguage(), { wrapper });
+
+    await act(async () => {
+      expect(await result.current('en')).toBe(true);
+    });
+    expect(invalidate).not.toHaveBeenCalled();
   });
 });

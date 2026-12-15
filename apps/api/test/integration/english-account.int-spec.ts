@@ -1,5 +1,6 @@
 import {
   budgetViewSchema,
+  overviewInsightsSchema,
   debtsViewSchema,
   goalsViewSchema,
   installmentDates,
@@ -20,6 +21,7 @@ import { AppModule } from '../../src/app.module.js';
 import { users } from '../../src/auth/auth.schema.js';
 import { createApp } from '../../src/bootstrap.js';
 import { BudgetWriteService } from '../../src/budget/budget-write.service.js';
+import { categories as categoryRows } from '../../src/category/category.schema.js';
 import { DB } from '../../src/database/tokens.js';
 import type { Db } from '../../src/database/types.js';
 import { BrevoEmailSender } from '../../src/notification/brevo-email-sender.js';
@@ -289,12 +291,12 @@ describe('an English account (ADR-090)', () => {
     );
   });
 
+  const setLanguage = (userId: string, language: 'vi' | 'en') =>
+    db.update(users).set({ language }).where(eq(users.id, userId));
+
   it('titles a new adjustment in English and renames nothing', async () => {
     const m = await member();
-    await db
-      .update(users)
-      .set({ language: 'en' })
-      .where(eq(users.id, m.user.id));
+    await setLanguage(m.user.id, 'en');
     const [cash] = await m.wallets();
 
     await m.agent
@@ -306,6 +308,93 @@ describe('an English account (ADR-090)', () => {
       'Balance adjustment',
     ]);
     expect((await m.wallets()).map((each) => each.name)).toEqual(['Tiền mặt']);
-    expect((await m.categories()).map((each) => each.name)).toContain('Lương');
+    // The default categories are named for the reader (ADR-097); the rows keep
+    // the name they were written with.
+    expect((await m.categories()).map((each) => each.name).sort()).toEqual(
+      ENGLISH_CATEGORIES,
+    );
+    const kept = await db
+      .select({ name: categoryRows.name })
+      .from(categoryRows)
+      .where(eq(categoryRows.workspaceId, m.workspace.id));
+    expect(kept.map((each) => each.name)).toContain('Lương');
+    expect(kept.map((each) => each.name)).not.toContain('Salary');
+  });
+
+  it('names the default categories for whoever reads them (ADR-097)', async () => {
+    const m = await member();
+    const own = await m.agent
+      .post(`${m.base}/categories`)
+      .send({
+        name: 'Freelance',
+        kind: 'income',
+        icon: 'briefcase',
+        colorToken: 'green',
+      })
+      .expect(201);
+    // Kept in the order that the API gives, which the last check compares.
+    const asVietnamese = (await m.categories()).map((each) => each.name);
+    expect(asVietnamese).toContain('Lương');
+    expect(asVietnamese).toContain('Freelance');
+
+    await setLanguage(m.user.id, 'en');
+    const asEnglish = await m.categories();
+    expect(asEnglish.map((each) => each.name).sort()).toEqual(
+      [...ENGLISH_CATEGORIES, 'Freelance'].sort(),
+    );
+    const food = asEnglish.find((each) => each.name === 'Food and drink')!;
+    expect(asEnglish.find((each) => each.name === 'Coffee')!.parentId).toBe(
+      food.id,
+    );
+    expect(asEnglish.find((each) => each.id === own.body.id)!.name).toBe(
+      'Freelance',
+    );
+
+    // Back in Vietnamese the names and their order are those of before, with
+    // no sorting of ours in between (AC-2).
+    await setLanguage(m.user.id, 'vi');
+    expect((await m.categories()).map((each) => each.name)).toEqual(
+      asVietnamese,
+    );
+  });
+
+  it('shows the insights and the budget in the language of the reader (ADR-097)', async () => {
+    const m = await member();
+    await m.entry('expense', 'Ăn uống', '100000');
+    await m.entry('income', 'Lương', '12000000');
+    // Zero-based keeps no default mapping, so the spending is an unmapped line.
+    await m.agent
+      .post(`${m.base}/budget`)
+      .send({ method: 'zero_based', income: '10000000', startDay: 1 })
+      .expect(201);
+
+    await setLanguage(m.user.id, 'en');
+
+    const insights = overviewInsightsSchema.parse(
+      (await m.agent.get(`${m.base}/overview/insights`).expect(200)).body,
+    );
+    expect(insights.spending.categories.map((each) => each.name)).toEqual([
+      'Food and drink',
+    ]);
+    expect(insights.income.categories.map((each) => each.name)).toEqual([
+      'Salary',
+    ]);
+    const view = budgetViewSchema.parse(
+      (await m.agent.get(`${m.base}/budget`).expect(200)).body,
+    );
+    expect(view.unmapped.map((each) => each.name)).toEqual(['Food and drink']);
+
+    // The answer of a write names them for whoever wrote, as a read does.
+    const written = budgetViewSchema.parse(
+      (
+        await m.agent
+          .patch(`${m.base}/budget`)
+          .send({ income: '11000000' })
+          .expect(200)
+      ).body,
+    );
+    expect(written.unmapped.map((each) => each.name)).toEqual([
+      'Food and drink',
+    ]);
   });
 });

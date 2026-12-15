@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { UserDirectoryModule } from '../auth/user-directory.module.js';
 import { BudgetModule } from '../budget/budget.module.js';
 import { CategoryModule } from '../category/category.module.js';
 import { DebtModule } from '../debt/debt.module.js';
@@ -13,6 +14,7 @@ import { OverviewService } from './overview.service.js';
 
 @Module({
   imports: [
+    UserDirectoryModule,
     WorkspaceAccessModule,
     WalletModule,
     TransactionModule,

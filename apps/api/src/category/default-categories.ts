@@ -104,9 +104,16 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
   },
 ];
 
+export function defaultNameOf(
+  key: DefaultCategoryKey,
+  language: Language,
+): string {
+  return NAMES[key][language];
+}
+
 export function defaultCategoryName(
   category: DefaultCategory,
   language: Language,
 ): string {
-  return NAMES[category.key][language];
+  return defaultNameOf(category.key, language);
 }
