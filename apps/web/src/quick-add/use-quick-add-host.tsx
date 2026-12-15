@@ -13,15 +13,12 @@ import { useUndoQuickAddMutation } from '../lib/workspace.js';
 import { QUICK_ADD_COPY } from './copy.js';
 import { describeQuickAddError } from './errors.js';
 import { QuickAdd, type UnknownSave } from './quick-add.js';
-import type { ParsedSentence } from './use-parse.js';
 
-/** What the command palette passes on when it leaves the rest to S02. */
-export type QuickAddHandover =
+/** What the command palette passes on to S02. */
+export interface QuickAddHandover {
   /** S02 parses the text as soon as it can. */
-  | { parse: true }
-  /** A parse that was not saved, with why, when a save of it was refused. */
-  | { result: ParsedSentence; error: string | null }
-  | { unknownSave: UnknownSave };
+  parse: true;
+}
 
 // As long as the toast offers to undo.
 const HIGHLIGHT_MS = 8000;
@@ -57,12 +54,6 @@ export function useQuickAddHost({
   onRetryPrepare: () => void;
 }): {
   openQuickAdd: (text?: string, handover?: QuickAddHandover) => void;
-  /** Shows what a save made elsewhere than in S02 did, and offers the undo. */
-  announceQuickSave: (
-    parseId: string,
-    transactions: Transaction[],
-    waiting?: number,
-  ) => void;
   /** Whether a save of S02 still has an unknown outcome. */
   hasUnknownQuickSave: () => boolean;
   lastQuickSave: QuickSave | null;
@@ -92,9 +83,6 @@ export function useQuickAddHost({
     (text?: string, handover?: QuickAddHandover) => {
       openings.current += 1;
       unsentText.current = text ?? unsentText.current;
-      if (handover && 'unknownSave' in handover) {
-        unknownSave.current = handover.unknownSave;
-      }
       setOpening({
         key: openings.current,
         text: unsentText.current,
@@ -220,7 +208,6 @@ export function useQuickAddHost({
 
   return {
     openQuickAdd,
-    announceQuickSave,
     hasUnknownQuickSave,
     lastQuickSave,
     element,

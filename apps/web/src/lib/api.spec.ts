@@ -238,7 +238,7 @@ describe('api client', () => {
           },
         },
       ],
-      provider: null,
+      provider: { id: TX_ID, name: 'Claude' },
       attempts: [],
     };
     const fetchMock = vi

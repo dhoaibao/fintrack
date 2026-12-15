@@ -1,11 +1,9 @@
 import {
-  parseWithRules,
   confirmPendingItemInputSchema,
   pendingItemSchema,
   saveQuickAddInputSchema,
   type Category,
   type PendingListItem,
-  type RuleContext,
 } from '@fintrack/shared';
 import { z } from 'zod';
 import { describe, expect, it } from 'vitest';
@@ -27,6 +25,7 @@ import {
   toSaveItem,
   type DraftItem,
 } from './draft.js';
+import { readSentence, type ReaderContext } from './test-reader.js';
 
 const id = (n: number) =>
   `abcdef00-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -45,18 +44,14 @@ const salary: Category = {
   kind: 'income',
 };
 
-const context: RuleContext = {
+const context: ReaderContext = {
   today: '2026-11-28',
   wallets: [{ id: id(1), name: 'Tiền mặt' }],
-  categories: [coffee, salary],
-  merchantRules: [
-    { pattern: 'cf', categoryId: coffee.id, walletId: null },
-    { pattern: 'lẩu', categoryId: coffee.id, walletId: null },
-  ],
+  categories: { cf: coffee.id, lẩu: coffee.id },
 };
 
 function drafts(text: string): DraftItem[] {
-  return parseWithRules(text, context).map((parsed, index) =>
+  return readSentence(text, context).map(({ parsed }, index) =>
     toDraft({ text, parsed }, index),
   );
 }

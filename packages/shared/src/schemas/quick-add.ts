@@ -65,8 +65,8 @@ const parseAttemptSchema = aiLastCallSchema
 export const quickAddParseSchema = z.object({
   id: idSchema,
   items: z.array(parseItemSchema),
-  /** The profile whose result was used; null for the rule engine. */
-  provider: z.object({ id: idSchema, name: z.string() }).nullable(),
+  /** The profile whose result was used. */
+  provider: z.object({ id: idSchema, name: z.string() }),
   /** The profiles tried, in the order of the chain; empty when none was. */
   attempts: z.array(parseAttemptSchema),
 });
@@ -87,12 +87,7 @@ export const quickAddFiguresSchema = z.object({
 });
 
 /** The items as a parse record keeps them. */
-export const parseRecordItemsSchema = z.array(
-  parseItemSchema.extend({
-    /** The `pattern` of a `RuleItem`, which learning needs. */
-    pattern: z.string().min(1).nullable(),
-  }),
-);
+export const parseRecordItemsSchema = z.array(parseItemSchema);
 
 // Lowercase, as the database returns them, so that ids compare as text.
 const savedIdSchema = idSchema.overwrite((id) => id.toLowerCase());

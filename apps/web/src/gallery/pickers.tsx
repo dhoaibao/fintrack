@@ -257,7 +257,7 @@ export function Pickers() {
                 ),
                 line: (
                   <span className="text-caption font-medium text-text-muted">
-                    Đang dùng bộ quy tắc
+                    Claude · dự phòng: Gemini
                   </span>
                 ),
               }}

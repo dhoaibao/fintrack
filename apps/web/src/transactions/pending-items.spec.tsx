@@ -133,7 +133,6 @@ function createServer(initial: Waiting[]) {
         }));
         return json({ categories: [...categories, ...created] });
       }
-      if (url === `${base}/merchant-rules`) return json({ rules: [] });
       if (url === `${base}/quick-add/parses/pending`) {
         server.pendingReads += 1;
         return json({ items: server.waiting.map(wire) });

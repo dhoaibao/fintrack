@@ -48,7 +48,6 @@ import { chainLine } from './fallback-copy.js';
 import { ItemCard } from './item-card.js';
 import {
   NoProviderNotice,
-  FallbackNotice,
   ParseButton,
   ParsingSkeleton,
   ResultPill,
@@ -162,27 +161,21 @@ export function QuickAdd({
   const language = useLanguage();
   const copy = useCopy(QUICK_ADD_COPY);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const handed =
-    !unknownSave && handover && 'result' in handover ? handover : null;
   const [text, setText] = useState(unknownSave?.text ?? initialText);
   const [learn, setLearn] = useState(unknownSave?.input.learn ?? true);
   // On mobile, the text and the results are two views.
-  const [showingResults, setShowingResults] = useState(
-    unknownSave !== null || handed !== null,
-  );
+  const [showingResults, setShowingResults] = useState(unknownSave !== null);
   const [saveError, setSaveError] = useState<string | null>(
-    unknownSave?.message ?? handed?.error ?? null,
+    unknownSave?.message ?? null,
   );
   // While this holds, the items stay as they were sent, and nothing is parsed.
   const [unsettled, setUnsettled] = useState(unknownSave);
   // The same, readable before the screen has been drawn again.
   const unsettledNow = useRef(unknownSave);
   const { result, setResult, parsing, isWaiting, error, parse, cancel } =
-    useParse(workspaceId, unknownSave?.result ?? handed?.result ?? null);
+    useParse(workspaceId, unknownSave?.result ?? null);
   // Until the first parse that was asked for, or an edit of the text.
-  const parseWhenReady = useRef(
-    !unknownSave && handover !== null && 'parse' in handover,
-  );
+  const parseWhenReady = useRef(!unknownSave && handover !== null);
   const saveMutation = useSaveQuickAddMutation(workspaceId ?? '');
   const saving = useRef(false);
   // Which button was pressed, for the one that shows it is working.
@@ -414,17 +407,6 @@ export function QuickAdd({
     </>
   );
 
-  const fallbackNotice = result?.fallback ? (
-    <FallbackNotice
-      attempts={result.fallback}
-      canRetry={canParse}
-      onRetry={() => void handleParse()}
-      onKeep={() =>
-        setResult((current) => current && { ...current, fallback: null })
-      }
-    />
-  ) : null;
-
   const staleNotice = stale ? (
     <p
       role="status"
@@ -437,7 +419,6 @@ export function QuickAdd({
   const countTitle = copy.found(drafts.length);
   const found = results ? (
     <fieldset disabled={locked} className="contents">
-      {fallbackNotice}
       {items}
       {learnBox}
     </fieldset>

@@ -1,8 +1,6 @@
 import {
-  parseWithRules,
   quickAddParseSchema,
   type AiProvider,
-  type QuickAddAttempt,
   type TransactionWire,
 } from '@fintrack/shared';
 import { onlineManager, QueryClient } from '@tanstack/react-query';
@@ -30,6 +28,7 @@ import { profile } from '../ai-providers/test-api.js';
 import { App } from '../app.js';
 import { addDaysToIsoDate, getTodayIsoDate } from '../lib/date.js';
 import { createAppRouter } from '../routes.js';
+import { readSentence } from './test-reader.js';
 
 const id = (n: number) =>
   `abcdef00-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -98,8 +97,8 @@ interface SentItem {
 }
 
 /**
- * The API as quick add sees it. It parses with the real rule engine, with "cf"
- * as the only learned words.
+ * The API as quick add sees it. Its provider knows the category of "cf" and of
+ * no other words.
  */
 function createServer() {
   const server = {
@@ -112,16 +111,11 @@ function createServer() {
     saveAnswers: [] as Answer[],
     walletAnswers: [] as Answer[],
     wallets: wallets as readonly object[],
-    ruleAnswers: [] as Answer[],
     providerAnswers: [] as Answer[],
     /** The provider profiles, in chain order. */
     providers: [] as AiProvider[],
     /** What a parse says read it. */
-    parsedBy: null as { id: string; name: string } | null,
-    /** The profiles that a parse says it tried. */
-    attempts: [] as QuickAddAttempt[],
-    /** The learned words. */
-    rules: [{ pattern: 'cf', categoryId: COFFEE, walletId: null, title: null }],
+    parsedBy: { id: id(900), name: 'Claude' },
     /** Every request, as its method and path. */
     requests: [] as string[],
     /** The items that wait, as the pending list answers them. */
@@ -131,23 +125,17 @@ function createServer() {
     /** While set, the reads of the lists get no answer. */
     holdReads: false,
 
-    parseResponse(text: string, today = getTodayIsoDate(TIMEZONE)) {
-      const parsed = parseWithRules(text, {
-        today,
-        wallets,
-        categories: categories as { id: string; kind: 'expense' }[],
-        merchantRules: server.rules,
-      });
-      const texts = text.split(/,|\n/).map((part) => part.trim());
+    parseResponse(text: string) {
       return json(
         z.encode(quickAddParseSchema, {
           id: PARSE_ID,
-          items: parsed.map((item, index) => ({
-            text: texts[index]!,
-            parsed: item,
-          })),
+          items: readSentence(text, {
+            today: getTodayIsoDate(TIMEZONE),
+            wallets,
+            categories: { cf: COFFEE },
+          }),
           provider: server.parsedBy,
-          attempts: server.attempts,
+          attempts: [],
         }),
         201,
       );
@@ -180,10 +168,6 @@ function createServer() {
         return answer
           ? answer(init?.signal)
           : json({ wallets: server.wallets });
-      }
-      if (url === `${base}/merchant-rules`) {
-        const answer = server.ruleAnswers.shift();
-        return answer ? answer(init?.signal) : json({ rules: server.rules });
       }
       if (url === `${base}/categories`) {
         const created = server.createdCategories.map((sent) => ({
@@ -873,14 +857,15 @@ describe('the way from S02 to the providers', () => {
 });
 
 describe('states and errors (AC-5)', () => {
-  it('does not claim that AI read it, and offers to add a provider', async () => {
+  it('offers to add a provider, and keeps the sentence without a result', async () => {
     const user = userEvent.setup();
+    server.parseAnswers.push(() => apiError('AI_NO_RESULT', 409));
     renderApp();
     await openQuickAdd(user);
 
     expect(await within(dialog()).findByText('Chưa kết nối AI')).toBeTruthy();
     expect(dialog().textContent).toContain(
-      'Thêm API key để AI đọc những khoản bộ quy tắc chưa chắc và tự chia tiền.',
+      'Thêm API key để AI đọc câu bạn gõ, tách thành từng khoản và tự chia tiền.',
     );
     expect(button('Thêm nhà cung cấp AI')).toBeTruthy();
     // What comes later is said, with nothing to press.
@@ -894,12 +879,16 @@ describe('states and errors (AC-5)', () => {
     await waitFor(() => expect(button('Phân tích').disabled).toBe(false));
     await user.click(button('Phân tích'));
 
-    expect(
-      await within(dialog()).findByText('1 khoản đã nhận ra'),
-    ).toBeTruthy();
-    expect(within(dialog()).getByText('Bộ quy tắc')).toBeTruthy();
-    expect(dialog().textContent).not.toMatch(/AI tách|Claude/);
-    expect(dialog().textContent).not.toContain('khoản đã chắc');
+    const alert = await within(dialog()).findByRole('alert');
+    expect(alert.textContent).toContain('AI chưa đọc được câu này.');
+    expect(alert.textContent).toContain('nhập giao dịch bằng tay');
+    expect(field().value).toBe('xăng 80k');
+    expect(within(dialog()).queryByRole('list')).toBeNull();
+    expect(dialog().textContent).not.toMatch(/quy tắc/i);
+
+    await user.click(within(alert).getByRole('button', { name: 'Thử lại' }));
+    await within(dialog()).findByRole('list');
+    expect(server.parsed).toEqual(['xăng 80k', 'xăng 80k']);
   });
 
   it.each<[string, Answer, string]>([
@@ -1005,16 +994,16 @@ describe('states and errors (AC-5)', () => {
     expect(name.className).toContain('[overflow-wrap:anywhere]');
     expect(name.nextElementSibling!.textContent).toMatch(/^· \d+,\d giây$/);
     expect(name.nextElementSibling!.className).toContain('whitespace-nowrap');
-    expect(dialog().textContent).not.toMatch(/AI tách|Bộ quy tắc/);
+    expect(dialog().textContent).not.toMatch(/AI tách|quy tắc/i);
   });
 
   it.each<[string, AiProvider[], string]>([
-    ['no profile', [], 'Đang dùng bộ quy tắc'],
     [
-      'one profile on',
-      [profile(1, { name: 'Claude' })],
-      'Claude · dự phòng: bộ quy tắc',
+      'no profile',
+      [],
+      'Gõ như nhắn tin. Nhiều khoản cách nhau bằng dấu phẩy hoặc xuống dòng.',
     ],
+    ['one profile on', [profile(1, { name: 'Claude' })], 'Claude'],
     [
       'two profiles on',
       [profile(1, { name: 'Claude' }), profile(2, { name: 'Gemini' })],
@@ -1055,12 +1044,12 @@ describe('states and errors (AC-5)', () => {
     expect(server.saved).toEqual([]);
   });
 
-  it.each<[string, AiProvider[], string]>([
-    ['no profile', [], 'Bộ quy tắc'],
+  it.each<[string, AiProvider[], string | null]>([
+    ['no profile', [], null],
     [
       'only profiles that are off',
       [profile(1, { name: 'Tắt', enabled: false })],
-      'Bộ quy tắc',
+      null,
     ],
     [
       'the first profile that is on',
@@ -1089,7 +1078,7 @@ describe('states and errors (AC-5)', () => {
 
       const waiting = await within(dialog()).findByText('Đang phân tích…');
       await waitFor(() =>
-        expect(waiting.nextElementSibling!.textContent).toBe(shown),
+        expect(waiting.nextElementSibling?.textContent ?? null).toBe(shown),
       );
     },
   );
@@ -1380,8 +1369,6 @@ const enter = (init: KeyboardEventInit = {}) =>
   press({ key: 'Enter', ...init }, searchField());
 const posts = () =>
   server.requests.filter((request) => !request.startsWith('GET '));
-const ruleReads = () =>
-  server.requests.filter((request) => request === 'GET /merchant-rules').length;
 /** Long enough for a request to be sent, if one were. */
 const settle = () => act(() => new Promise((done) => setTimeout(done, 50)));
 
@@ -1390,12 +1377,6 @@ async function openPalette(user: UserEvent) {
   const [search] = await screen.findAllByRole('button', { name: 'Tìm kiếm' });
   await user.click(search!);
   await screen.findByRole('dialog', { name: 'Tìm nhanh' });
-}
-
-/** Types an item that ↵ will save, once the data of the preview is there. */
-async function typeCertain(user: UserEvent, text = 'cf 35k') {
-  await user.type(searchField(), text);
-  await within(dialog()).findByText('↵ Lưu');
 }
 
 /** A parse or a save that is answered only when the test says so. */
@@ -1423,26 +1404,9 @@ async function leaveSaveUnsettled(user: UserEvent) {
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 }
 
-describe('command palette: preview and screens (AC-2, AC-7)', () => {
-  it('gives an item no archived wallet, as default or by name', async () => {
-    const [cash, momo] = wallets;
-    server.wallets = [
-      { ...cash, archivedAt: '2026-11-01T00:00:00.000Z' },
-      momo!,
-    ];
-    const user = userEvent.setup();
-    renderApp();
-    await openPalette(user);
+const ENTRY = 'Nhập AIAI đọc câu này, bạn kiểm tra rồi mới lưu↵ Phân tích';
 
-    await user.type(searchField(), 'cf 35k tiền mặt');
-
-    await waitFor(() =>
-      expect(within(dialog()).getAllByRole('option')[0]!.textContent).toContain(
-        'VíMoMo',
-      ),
-    );
-  });
-
+describe('command palette: the entry and the screens (AC-2, AC-7)', () => {
   // The screens of the palette, in the order of the navigation (ADR-084).
   const SCREENS = [
     'Tổng quan',
@@ -1457,25 +1421,21 @@ describe('command palette: preview and screens (AC-2, AC-7)', () => {
     'Cài đặt thông báo',
   ];
 
-  it('previews what the rules read, and sends nothing while typing', async () => {
+  it('offers quick add for text with a digit, and sends nothing while typing', async () => {
     const user = userEvent.setup();
     renderApp();
     await openPalette(user);
     expect(document.activeElement).toBe(searchField());
 
-    await typeCertain(user, 'cf 35k momo');
+    await user.type(searchField(), 'cf 35k momo');
 
-    const preview = within(dialog()).getAllByRole('option')[0]!;
-    expect(preview.textContent).toContain('Bộ quy tắc đã hiểu câu bạn gõ');
-    expect(preview.textContent).toContain('Số tiền−35.000 ₫');
-    expect(preview.textContent).toContain('Danh mụcCà phê');
-    expect(preview.textContent).toContain('VíMoMo');
-    expect(preview.textContent).toContain('NgàyHôm nay');
-    expect(preview.getAttribute('aria-selected')).toBe('true');
+    const entry = within(dialog()).getAllByRole('option')[0]!;
+    expect(entry.textContent).toBe(ENTRY);
+    expect(entry.getAttribute('aria-selected')).toBe('true');
     expect(options().slice(1)).toEqual(SCREENS);
-    expect(preview.textContent).not.toMatch(/\bAI\b/);
     await settle();
     expect(posts()).toEqual([]);
+    expect(server.requests).not.toContain('GET /merchant-rules');
   });
 
   it('lists every screen of the navigation and the actions, and nothing else', async () => {
@@ -1510,9 +1470,9 @@ describe('command palette: preview and screens (AC-2, AC-7)', () => {
 
       await user.type(searchField(), 'cf 35k momo');
       await user.keyboard('{ArrowUp}{ArrowDown}');
-      const preview = within(dialog()).getAllByRole('option')[0]!;
-      expect(preview.getAttribute('aria-selected')).toBe('true');
-      expect(scrolled.mock.contexts.at(-1)).toBe(preview);
+      const entry = within(dialog()).getAllByRole('option')[0]!;
+      expect(entry.getAttribute('aria-selected')).toBe('true');
+      expect(scrolled.mock.contexts.at(-1)).toBe(entry);
     } finally {
       delete (Element.prototype as Partial<Element>).scrollIntoView;
     }
@@ -1604,67 +1564,62 @@ describe('command palette: preview and screens (AC-2, AC-7)', () => {
   });
 });
 
-describe('command palette: ↵ on a preview (AC-3, AC-4)', () => {
-  it('saves one certain item, with the toast and the undo of S02', async () => {
-    const user = userEvent.setup();
-    const router = renderApp();
-    await openPalette(user);
-    await typeCertain(user);
+describe('command palette: ↵ on the entry (AC-6)', () => {
+  it.each(['cf 35k', 'cf 35k, grab 52k', 'lẩu 420k chia 4'])(
+    'opens S02, which parses "%s" and saves nothing by itself',
+    async (text) => {
+      const user = userEvent.setup();
+      renderApp();
+      await openPalette(user);
+      await user.type(searchField(), text);
 
-    enter();
+      enter();
 
-    expect(await screen.findByText('Đã lưu 1 giao dịch')).toBeTruthy();
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(router.state.location.pathname).toBe('/transactions');
-    const row = (await screen.findAllByText('AI'))[0]!.closest('button')!;
-    expect(row.getAttribute('data-new')).toBe('true');
-    expect(server.parsed).toEqual(['cf 35k']);
-    expect(server.saved).toHaveLength(1);
-    expect(server.saved[0]).toMatchObject({
-      learn: true,
-      items: [{ index: 0, amount: '35000', categoryId: COFFEE }],
-    });
+      await quickAddScreen();
+      await within(dialog()).findByRole('list');
+      expect(field().value).toBe(text);
+      expect(palette()).toBeNull();
+      await settle();
+      expect(server.parsed).toEqual([text]);
+      expect(server.saved).toEqual([]);
+    },
+  );
 
-    await user.click(screen.getByRole('button', { name: 'Hoàn tác' }));
-    await waitFor(() => expect(server.undone).toBe(1));
-  });
-
-  it.each<[string, () => void]>([
-    [
-      'pressed twice before the screen is drawn again',
-      () =>
-        act(() => {
-          enter();
-          enter();
-        }),
-    ],
-    [
-      'held down',
-      () => {
-        enter();
-        enter({ repeat: true });
-        enter({ repeat: true });
-      },
-    ],
-  ])('E3: saves once when ↵ is %s', async (_case, pressTwice) => {
+  it('does the same on a click', async () => {
     const user = userEvent.setup();
     renderApp();
     await openPalette(user);
-    await typeCertain(user);
+    await user.type(searchField(), 'cf 35k');
 
-    pressTwice();
+    await user.click(within(dialog()).getAllByRole('option')[0]!);
 
-    await screen.findByText('Đã lưu 1 giao dịch');
+    await quickAddScreen();
+    await within(dialog()).findByRole('list');
+    expect(server.parsed).toEqual(['cf 35k']);
+  });
+
+  it('E3: parses once when ↵ is pressed twice before the screen is drawn again', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await openPalette(user);
+    await user.type(searchField(), 'cf 35k');
+
+    act(() => {
+      enter();
+      enter();
+    });
+
+    await quickAddScreen();
+    await within(dialog()).findByRole('list');
     await settle();
     expect(server.parsed).toHaveLength(1);
-    expect(server.saved).toHaveLength(1);
   });
 
   it('E1: leaves the ↵ that ends a Telex word to the input method', async () => {
     const user = userEvent.setup();
     renderApp();
     await openPalette(user);
-    await typeCertain(user);
+    await user.type(searchField(), 'cf 35k');
 
     enter({ isComposing: true });
     enter({ key: 'Process' });
@@ -1674,44 +1629,21 @@ describe('command palette: ↵ on a preview (AC-3, AC-4)', () => {
     expect(palette()).not.toBeNull();
   });
 
-  it.each<[string, string]>([
-    ['cf 35k, grab 52k', 'Tách được 2 giao dịch, mở Nhập AI để kiểm tra'],
-    ['grab 52k', 'Mở Nhập AI để kiểm tra rồi lưu'],
-    ['cf 100k chia 3', 'Mở Nhập AI để kiểm tra rồi lưu'],
-  ])('E21: opens S02, which parses "%s"', async (text, subtitle) => {
-    const user = userEvent.setup();
-    renderApp();
-    await openPalette(user);
-    await user.type(searchField(), text);
-    expect(await within(dialog()).findByText(subtitle)).toBeTruthy();
-    expect(within(dialog()).getByText('↵ Kiểm tra')).toBeTruthy();
-
-    enter();
-
-    await quickAddScreen();
-    await within(dialog()).findByRole('list');
-    expect(field().value).toBe(text);
-    expect(palette()).toBeNull();
-    await settle();
-    expect(server.parsed).toEqual([text]);
-    expect(server.saved).toEqual([]);
-  });
-
-  it('E15: saves nothing without the rules, and lets S02 parse', async () => {
-    server.ruleAnswers.push(() => apiError('INTERNAL_ERROR', 500));
+  it('leaves a parse without a result to S02, which keeps the sentence', async () => {
     const user = userEvent.setup();
     renderApp();
     await openPalette(user);
     await user.type(searchField(), 'cf 35k');
-    await settle();
-    expect(within(dialog()).getByText('↵ Kiểm tra')).toBeTruthy();
+    server.parseAnswers.push(() => apiError('AI_NO_RESULT', 409));
 
     enter();
 
     await quickAddScreen();
-    await within(dialog()).findByRole('list');
-    expect(server.parsed).toEqual(['cf 35k']);
-    expect(server.saved).toEqual([]);
+    expect((await within(dialog()).findByRole('alert')).textContent).toContain(
+      'AI chưa đọc được câu này.',
+    );
+    expect(field().value).toBe('cf 35k');
+    expect(server.parsed).toHaveLength(1);
   });
 
   it.each<[string, boolean, string[]]>([
@@ -1724,7 +1656,6 @@ describe('command palette: ↵ on a preview (AC-3, AC-4)', () => {
     renderApp();
     await openPalette(user);
     await user.type(searchField(), 'cf 35k');
-    expect(within(dialog()).getByText('↵ Kiểm tra')).toBeTruthy();
     enter();
     await quickAddScreen();
     await settle();
@@ -1739,242 +1670,12 @@ describe('command palette: ↵ on a preview (AC-3, AC-4)', () => {
     expect(server.saved).toEqual([]);
   });
 
-  it.each<[string, () => void]>([
-    [
-      'amount',
-      () => server.parseAnswers.push(() => server.parseResponse('cf 36k')),
-    ],
-    [
-      'category',
-      () => {
-        server.rules = [
-          { pattern: 'cf', categoryId: TRANSPORT, walletId: null, title: null },
-        ];
-      },
-    ],
-    [
-      'date',
-      () =>
-        server.parseAnswers.push(() =>
-          server.parseResponse('cf 35k', '2020-01-01'),
-        ),
-    ],
-    [
-      'certainty',
-      () => {
-        server.rules = [];
-      },
-    ],
-    [
-      'number of items',
-      () =>
-        server.parseAnswers.push(() => server.parseResponse('cf 35k, cf 1k')),
-    ],
-  ])(
-    'E16: shows the server result when its %s differs, and saves nothing',
-    async (_case, change) => {
-      const user = userEvent.setup();
-      renderApp();
-      await openPalette(user);
-      await typeCertain(user);
-      change();
-
-      enter();
-
-      await quickAddScreen();
-      await within(dialog()).findByRole('list');
-      expect(field().value).toBe('cf 35k');
-      await settle();
-      expect(server.parsed).toHaveLength(1);
-      expect(server.saved).toEqual([]);
-    },
-  );
-});
-
-describe('command palette: failures (AC-5)', () => {
-  const dismissals: [string, (user: UserEvent) => Promise<void>][] = [
-    ['Esc', (user) => user.keyboard('{Escape}')],
-    [
-      'a click outside',
-      (user) => user.click(document.querySelector('.bg-backdrop')!),
-    ],
-  ];
-
-  it.each(dismissals)(
-    'E4: %s during the parse aborts it and saves nothing',
-    async (_case, dismiss) => {
-      const wait = held();
-      const user = userEvent.setup();
-      renderApp();
-      await openPalette(user);
-      await typeCertain(user);
-      server.parseAnswers.push(wait.answer);
-      enter();
-      await waitFor(() => expect(server.parsed).toHaveLength(1));
-      expect(within(dialog()).getByText('Đang lưu…')).toBeTruthy();
-      expect(searchField().readOnly).toBe(true);
-
-      await dismiss(user);
-
-      await waitFor(() => expect(palette()).toBeNull());
-      expect(wait.aborted()).toBe(true);
-      wait.release(server.parseResponse('cf 35k'));
-      await settle();
-      expect(server.saved).toEqual([]);
-      expect(screen.queryByRole('dialog')).toBeNull();
-    },
-  );
-
-  it.each(dismissals)(
-    'E5: %s during the save closes nothing',
-    async (_case, dismiss) => {
-      const wait = held();
-      const user = userEvent.setup();
-      renderApp();
-      await openPalette(user);
-      await typeCertain(user);
-      server.saveAnswers.push(wait.answer);
-      enter();
-      await waitFor(() => expect(server.saved).toHaveLength(1));
-
-      await dismiss(user);
-      await settle();
-
-      expect(palette()).not.toBeNull();
-      wait.release(json({ transactions: [] }, 201));
-      await waitFor(() => expect(palette()).toBeNull());
-    },
-  );
-
-  it('E6: leaves a parse that cannot connect to S02', async () => {
-    const offline = () => Promise.reject(new TypeError('Failed to fetch'));
-    const user = userEvent.setup();
-    renderApp();
-    await openPalette(user);
-    await typeCertain(user);
-    server.parseAnswers.push(offline, offline);
-
-    enter();
-
-    await quickAddScreen();
-    expect((await within(dialog()).findByRole('alert')).textContent).toContain(
-      'Không kết nối được. Kiểm tra mạng rồi thử lại.',
-    );
-    expect(field().value).toBe('cf 35k');
-    expect(server.parsed).toHaveLength(2);
-    expect(server.saved).toEqual([]);
-  });
-
-  it('E7: gives up on a parse that gets no answer, and opens S02', async () => {
-    const user = userEvent.setup();
-    renderApp();
-    await openPalette(user);
-    await typeCertain(user);
-    server.parseAnswers.push(silent);
-
-    vi.useFakeTimers();
-    try {
-      enter();
-      await act(() => vi.advanceTimersByTimeAsync(59_999));
-      expect(palette()).not.toBeNull();
-      await act(() => vi.advanceTimersByTimeAsync(1));
-      await act(() => vi.advanceTimersByTimeAsync(10));
-    } finally {
-      vi.useRealTimers();
-    }
-
-    await quickAddScreen();
-    await within(dialog()).findByRole('list');
-    expect(field().value).toBe('cf 35k');
-    expect(server.parsed).toHaveLength(2);
-    expect(server.saved).toEqual([]);
-  });
-
-  it.each<[string, Answer]>([
-    ['is offline or loses its answer', () => Promise.reject(new TypeError())],
-    ['gets a server error', () => apiError('INTERNAL_ERROR', 500)],
-  ])(
-    'E8, E9: opens S02 on the unsettled save when it %s',
-    async (_case, answer) => {
-      const user = userEvent.setup();
-      renderApp();
-      await openPalette(user);
-      await typeCertain(user);
-      server.saveAnswers.push(answer);
-
-      enter();
-
-      await quickAddScreen();
-      expect(
-        (await within(dialog()).findByRole('alert')).textContent,
-      ).toContain('Chưa rõ đã lưu hay chưa.');
-      expect(field().value).toBe('cf 35k');
-      expect(button('⌘ ↵ để phân tích').disabled).toBe(true);
-      server.saveAnswers.push(() => apiError('CONFLICT', 409));
-      await user.click(button('Lưu 1 giao dịch'));
-
-      expect(
-        await screen.findByText('Lần nhập này đã được lưu trước đó'),
-      ).toBeTruthy();
-      expect(server.parsed).toHaveLength(1);
-      expect(server.saved).toHaveLength(2);
-      expect(server.saved[1]).toEqual(server.saved[0]);
-    },
-  );
-
-  it('E8: gives up on a save that gets no answer, and opens S02', async () => {
-    const giveUp = new AbortController();
-    const timeout = vi
-      .spyOn(AbortSignal, 'timeout')
-      .mockReturnValue(giveUp.signal);
-    const user = userEvent.setup();
-    renderApp();
-    await openPalette(user);
-    await typeCertain(user);
-    server.saveAnswers.push(silent);
-    enter();
-    await waitFor(() => expect(server.saved).toHaveLength(1));
-    expect(timeout).toHaveBeenCalledWith(20_000);
-
-    giveUp.abort(new DOMException('timed out', 'TimeoutError'));
-
-    await quickAddScreen();
-    expect((await within(dialog()).findByRole('alert')).textContent).toContain(
-      'Chưa rõ đã lưu hay chưa.',
-    );
-    timeout.mockRestore();
-    await user.click(button('Lưu 1 giao dịch'));
-    expect(await screen.findByText('Đã lưu 1 giao dịch')).toBeTruthy();
-    expect(server.saved[1]).toEqual(server.saved[0]);
-  });
-
-  it('E9: opens S02 with the result after a refused save', async () => {
-    const user = userEvent.setup();
-    renderApp();
-    await openPalette(user);
-    await typeCertain(user);
-    server.saveAnswers.push(() => apiError('VALIDATION_FAILED', 400));
-
-    enter();
-
-    await quickAddScreen();
-    expect((await within(dialog()).findByRole('alert')).textContent).toBe(
-      'Vui lòng kiểm tra lại thông tin vừa nhập.',
-    );
-    expect(button('⌘ ↵ để phân tích').disabled).toBe(false);
-    expect(button('Lưu 1 giao dịch').disabled).toBe(false);
-    await settle();
-    expect(server.parsed).toHaveLength(1);
-  });
-
   it('E10: goes to an unsettled save, and sends nothing', async () => {
     const user = userEvent.setup();
     renderApp();
     await leaveSaveUnsettled(user);
     await openPalette(user);
     await user.type(searchField(), 'cf 10k');
-    await settle();
-    expect(within(dialog()).getByText('↵ Kiểm tra')).toBeTruthy();
 
     enter();
 
@@ -1999,10 +1700,7 @@ describe('command palette: failures (AC-5)', () => {
     expect(field().value).toBe('cf 35k');
   });
 
-  it.each<[string, string, string]>([
-    ['a save made here keeps', 'cf 35k', 'grab 1'],
-    ['a hand-over to S02 replaces', 'grab 52k', 'grab 52k'],
-  ])('E11: %s the unsent text of S02', async (_case, typed, kept) => {
+  it('E11: replaces the unsent text of S02 with its own', async () => {
     const user = userEvent.setup();
     renderApp();
     await openQuickAdd(user);
@@ -2010,48 +1708,12 @@ describe('command palette: failures (AC-5)', () => {
     await user.click(button('Đóng'));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await openPalette(user);
-    await user.type(searchField(), typed);
-    await settle();
+    await user.type(searchField(), 'grab 52k');
 
     enter();
 
-    if (typed === 'cf 35k') {
-      await screen.findByText('Đã lưu 1 giao dịch');
-      // The hero is on the overview.
-      await user.click(
-        within(screen.getAllByRole('navigation')[0]!).getByRole('link', {
-          name: 'Tổng quan',
-        }),
-      );
-      await openQuickAdd(user);
-    } else {
-      await quickAddScreen();
-    }
-    expect(field().value).toBe(kept);
-  });
-
-  it('E20: reads the rules at each opening, and again after a save', async () => {
-    const user = userEvent.setup();
-    renderApp();
-    await openPalette(user);
-    await typeCertain(user);
-    expect(ruleReads()).toBe(1);
-    await user.keyboard('{Escape}');
-    await openPalette(user);
-    await waitFor(() => expect(ruleReads()).toBe(2));
-    await typeCertain(user);
-
-    enter();
-
-    await screen.findByText('Đã lưu 1 giao dịch');
-    await settle();
-    const saved = server.requests.findIndex((request) =>
-      request.endsWith('/save'),
-    );
-    expect(server.requests.slice(saved)).toContain('GET /merchant-rules');
-    const reads = ruleReads();
-    await openPalette(user);
-    await waitFor(() => expect(ruleReads()).toBe(reads + 1));
+    await quickAddScreen();
+    expect(field().value).toBe('grab 52k');
   });
 });
 
@@ -2209,200 +1871,44 @@ describe('command palette: shortcuts (AC-6)', () => {
   });
 });
 
-describe('every provider failed (ADR-023)', () => {
-  const failed = (
-    name: string,
-    outcome: QuickAddAttempt['outcome'] = 'timeout',
-    httpStatus: number | null = null,
-  ): QuickAddAttempt => ({
-    id: id(900 + name.length),
-    name,
-    outcome,
-    httpStatus,
-  });
-  const BOTH = () => [
-    failed('Claude'),
-    failed('Gemini Flash', 'http_error', 500),
-  ];
-  const notice = () =>
-    within(dialog()).queryByRole('region', { name: 'AI không dùng được' });
+describe('parsing again (AC-5)', () => {
   const parses = () => server.parsed.length;
   const hint = () => button(/để phân tích/);
   const ctrlEnter = () =>
     fireEvent.keyDown(field(), { key: 'Enter', ctrlKey: true });
+  const noResult = () => apiError('AI_NO_RESULT', 409);
 
-  /** S02 with the result of a parse in which both providers failed. */
-  async function fallback(user: UserEvent, text = 'cf 35k') {
-    server.attempts = BOTH();
+  /** S02 with the result of a first parse. */
+  async function result(user: UserEvent) {
     renderApp();
-    await parseSentence(user, text);
+    await parseSentence(user, 'cf 35k');
   }
 
-  it('says who failed and who was tried, above the items', async () => {
+  it('keeps the items and their edits when AI gives no result', async () => {
     const user = userEvent.setup();
-    await fallback(user);
+    await result(user);
+    server.parseAnswers.push(noResult);
 
-    const region = notice()!;
-    expect(within(region).getByRole('status').textContent).toBe(
-      'Claude không phản hồiĐã thử Gemini Flash rồi dùng bộ quy tắc có sẵn. Kết quả có thể kém chính xác hơn.',
-    );
-    expect(
-      region.compareDocumentPosition(within(dialog()).getByRole('list')) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).not.toBe(0);
-    // The pill still names what was used.
-    expect(within(dialog()).getByText('Bộ quy tắc')).toBeTruthy();
-    expect(button('Lưu 1 giao dịch')).toBeTruthy();
-  });
-
-  it.each<[string, QuickAddAttempt[], string | null]>([
-    ['nothing was tried', [], null],
-    [
-      'a later provider answered',
-      [failed('Claude'), failed('Gemini Flash', 'success', 200)],
-      'Gemini Flash',
-    ],
-  ])('says nothing when %s', async (_case, attempts, used) => {
-    const user = userEvent.setup();
-    server.attempts = attempts;
-    server.parsedBy = used === null ? null : { id: id(901), name: used };
-    renderApp();
-
-    await parseSentence(user, 'cf 35k');
-
-    expect(notice()).toBeNull();
-    expect(
-      within(dialog()).getByText(used ?? 'Bộ quy tắc', { selector: 'span' }),
-    ).toBeTruthy();
-  });
-
-  it('goes away when its result is taken, and the items can be saved', async () => {
-    const user = userEvent.setup();
-    await fallback(user);
-
-    await user.click(button('Dùng kết quả này'));
-
-    expect(notice()).toBeNull();
-    expect(parses()).toBe(1);
-    await pickCategory(user, 'cf', 'Cà phê');
-    await user.click(button('Lưu 1 giao dịch'));
-    await waitFor(() => expect(server.saved).toHaveLength(1));
-  });
-
-  it('parses the sentence in the field again, which replaces the edits', async () => {
-    const user = userEvent.setup();
-    await fallback(user);
-    await pickCategory(user, 'cf', 'Cà phê');
-    await user.clear(field());
-    await user.type(field(), 'grab 52k');
-    server.attempts = [];
-    server.parsedBy = { id: id(901), name: 'Claude' };
-
-    await user.click(button('Thử lại AI'));
-
-    await within(dialog()).findByText('từ “grab 52k”');
-    expect(server.parsed).toEqual(['cf 35k', 'grab 52k']);
-    expect(within(dialog()).queryByText('từ “cf 35k”')).toBeNull();
-    expect(notice()).toBeNull();
-    expect(within(dialog()).getByText('Claude')).toBeTruthy();
-  });
-
-  it('comes back when a later parse fails the same way', async () => {
-    const user = userEvent.setup();
-    await fallback(user);
-    await user.click(button('Dùng kết quả này'));
-
-    ctrlEnter();
-
-    await waitFor(() => expect(notice()).not.toBeNull());
-    expect(parses()).toBe(2);
-  });
-
-  it('stays, with the items, when a retry cannot be sent', async () => {
-    const user = userEvent.setup();
-    await fallback(user);
-    server.parseAnswers.push(() => Promise.reject(new TypeError('offline')));
-
-    await user.click(button('Thử lại AI'));
+    await user.click(button('Phân tích lại'));
 
     expect((await within(dialog()).findByRole('alert')).textContent).toContain(
-      'Không kết nối được',
+      'AI chưa đọc được câu này.',
     );
-    expect(notice()).not.toBeNull();
     expect(within(dialog()).getAllByRole('listitem')).toHaveLength(1);
     expect(button('Thử lại')).toBeTruthy();
   });
 
-  it('gives up on a silent retry after 60 seconds, with one request', async () => {
+  it('cannot parse while a save is on its way', async () => {
     const user = userEvent.setup();
-    await fallback(user);
-    server.parseAnswers.push(silent);
-
-    vi.useFakeTimers();
-    try {
-      fireEvent.click(button('Thử lại AI'));
-      await act(() => vi.advanceTimersByTimeAsync(59_999));
-      expect(within(dialog()).queryByRole('alert')).toBeNull();
-      await act(() => vi.advanceTimersByTimeAsync(1));
-    } finally {
-      vi.useRealTimers();
-    }
-
-    expect(within(dialog()).getByRole('alert').textContent).toContain(
-      'Không kết nối được',
-    );
-    expect(notice()).not.toBeNull();
-    expect(parses()).toBe(2);
-  });
-
-  it.each<[string, () => Answer]>([
-    ['is on its way', () => silent],
-    [
-      'may or may not have happened',
-      () => () => apiError('INTERNAL_ERROR', 500),
-    ],
-  ])('is locked while a save %s', async (_case, answer) => {
-    const user = userEvent.setup();
-    await fallback(user);
-    await pickCategory(user, 'cf', 'Cà phê');
-    server.saveAnswers.push(answer());
+    await result(user);
+    server.saveAnswers.push(silent);
 
     await user.click(button('Lưu 1 giao dịch'));
     await waitFor(() => expect(server.saved).toHaveLength(1));
 
-    await waitFor(() =>
-      expect(button('Thử lại AI').matches(':disabled')).toBe(true),
-    );
-    expect(button('Dùng kết quả này').matches(':disabled')).toBe(true);
+    expect(button('Phân tích lại').disabled).toBe(true);
     ctrlEnter();
     expect(parses()).toBe(1);
-  });
-
-  it('shows on the results view of a phone, and is locked there too', async () => {
-    vi.stubGlobal(
-      'matchMedia',
-      vi.fn((query: string) => ({
-        matches: query.includes('max-width'),
-        media: query,
-        addEventListener: () => {},
-        removeEventListener: () => {},
-      })),
-    );
-    const user = userEvent.setup();
-    await fallback(user);
-    expect(button('Quay lại câu đã nhập')).toBeTruthy();
-    expect(
-      notice()!.compareDocumentPosition(within(dialog()).getByRole('list')) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).not.toBe(0);
-    await pickCategory(user, 'cf', 'Cà phê');
-    server.saveAnswers.push(silent);
-
-    await user.click(button(/^Lưu 1 giao dịch · −/));
-    await waitFor(() => expect(server.saved).toHaveLength(1));
-
-    expect(button('Thử lại AI').matches(':disabled')).toBe(true);
-    expect(button('Dùng kết quả này').matches(':disabled')).toBe(true);
   });
 
   it('never cuts the title of a phone for a long name in the pill', async () => {
@@ -2441,14 +1947,14 @@ describe('every provider failed (ADR-023)', () => {
       });
 
     it.each<[string, () => void]>([
-      ['Thử lại AI', () => fireEvent.click(button('Thử lại AI'))],
+      ['Phân tích lại', () => fireEvent.click(button('Phân tích lại'))],
       ['the hint', () => fireEvent.click(hint())],
       ['Ctrl+Enter', ctrlEnter],
     ])(
       'sends once for two presses of %s in one frame',
       async (_case, press) => {
         const user = userEvent.setup();
-        await fallback(user);
+        await result(user);
         server.parseAnswers.push(silent);
 
         twice(press);
@@ -2481,9 +1987,9 @@ describe('every provider failed (ADR-023)', () => {
 
     it('sends once for two presses of Thử lại after a failure', async () => {
       const user = userEvent.setup();
-      await fallback(user);
-      server.parseAnswers.push(() => Promise.reject(new TypeError('offline')));
-      await user.click(button('Thử lại AI'));
+      await result(user);
+      server.parseAnswers.push(noResult);
+      await user.click(button('Phân tích lại'));
       await within(dialog()).findByRole('alert');
       server.parseAnswers.push(silent);
 
@@ -2497,9 +2003,9 @@ describe('every provider failed (ADR-023)', () => {
     it('sends nothing more while it parses, and again after the answer', async () => {
       const user = userEvent.setup();
       const wait = held();
-      await fallback(user);
+      await result(user);
       server.parseAnswers.push(wait.answer);
-      await user.click(button('Thử lại AI'));
+      await user.click(button('Phân tích lại'));
       await within(dialog()).findByText('Đang phân tích…');
 
       ctrlEnter();
@@ -2513,23 +2019,6 @@ describe('every provider failed (ADR-023)', () => {
       ctrlEnter();
       await waitFor(() => expect(parses()).toBe(3));
     });
-  });
-
-  it('shows in S02 for a sentence that the palette handed over', async () => {
-    const user = userEvent.setup();
-    server.attempts = BOTH();
-    renderApp();
-    await openPalette(user);
-    await typeCertain(user);
-
-    // The parse differs from the preview, so S02 takes it as it is.
-    server.parseAnswers.push(() => server.parseResponse('cf 40k'));
-    enter();
-
-    await quickAddScreen();
-    await within(dialog()).findByRole('list');
-    expect(notice()).not.toBeNull();
-    expect(parses()).toBe(1);
   });
 });
 

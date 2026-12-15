@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import {
-  parseItemsWithRules,
-  parseWithRules,
-  type RuleContext,
-} from '../rule-engine.js';
 import type { ParsedTx } from './parsed-tx.js';
 import {
   baselineOf,
@@ -12,6 +7,7 @@ import {
   isCorrectOnFirstTry,
   parseQuickAddInputSchema,
   canKeepItems,
+  parseRecordItemsSchema,
   quickAddParseSchema,
   saveQuickAddInputSchema,
   savedItemSchema,
@@ -24,21 +20,42 @@ const CASH = id(1);
 const MOMO = id(2);
 const FOOD = id(11);
 
-const context: RuleContext = {
-  today: '2026-11-28',
-  wallets: [{ id: CASH, name: 'Tiền mặt' }],
-  categories: [{ id: FOOD, kind: 'expense' }],
-  merchantRules: [
-    { pattern: 'cf', categoryId: FOOD, walletId: null },
-    { pattern: 'lẩu', categoryId: FOOD, walletId: null },
-  ],
+const read = {
+  kind: 'expense' as const,
+  categoryId: FOOD,
+  walletId: CASH,
+  occurredAt: '2026-11-28',
+  split: null,
 };
-
-const parsed = parseWithRules('cf 35k, lẩu 420k chia 4', context) as [
-  ParsedTx,
-  ParsedTx,
-];
-const [coffee, hotpot] = parsed;
+/** "cf 35k": nothing to ask. */
+const coffee: ParsedTx = {
+  ...read,
+  amount: 35000n,
+  merchant: 'cf',
+  confidence: 1,
+  question: null,
+};
+/** "lẩu 420k chia 4": it asks whose money this was. */
+const hotpot: ParsedTx = {
+  ...read,
+  amount: 420000n,
+  merchant: 'lẩu',
+  confidence: 0,
+  question: {
+    text: '“chia 4” nghĩa là gì?',
+    options: [
+      {
+        label: 'Phần tôi',
+        values: {
+          amount: 105000n,
+          split: { totalAmount: 420000n, peopleCount: 4 },
+        },
+      },
+      { label: 'Cả bữa', values: { amount: 420000n, split: null } },
+    ],
+  },
+};
+const parsed: [ParsedTx, ParsedTx] = [coffee, hotpot];
 
 const base = {
   kind: 'expense' as const,
@@ -159,7 +176,7 @@ describe('quickAddParseSchema', () => {
   const parse = {
     id: id(99),
     items: [{ text: 'lẩu 420k chia 4', parsed: hotpot }],
-    provider: null,
+    provider: { id: id(7), name: 'Claude' },
     attempts: [
       {
         id: id(7),
@@ -170,16 +187,19 @@ describe('quickAddParseSchema', () => {
     ],
   };
 
-  it.each([null, { id: id(7), name: 'Claude' }])(
-    'sends a parse with a question and reads it back, read by %j',
-    (provider) => {
-      const sent = { ...parse, provider };
+  it('sends a parse with a question and reads it back', () => {
+    expect(
+      quickAddParseSchema.parse(z.encode(quickAddParseSchema, parse)),
+    ).toEqual(parse);
+  });
 
-      expect(
-        quickAddParseSchema.parse(z.encode(quickAddParseSchema, sent)),
-      ).toEqual(sent);
-    },
-  );
+  it('refuses a parse that no profile read', () => {
+    const sent = z.encode(quickAddParseSchema, parse);
+
+    expect(
+      quickAddParseSchema.safeParse({ ...sent, provider: null }).success,
+    ).toBe(false);
+  });
 
   it.each(['provider', 'attempts'] as const)(
     'refuses a parse without %s, which says what was asked',
@@ -244,30 +264,16 @@ describe('canKeepItems', () => {
   );
 });
 
-describe('parseItemsWithRules', () => {
-  it('gives the text of each item and the words a rule has to keep', () => {
-    expect(
-      parseItemsWithRules('  Trà  Đá 5k tiền mặt, 35k', context).map(
-        ({ text, pattern }) => [text, pattern],
-      ),
-    ).toEqual([
-      ['Trà  Đá 5k tiền mặt', 'trà đá'],
-      ['35k', null],
+describe('parseRecordItemsSchema', () => {
+  // A record from before ADR-096 also holds the pattern of a merchant rule.
+  it('reads an old record and drops its pattern', () => {
+    const record = z.encode(parseRecordItemsSchema, [
+      { text: 'cf 35k', parsed: coffee },
     ]);
-  });
 
-  it('keeps words that are too long to be a title, and they match', () => {
-    const words = 'a'.repeat(101);
-
-    expect(parseItemsWithRules(`${words} 35k`, context)).toMatchObject([
-      { pattern: words, parsed: { merchant: null, categoryId: null } },
-    ]);
     expect(
-      parseWithRules(`${words} 35k`, {
-        ...context,
-        merchantRules: [{ pattern: words, categoryId: FOOD, walletId: null }],
-      }),
-    ).toMatchObject([{ categoryId: FOOD, confidence: 1 }]);
+      parseRecordItemsSchema.parse([{ ...record[0]!, pattern: 'cf' }]),
+    ).toEqual([{ text: 'cf 35k', parsed: coffee }]);
   });
 });
 

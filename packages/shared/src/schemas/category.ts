@@ -50,21 +50,6 @@ export const createCategoryInputSchema = z.strictObject({
   colorToken: categoryColorTokenSchema,
 });
 
-/** A learned rule that quick add matches the words of an item against. */
-export const merchantRuleSchema = z.object({
-  // Not capped: one rule over a limit would hide all the others.
-  pattern: z.string().min(1),
-  categoryId: idSchema,
-  walletId: idSchema.nullable(),
-  /** What quick add gives as the title of an item that this rule matches. */
-  title: z.string().min(1).nullable(),
-});
-
-export const merchantRulesResponseSchema = z.object({
-  rules: z.array(merchantRuleSchema),
-});
-
-export type MerchantRule = z.output<typeof merchantRuleSchema>;
 export type CategoryKind = z.output<typeof categoryKindSchema>;
 export type CategoryColorToken = z.output<typeof categoryColorTokenSchema>;
 export type Category = z.output<typeof categorySchema>;

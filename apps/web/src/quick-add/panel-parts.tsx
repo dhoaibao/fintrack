@@ -1,18 +1,8 @@
-import { Button, Card, Skeleton, cn, useCopy, useLanguage } from '@fintrack/ui';
-import type { QuickAddAttempt } from '@fintrack/shared';
-import {
-  Keyboard,
-  Mic,
-  Plus,
-  RotateCcw,
-  ScanLine,
-  Sparkle,
-  TriangleAlert,
-} from 'lucide-react';
+import { Button, Card, Skeleton, cn, useCopy } from '@fintrack/ui';
+import { Keyboard, Mic, Plus, ScanLine, Sparkle } from 'lucide-react';
 import type { KeyboardEvent, Ref } from 'react';
 import { isApplePlatform } from '../lib/platform.js';
 import { PANEL_COPY } from './copy.js';
-import { describeFallback } from './fallback-copy.js';
 
 // Voice input and receipt scanning come later, so they are badges only.
 const COMING_SOON = [
@@ -137,7 +127,6 @@ export function ParseButton({
   );
 }
 
-// The second sentence as ADR-023 words it.
 export function NoProviderNotice({ onAdd }: { onAdd: () => void }) {
   const copy = useCopy(PANEL_COPY);
   return (
@@ -164,68 +153,6 @@ export function NoProviderNotice({ onAdd }: { onAdd: () => void }) {
   );
 }
 
-/** Every provider that was tried failed: above the items (ADR-023). */
-export function FallbackNotice({
-  attempts,
-  canRetry,
-  onRetry,
-  onKeep,
-}: {
-  attempts: readonly QuickAddAttempt[];
-  canRetry: boolean;
-  onRetry: () => void;
-  onKeep: () => void;
-}) {
-  const copy = useCopy(PANEL_COPY);
-  const { title, text } = describeFallback(attempts, useLanguage());
-  return (
-    <section
-      aria-label={copy.aiUnavailable}
-      className="flex shrink-0 flex-col gap-2"
-    >
-      <div
-        role="status"
-        className="flex items-start gap-3 rounded-notice border border-warning/30 bg-warning-soft px-4 py-3.5"
-      >
-        <span
-          aria-hidden="true"
-          className="flex size-7.5 shrink-0 items-center justify-center rounded-icon-sm bg-surface text-warning"
-        >
-          <TriangleAlert className="size-4" strokeWidth={2} />
-        </span>
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-body font-semibold [overflow-wrap:anywhere] text-text">
-            {title}
-          </span>
-          <span className="text-small leading-[19px] [overflow-wrap:anywhere] text-text-2">
-            {text}
-          </span>
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={!canRetry}
-          onClick={onRetry}
-          className="max-md:h-11"
-        >
-          <RotateCcw aria-hidden="true" className="size-4" strokeWidth={2.2} />
-          {copy.retryAi}
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onKeep}
-          className="max-md:h-11"
-        >
-          {copy.keepResult}
-        </Button>
-      </div>
-    </section>
-  );
-}
-
 export function ParsingSkeleton({
   provider,
 }: {
@@ -246,9 +173,11 @@ export function ParsingSkeleton({
           <span className="text-body font-semibold text-text">
             {copy.parsing}
           </span>
-          <span className="text-caption font-medium [overflow-wrap:anywhere] text-text-muted">
-            {provider ?? copy.rules}
-          </span>
+          {provider ? (
+            <span className="text-caption font-medium [overflow-wrap:anywhere] text-text-muted">
+              {provider}
+            </span>
+          ) : null}
         </div>
       </div>
       <div aria-hidden="true" className="h-1 rounded-full bg-surface-3">
@@ -274,8 +203,8 @@ export function ResultPill({
   elapsedMs,
   className,
 }: {
-  /** The profile that was used; null for the rule engine. */
-  provider: string | null;
+  /** The profile that was used. */
+  provider: string;
   elapsedMs: number;
   className?: string;
 }) {
@@ -296,9 +225,7 @@ export function ResultPill({
       />
       {/* A long name wraps; the time stays whole. */}
       <span className="flex min-w-0 flex-wrap gap-x-1">
-        <span className="min-w-0 [overflow-wrap:anywhere]">
-          {provider ?? copy.rules}
-        </span>
+        <span className="min-w-0 [overflow-wrap:anywhere]">{provider}</span>
         <span className="whitespace-nowrap">{copy.seconds(seconds)}</span>
       </span>
     </span>

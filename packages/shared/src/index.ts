@@ -37,12 +37,6 @@ export {
   type RecurrenceRule,
 } from './recurrence.js';
 export {
-  parseItemsWithRules,
-  parseWithRules,
-  type RuleContext,
-  type RuleItem,
-} from './rule-engine.js';
-export {
   idSchema,
   isoDateSchema,
   isoDateTimeSchema,

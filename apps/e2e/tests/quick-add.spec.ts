@@ -105,7 +105,7 @@ test('quick add saves a sentence, marks the row, and undoes it', async ({
     expect(await listStored(page)).toEqual([]);
   });
 
-  // AC-11: the command palette, on what the save above has learned.
+  // AC-11: the command palette, which leaves reading to quick add.
   let parses = 0;
   page.on('request', (sent) => {
     if (sent.method() === 'POST' && sent.url().endsWith('/quick-add/parses')) {
@@ -117,43 +117,41 @@ test('quick add saves a sentence, marks the row, and undoes it', async ({
     name: 'Tìm màn hình hoặc gõ khoản chi',
   });
 
-  await test.step('the palette previews a learned item, unsent', async () => {
+  await test.step('the palette offers quick add for an expense, unsent', async () => {
     await page.keyboard.press('Control+k');
     await expect(search).toBeFocused();
-    await search.pressSequentially('cf 30k', { delay: 20 });
-    await expect(palette.getByText('↵ Lưu')).toBeVisible();
-    await expect(palette.getByRole('option').first()).toContainText(
-      'Danh mụcThú cưng',
-    );
+    await search.pressSequentially('grab 30k', { delay: 20 });
+    await expect(palette.getByRole('option').first()).toContainText('Nhập AI');
     expect(parses).toBe(0);
   });
 
-  await test.step('↵ saves it, and the toast undoes it', async () => {
+  await test.step('↵ hands it to S02, which reads it once', async () => {
     await search.press('Enter');
     await expect(palette).toBeHidden();
+    // The development build runs each effect twice: still one parse.
+    await expect(dialog.getByText('1 khoản đã nhận ra')).toBeVisible();
+    await expect(
+      dialog.getByRole('textbox', { name: 'Câu cần nhập' }),
+    ).toHaveValue('grab 30k');
+    expect(parses).toBe(1);
+    await dialog.getByRole('button', { name: 'Lưu 1 giao dịch' }).click();
+    await expect(dialog).toBeHidden();
     await expect(row).toHaveCount(1);
     await expect(row.locator('[data-money]')).toHaveText('−30.000₫');
-    expect(parses).toBe(1);
     expect(await listStored(page)).toMatchObject([
-      { amount: '30000', title: 'cf', source: 'quick_add' },
+      { amount: '30000', title: 'grab', source: 'quick_add' },
     ]);
     await page.getByRole('button', { name: 'Hoàn tác' }).click();
     await expect(row).toHaveCount(0);
     expect(await listStored(page)).toEqual([]);
   });
 
-  await test.step('↵ on an uncertain item leaves it to S02', async () => {
+  await test.step('closing S02 saves nothing', async () => {
     await overview.click();
     await page.getByRole('button', { name: 'Tìm kiếm' }).click();
     await search.fill('grab 52k');
-    await expect(palette.getByText('↵ Kiểm tra')).toBeVisible();
     await search.press('Enter');
-    // The development build runs each effect twice: still one parse.
     await expect(dialog.getByText('1 khoản đã nhận ra')).toBeVisible();
-    await expect(palette).toBeHidden();
-    await expect(
-      dialog.getByRole('textbox', { name: 'Câu cần nhập' }),
-    ).toHaveValue('grab 52k');
     expect(parses).toBe(2);
     expect(await listStored(page)).toEqual([]);
     await dialog.getByRole('button', { name: 'Đóng' }).click();
@@ -190,5 +188,25 @@ test('quick add saves a sentence, marks the row, and undoes it', async ({
     await expect(dialog).toBeHidden();
     await expect(page).toHaveURL('/settings/ai-providers');
     await expect(figures.first()).toHaveText('4');
+  });
+
+  await test.step('without a result, the sentence stays and can be retried', async () => {
+    // The answer of the API when no provider read the sentence (ADR-096).
+    await page.route('**/quick-add/parses', (route) =>
+      route.fulfill({
+        status: 409,
+        json: { code: 'AI_NO_RESULT', message: 'No result' },
+      }),
+    );
+    await page.getByRole('button', { name: 'Tìm kiếm' }).click();
+    await search.fill('grab 52k');
+    await search.press('Enter');
+    const alert = dialog.getByRole('alert');
+    await expect(alert).toContainText('AI chưa đọc được câu này.');
+    await expect(alert.getByRole('button', { name: 'Thử lại' })).toBeVisible();
+    await expect(
+      dialog.getByRole('textbox', { name: 'Câu cần nhập' }),
+    ).toHaveValue('grab 52k');
+    await expect(dialog.getByRole('listitem')).toHaveCount(0);
   });
 });

@@ -12,6 +12,8 @@ export const apiErrorCodeSchema = z.enum([
   'RATE_LIMITED',
   /** This server cannot store a provider key: it has no valid master key. */
   'AI_KEYS_UNAVAILABLE',
+  /** Quick add has no result: no provider of the workspace gave one. */
+  'AI_NO_RESULT',
   /** The rules of the admin actions (docs/specs/admin-portal.md). */
   'SELF_ACTION',
   'TARGET_IS_ADMIN',

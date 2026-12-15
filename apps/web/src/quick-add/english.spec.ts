@@ -1,10 +1,11 @@
-import { parseWithRules } from '@fintrack/shared';
 import { afterEach, describe, expect, it } from 'vitest';
+import { ApiRequestError } from '../lib/api.js';
 import { keepLanguageInEffect } from '../lib/language-in-effect.js';
 import { confidenceBadge, toDraft } from './draft.js';
 import { describeQuickAddError, unknownSaveText } from './errors.js';
-import { chainLine, describeFallback } from './fallback-copy.js';
+import { chainLine } from './fallback-copy.js';
 import { formatDraftDate } from './item-card.js';
+import { readSentence } from './test-reader.js';
 
 afterEach(() => keepLanguageInEffect('vi'));
 
@@ -21,53 +22,24 @@ describe('the words of quick add in English', () => {
     expect(unknownSaveText()).toContain('nothing will be saved twice');
   });
 
-  it('names the providers that failed and the chain', () => {
-    const attempt = (name: string) => ({
-      id: name,
-      name,
-      outcome: 'timeout' as const,
-      httpStatus: null,
-    });
+  it('names the chain', () => {
+    expect(chainLine([], 'en')).toBeNull();
+    expect(chainLine([{ name: 'Claude', enabled: true }], 'en')).toBe('Claude');
+  });
+
+  it('says what to do when AI gave no result', () => {
+    keepLanguageInEffect('en');
 
     expect(
-      describeFallback(
-        [attempt('Claude'), attempt('GPT'), attempt('Gemini')],
-        'en',
-      ),
-    ).toEqual({
-      title: 'Claude did not respond',
-      text: 'Tried GPT and Gemini, then used the built-in rules. The results may be less accurate.',
-    });
-    expect(chainLine([], 'en')).toBe('Using the rules');
-    expect(chainLine([{ name: 'Claude', enabled: true }], 'en')).toBe(
-      'Claude · backup: rules',
+      describeQuickAddError(new ApiRequestError(409, 'AI_NO_RESULT')),
+    ).toBe(
+      'AI could not read this. Try again, add or check an API key under AI providers, or add the transaction by hand.',
     );
   });
 
-  it('words an outcome that is not a timeout and joins three names', () => {
-    const failed = (name: string) => ({
-      id: name,
-      name,
-      outcome: 'network_error' as const,
-      httpStatus: null,
-    });
-
-    expect(
-      describeFallback(['Claude', 'GPT', 'Gemini', 'Groq'].map(failed), 'en'),
-    ).toEqual({
-      title: 'Claude: Could not connect',
-      text: 'Tried GPT, Gemini, and Groq, then used the built-in rules. The results may be less accurate.',
-    });
-  });
-
   it('labels an item that needs an answer and its day', () => {
-    const [parsed] = parseWithRules('35k', {
-      today: '2026-12-11',
-      wallets: [],
-      categories: [],
-      merchantRules: [],
-    });
-    const draft = toDraft({ text: '35k', parsed: parsed! }, 0);
+    const [item] = readSentence('35k', { today: '2026-12-11', wallets: [] });
+    const draft = toDraft(item!, 0);
 
     expect(confidenceBadge(draft, 'en')?.label).toBe('Needs your confirmation');
     expect(formatDraftDate('2026-12-10', '2026-12-11', 'en')).toBe('Yesterday');

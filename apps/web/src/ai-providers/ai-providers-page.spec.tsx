@@ -131,7 +131,7 @@ async function dragWithKeys(name: string, ...arrows: string[]) {
 }
 
 describe('S07, the list', () => {
-  it('shows the chain in order with the rule engine last, which cannot move', async () => {
+  it('shows the chain in order, with nothing after the last profile', async () => {
     await open();
 
     const entries = within(chain()).getAllByRole('listitem');
@@ -139,11 +139,7 @@ describe('S07, the list', () => {
       '1ClaudeChưa kiểm tra',
       '2GeminiChưa kiểm tra',
       '3OpenRouterChưa kiểm tra',
-      'Bộ quy tắc có sẵnLuôn chạy được',
     ]);
-    const rules = entries[3]!;
-    expect(within(rules).queryAllByRole('button')).toEqual([]);
-    expect(rules.querySelector('[aria-roledescription]')).toBeNull();
     expect(handleOf('Claude').getAttribute('aria-roledescription')).toBe(
       'mục kéo được',
     );
@@ -165,14 +161,10 @@ describe('S07, the list', () => {
   it('tells how a parse goes down the chain, with the limit of the whole', async () => {
     await open();
 
-    expect(document.body.textContent).toContain(
-      `${CHAIN_NOTE} Bộ quy tắc hiểu`,
-    );
+    expect(document.body.textContent).toContain(CHAIN_NOTE);
     expect(CHAIN_NOTE).toContain('Cả chuỗi chờ tối đa 45 giây');
     // Not the fixed 15 seconds of the canvas, nor what quick add did before.
-    expect(document.body.textContent).not.toMatch(
-      /15 giây sau|chỉ dùng bộ quy tắc/,
-    );
+    expect(document.body.textContent).not.toMatch(/15 giây sau|quy tắc/);
   });
 
   it('holds its own header, without the settings card or the bell', async () => {
@@ -289,7 +281,7 @@ describe('S07, the order of the chain', () => {
       },
     ]);
     expect(chainNames()[0]).toContain('OpenRouter');
-    expect(chainNames()[3]).toContain('Bộ quy tắc');
+    expect(chainNames()).toHaveLength(3);
     await act(async () => order.release());
   });
 
@@ -303,7 +295,6 @@ describe('S07, the order of the chain', () => {
       '1Gemini',
       '2Claude',
       '3OpenRo',
-      'Bộ quy ',
     ]);
   });
 
@@ -381,7 +372,6 @@ describe('S07, the order of the chain', () => {
         '2Gemi',
         '3Open',
         '4Mới ',
-        'Bộ qu',
       ]);
     },
   );
@@ -707,7 +697,6 @@ describe('S07, a save from the form when the list cannot be read again', () => {
     expect(chainNames().map((text) => text!.slice(0, 5))).toEqual([
       '1Clau',
       '2Mới ',
-      'Bộ qu',
     ]);
     expect(row('Mới thêm').textContent).toContain('•••• 6789');
   });
@@ -819,19 +808,19 @@ describe('S07, a failed profile', () => {
       'those that are on after it',
       true,
       true,
-      'Khi nó lỗi, các lượt nhập chuyển sang Hồ sơ 3 và Hồ sơ 4, sau đó là bộ quy tắc.',
+      'Khi nó lỗi, các lượt nhập chuyển sang Hồ sơ 3 và Hồ sơ 4.',
     ],
     [
       'only the one that is on',
       false,
       true,
-      'Khi nó lỗi, các lượt nhập chuyển sang Hồ sơ 4, sau đó là bộ quy tắc.',
+      'Khi nó lỗi, các lượt nhập chuyển sang Hồ sơ 4.',
     ],
     [
       'the rule engine with none left',
       false,
       false,
-      'Khi nó lỗi, các lượt nhập dùng bộ quy tắc.',
+      'Khi nó lỗi, nhập nhanh không có kết quả.',
     ],
   ])('says where parses go: %s', async (_case, third, fourth, next) => {
     server.providers = [
@@ -986,14 +975,7 @@ describe('S07 on a phone', () => {
     ];
     await open();
 
-    expect(chainNames()).toEqual([
-      '1ClaudeHoạt động · 1,2s',
-      '2GeminiLỗi 401',
-      '3Bộ quy tắcLuôn có',
-    ]);
-    expect(
-      within(chain()).getAllByRole('listitem')[2]!.querySelector('svg'),
-    ).toBeNull();
+    expect(chainNames()).toEqual(['1ClaudeHoạt động · 1,2s', '2GeminiLỗi 401']);
     expect(screen.queryByRole('switch')).toBeNull();
     expect(
       within(

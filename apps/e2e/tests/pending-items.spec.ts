@@ -91,7 +91,7 @@ test('quick add saves what is ready, and the rest is confirmed or discarded in S
   });
 
   await test.step('a second waiting item can be discarded', async () => {
-    // "cf" was learned by the first save, so only the other item waits.
+    // One item gets its category and is saved, so only the other one waits.
     await page
       .getByRole('navigation', { name: 'Điều hướng', exact: true })
       .getByRole('link', { name: 'Tổng quan' })
@@ -101,6 +101,11 @@ test('quick add saves what is ready, and the rest is confirmed or discarded in S
     await field.fill('cf 30k, trà 5k');
     await field.press('Control+Enter');
     await expect(dialog.getByText('2 khoản đã nhận ra')).toBeVisible();
+    await dialog
+      .getByRole('listitem', { name: 'cf' })
+      .getByRole('button', { name: /^Danh mục/ })
+      .click();
+    await page.getByRole('option', { name: 'Ăn uống', exact: true }).click();
     await dialog.getByRole('button', { name: 'Lưu 1 khoản đã chắc' }).click();
     await expect(dialog).toBeHidden();
     await expect(pending.getByRole('listitem', { name: 'trà' })).toBeVisible();

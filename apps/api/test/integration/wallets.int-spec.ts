@@ -16,6 +16,7 @@ import { DB } from '../../src/database/tokens.js';
 import type { Db } from '../../src/database/types.js';
 import { workspaces } from '../../src/workspace/workspace.schema.js';
 import { createIpAllocator, signUpAndSignIn } from './support/auth-session.js';
+import { fakeModel } from './support/fake-model.js';
 
 /** A day of the month `back` months ago, at noon in the workspace. */
 function noon(back: number, day = 15): string {
@@ -226,6 +227,7 @@ describe('Wallets integration', () => {
 
   it('gives quick add the first wallet of the order as its default (AC-2)', async () => {
     const m = await setupMember('Lan');
+    fakeModel(app);
     const bank = await m.create({});
     const [cash] = await m.list();
     const walletOfParse = async () => {

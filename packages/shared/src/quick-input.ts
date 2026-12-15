@@ -2,8 +2,8 @@
 const SEPARATOR = /\r\n?|\n|(?<!\d),|,(?!\d)/;
 
 // "chia N" with N from 2 to 100, alone or followed by "người", and "split N"
-// alone or followed by "people". The rule engine reads the first two words as a
-// split, so that its joined item gets the question.
+// alone or followed by "people". Such a part says how to split the item before
+// it, so a provider is sent the two as one.
 const SPLIT_ONLY =
   /^(?:chia\s+([2-9]|[1-9]\d|100)(?:\s+(?:người|nguoi))?|split\s+([2-9]|[1-9]\d|100)(?:\s+people)?)$/i;
 // Checked first, so that neither the pattern above nor `normalize`, which is

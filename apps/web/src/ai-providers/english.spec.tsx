@@ -17,7 +17,6 @@ import {
   describeStatus,
   failureTitle,
   formatAverage,
-  NOTES,
   PAGE,
 } from './copy.js';
 import { checkWithKey, initialValues } from './draft.js';
@@ -105,14 +104,14 @@ describe('the AI provider screen in English', () => {
     const notice = screen.getByRole('region', { name: 'Failing provider' });
     expect(notice.textContent).toContain('Claude returned error 401');
     expect(notice.textContent).toContain(
-      'When it fails, quick add moves on to GPT, then to the rules.',
+      'When it fails, quick add moves on to GPT.',
     );
     expect(
       within(notice).getByRole('button', { name: 'Update key' }),
     ).toBeTruthy();
 
     const chain = screen.getByRole('list', { name: 'Fallback order' });
-    expect(chain.textContent).toContain('Built-in rules');
+    expect(document.body.textContent).not.toMatch(/\bbuilt-in\b|\brules\b/i);
     expect(chain.textContent).toContain('Off');
     expect(list.textContent).toContain('Working · 1,2 seconds');
     expect(
@@ -181,24 +180,17 @@ describe('the sample inputs of the screen', () => {
     );
 
     await screen.findByText('Type like a message');
-    expect(document.body.textContent).toContain(
-      'built-in rules (“35k”, “2.5m”, “150,000”)',
-    );
+    expect(document.body.textContent).toContain(PAGE.en.emptyWide);
+    expect(PAGE.en.emptyWide).toContain('Quick add needs an AI provider.');
     expect(document.body.textContent).toContain(
       '“coffee 35k momo” becomes the transaction Coffee · MoMo.',
-    );
-    expect(NOTES.en.rules).toBe(
-      'The rules understand “35k”, “2.5m”, “150,000” without AI.',
     );
   });
 
   it('keeps the Vietnamese inputs', () => {
-    expect(PAGE.vi.emptyWide).toContain('(“35k”, “2tr5”, “3 củ”)');
+    expect(PAGE.vi.emptyWide).toContain('Nhập nhanh cần một nhà cung cấp AI.');
     expect(PAGE.vi.steps[2]!.text).toBe(
       '“cf 35k momo” sẽ thành giao dịch Cà phê · MoMo.',
-    );
-    expect(NOTES.vi.rules).toBe(
-      'Bộ quy tắc hiểu “35k”, “2tr5”, “3 củ” mà không cần AI.',
     );
   });
 });
@@ -234,7 +226,7 @@ describe('the helpers of the screen in English', () => {
       failureTitle({ ...claude!, lastCall: lastCall('network_error') }, 'en'),
     ).toBe('Claude: Could not connect');
     expect(describeNextInLine([claude!, gpt!], gpt!, 'en')).toBe(
-      'When it fails, quick add uses the rules.',
+      'When it fails, quick add gives no result.',
     );
     expect(
       describeSample(

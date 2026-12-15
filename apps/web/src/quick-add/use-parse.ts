@@ -1,7 +1,4 @@
-import {
-  parseQuickAddInputSchema,
-  type QuickAddAttempt,
-} from '@fintrack/shared';
+import { parseQuickAddInputSchema } from '@fintrack/shared';
 import { useCopy } from '@fintrack/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useRefreshAiFigures } from '../ai-providers/queries.js';
@@ -22,13 +19,8 @@ export interface ParsedSentence {
   text: string;
   drafts: DraftItem[];
   elapsedMs: number;
-  /** The profile that read the sentence; null for the rule engine. */
-  providerName: string | null;
-  /**
-   * The profiles tried, when every one failed and the rule engine's result
-   * stands in; null otherwise, and once the user has taken that result.
-   */
-  fallback: QuickAddAttempt[] | null;
+  /** The profile that read the sentence. */
+  providerName: string;
 }
 
 /**
@@ -82,11 +74,7 @@ export function useParse(
         text: input.data.text,
         drafts: response.items.map(toDraft),
         elapsedMs: performance.now() - startedAt,
-        providerName: response.provider?.name ?? null,
-        fallback:
-          response.provider === null && response.attempts.length > 0
-            ? response.attempts
-            : null,
+        providerName: response.provider.name,
       };
       waiting.current = false;
       setResult(parsed);

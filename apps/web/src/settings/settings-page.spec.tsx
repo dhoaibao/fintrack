@@ -255,9 +255,10 @@ describe('the language of the page "Cài đặt" (ADR-090)', () => {
       within(palette).getByRole('option', { name: 'Notification settings' }),
     ).toBeTruthy();
 
-    // Money keeps the Vietnamese format in English.
+    // An amount is offered to quick add, which alone reads it (ADR-096).
     await user.keyboard('cf 35k');
-    expect(palette.textContent).toContain('Amount−35.000 ₫');
-    expect(palette.textContent).toContain('DateToday');
+    expect(within(palette).getAllByRole('option')[0]!.textContent).toBe(
+      'Quick addAI reads this, and you check it before saving↵ Read',
+    );
   });
 });

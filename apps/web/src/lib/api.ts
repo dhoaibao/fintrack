@@ -24,7 +24,6 @@ import {
   gettingStartedSchema,
   goalsViewSchema,
   idSchema,
-  merchantRulesResponseSchema,
   notificationListSchema,
   notificationSettingsSchema,
   overviewInsightsSchema,
@@ -78,7 +77,6 @@ import {
   type GoalContributionInput,
   type GettingStarted,
   type GoalsView,
-  type MerchantRule,
   type NotificationList,
   type NotificationSettings,
   type NotificationType,
@@ -143,6 +141,8 @@ const VI_ERRORS: Record<ApiErrorCode, string> = {
   RATE_LIMITED: 'Bạn thao tác quá nhanh. Vui lòng đợi một lát rồi thử lại.',
   AI_KEYS_UNAVAILABLE:
     'Chưa thể lưu hay dùng API key. Máy chủ chưa được cấu hình khóa mã hóa.',
+  AI_NO_RESULT:
+    'AI chưa đọc được câu này. Hãy thử lại, thêm hoặc kiểm tra API key ở Nhà cung cấp AI, hoặc nhập giao dịch bằng tay.',
   SELF_ACTION:
     'Bạn không thể thực hiện thao tác này với chính tài khoản của mình.',
   TARGET_IS_ADMIN:
@@ -165,6 +165,8 @@ const API_ERROR_MESSAGES = defineCopy(VI_ERRORS, {
   RATE_LIMITED: 'You are going too fast. Please wait a moment and try again.',
   AI_KEYS_UNAVAILABLE:
     'API keys cannot be saved or used yet. The server has no encryption key.',
+  AI_NO_RESULT:
+    'AI could not read this. Try again, add or check an API key under AI providers, or add the transaction by hand.',
   SELF_ACTION: 'You cannot do this to your own account.',
   TARGET_IS_ADMIN: 'Revoke the admin role before disabling this account.',
   NOT_VERIFIED:
@@ -367,17 +369,6 @@ export async function reorderWallets(
     schema: walletsResponseSchema,
   });
   return data.wallets;
-}
-
-export async function fetchMerchantRules(
-  workspaceId: string,
-  options: { signal?: AbortSignal } = {},
-): Promise<MerchantRule[]> {
-  const data = await requestJson(
-    `/api/workspaces/${workspaceId}/merchant-rules`,
-    { schema: merchantRulesResponseSchema, signal: options.signal },
-  );
-  return data.rules;
 }
 
 export async function fetchCategories(

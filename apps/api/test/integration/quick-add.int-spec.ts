@@ -12,6 +12,7 @@ import {
   afterAll,
   afterEach,
   beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
@@ -25,10 +26,11 @@ import { DB } from '../../src/database/tokens.js';
 import type { Db } from '../../src/database/types.js';
 import { transactions } from '../../src/transaction/transaction.schema.js';
 import { createIpAllocator, signUpAndSignIn } from './support/auth-session.js';
+import { fakeModel } from './support/fake-model.js';
 
 type ParsedWire = QuickAddParseWire['items'][number]['parsed'];
 
-describe('Quick add without AI', () => {
+describe('Quick add', () => {
   let app: INestApplication;
   let db: Db;
   const uniqueIp = createIpAllocator('192.0.2', 100);
@@ -41,6 +43,12 @@ describe('Quick add without AI', () => {
 
   afterAll(async () => {
     await app.close();
+  });
+
+  let model: ReturnType<typeof fakeModel>;
+
+  beforeEach(() => {
+    model = fakeModel(app);
   });
 
   afterEach(() => {
@@ -136,18 +144,6 @@ describe('Quick add without AI', () => {
           .orderBy(asc(merchantRules.pattern));
       },
 
-      /** Apart from `rules`, so that those expectations hold what they did. */
-      titles() {
-        return db
-          .select({
-            pattern: merchantRules.pattern,
-            title: merchantRules.title,
-          })
-          .from(merchantRules)
-          .where(eq(merchantRules.workspaceId, workspaceId))
-          .orderBy(asc(merchantRules.pattern));
-      },
-
       examples() {
         return db
           .select()
@@ -221,50 +217,64 @@ describe('Quick add without AI', () => {
     };
   }
 
-  it('reads amounts and a named wallet without a provider (AC-1)', async () => {
+  it('sends every item to the model and reads no merchant rule (AC-1)', async () => {
+    const member = await createMember();
+    // A rule from before ADR-096, which would have filled the category.
+    await db.insert(merchantRules).values({
+      workspaceId: member.workspaceId,
+      pattern: 'cf',
+      categoryId: member.foodId,
+      createdBy: member.userId,
+    });
+
+    const parse = await member.parse('cf 35k, grab 52k');
+
+    expect(model).toHaveBeenCalledTimes(1);
+    expect(model.mock.calls[0]![1].items).toEqual(['cf 35k', 'grab 52k']);
+    expect(parse.provider?.name).toBe('Fake model');
+    expect(parse.items[0]!.parsed).toMatchObject({ categoryId: null });
+    expect((await member.record(parse.id)).result).toEqual(parse.items);
+    expect(Object.keys(parse.items[0]!).sort()).toEqual(['parsed', 'text']);
+  });
+
+  it('gives no result and keeps no record without a provider (AC-2)', async () => {
+    const member = await createMember();
+    model.mockRestore();
+
+    const res = await member.requestParse('cf 35k').expect(409);
+
+    expect(errorOf(res.body).code).toBe('AI_NO_RESULT');
+    expect(
+      await db
+        .select()
+        .from(aiParses)
+        .where(eq(aiParses.workspaceId, member.workspaceId)),
+    ).toEqual([]);
+  });
+
+  it('gives an item without a wallet the first active one (AC-3)', async () => {
     const member = await createMember();
     const momoId = await member.createWallet('MoMo');
 
     const parse = await member.parse('cf 35k, xăng 80k momo');
 
-    expect(parse.items).toMatchObject([
-      {
-        text: 'cf 35k',
-        parsed: {
-          kind: 'expense',
-          amount: '35000',
-          merchant: 'cf',
-          categoryId: null,
-          walletId: member.cashId,
-          confidence: 0,
-          question: null,
-        },
-      },
-      {
-        text: 'xăng 80k momo',
-        parsed: { amount: '80000', merchant: 'xăng', walletId: momoId },
-      },
-    ]);
-    const res = await member
-      .save(parse.id, [
-        saved(parse, 0, { categoryId: member.foodId }),
-        saved(parse, 1, { categoryId: member.otherId }),
-      ])
-      .expect(201);
-    expect(res.body.transactions).toMatchObject([
-      { amount: '35000', walletId: member.cashId, title: 'cf' },
-      { amount: '80000', walletId: momoId, title: 'xăng' },
+    expect(parse.items.map(({ parsed }) => parsed.walletId)).toEqual([
+      member.cashId,
+      momoId,
     ]);
   });
 
-  it('is certain after the category is corrected once, and undo keeps that (AC-2)', async () => {
+  it('learns a correction as an example, and writes no rule (AC-4)', async () => {
     const member = await createMember();
+    await db.insert(merchantRules).values({
+      workspaceId: member.workspaceId,
+      pattern: 'cf',
+      categoryId: member.otherId,
+      createdBy: member.userId,
+    });
 
     const first = await teach(member, 'CF 35k', { categoryId: member.foodId });
 
-    expect(await member.rules()).toEqual([
-      { pattern: 'cf', categoryId: member.foodId, walletId: null },
-    ]);
     expect(await member.examples()).toMatchObject([
       {
         createdBy: member.userId,
@@ -273,186 +283,37 @@ describe('Quick add without AI', () => {
         corrected: { amount: '35000', categoryId: member.foodId },
       },
     ]);
-    const again = await member.parse('cf 30k');
-    expect(again.items[0]!.parsed).toMatchObject({
-      amount: '30000',
-      categoryId: member.foodId,
-      walletId: member.cashId,
-      confidence: 1,
-    });
-
-    // Saving a certain item as it is teaches nothing more.
-    await member.save(again.id, [saved(again, 0)]).expect(201);
+    // The old rule is left as it was, and undo keeps the example.
     await member.undo(first.id).expect(204);
-
-    expect(await member.rules()).toHaveLength(1);
+    expect(await member.rules()).toEqual([
+      { pattern: 'cf', categoryId: member.otherId, walletId: null },
+    ]);
     expect(await member.examples()).toHaveLength(1);
   });
 
-  it('keeps a wallet in a rule only when the user chose it (AC-2)', async () => {
-    const member = await createMember();
-    const momoId = await member.createWallet('MoMo');
-
-    await teach(member, 'grab 52k', {
-      categoryId: member.foodId,
-      walletId: momoId,
-    });
-    expect(await member.rules()).toEqual([
-      { pattern: 'grab', categoryId: member.foodId, walletId: momoId },
-    ]);
-
-    // A change of the category alone leaves the wallet of the rule as it is,
-    // also when this item names another wallet.
-    await teach(member, 'grab 20k tiền mặt', { categoryId: member.otherId });
-    expect(await member.rules()).toEqual([
-      { pattern: 'grab', categoryId: member.otherId, walletId: momoId },
-    ]);
-
-    // A change of the wallet alone replaces it.
-    await teach(member, 'grab 30k', { walletId: member.cashId });
-    expect(await member.rules()).toEqual([
-      {
-        pattern: 'grab',
-        categoryId: member.otherId,
-        walletId: member.cashId,
-      },
-    ]);
-  });
-
-  it('learns nothing when told not to, and no rule without words (AC-2)', async () => {
+  it('learns nothing when told not to (AC-4)', async () => {
     const member = await createMember();
 
     await teach(member, 'phở 40k', { categoryId: member.foodId }, false);
-    expect(await member.rules()).toEqual([]);
+
     expect(await member.examples()).toEqual([]);
-
-    await teach(member, '35k', { categoryId: member.foodId });
     expect(await member.rules()).toEqual([]);
-    expect(await member.examples()).toHaveLength(1);
   });
 
-  it('keeps the saved title in a rule, replacing it each time (AC-4)', async () => {
+  it('takes a change of the title alone as no correction (AC-4)', async () => {
     const member = await createMember();
+    fakeModel(app, { categoryId: member.foodId });
 
-    await teach(member, 'bun rieu 35k', {
-      categoryId: member.foodId,
-      title: 'Bún riêu',
-    });
-    expect(await member.titles()).toEqual([
-      { pattern: 'bun rieu', title: 'Bún riêu' },
-    ]);
-    const again = await member.parse('bun rieu 30k');
-    expect(again.provider).toBeNull();
-    expect(again.items[0]!.parsed).toMatchObject({
-      merchant: 'Bún riêu',
-      categoryId: member.foodId,
-      confidence: 1,
-    });
+    const parse = await teach(member, 'bun rieu 35k', { title: 'Bún riêu' });
 
-    await teach(member, 'bun rieu 20k', {
-      categoryId: member.otherId,
-      title: null,
-    });
-    expect(await member.titles()).toEqual([
-      { pattern: 'bun rieu', title: null },
-    ]);
-    const typed = await member.parse('bun rieu 10k');
-    expect(typed.items[0]!.parsed).toMatchObject({
-      merchant: 'bun rieu',
-      confidence: 1,
-    });
-  });
-
-  it('sets the title of an existing rule when only the title changes (AC-5)', async () => {
-    const member = await createMember();
-    await teach(member, 'bun rieu 35k', { categoryId: member.foodId });
-    expect(await member.titles()).toEqual([
-      { pattern: 'bun rieu', title: 'bun rieu' },
-    ]);
-    // The state of a rule from before titles were kept.
-    await db
-      .update(merchantRules)
-      .set({ title: null })
-      .where(eq(merchantRules.workspaceId, member.workspaceId));
-
-    const parse = await member.parse('bun rieu 30k');
-    expect(parse.items[0]!.parsed.confidence).toBe(1);
-    await member
-      .save(parse.id, [saved(parse, 0, { title: 'Bún riêu' })])
-      .expect(201);
-
-    expect(await member.titles()).toEqual([
-      { pattern: 'bun rieu', title: 'Bún riêu' },
-    ]);
-    expect(await member.rules()).toEqual([
-      { pattern: 'bun rieu', categoryId: member.foodId, walletId: null },
-    ]);
-    // No correction: no example, and the parse was right the first time.
-    expect(await member.examples()).toHaveLength(1);
+    expect(await member.examples()).toEqual([]);
     expect((await member.record(parse.id)).correctFirstTry).toBe(true);
-    const next = await member.parse('bun rieu 25k');
-    expect(next.items[0]!.parsed.merchant).toBe('Bún riêu');
   });
 
-  it('learns no title when told not to, or for words without a rule (AC-5)', async () => {
+  it('has no route that lists merchant rules (AC-4)', async () => {
     const member = await createMember();
-    await teach(member, 'bun rieu 35k', {
-      categoryId: member.foodId,
-      title: 'Bún riêu',
-    });
 
-    await teach(member, 'bun rieu 30k', { title: 'Bún bò' }, false);
-    expect(await member.titles()).toEqual([
-      { pattern: 'bun rieu', title: 'Bún riêu' },
-    ]);
-
-    // Words without a rule get one, with the saved title, from a changed category.
-    const parse = await member.parse('bun bo 30k');
-    await member
-      .save(parse.id, [
-        saved(parse, 0, { categoryId: member.foodId, title: 'Bún bò' }),
-      ])
-      .expect(201);
-    expect(await member.titles()).toEqual([
-      { pattern: 'bun bo', title: 'Bún bò' },
-      { pattern: 'bun rieu', title: 'Bún riêu' },
-    ]);
-  });
-
-  it('gives one rule to two items with the same words, the later winning (AC-2)', async () => {
-    const member = await createMember();
-    const parse = await member.parse('trà 10k, bánh 5k, trà 20k');
-
-    await member
-      .save(parse.id, [
-        saved(parse, 0, { categoryId: member.foodId }),
-        saved(parse, 1, { categoryId: member.foodId }),
-        saved(parse, 2, { categoryId: member.otherId }),
-      ])
-      .expect(201);
-
-    expect(await member.rules()).toEqual([
-      { pattern: 'bánh', categoryId: member.foodId, walletId: null },
-      { pattern: 'trà', categoryId: member.otherId, walletId: null },
-    ]);
-    expect(await member.examples()).toHaveLength(3);
-  });
-
-  it('learns words that are too long to be a title (AC-2)', async () => {
-    const member = await createMember();
-    const text = `${'thanh toán '.repeat(11)}35k`;
-
-    const first = await teach(member, text, { categoryId: member.foodId });
-
-    expect(first.items[0]!.parsed.merchant).toBeNull();
-    const again = await member.parse(text);
-    expect(again.items[0]!.parsed).toMatchObject({
-      merchant: null,
-      categoryId: member.foodId,
-      confidence: 1,
-    });
-    // The words are kept for learning only, and are not part of a response.
-    expect(Object.keys(again.items[0]!).sort()).toEqual(['parsed', 'text']);
+    await member.agent.get(`${member.base}/merchant-rules`).expect(404);
   });
 
   it('creates nothing when one item is invalid (AC-3)', async () => {
@@ -524,7 +385,6 @@ describe('Quick add without AI', () => {
     expect(await member.listTransactions()).toMatchObject([
       { amount: '52000' },
     ]);
-    expect(await member.rules()).toMatchObject([{ pattern: 'grab' }]);
     expect(await member.examples()).toMatchObject([{ itemText: 'grab 52k' }]);
     // The one that was left out cannot be added later.
     await member
@@ -768,7 +628,7 @@ describe('Quick add without AI', () => {
 
   it('keeps the split the user saved and says if it was right first time (AC-8)', async () => {
     const member = await createMember();
-    await teach(member, 'lẩu 100k', { categoryId: member.foodId });
+    fakeModel(app, { categoryId: member.foodId });
     const split = { totalAmount: '420000', peopleCount: 4 };
 
     const cases: [Record<string, unknown>, boolean][] = [

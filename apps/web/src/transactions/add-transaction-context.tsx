@@ -40,8 +40,6 @@ interface TransactionModalApi {
   openDuplicateTransaction: (transaction: Transaction) => void;
   /** Opens S02, with `text` in its field when given. */
   openQuickAdd: (text?: string, handover?: QuickAddHandover) => void;
-  /** For a quick-add save that was made without S02. */
-  announceQuickSave: (parseId: string, transactions: Transaction[]) => void;
   hasUnknownQuickSave: () => boolean;
   /** The transactions that quick add saved a moment ago. */
   lastQuickSave: QuickSave | null;
@@ -170,7 +168,6 @@ export function AddTransactionProvider({ children }: { children: ReactNode }) {
 
   const {
     openQuickAdd,
-    announceQuickSave,
     hasUnknownQuickSave,
     lastQuickSave,
     element: quickAdd,
@@ -184,13 +181,11 @@ export function AddTransactionProvider({ children }: { children: ReactNode }) {
     onRetryPrepare: retryPrepare,
   });
 
-  // Not memoized: `announceQuickSave` is new on each render of the host.
   const api = {
     openAddTransaction,
     openEditTransaction,
     openDuplicateTransaction,
     openQuickAdd,
-    announceQuickSave,
     hasUnknownQuickSave,
     lastQuickSave,
   };

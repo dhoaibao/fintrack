@@ -1,7 +1,6 @@
 import {
   categorySchema,
   createCategoryInputSchema,
-  merchantRulesResponseSchema,
   type CreateCategoryInput,
 } from '@fintrack/shared';
 import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
@@ -29,12 +28,5 @@ export class CategoryController {
   ) {
     const created = await this.categoryService.create(workspaceId, body);
     return z.encode(categorySchema, created);
-  }
-
-  /** What the browser needs to preview quick add without sending the text. */
-  @Get('merchant-rules')
-  async listRules(@Param('workspaceId') workspaceId: string) {
-    const rules = await this.categoryService.listMerchantRules(workspaceId);
-    return z.encode(merchantRulesResponseSchema, { rules });
   }
 }

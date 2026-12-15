@@ -4,6 +4,7 @@ import {
   afterAll,
   afterEach,
   beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
@@ -14,6 +15,7 @@ import { createApp } from '../../src/bootstrap.js';
 import { DB } from '../../src/database/tokens.js';
 import type { Db } from '../../src/database/types.js';
 import { createIpAllocator, signUpAndSignIn } from './support/auth-session.js';
+import { fakeModel } from './support/fake-model.js';
 
 describe('Bookkeeping workspace isolation (AC-5)', () => {
   let app: INestApplication;
@@ -56,6 +58,10 @@ describe('Bookkeeping workspace isolation (AC-5)', () => {
 
   afterAll(async () => {
     await app.close();
+  });
+
+  beforeEach(() => {
+    fakeModel(app);
   });
 
   afterEach(() => {
@@ -235,7 +241,6 @@ describe('Bookkeeping workspace isolation (AC-5)', () => {
         .post(`/api/workspaces/${userA.workspaceId}/wallets`)
         .send({ type: 'cash', name: 'Hack', openingBalance: '0' }),
       userB.agent.get(`/api/workspaces/${userA.workspaceId}/categories`),
-      userB.agent.get(`/api/workspaces/${userA.workspaceId}/merchant-rules`),
       userB.agent.get(`/api/workspaces/${userA.workspaceId}/transactions`),
       userB.agent
         .post(`/api/workspaces/${userA.workspaceId}/transactions`)
@@ -382,23 +387,6 @@ describe('Bookkeeping workspace isolation (AC-5)', () => {
       .post(quickAdd(userA.workspaceId, `/${parseAId}/save`))
       .send({ items: [quickAddItem(userA)] })
       .expect(201);
-
-    // The rule that A's save learned is A's alone.
-    await userA.agent
-      .get(`/api/workspaces/${userA.workspaceId}/merchant-rules`)
-      .expect(200, {
-        rules: [
-          {
-            pattern: 'cf',
-            categoryId: userA.categoryId,
-            walletId: null,
-            title: 'cf',
-          },
-        ],
-      });
-    await userB.agent
-      .get(`/api/workspaces/${userB.workspaceId}/merchant-rules`)
-      .expect(200, { rules: [] });
 
     // B cannot put A's provider into an order, and sees none of A's.
     const reorderRes = await userB.agent

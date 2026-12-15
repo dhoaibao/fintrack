@@ -10,6 +10,7 @@ import { DB } from '../../src/database/tokens.js';
 import type { Db } from '../../src/database/types.js';
 import { workspaces } from '../../src/workspace/workspace.schema.js';
 import { createIpAllocator, signUpAndSignIn } from './support/auth-session.js';
+import { fakeModel } from './support/fake-model.js';
 
 interface Recorded {
   at: string;
@@ -130,7 +131,7 @@ describe('Monthly figures of quick add', () => {
     const { workspaceId, record } = await member();
     const at = '2026-11-10T03:00:00Z';
     await record(
-      // Read by the rule engine alone, and never saved.
+      // With no profile tried, and never saved.
       { at, latencyMs: 10 },
       { at, latencyMs: 100, status: 'saved', correct: true, firstFailed: true },
       { at, latencyMs: 1000, status: 'saved', firstFailed: false },
@@ -189,6 +190,7 @@ describe('Monthly figures of quick add', () => {
   it('answers a member for the month that it is now', async () => {
     const { agent, workspaceId } = await member();
     const path = `/api/workspaces/${workspaceId}/quick-add/parses`;
+    fakeModel(app);
     const before = monthInHoChiMinh(new Date());
     await agent.post(path).send({ text: 'cf 35k' }).expect(201);
 

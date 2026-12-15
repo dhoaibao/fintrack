@@ -831,10 +831,13 @@ describe('AI provider profiles', () => {
         .filter((line) => line.includes('AI_MASTER_KEY'));
       expect(warnings).toHaveLength(1);
       if (value) expect(warnings[0]).not.toContain(value);
-      await there.agent
-        .post(`${there.base}/quick-add/parses`)
-        .send({ text: 'cf 35k' })
-        .expect(201);
+      expectError(
+        await there.agent
+          .post(`${there.base}/quick-add/parses`)
+          .send({ text: 'cf 35k' }),
+        409,
+        'AI_NO_RESULT',
+      );
       expectError(
         await there.agent.post(url(there)).send(profile()),
         409,

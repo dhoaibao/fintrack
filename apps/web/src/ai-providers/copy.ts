@@ -135,7 +135,7 @@ const FIGURES = defineCopy(
   },
 );
 
-/** The average time of a parse: the rule engine alone takes a few ms. */
+/** The average time of a parse; one under a tenth of a second says so. */
 export function formatAverage(ms: number, language: Language = 'vi'): string {
   const seconds = formatSeconds(ms);
   const copy = FIGURES[language];
@@ -250,9 +250,8 @@ export const PAGE = defineCopy(
     listShort: (count: number) => `Đã thêm · ${count}/${MAX_AI_PROVIDERS}`,
     emptyTitle: 'Chưa kết nối AI',
     emptyWide:
-      'Nhập nhanh vẫn chạy bằng bộ quy tắc có sẵn (“35k”, “2tr5”, “3 củ”). Thêm API key để AI đọc những câu khó và tự chia tiền.',
-    emptyPhone:
-      'Nhập nhanh vẫn chạy bằng bộ quy tắc. Thêm API key để AI đọc những câu khó.',
+      'Nhập nhanh cần một nhà cung cấp AI. Thêm API key để AI đọc câu bạn gõ, tách thành từng khoản và tự chia tiền.',
+    emptyPhone: 'Nhập nhanh cần AI. Thêm API key để AI đọc câu bạn gõ.',
     steps: [
       {
         title: 'Lấy API key',
@@ -292,9 +291,9 @@ export const PAGE = defineCopy(
     listShort: (count: number) => `Added · ${count}/${MAX_AI_PROVIDERS}`,
     emptyTitle: 'No AI connected',
     emptyWide:
-      'Quick add still works with the built-in rules (“35k”, “2.5m”, “150,000”). Add an API key so that AI reads the hard sentences and splits bills.',
+      'Quick add needs an AI provider. Add an API key so that AI reads what you type, splits it into items and splits bills.',
     emptyPhone:
-      'Quick add still works with the rules. Add an API key so that AI reads the hard sentences.',
+      'Quick add needs AI. Add an API key so that AI reads what you type.',
     steps: [
       {
         title: 'Get an API key',
@@ -412,8 +411,8 @@ const FAILURES = defineCopy(
     keyUnreadable: 'Máy chủ không đọc được key đã lưu. Nhập lại API key.',
     returned: (name: string, status: number) => `${name} trả về lỗi ${status}`,
     movesTo: (names: string) =>
-      `Khi nó lỗi, các lượt nhập chuyển sang ${names}, sau đó là bộ quy tắc.`,
-    usesRules: 'Khi nó lỗi, các lượt nhập dùng bộ quy tắc.',
+      `Khi nó lỗi, các lượt nhập chuyển sang ${names}.`,
+    noResult: 'Khi nó lỗi, nhập nhanh không có kết quả.',
   },
   {
     badKey: 'The API key is invalid, expired, or revoked.',
@@ -432,8 +431,8 @@ const FAILURES = defineCopy(
     returned: (name: string, status: number) =>
       `${name} returned error ${status}`,
     movesTo: (names: string) =>
-      `When it fails, quick add moves on to ${names}, then to the rules.`,
-    usesRules: 'When it fails, quick add uses the rules.',
+      `When it fails, quick add moves on to ${names}.`,
+    noResult: 'When it fails, quick add gives no result.',
   },
 );
 
@@ -494,7 +493,7 @@ export function joinNames(
 
 /**
  * Where a parse goes when a profile fails: to those that are on after it, in
- * chain order, and then to the rule engine (ADR-023).
+ * chain order, and after the last of them nowhere (ADR-096).
  */
 export function describeNextInLine(
   providers: readonly AiProvider[],
@@ -512,7 +511,7 @@ export function describeNextInLine(
           language,
         ),
       )
-    : copy.usesRules;
+    : copy.noResult;
 }
 
 /** The sentence that the connection test sends (spec, section 2). */
@@ -588,8 +587,7 @@ export const NOTES = defineCopy(
       'Chưa rõ đã lưu hay chưa. Danh sách đã được tải lại, kiểm tra trước khi lưu lại.',
     /** How a parse goes down the chain, with the server's limit (ADR-021). */
     chain:
-      'Nếu một nhà cung cấp lỗi, không trả lời trong thời gian chờ của nó hoặc trả sai định dạng, FinTrack chuyển sang cái tiếp theo. Cả chuỗi chờ tối đa 45 giây, sau đó dùng bộ quy tắc.',
-    rules: 'Bộ quy tắc hiểu “35k”, “2tr5”, “3 củ” mà không cần AI.',
+      'Nếu một nhà cung cấp lỗi, không trả lời trong thời gian chờ của nó hoặc trả sai định dạng, FinTrack chuyển sang cái tiếp theo. Cả chuỗi chờ tối đa 45 giây, sau đó báo lỗi để bạn thử lại.',
     key: 'Key được mã hóa trước khi lưu và chỉ dùng ở máy chủ của FinTrack. Trình duyệt không bao giờ thấy lại key đầy đủ.',
     /** Section 4 of the spec: free text goes to a provider as written. */
     freeText:
@@ -606,8 +604,7 @@ export const NOTES = defineCopy(
     unknownCreate:
       'It is unclear whether this was saved. The list has been reloaded, so check it before you save again.',
     chain:
-      'If a provider fails, does not answer within its wait time, or answers in the wrong format, FinTrack moves on to the next one. The whole chain waits at most 45 seconds, then uses the rules.',
-    rules: 'The rules understand “35k”, “2.5m”, “150,000” without AI.',
+      'If a provider fails, does not answer within its wait time, or answers in the wrong format, FinTrack moves on to the next one. The whole chain waits at most 45 seconds, then says so and you can try again.',
     key: 'The key is encrypted before it is saved and is used only on the FinTrack server. The browser never sees the full key again.',
     freeText:
       'What you type, wallet names, category names, and your correction examples are sent to the provider as written. No personal information is filtered or hidden.',
@@ -714,10 +711,6 @@ export const CHAIN = defineCopy(
     returned: (name: string) => `Đã đặt ${name} về chỗ cũ.`,
     cancelled: (name: string) => `Đã hủy, ${name} về chỗ cũ.`,
     off: 'Đã tắt',
-    rules: 'Bộ quy tắc',
-    always: 'Luôn có',
-    builtIn: 'Bộ quy tắc có sẵn',
-    alwaysRuns: 'Luôn chạy được',
   },
   {
     instructions:
@@ -732,10 +725,6 @@ export const CHAIN = defineCopy(
     returned: (name: string) => `Put ${name} back.`,
     cancelled: (name: string) => `Cancelled, ${name} is back.`,
     off: 'Off',
-    rules: 'Rules',
-    always: 'Always there',
-    builtIn: 'Built-in rules',
-    alwaysRuns: 'Always works',
   },
 );
 

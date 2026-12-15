@@ -1,5 +1,5 @@
 import {
-  parseWithRules,
+  providerParsedTxSchema,
   quickAddParseSchema,
   type Transaction,
 } from '@fintrack/shared';
@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { App } from '../app.js';
 import { keepLanguageInEffect } from '../lib/language-in-effect.js';
+import { readSentence } from '../quick-add/test-reader.js';
 import { createAppRouter } from '../routes.js';
 import {
   getTransactionCategoryLabel,
@@ -81,7 +82,20 @@ const row = (n: number, kind: string, amount: string) => ({
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
 
-function stubApi({ parseFails = false, empty = false } = {}) {
+/** What a provider makes of a sentence that the simple reader cannot. */
+const lunch = providerParsedTxSchema.parse({
+  kind: 'expense',
+  amount: '2500000',
+  merchant: 'lunch',
+  categoryId: null,
+  walletId: id(1),
+  occurredAt: '2026-12-10',
+  split: null,
+  confidence: 0.8,
+  question: null,
+});
+
+function stubApi({ parseFails = false, noResult = false, empty = false } = {}) {
   const base = `/api/workspaces/${WS_ID}`;
   vi.stubGlobal(
     'fetch',
@@ -104,31 +118,26 @@ function stubApi({ parseFails = false, empty = false } = {}) {
       if (url === `${base}/wallets`) return json({ wallets });
       if (url === `${base}/categories`) return json({ categories });
       if (url === `${base}/ai-providers`) return json({ providers: [] });
-      if (url === `${base}/merchant-rules`) return json({ rules: [] });
       if (url === `${base}/quick-add/parses/pending`) {
         return json({ items: [] });
       }
       if (url === `${base}/quick-add/parses`) {
         if (parseFails) throw new TypeError('offline');
+        if (noResult) {
+          return json({ code: 'AI_NO_RESULT', message: 'No result' }, 409);
+        }
         const { text } = JSON.parse(init!.body as string) as { text: string };
-        const parsed = parseWithRules(text, {
-          today: '2026-12-11',
-          wallets,
-          categories: categories as { id: string; kind: 'expense' }[],
-          merchantRules: [
-            {
-              pattern: 'cf',
-              categoryId: id(11),
-              walletId: null,
-              title: null,
-            },
-          ],
-        });
         return json(
           z.encode(quickAddParseSchema, {
             id: PARSE_ID,
-            items: parsed.map((item) => ({ text, parsed: item })),
-            provider: null,
+            items: text.startsWith('lunch')
+              ? [{ text, parsed: lunch }]
+              : readSentence(text, {
+                  today: '2026-12-11',
+                  wallets,
+                  categories: { cf: id(11) },
+                }),
+            provider: { id: id(900), name: 'Claude' },
             attempts: [],
           }),
           201,
@@ -330,6 +339,36 @@ describe('the transactions screens in English', () => {
         'Could not connect. Check your network and try again.',
       );
     });
+  });
+
+  it('keeps the sentence and offers to retry when AI gave no result', async () => {
+    stubApi({ empty: true, noResult: true });
+    const user = renderPage(1440);
+    const parses = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(([url]) =>
+          url.toString().endsWith('/quick-add/parses'),
+        ).length;
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Try: cf 35k momo' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    const field =
+      within(dialog).getByLabelText<HTMLTextAreaElement>('Sentence to add');
+    await user.type(field, 'cf 35k');
+    await user.click(within(dialog).getByRole('button', { name: 'Read' }));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert.textContent).toContain('AI could not read this.');
+    expect(alert.textContent).toContain('add the transaction by hand');
+    expect(field.value).toBe('cf 35k');
+    expect(within(dialog).queryByRole('list')).toBeNull();
+    expect(dialog.textContent).not.toMatch(/\brules\b/i);
+
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(parses()).toBe(2));
   });
 
   it('stays Vietnamese while the choice is closed', async () => {

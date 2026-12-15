@@ -3,11 +3,11 @@ import {
   compareWithBaseline,
   idSchema,
   isCorrectOnFirstTry,
-  parseItemsWithRules,
   parseRecordItemsSchema,
   pendingRecordSchema,
   savedItemSchema,
   saveQuickAddInputSchema,
+  splitQuickInput,
   type ParseRecordItem,
   type QuickAddFigures,
   type QuickAddParse,
@@ -41,24 +41,7 @@ interface ReviewedItem {
   saved: SaveQuickAddItem;
   source: ParseRecordItem;
   changes: ReturnType<typeof compareWithBaseline>;
-  /**
-   * Whether the saved title is not the one the parse gave. It is no correction,
-   * so `changes` leaves it out; only a rule's title learns from it.
-   */
-  titleChanged: boolean;
 }
-
-/** What learning writes to a merchant rule. */
-type RuleWrite =
-  | {
-      titleOnly: false;
-      pattern: string;
-      categoryId: string;
-      walletId?: string;
-      title: string | null;
-      createdBy: string;
-    }
-  | { titleOnly: true; pattern: string; title: string | null };
 
 /** Without the fields that only say which parse item and option it is. */
 function toSavedItem(item: SaveQuickAddItem): SavedItem {
@@ -107,7 +90,6 @@ function review(
       saved: item,
       source,
       changes: compareWithBaseline(item, baseline),
-      titleChanged: item.title !== baseline.merchant,
     };
   });
 }
@@ -139,49 +121,43 @@ export class QuickAddService {
     const validWorkspaceId = idSchema.parse(workspaceId);
     const startedAt = performance.now();
     const timezone = await this.workspaceAccess.getTimezone(validWorkspaceId);
-    const [today, wallets, categories, merchantRules, language] =
-      await Promise.all([
-        this.today(timezone),
-        // In the order of the workspace, whose first is the default (ADR-065).
-        // An archived wallet is not offered, so no learned rule fills it.
-        this.walletService.listActive(validWorkspaceId),
-        this.categoryService.listOrdered(validWorkspaceId),
-        this.categoryService.listMerchantRules(validWorkspaceId),
-        // What quick add asks is in the user's language (ADR-091).
-        this.users.languageOf(userId),
-      ]);
-    const ruled = parseItemsWithRules(text, {
-      today,
-      wallets,
-      categories,
-      merchantRules,
-      language,
-    });
-    // Only these may leave the server (section 3 of the spec). The rule engine
-    // gives an item a confidence of 1 exactly when it is certain of it.
-    const unsure = ruled.filter(({ parsed }) => parsed.confidence < 1);
-    const chain =
-      unsure.length === 0
-        ? { success: null, firstFailed: null, tried: [] }
-        : await this.aiProviderService.parseWithChain(validWorkspaceId, {
-            items: unsure.map((item) => item.text),
-            wallets,
-            categories,
-            today,
-            language,
-          });
-    const read = new Map(
-      chain.success?.items.map((parsed, i) => [unsure[i]!, parsed]),
+    const [today, wallets, categories, language] = await Promise.all([
+      this.today(timezone),
+      // In the order of the workspace, whose first is the default (ADR-065).
+      this.walletService.listActive(validWorkspaceId),
+      this.categoryService.listOrdered(validWorkspaceId),
+      // What quick add asks is in the user's language (ADR-091).
+      this.users.languageOf(userId),
+    ]);
+    const texts = splitQuickInput(text);
+    const chain = await this.aiProviderService.parseWithChain(
+      validWorkspaceId,
+      {
+        items: texts,
+        wallets,
+        categories,
+        today,
+        language,
+      },
     );
-    // The text and the pattern stay the rule engine's: learning goes by them.
-    const items = ruled.map((item) => {
-      const parsed = read.get(item) ?? item.parsed;
-      // A wallet that the provider left empty is the rule engine's: the one
-      // the item names, or else the usual one (ADR-026).
-      const walletId = parsed.walletId ?? item.parsed.walletId;
-      return { ...item, parsed: { ...parsed, walletId } };
-    });
-    const provider = chain.success && {
+    // Nothing else reads a sentence, so no record is kept of it (ADR-096).
+    if (!chain.success) {
+      throw new AppError(
+        'AI_NO_RESULT',
+        HttpStatus.CONFLICT,
+        'No AI provider gave a result',
+      );
+    }
+    // A provider answers one item for each text, in their order. A wallet that
+    // it left empty is the usual one.
+    const items = chain.success.items.map((parsed, i) => ({
+      text: texts[i]!,
+      parsed: {
+        ...parsed,
+        walletId: parsed.walletId ?? wallets[0]?.id ?? null,
+      },
+    }));
+    const provider = {
       id: chain.success.profile.id,
       name: chain.success.profile.name,
     };
@@ -202,9 +178,7 @@ export class QuickAddService {
           createdBy: userId,
           inputText: text,
           latencyMs,
-          providerId:
-            provider &&
-            (await this.lockProfile(tx, validWorkspaceId, provider.id)),
+          providerId: await this.lockProfile(tx, validWorkspaceId, provider.id),
           firstProviderFailed: chain.firstFailed,
           result: z.encode(parseRecordItemsSchema, items),
         })
@@ -450,7 +424,6 @@ export class QuickAddService {
             saved: item,
             source: source!,
             changes: compareWithBaseline(item, baseline),
-            titleChanged: item.title !== baseline.merchant,
           },
         ];
         transactions = await this.transactionService.createFromQuickAdd(
@@ -475,6 +448,7 @@ export class QuickAddService {
     });
   }
 
+  /** A corrected item becomes an example that later parses send. */
   private async learn(
     tx: Tx,
     workspaceId: string,
@@ -493,55 +467,6 @@ export class QuickAddService {
       }));
     if (examples.length > 0) {
       await tx.insert(correctionExamples).values(examples);
-    }
-
-    // An item without words for a rule to match creates no rule. A rule is
-    // written when the category or wallet changed, and keeps the saved title; a
-    // change of the title alone only sets the title of a rule that exists
-    // (ADR-085), as an unreviewed category must not become certain.
-    const writes = reviewed.flatMap(
-      ({ saved, source, changes, titleChanged }): RuleWrite[] => {
-        if (source.pattern === null) return [];
-        if (changes.category || changes.wallet) {
-          return [
-            {
-              pattern: source.pattern,
-              categoryId: saved.categoryId,
-              walletId: changes.wallet ? saved.walletId : undefined,
-              title: saved.title,
-              createdBy: userId,
-              titleOnly: false,
-            },
-          ];
-        }
-        return titleChanged
-          ? [
-              {
-                pattern: source.pattern,
-                title: saved.title,
-                titleOnly: true,
-              },
-            ]
-          : [];
-      },
-    );
-    // In pattern order, as `upsertMerchantRule` asks, for both kinds of write.
-    // The sort is stable, so of two items with the same words, the later one
-    // still wins.
-    writes.sort((a, b) =>
-      a.pattern < b.pattern ? -1 : a.pattern > b.pattern ? 1 : 0,
-    );
-    for (const write of writes) {
-      if (write.titleOnly) {
-        await this.categoryService.setMerchantRuleTitle(
-          tx,
-          workspaceId,
-          write.pattern,
-          write.title,
-        );
-      } else {
-        await this.categoryService.upsertMerchantRule(tx, workspaceId, write);
-      }
     }
   }
 

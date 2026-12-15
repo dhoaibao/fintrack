@@ -160,7 +160,6 @@ export function createAiServer(initial: AiProvider[] = []) {
 
       if (call === 'GET /wallets') return json({ wallets });
       if (call === 'GET /categories') return json({ categories });
-      if (call === 'GET /merchant-rules') return json({ rules: [] });
       if (call === 'GET /quick-add/parses/figures') return json(server.figures);
       if (path.startsWith('/transactions')) return json({ days: [] });
       if (call === 'GET /ai-providers') {

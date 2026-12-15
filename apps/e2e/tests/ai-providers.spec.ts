@@ -5,10 +5,10 @@ import { signUp } from './sign-up.js';
 const chainOf = (page: Page) =>
   page.getByRole('list', { name: 'Thứ tự dự phòng' });
 
-/** The names in the chain, first to last, the rule engine left out. */
+/** The names in the chain, first to last. */
 async function chainOrder(page: Page) {
   const entries = await chainOf(page).getByRole('listitem').allInnerTexts();
-  return entries.slice(0, -1).map((text) => /Hồ sơ \S+/.exec(text)![0]);
+  return entries.map((text) => /Hồ sơ \S+/.exec(text)![0]);
 }
 
 const handleOf = (page: Page, name: string) =>

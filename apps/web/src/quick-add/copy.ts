@@ -77,12 +77,8 @@ export const PANEL_COPY = defineCopy(
     parse: 'Phân tích',
     noProvider: 'Chưa kết nối AI',
     noProviderText:
-      'Vẫn nhập nhanh được bằng bộ quy tắc: “35k”, “2tr5”, “3 củ”. Thêm API key để AI đọc những khoản bộ quy tắc chưa chắc và tự chia tiền.',
+      'Thêm API key để AI đọc câu bạn gõ, tách thành từng khoản và tự chia tiền.',
     addProvider: 'Thêm nhà cung cấp AI',
-    aiUnavailable: 'AI không dùng được',
-    retryAi: 'Thử lại AI',
-    keepResult: 'Dùng kết quả này',
-    rules: 'Bộ quy tắc',
     parsing: 'Đang phân tích…',
     seconds: (seconds: string) => `· ${seconds} giây`,
   },
@@ -97,12 +93,8 @@ export const PANEL_COPY = defineCopy(
     parse: 'Read',
     noProvider: 'No AI connected',
     noProviderText:
-      'Quick add still works with the rules: “35k”, “2.5m”, “150,000”. Add an API key so that AI reads the items the rules are not sure of and splits bills.',
+      'Add an API key so that AI reads what you type, splits it into items and splits bills.',
     addProvider: 'Add an AI provider',
-    aiUnavailable: 'AI unavailable',
-    retryAi: 'Retry AI',
-    keepResult: 'Use this result',
-    rules: 'Rules',
     parsing: 'Reading…',
     seconds: (seconds: string) => `· ${seconds} seconds`,
   },
@@ -175,27 +167,12 @@ export const ERRORS_COPY = defineCopy(
   },
 );
 
-/** The words of the state in which every provider failed. */
-export const FALLBACK_COPY = defineCopy(
+/** The chain that a parse asks, in words. */
+export const CHAIN_COPY = defineCopy(
   {
-    noAnswer: (name: string) => `${name} không phản hồi`,
-    httpError: (name: string, status: number) => `${name} trả về lỗi ${status}`,
-    tried: (names: string) => `Đã thử ${names} rồi dùng bộ quy tắc có sẵn.`,
-    used: 'Đã dùng bộ quy tắc có sẵn.',
-    text: (then: string) => `${then} Kết quả có thể kém chính xác hơn.`,
-    usingRules: 'Đang dùng bộ quy tắc',
-    rules: 'bộ quy tắc',
     chain: (first: string, next: string) => `${first} · dự phòng: ${next}`,
   },
   {
-    noAnswer: (name: string) => `${name} did not respond`,
-    httpError: (name: string, status: number) =>
-      `${name} returned error ${status}`,
-    tried: (names: string) => `Tried ${names}, then used the built-in rules.`,
-    used: 'Used the built-in rules.',
-    text: (then: string) => `${then} The results may be less accurate.`,
-    usingRules: 'Using the rules',
-    rules: 'rules',
     chain: (first: string, next: string) => `${first} · backup: ${next}`,
   },
 );

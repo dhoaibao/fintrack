@@ -6,7 +6,16 @@ import {
 } from '@fintrack/shared';
 import type { INestApplication } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { aiParses, correctionExamples } from '../../src/ai/ai.schema.js';
 import { AppModule } from '../../src/app.module.js';
 import { createApp } from '../../src/bootstrap.js';
@@ -15,6 +24,7 @@ import { DB } from '../../src/database/tokens.js';
 import type { Db } from '../../src/database/types.js';
 import { transactions } from '../../src/transaction/transaction.schema.js';
 import { createIpAllocator, signUpAndSignIn } from './support/auth-session.js';
+import { fakeModel } from './support/fake-model.js';
 
 // Pending items of quick add: AC-1 to AC-4 of the pending-items run.
 describe('Pending quick-add items', () => {
@@ -30,6 +40,14 @@ describe('Pending quick-add items', () => {
 
   afterAll(async () => {
     await app.close();
+  });
+
+  beforeEach(() => {
+    fakeModel(app);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   async function createMember() {
@@ -292,7 +310,6 @@ describe('Pending quick-add items', () => {
   it('learns on confirm as the save chose (AC-3)', async () => {
     const on = await createMember();
     const learned = await partialSave(on, true);
-    const rulesAfterSave = (await on.rules()).length;
     const examplesAfterSave = (await on.examples()).length;
     await on
       .confirm(
@@ -302,12 +319,7 @@ describe('Pending quick-add items', () => {
       )
       .expect(201);
     expect((await on.examples()).length).toBeGreaterThan(examplesAfterSave);
-    // The confirmed item taught its words and its category.
-    const rules = await on.rules();
-    expect(rules.length).toBeGreaterThan(rulesAfterSave);
-    expect(
-      rules.map(({ pattern, categoryId }) => [pattern, categoryId]),
-    ).toContainEqual([learned.parse.items[1]!.text.split(' ')[0], on.foodId]);
+    expect(await on.rules()).toEqual([]);
 
     const off = await createMember();
     const silent = await partialSave(off, false);
@@ -324,38 +336,19 @@ describe('Pending quick-add items', () => {
     expect(await off.examples()).toEqual([]);
   });
 
-  it('sets the title of a rule when a confirm changes only the title (AC-5)', async () => {
+  it('takes a confirm that changes only the title as no correction', async () => {
     const member = await createMember();
-    // A rule for "lẩu" that holds the typed words as its title.
-    const taught = await member.parse('lẩu 100k');
-    await member.save(taught.id, {
-      items: [member.item(taught, 0, { categoryId: member.foodId })],
-    });
-    const parse = await member.parse('cf 35k, lẩu 420k chia 4');
-    expect(parse.items[1]!.parsed.categoryId).toBe(member.foodId);
-    await member
-      .save(parse.id, {
-        learn: true,
-        items: [member.item(parse, 0, { categoryId: member.foodId })],
-        pending: [member.item(parse, 1)],
-      })
-      .expect(201);
+    fakeModel(app, { categoryId: member.foodId });
+    const { parse } = await partialSave(member);
     const examples = (await member.examples()).length;
 
     await member
       .confirm(parse.id, 1, member.item(parse, 1, { title: 'Lẩu' }, 0))
       .expect(201);
 
-    const rules = await member.rules();
-    expect(
-      rules.map(({ pattern, categoryId, title }) => [
-        pattern,
-        categoryId,
-        title,
-      ]),
-    ).toContainEqual(['lẩu', member.foodId, 'Lẩu']);
     // The title is no correction.
     expect(await member.examples()).toHaveLength(examples);
+    expect(await member.rules()).toEqual([]);
   });
 
   it('discards an item without a transaction, once (AC-4)', async () => {

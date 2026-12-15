@@ -1,4 +1,4 @@
-/** The fallback chain, which a drag reorders; the rule engine stays last. */
+/** The fallback chain, which a drag reorders. */
 import {
   closestCenter,
   DndContext,
@@ -276,33 +276,11 @@ export function Chain({
       >
         {compact ? (
           <Card padding="none" className="px-4 py-0.5">
-            <ol aria-label={label}>
-              {entries}
-              <li className="flex min-h-13 items-center gap-3 py-2">
-                <span className="flex shrink-0 items-center gap-2">
-                  <span aria-hidden="true" className="size-4" />
-                  <Place position={providers.length + 1} />
-                </span>
-                <span className="flex-1 text-body font-semibold">
-                  {copy.rules}
-                </span>
-                <span className="text-caption font-semibold text-text-muted">
-                  {copy.always}
-                </span>
-              </li>
-            </ol>
+            <ol aria-label={label}>{entries}</ol>
           </Card>
         ) : (
           <ol aria-label={label} className="flex flex-wrap gap-2.5">
             {entries}
-            <li className="flex min-h-12 flex-col justify-center rounded-badge bg-surface-2 px-3.5 py-2">
-              <span className="text-caption font-semibold text-text-2">
-                {copy.builtIn}
-              </span>
-              <span className="text-caption font-medium text-text-muted">
-                {copy.alwaysRuns}
-              </span>
-            </li>
           </ol>
         )}
       </SortableContext>
@@ -315,7 +293,7 @@ export function ChainNote() {
   const notes = useCopy(NOTES);
   return (
     <p className="text-caption leading-[18px] font-medium text-text-muted">
-      {notes.chain} {notes.rules}
+      {notes.chain}
     </p>
   );
 }

@@ -1,13 +1,4 @@
-import {
-  formatVnd,
-  parseItemsWithRules,
-  parseQuickAddInputSchema,
-  splitQuickInput,
-  type Category,
-  type Language,
-  type MerchantRule,
-  type Wallet,
-} from '@fintrack/shared';
+import { parseQuickAddInputSchema, splitQuickInput } from '@fintrack/shared';
 import {
   Dialog,
   DialogCloseButton,
@@ -15,7 +6,6 @@ import {
   DialogTitle,
   cn,
   useCopy,
-  useLanguage,
 } from '@fintrack/ui';
 import { useNavigate } from '@tanstack/react-router';
 import {
@@ -38,7 +28,6 @@ import {
 import {
   useEffect,
   useId,
-  useMemo,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -51,29 +40,7 @@ import { NOTIFICATION_SETTINGS_PATH } from '../notifications/path.js';
 import { RECURRING_RULES_PATH } from '../recurring/path.js';
 import { SETTINGS_PATH } from '../settings/path.js';
 import { WALLETS_PATH } from '../wallets/path.js';
-import { addDaysToIsoDate, getTodayIsoDate } from '../lib/date.js';
 import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
-import {
-  useActiveWorkspace,
-  useCategoriesQuery,
-  useMerchantRulesQuery,
-  useSaveQuickAddMutation,
-  useWalletsQuery,
-} from '../lib/workspace.js';
-import { pickableWallets } from '../lib/wallets.js';
-import {
-  confidenceBadge,
-  toDraft,
-  toSaveItem,
-  type DraftItem,
-} from '../quick-add/draft.js';
-import {
-  describeQuickAddError,
-  saveMayHaveHappened,
-  unknownSaveText,
-} from '../quick-add/errors.js';
-import { useParse } from '../quick-add/use-parse.js';
-import type { QuickAddHandover } from '../quick-add/use-quick-add-host.js';
 import { useTransactionModal } from '../transactions/add-transaction-context.js';
 import { SHELL_COPY } from './copy.js';
 
@@ -139,47 +106,14 @@ function toSearchKey(text: string): string {
     .replace(/\s+/g, ' ');
 }
 
-type Reading =
-  | { type: 'commands' }
-  | { type: 'over-limit' }
-  | { type: 'preview'; drafts: DraftItem[] };
-
-/** What the rule engine reads in the text, here in the browser. */
-function readText(
-  text: string,
-  context: {
-    today: string;
-    wallets: readonly Wallet[];
-    categories: readonly Category[];
-    merchantRules: readonly MerchantRule[];
-    language: Language;
-  },
-): Reading {
-  if (splitQuickInput(text).length === 0) return { type: 'commands' };
-  const input = parseQuickAddInputSchema.safeParse({ text });
-  if (!input.success) return { type: 'over-limit' };
-  const drafts = parseItemsWithRules(input.data.text, context).map(toDraft);
-  const hasAmount = drafts.some(
-    ({ parsed }) => parsed.amount !== null || parsed.split !== null,
-  );
-  return hasAmount ? { type: 'preview', drafts } : { type: 'commands' };
-}
-
-const isCertain = (draft: DraftItem) =>
-  confidenceBadge(draft)?.tone === 'certain';
-
-/** Whether the item that would be saved is the one that was shown. */
-function isSameItem({ parsed: a }: DraftItem, { parsed: b }: DraftItem) {
-  return (
-    a.kind === b.kind &&
-    a.amount === b.amount &&
-    a.merchant === b.merchant &&
-    a.categoryId === b.categoryId &&
-    a.walletId === b.walletId &&
-    a.occurredAt === b.occurredAt &&
-    a.split?.totalAmount === b.split?.totalAmount &&
-    a.split?.peopleCount === b.split?.peopleCount
-  );
+/** What the text asks for: a screen or an action, or quick add to read it. */
+function readText(text: string): 'commands' | 'entry' | 'over-limit' {
+  if (splitQuickInput(text).length === 0) return 'commands';
+  if (!parseQuickAddInputSchema.safeParse({ text }).success) {
+    return 'over-limit';
+  }
+  // An amount has a digit, and no screen or action has one in its name.
+  return /\p{Nd}/u.test(text) ? 'entry' : 'commands';
 }
 
 /** The shortcuts belong to the shell with a side; a phone has none. */
@@ -252,15 +186,6 @@ function keepInView(option: HTMLElement | null): void {
 const KEY_CAP =
   'inline-flex h-5.5 min-w-5.5 flex-none items-center justify-center rounded-kbd border border-border bg-surface-2 px-1.5 font-sans text-overline tracking-normal text-text-muted';
 
-function Chip({ name, value }: { name: string; value: string }) {
-  return (
-    <span className="inline-flex h-6.5 items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 text-caption">
-      <span className="font-medium text-text-muted">{name}</span>
-      <strong className="font-semibold tabular-nums">{value}</strong>
-    </span>
-  );
-}
-
 function CommandRow({
   command,
   label,
@@ -324,31 +249,14 @@ const FOOTER_KEYS = [
 export function CommandPalette({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const shellCopy = useCopy(SHELL_COPY);
-  const language = useLanguage();
   const copy = shellCopy.palette;
-  const {
-    openAddTransaction,
-    openQuickAdd,
-    announceQuickSave,
-    hasUnknownQuickSave,
-  } = useTransactionModal();
-  const { workspaceId, timezone } = useActiveWorkspace();
-  const listed = useWalletsQuery(workspaceId).data;
-  // The rules of the palette read what quick add of the server reads.
-  const wallets = useMemo(() => listed && pickableWallets(listed), [listed]);
-  const categories = useCategoriesQuery(workspaceId).data;
-  const merchantRules = useMerchantRulesQuery(workspaceId).data;
-  const { parse, cancel } = useParse(workspaceId);
-  const saveMutation = useSaveQuickAddMutation(workspaceId ?? '');
+  const { openAddTransaction, openQuickAdd, hasUnknownQuickSave } =
+    useTransactionModal();
   const listId = useId();
   const phone = useMediaQuery(PHONE_QUERY);
 
   const [text, setText] = useState('');
   const [selected, setSelected] = useState(0);
-  // From ↵ on an item to save until the palette is done with it.
-  const [working, setWorking] = useState(false);
-  const busy = useRef(false);
-  const saving = useRef(false);
   const closed = useRef(false);
   // The next screen takes the focus.
   const leaving = useRef(false);
@@ -356,43 +264,25 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     closed.current = false;
-    return () => {
-      closed.current = true;
-    };
   }, []);
 
-  const today = getTodayIsoDate(timezone);
-  const reading = readText(text, {
-    today,
-    wallets: wallets ?? [],
-    categories: categories ?? [],
-    merchantRules: merchantRules ?? [],
-    language,
-  });
-  const drafts = reading.type === 'preview' ? reading.drafts : null;
-  const only = drafts?.length === 1 ? drafts[0]! : null;
-  const dataReady =
-    workspaceId !== null &&
-    wallets !== undefined &&
-    categories !== undefined &&
-    merchantRules !== undefined;
-  const savesOnEnter =
-    dataReady && only !== null && isCertain(only) && !hasUnknownQuickSave();
+  const reading = readText(text);
+  const entry = reading === 'entry';
 
   const key = toSearchKey(text);
   const matches = (command: Command) =>
     toSearchKey(labelOf(shellCopy, command)).includes(key);
   const screens =
-    reading.type === 'commands'
+    reading === 'commands'
       ? openScreens().filter(matches)
-      : // The canvas keeps the screens under a preview.
-        reading.type === 'preview'
+      : // The canvas keeps the screens under the entry.
+        entry
         ? openScreens()
         : [];
-  const actions = reading.type === 'commands' ? ACTIONS.filter(matches) : [];
+  const actions = reading === 'commands' ? ACTIONS.filter(matches) : [];
   const commands: Command[] = [...screens, ...actions];
-  // The preview is the first choice when there is one.
-  const offset = drafts ? 1 : 0;
+  // The entry is the first choice when there is one.
+  const offset = entry ? 1 : 0;
   const count = offset + commands.length;
   const active = Math.min(selected, Math.max(count - 1, 0));
   const optionId = (index: number) => `${listId}-${index}`;
@@ -403,13 +293,17 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     onClose();
   }
 
-  function handOver(nextText: string | undefined, handover: QuickAddHandover) {
+  /** Quick add takes the text, and sends it as soon as it can. */
+  function readInQuickAdd() {
+    if (closed.current) return;
+    // It goes on with an unsettled save, and the text here is dropped.
+    const unsettled = hasUnknownQuickSave();
     leave();
-    openQuickAdd(nextText, handover);
+    openQuickAdd(unsettled ? undefined : text, { parse: true });
   }
 
   function run(command: Command) {
-    if (busy.current || closed.current) return;
+    if (closed.current) return;
     if ('to' in command) {
       closed.current = true;
       onClose();
@@ -421,50 +315,8 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     else openQuickAdd();
   }
 
-  async function submit(shown: DraftItem[]) {
-    if (busy.current || closed.current) return;
-    busy.current = true;
-    // S02 goes on with an unsettled save, and the text here is dropped.
-    if (hasUnknownQuickSave()) return handOver(undefined, { parse: true });
-    if (!savesOnEnter) return handOver(text, { parse: true });
-
-    setWorking(true);
-    const result = await parse(text);
-    // Closed while the parse was on its way: nothing is saved.
-    if (closed.current) return;
-    if (!result) return handOver(text, { parse: true });
-    const [item, ...rest] = result.drafts;
-    if (
-      !item ||
-      rest.length > 0 ||
-      !isCertain(item) ||
-      !isSameItem(shown[0]!, item)
-    ) {
-      return handOver(text, { result, error: null });
-    }
-
-    const input = { learn: true, items: [toSaveItem(item)] };
-    saving.current = true;
-    try {
-      const transactions = await saveMutation.mutateAsync({
-        parseId: result.id,
-        input,
-      });
-      announceQuickSave(result.id, transactions);
-      closed.current = true;
-      onClose();
-    } catch (cause) {
-      if (saveMayHaveHappened(cause, false)) {
-        const message = `${describeQuickAddError(cause)} ${unknownSaveText()}`;
-        handOver(text, { unknownSave: { result, input, text, message } });
-      } else {
-        handOver(text, { result, error: describeQuickAddError(cause) });
-      }
-    }
-  }
-
   function activate(index: number) {
-    if (drafts && index === 0) void submit(drafts);
+    if (entry && index === 0) readInQuickAdd();
     else {
       const command = commands[index - offset];
       if (command) run(command);
@@ -475,7 +327,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     if (event.nativeEvent.isComposing || event.key === 'Process') return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      if (count === 0 || busy.current) return;
+      if (count === 0) return;
       const step = event.key === 'ArrowDown' ? 1 : -1;
       setSelected((active + step + count) % count);
     } else if (event.key === 'Enter') {
@@ -485,22 +337,10 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   }
 
   function handleOpenChange(open: boolean) {
-    // Closing while a save is on its way would hide how it ended.
-    if (open || saving.current) return;
+    if (open) return;
     closed.current = true;
-    cancel();
     onClose();
   }
-
-  const categoryName = (categoryId: string | null) =>
-    categories?.find(({ id }) => id === categoryId)?.name ?? copy.unread;
-  const walletName = (walletId: string | null) =>
-    wallets?.find(({ id }) => id === walletId)?.name ?? copy.unread;
-  const dayName = (date: string) => {
-    if (date === today) return copy.today;
-    if (date === addDaysToIsoDate(today, -1)) return copy.yesterday;
-    return date.split('-').reverse().join('/');
-  };
 
   const row = (command: Command, index: number) => (
     <CommandRow
@@ -510,7 +350,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       label={labelOf(shellCopy, command)}
       active={active === index}
       onClick={() => activate(index)}
-      onMouseMove={() => !busy.current && setSelected(index)}
+      onMouseMove={() => setSelected(index)}
     />
   );
 
@@ -548,8 +388,6 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             autoComplete="off"
             spellCheck={false}
             value={text}
-            // What is being saved stays as it reads.
-            readOnly={working}
             placeholder={copy.field}
             onChange={(event) => {
               setText(event.target.value);
@@ -569,69 +407,35 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             aria-label={copy.results}
             className="flex flex-col pb-2 empty:hidden"
           >
-            {drafts ? (
+            {entry ? (
               <div
                 ref={active === 0 ? keepInView : undefined}
                 id={optionId(0)}
                 role="option"
                 aria-selected={active === 0}
-                aria-disabled={working}
                 onClick={() => activate(0)}
-                onMouseMove={() => !busy.current && setSelected(0)}
+                onMouseMove={() => setSelected(0)}
                 className={cn(
-                  'm-2.5 mb-0 flex cursor-pointer flex-col gap-2.5 rounded-[12px] border border-primary/30 bg-primary-soft p-3',
+                  'm-2.5 mb-0 flex cursor-pointer items-center gap-2.5 rounded-[12px] border border-primary/30 bg-primary-soft p-3',
                   active === 0 && 'shadow-halo-field',
                 )}
               >
-                <div className="flex items-center gap-2.5">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-control bg-primary text-on-primary">
-                    <Plus
-                      aria-hidden="true"
-                      className="size-4"
-                      strokeWidth={2}
-                    />
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-control bg-primary text-on-primary">
+                  <Sparkle
+                    aria-hidden="true"
+                    className="size-4"
+                    strokeWidth={2}
+                  />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-px">
+                  <span className="text-body font-semibold text-text">
+                    {copy.quickAdd}
                   </span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-px">
-                    <span className="text-body font-semibold text-text">
-                      {copy.add}
-                    </span>
-                    <span className="text-caption leading-[17px] font-medium text-text-muted">
-                      {only
-                        ? savesOnEnter || working
-                          ? copy.understood
-                          : copy.check
-                        : copy.checkSeveral(drafts.length)}
-                    </span>
+                  <span className="text-caption leading-[17px] font-medium text-text-muted">
+                    {copy.read}
                   </span>
-                  <span role="status" className={KEY_CAP}>
-                    {working
-                      ? copy.saving
-                      : savesOnEnter
-                        ? copy.enterSaves
-                        : copy.enterChecks}
-                  </span>
-                </div>
-                {only ? (
-                  <div className="flex flex-wrap gap-1.5 pl-10.5">
-                    <Chip
-                      name={copy.amount}
-                      value={
-                        only.amount === null
-                          ? copy.unread
-                          : `${only.kind === 'expense' ? '−' : '+'}${formatVnd(only.amount)} ₫`
-                      }
-                    />
-                    <Chip
-                      name={copy.category}
-                      value={categoryName(only.categoryId)}
-                    />
-                    <Chip
-                      name={copy.wallet}
-                      value={walletName(only.walletId)}
-                    />
-                    <Chip name={copy.date} value={dayName(only.occurredAt)} />
-                  </div>
-                ) : null}
+                </span>
+                <span className={KEY_CAP}>{copy.enterReads}</span>
               </div>
             ) : null}
 
@@ -665,7 +469,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
           {count === 0 ? (
             <p role="status" className="px-4.5 py-3 text-body text-text-2">
-              {reading.type === 'over-limit' ? copy.overLimit : copy.nothing}
+              {reading === 'over-limit' ? copy.overLimit : copy.nothing}
             </p>
           ) : null}
         </div>

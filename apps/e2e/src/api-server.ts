@@ -81,9 +81,9 @@ Object.assign(process.env, {
   BREVO_API_KEY: 'e2e-unused-key',
   EMAIL_FROM: 'e2e@example.test',
   // Lets a test store provider keys. A call to a provider does not go through
-  // `fetch`, so the block below misses it: no test may test a connection, or
-  // parse with a profile that is on, unless its address is https://localhost,
-  // which is refused before anything is opened (ADR-022).
+  // `fetch`, so the block below misses it: no test may test a connection,
+  // unless its address is https://localhost, which is refused before anything
+  // is opened (ADR-022). A parse calls no provider: a fake model stands in.
   AI_MASTER_KEY: randomBytes(32).toString('hex'),
   AI_ALLOWED_ORIGINS: '',
 });
@@ -105,6 +105,62 @@ const { AdminUsersService } =
   await import('@fintrack/api/dist/admin/admin-users.service.js');
 const { UserAccountsService } =
   await import('@fintrack/api/dist/auth/user-accounts.service.js');
+const { AiProviderService } =
+  await import('@fintrack/api/dist/ai/ai-provider.service.js');
+
+type Parse = InstanceType<typeof AiProviderService>['parseWithChain'];
+type ParseContext = Parameters<Parse>[1];
+
+/**
+ * What a provider would answer for one item of the sentences that the tests
+ * type, such as "lẩu 420k chia 4" or "lunch 2.5m yesterday". The only words it
+ * knows the category of are "grab".
+ */
+function readItem(text: string, { today, categories }: ParseContext) {
+  const amount = /(?:^|\s)(\d+(?:\.\d+)?)([km])(?=\s|$)/u.exec(text);
+  const split = /(?:^|\s)(chia (\d+))(?=\s|$)/u.exec(text);
+  const yesterday = /(?:^|\s)yesterday(?=\s|$)/u.exec(text);
+  const merchant = [amount, split, yesterday]
+    .reduce((left, found) => left.replace(found?.[0] ?? '', ' '), text)
+    .split(/\s+/u)
+    .filter(Boolean)
+    .join(' ');
+  const total = amount
+    ? BigInt(Number(amount[1]) * (amount[2] === 'm' ? 1_000_000 : 1000))
+    : null;
+  const day = new Date(`${today}T00:00:00Z`);
+  if (yesterday) day.setUTCDate(day.getUTCDate() - 1);
+  const category =
+    merchant === 'grab'
+      ? categories.find(({ name }) => name === 'Ăn uống')
+      : undefined;
+  const people = split ? Number(split[2]) : 0;
+  const mine =
+    split && total !== null
+      ? { totalAmount: total, peopleCount: people }
+      : null;
+
+  return {
+    kind: 'expense' as const,
+    amount: total,
+    merchant: merchant || null,
+    categoryId: category?.id ?? null,
+    walletId: null,
+    occurredAt: day.toISOString().slice(0, 10),
+    split: null,
+    confidence: 0.9,
+    question: mine && {
+      text: `“${split![1]}” nghĩa là gì?`,
+      options: [
+        {
+          label: 'Phần tôi',
+          values: { amount: total! / BigInt(people), split: mine },
+        },
+        { label: 'Cả bữa', values: { amount: total!, split: null } },
+      ],
+    },
+  };
+}
 
 async function runOn(
   connectionString: string,
@@ -210,6 +266,23 @@ async function start() {
     emails.push(message);
     return Promise.resolve();
   };
+
+  // No call reaches a provider from here (see the block on `fetch` above), so
+  // this stands in for the providers of every workspace.
+  const profile = {
+    id: '00000000-0000-4000-8000-000000000001',
+    name: 'Model e2e',
+    timeoutMs: 1000,
+  };
+  app.get(AiProviderService).parseWithChain = (_workspaceId, context) =>
+    Promise.resolve({
+      success: {
+        profile,
+        items: context.items.map((text) => readItem(text, context)),
+      },
+      firstFailed: false,
+      tried: [{ profile, outcome: 'success', httpStatus: 200 }],
+    });
 
   // Outside the /api prefix, so the web dev proxy never forwards it.
   const server = app.getHttpAdapter().getInstance() as ExpressRoutes;

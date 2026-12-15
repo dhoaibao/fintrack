@@ -7,6 +7,7 @@ import {
   quickAddParseSchema,
   type AiProvider,
   type QuickAddParseWire,
+  apiErrorSchema,
 } from '@fintrack/shared';
 import type { INestApplication, LoggerService } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
@@ -24,7 +25,6 @@ import { aiParses, correctionExamples } from '../../src/ai/ai.schema.js';
 import { AppModule } from '../../src/app.module.js';
 import { users } from '../../src/auth/auth.schema.js';
 import { createApp } from '../../src/bootstrap.js';
-import { merchantRules } from '../../src/category/category.schema.js';
 import { DB } from '../../src/database/tokens.js';
 import type { Db } from '../../src/database/types.js';
 import { createIpAllocator, signUpAndSignIn } from './support/auth-session.js';
@@ -284,6 +284,13 @@ describe('Quick add with AI providers', () => {
           .from(correctionExamples)
           .where(eq(correctionExamples.workspaceId, workspaceId));
       },
+
+      records() {
+        return db
+          .select()
+          .from(aiParses)
+          .where(eq(aiParses.workspaceId, workspaceId));
+      },
     };
     return member;
   }
@@ -327,38 +334,18 @@ describe('Quick add with AI providers', () => {
       ]);
     });
 
-    it('uses the rule engine when both providers exceed their timeouts', async () => {
+    it('gives no result when both providers exceed their timeouts', async () => {
       const member = await createMember();
-      const first = await member.add('p1', { timeoutMs: 1000 });
-      const second = await member.add('p2', { timeoutMs: 1000 });
+      await member.add('p1', { timeoutMs: 1000 });
+      await member.add('p2', { timeoutMs: 1000 });
       replies.set('p1', silent);
       replies.set('p2', silent);
 
-      const parse = await member.parse('grab 52k');
+      const res = await member.requestParse('grab 52k').expect(409);
 
+      expect(apiErrorSchema.strict().parse(res.body).code).toBe('AI_NO_RESULT');
       expect(calledNames()).toEqual(['p1', 'p2']);
-      expect(parse.provider).toBeNull();
-      expect(parse.attempts).toEqual(
-        [first, second].map(({ id, name }) => ({
-          id,
-          name,
-          outcome: 'timeout',
-          httpStatus: null,
-        })),
-      );
-      expect(parse.items[0]!.parsed).toMatchObject({
-        merchant: 'grab',
-        amount: '52000',
-        categoryId: null,
-        confidence: 0,
-      });
-      const record = await member.record(parse.id);
-      expect(record).toMatchObject({
-        providerId: null,
-        firstProviderFailed: true,
-      });
-      // The wait is part of the time of the parse.
-      expect(record.latencyMs).toBeGreaterThanOrEqual(1900);
+      expect(await member.records()).toEqual([]);
       expect(lastCalls(await member.profiles())).toEqual([
         ['timeout', null],
         ['timeout', null],
@@ -467,40 +454,38 @@ describe('Quick add with AI providers', () => {
           .update(users)
           .set({ language })
           .where(eq(users.id, member.userId));
-        // The rule engine alone asks about the split.
-        const ruled = await member.parse('pizza 400k split 4');
         await member.add('p1');
-        requests.length = 0;
         await member.parse('grab 52k');
         const sent = JSON.parse(requests[0]!.body) as {
           messages: { content: string }[];
         };
-        return {
-          question: ruled.items[0]!.parsed.question?.text,
-          system: sent.messages[0]!.content,
-          keys: Object.keys(sentContext(requests[0]!.body)),
-        };
+        const keys = Object.keys(sentContext(requests[0]!.body));
+        requests.length = 0;
+        return { system: sent.messages[0]!.content, keys };
       };
 
       const english = await read('en');
       const vietnamese = await read('vi');
 
-      expect(english.question).toBe('What does “split 4” mean?');
       expect(english.system).toContain('a short question in English');
-      expect(vietnamese.question).toBe('“split 4” nghĩa là gì?');
       expect(vietnamese.system).toContain('a short question in Vietnamese');
       expect(english.keys).toEqual(['today', 'wallets', 'categories', 'items']);
       expect(vietnamese.keys).toEqual(english.keys);
     });
 
-    it('sends only the items that are not certain, with the data of section 4', async () => {
+    it('sends every item, with the data of section 4', async () => {
       const member = await createMember();
-      // Teaches "cf", which makes it certain, before there is a provider.
+      const profile = await member.add('p1');
+      // A corrected item, so that there is an example to send.
       const taught = await member.parse('cf 35k');
       await member
         .save(taught, { categoryId: member.otherCategoryId })
         .expect(201);
-      const profile = await member.add('p1');
+      requests.length = 0;
+      replies.set(
+        'p1',
+        reads('p1', (index) => ({ merchant: `item ${index}` })),
+      );
 
       const parse = await member.parse('cf 20k, grab 52k, phở 45k, cf 25k');
 
@@ -513,52 +498,35 @@ describe('Quick add with AI providers', () => {
         'items',
         'examples',
       ]);
-      expect(context.items).toEqual(['grab 52k', 'phở 45k']);
+      expect(context.items).toEqual([
+        'cf 20k',
+        'grab 52k',
+        'phở 45k',
+        'cf 25k',
+      ]);
       for (const wallet of context.wallets) {
         expect(Object.keys(wallet)).toEqual(['id', 'name']);
       }
       for (const category of context.categories) {
         expect(Object.keys(category)).toEqual(['id', 'name', 'kind']);
       }
-      expect(requests[0]!.body).not.toContain('cf 20k');
       expect(requests[0]!.body).not.toContain(member.email);
       expect(requests[0]!.body).not.toContain(member.keys[0]);
       expect(requests[0]!.headers).toContain(member.keys[0]);
 
-      // Merged back in the order of the sentence.
-      expect(parse.items.map(({ parsed }) => parsed.merchant)).toEqual([
-        'cf',
-        'read by p1',
-        'read by p1',
-        'cf',
-      ]);
-      expect(parse.items.map(({ parsed }) => parsed.confidence)).toEqual([
-        1, 0.8, 0.8, 1,
+      // In the order of the sentence.
+      expect(
+        parse.items.map(({ text, parsed }) => [text, parsed.merchant]),
+      ).toEqual([
+        ['cf 20k', 'item 0'],
+        ['grab 52k', 'item 1'],
+        ['phở 45k', 'item 2'],
+        ['cf 25k', 'item 3'],
       ]);
       expect(parse.provider).toEqual({ id: profile.id, name: 'p1' });
     });
 
-    it('sends nothing when every item is certain', async () => {
-      const member = await createMember();
-      const taught = await member.parse('cf 35k');
-      await member
-        .save(taught, { categoryId: member.otherCategoryId })
-        .expect(201);
-      await member.add('p1');
-
-      const parse = await member.parse('cf 20k');
-
-      expect(requests).toEqual([]);
-      expect(parse.provider).toBeNull();
-      expect(parse.attempts).toEqual([]);
-      expect(await member.record(parse.id)).toMatchObject({
-        providerId: null,
-        firstProviderFailed: null,
-      });
-      expect(lastCalls(await member.profiles())).toEqual([null]);
-    });
-
-    it('sends nothing without a usable master key', async () => {
+    it('sends nothing and gives no result without a usable master key', async () => {
       const member = await createMember();
       await member.add('p1');
       const other = await startApp('');
@@ -572,18 +540,17 @@ describe('Quick add with AI providers', () => {
       const res = await agent
         .post(`${member.base}/quick-add/parses`)
         .send({ text: 'grab 52k' })
-        .expect(201);
+        .expect(409);
 
+      expect(apiErrorSchema.strict().parse(res.body).code).toBe('AI_NO_RESULT');
       expect(requests).toEqual([]);
-      expect(res.body).toMatchObject({ provider: null, attempts: [] });
-      expect(
-        (await member.record(res.body.id as string)).firstProviderFailed,
-      ).toBeNull();
+      expect(await member.records()).toEqual([]);
     });
 
     it('sends the 10 newest corrections of the workspace, newest first', async () => {
       const [member, stranger] = [await createMember(), await createMember()];
       const correct = async (who: typeof member, count: number) => {
+        await who.add('p1');
         const parse = await who.parse('ví dụ 1k');
         await db.insert(correctionExamples).values(
           Array.from({ length: count }, (_none, index) => ({
@@ -607,7 +574,7 @@ describe('Quick add with AI providers', () => {
       await correct(member, 12);
       // Newer than all of them, in another workspace.
       await correct(stranger, 13);
-      await member.add('p1');
+      requests.length = 0;
 
       await member.parse('grab 52k');
 
@@ -654,64 +621,69 @@ describe('Quick add with AI providers', () => {
       return [...logged.slice(from), ...written].join('\n');
     }
 
-    it.each([
-      ['the next provider', ['p1', 'p2'], 'p2'],
-      ['the rule engine', ['p1'], null],
-    ])(
-      'uses %s when an answer holds the key, which then is nowhere',
-      async (_what, names, used) => {
-        const member = await createMember();
-        for (const name of names) await member.add(name);
-        const key = member.keys[0]!;
-        replies.set(
-          'p1',
-          reads('p1', () => ({ merchant: `echo ${key}` })),
-        );
-        let answers = '';
+    const secretsOf = (keys: string[]) => [
+      ...keys,
+      MARKER,
+      'bí mật',
+      '52000',
+      'JSON Schema',
+      'read by',
+    ];
 
-        const output = await recording(async () => {
-          const parse = await member.parse('bí mật 52k');
-          expect(parse.provider?.name ?? null).toBe(used);
-          const saved = await member
-            .save(parse, { categoryId: member.otherCategoryId })
-            .expect(201);
-          answers = JSON.stringify([parse, saved.body]);
-          answers += JSON.stringify([
-            await member.record(parse.id),
-            await member.examples(),
-            await member.profiles(),
-          ]);
-        });
+    it('uses the next provider when an answer holds the key, which then is nowhere', async () => {
+      const member = await createMember();
+      for (const name of ['p1', 'p2']) await member.add(name);
+      const key = member.keys[0]!;
+      replies.set(
+        'p1',
+        reads('p1', () => ({ merchant: `echo ${key}` })),
+      );
+      let answers = '';
 
-        expect(await member.examples()).toHaveLength(1);
-        expect(answers).toContain('schema_mismatch');
-        expect(answers).not.toContain(key);
-        for (const secret of [
-          ...member.keys,
-          MARKER,
-          'bí mật',
-          '52000',
-          'JSON Schema',
-          'read by',
-        ]) {
-          expect(output).not.toContain(secret);
-        }
-      },
-    );
+      const output = await recording(async () => {
+        const parse = await member.parse('bí mật 52k');
+        expect(parse.provider.name).toBe('p2');
+        const saved = await member
+          .save(parse, { categoryId: member.otherCategoryId })
+          .expect(201);
+        answers = JSON.stringify([parse, saved.body]);
+        answers += JSON.stringify([
+          await member.record(parse.id),
+          await member.examples(),
+          await member.profiles(),
+        ]);
+      });
 
-    it('logs nothing of a parse whose providers all fail', async () => {
+      expect(await member.examples()).toHaveLength(1);
+      expect(answers).toContain('schema_mismatch');
+      expect(answers).not.toContain(key);
+      for (const secret of secretsOf(member.keys)) {
+        expect(output).not.toContain(secret);
+      }
+    });
+
+    it('logs and answers nothing of a parse whose providers all fail', async () => {
       const member = await createMember();
       await member.add('p1');
       await member.add('p2', { timeoutMs: 1000 });
+      await member.add('p3');
       replies.set('p1', fails(401));
       replies.set('p2', silent);
+      replies.set(
+        'p3',
+        reads('p3', () => ({ merchant: `echo ${member.keys[2]!}` })),
+      );
+      let answers = '';
 
       const output = await recording(async () => {
-        await member.parse('bí mật 52k');
+        const res = await member.requestParse('bí mật 52k').expect(409);
+        answers = JSON.stringify([res.body, await member.profiles()]);
       });
 
-      for (const secret of [...member.keys, MARKER, 'bí mật', '52000']) {
+      expect(await member.records()).toEqual([]);
+      for (const secret of secretsOf(member.keys)) {
         expect(output).not.toContain(secret);
+        expect(answers).not.toContain(secret);
       }
     });
   });
@@ -782,7 +754,7 @@ describe('Quick add with AI providers', () => {
   });
 
   describe('learning from a provider result (AC-6)', () => {
-    it('keeps the words of the rule engine for the rule and the text for the example', async () => {
+    it('keeps the text for the example, and asks again for the next one', async () => {
       const member = await createMember();
       await member.add('p1');
       const parse = await member.parse('grab 52k');
@@ -791,16 +763,6 @@ describe('Quick add with AI providers', () => {
         .save(parse, { categoryId: member.otherCategoryId })
         .expect(201);
 
-      expect(
-        await db
-          .select({
-            pattern: merchantRules.pattern,
-            title: merchantRules.title,
-          })
-          .from(merchantRules)
-          .where(eq(merchantRules.workspaceId, member.workspaceId)),
-        // The title that the provider gave and the user saved (ADR-085).
-      ).toEqual([{ pattern: 'grab', title: 'read by p1' }]);
       expect(await member.examples()).toMatchObject([
         {
           itemText: 'grab 52k',
@@ -808,16 +770,12 @@ describe('Quick add with AI providers', () => {
         },
       ]);
 
-      // So the next one is certain, with that title, and no provider is needed.
       requests.length = 0;
-      const next = await member.parse('grab 30k');
-      expect(requests).toEqual([]);
-      expect(next.provider).toBeNull();
-      expect(next.items[0]!.parsed).toMatchObject({
-        merchant: 'read by p1',
-        categoryId: member.otherCategoryId,
-        confidence: 1,
-      });
+      await member.parse('grab 30k');
+
+      expect(sentContext(requests[0]!.body).examples).toMatchObject([
+        { text: 'grab 52k' },
+      ]);
     });
   });
 
@@ -851,40 +809,22 @@ describe('Quick add with AI providers', () => {
       ];
     }
 
-    it.each([
-      ['grab 52k', 'cash'],
-      ['grab 52k momo', 'momo'],
-      ['grab 52k momo tiền mặt', null],
+    it.each<[string, string | null]>([
+      ['none', null],
+      ['one that is not in the list', randomUUID()],
     ])(
-      'takes the rule engine’s when the provider leaves it empty: %s',
-      async (text, expected) => {
-        const { member, momoId } = await withTwoWallets(null);
+      'takes the first wallet when the provider names %s',
+      async (_case, answered) => {
+        const { member } = await withTwoWallets(answered);
 
-        const parse = await member.parse(text);
+        const parse = await member.parse('grab 52k momo');
 
-        const walletId =
-          expected && { cash: member.cashId, momo: momoId }[expected];
-        expect(parse.provider).not.toBeNull();
-        expect(await walletsOf(member, parse)).toEqual([walletId, walletId]);
+        expect(await walletsOf(member, parse)).toEqual([
+          member.cashId,
+          member.cashId,
+        ]);
       },
     );
-
-    it('takes the wallet that a learned rule has for the words', async () => {
-      const { member, momoId } = await withTwoWallets(null);
-      await db.insert(merchantRules).values({
-        workspaceId: member.workspaceId,
-        createdBy: member.userId,
-        pattern: 'grab',
-        categoryId: member.otherCategoryId,
-        walletId: momoId,
-      });
-
-      // Without an amount, so not certain: the provider is asked.
-      const parse = await member.parse('grab');
-
-      expect(requests).toHaveLength(1);
-      expect(await walletsOf(member, parse)).toEqual([momoId, momoId]);
-    });
 
     it('keeps the wallet that the provider chose', async () => {
       const { member, momoId } = await withTwoWallets('momo');
@@ -903,12 +843,6 @@ describe('Quick add with AI providers', () => {
 
       expect((await member.record(parse.id)).correctFirstTry).toBe(true);
       expect(await member.examples()).toEqual([]);
-      expect(
-        await db
-          .select()
-          .from(merchantRules)
-          .where(eq(merchantRules.workspaceId, member.workspaceId)),
-      ).toEqual([]);
     });
   });
 });

@@ -12,17 +12,25 @@ import {
 } from '@fintrack/shared';
 import type { INestApplication } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { AppModule } from '../../src/app.module.js';
 import { createApp } from '../../src/bootstrap.js';
 import { BudgetWriteService } from '../../src/budget/budget-write.service.js';
 import { budgetStartDays } from '../../src/budget/budget.schema.js';
-import { merchantRules } from '../../src/category/category.schema.js';
 import { DB } from '../../src/database/tokens.js';
 import type { Db } from '../../src/database/types.js';
 import { recurringRules } from '../../src/transaction/recurring-rule.schema.js';
 import { workspaceMembers } from '../../src/workspace/workspace.schema.js';
 import { createIpAllocator } from './support/auth-session.js';
+import { fakeModel } from './support/fake-model.js';
 import { addDays, localToday, recurringMember } from './support/recurring.js';
 
 type Response = { body: unknown };
@@ -46,6 +54,10 @@ describe('wallet archive', () => {
 
   afterAll(async () => {
     await app.close();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   async function member(name: string) {
@@ -321,13 +333,7 @@ describe('wallet archive', () => {
     });
     const goalPath = `${m.base}/goals/${view.goals[0]!.id}`;
     const card = await m.card('100000');
-    await db.insert(merchantRules).values({
-      workspaceId: m.workspaceId,
-      createdBy: m.userId,
-      pattern: 'phở',
-      categoryId: m.foodId,
-      walletId: closed,
-    });
+    fakeModel(app, { walletId: closed });
     const parse = async (text: string) =>
       quickAddParseSchema.parse(
         (
@@ -374,6 +380,8 @@ describe('wallet archive', () => {
       }),
       'toWalletId',
     );
+    // A model that names no wallet, as for one that it is not offered.
+    fakeModel(app);
     const fresh = await parse('phở 35k');
     expect(fresh.items[0]!.parsed.walletId).toBe(m.walletId);
     await refused(
