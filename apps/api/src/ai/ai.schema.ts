@@ -46,8 +46,9 @@ export const aiParses = pgTable(
     status: text('status').$type<AiParseStatus>().notNull().default('parsed'),
     latencyMs: integer('latency_ms').notNull(),
     /**
-     * The profile whose result was used; null for the rule engine, and once the
-     * profile is deleted. Only an id read from the same workspace is stored.
+     * The profile whose result was used; null once the profile is deleted, and
+     * in a record from before ADR-096 that the rules read alone. Only an id
+     * read from the same workspace is stored.
      */
     providerId: uuid('provider_id').references(() => aiProviders.id, {
       onDelete: 'set null',

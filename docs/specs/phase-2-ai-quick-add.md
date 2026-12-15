@@ -81,7 +81,7 @@ References:
 
 - **Sent to a provider:** the text of every item; the workspace's wallet and category names and ids, and each category's kind; today's date; and up to 10 of the workspace's most recent correction examples (item text and corrected result). FinTrack adds no other data: no balances, no other transaction data, no notes, no name or email from any account, and nothing from any key field except that provider's own key, used to authenticate.
 - **Free text goes as written:** item text, wallet and category names, and example text are neither filtered nor masked, so they can carry personal information the user typed. The S07 form that adds a provider says this in Vietnamese. The line is not on the S07 artboard.
-- **Stored:** every submitted parse is recorded in `ai_parses` with input text, provider, latency, status, result, and corrections. It is kept with the workspace data until the user deletes that data; account and data deletion is in [phase 4](phase-4-public-launch.md).
+- **Stored:** every parse that has a result is recorded in `ai_parses` with input text, provider, latency, status, result, and corrections. It is kept with the workspace data until the user deletes that data; account and data deletion is in [phase 4](phase-4-public-launch.md).
 - **Logged:** never input text, amounts, prompts, provider response bodies, or keys. Logs may hold ids, provider, status, and latency.
 
 ### 5. Confirm and save

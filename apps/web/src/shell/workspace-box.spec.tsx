@@ -138,7 +138,6 @@ function createServer(options: { extra?: number; createStatus?: number } = {}) {
         ],
       });
     }
-    if (path === '/merchant-rules') return json({ rules: [] });
     if (path.startsWith('/transactions') && method === 'GET') {
       const shown = workspaceId === PERSONAL ? active : [];
       return json({
