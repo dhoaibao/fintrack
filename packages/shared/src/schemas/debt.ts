@@ -227,6 +227,12 @@ export const debtPaymentInputSchema = z.strictObject({
 export const debtScheduleInputSchema = z
   .strictObject({
     entries: z.array(scheduleEntrySchema).max(MAX_SCHEDULE_ENTRIES),
+    /**
+     * What was left on the rows that the sender edited. A Trả sau save moves
+     * what is owed by the difference to it, so the server refuses a stale one
+     * (ADR-097).
+     */
+    seenLeft: vndTotalSchema.optional(),
   })
   .superRefine((input, context) => {
     const seen = new Set<string>();

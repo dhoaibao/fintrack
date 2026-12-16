@@ -902,10 +902,26 @@ export class DebtService {
     return this.view(validWorkspaceId);
   }
 
+  /** The rows of a debt as a read shows them, for a write under its lock. */
+  private async shownSchedule(
+    tx: Tx,
+    row: DebtRow,
+    owed: bigint,
+    counted: bigint,
+  ) {
+    const entries =
+      (await this.scheduleOf(tx, row.workspaceId, [row.id])).get(row.id) ?? [];
+    return coverSchedule(entries, counted - row.schedulePaidBase).map((each) =>
+      owed === 0n ? { ...each, left: 0n } : each,
+    );
+  }
+
   /**
    * Replaces the whole schedule of a debt (ADR-074); an empty list clears it.
    * The debt keeps what its payments count as now, so that only the payments
-   * made after this save cover the new rows.
+   * made after this save cover the new rows. On a Trả sau, what is owed moves
+   * by the difference between the new rows and what was left on the old ones
+   * (ADR-097).
    */
   async setSchedule(
     workspaceId: string,
@@ -929,6 +945,37 @@ export class DebtService {
         }
       });
 
+      const counted = await this.paymentsCounted(tx, row, timezone);
+      let owedBase: bigint | undefined;
+      if (row.kind === 'pay_later') {
+        const owed = await this.owedOf(tx, row, timezone);
+        const shown = await this.shownSchedule(tx, row, owed, counted);
+        const leftBefore = shown.reduce((sum, each) => sum + each.left, 0n);
+        // A payment or a purchase since the editor opened would otherwise be
+        // undone by the difference below.
+        if (input.seenLeft !== undefined && input.seenLeft !== leftBefore) {
+          throw new AppError(
+            'CONFLICT',
+            HttpStatus.CONFLICT,
+            'The schedule has changed',
+            [{ path: ['schedule'], message: 'The schedule has changed' }],
+          );
+        }
+        // With nothing left, the new rows split what is already owed; and
+        // clearing the rows only stops tracking them.
+        if (leftBefore > 0n && input.entries.length > 0) {
+          const total = input.entries.reduce(
+            (sum, entry) => sum + entry.amount,
+            0n,
+          );
+          // Zero is applied before the base is worked out, so that a removal
+          // leaves no credit to swallow later spending.
+          owedBase =
+            atLeastZero(owed + total - leftBefore) +
+            (await this.ledgerPart(tx, row.workspaceId, row, timezone));
+        }
+      }
+
       await tx
         .delete(debtScheduleEntries)
         .where(
@@ -950,7 +997,8 @@ export class DebtService {
       await tx
         .update(debts)
         .set({
-          schedulePaidBase: await this.paymentsCounted(tx, row, timezone),
+          schedulePaidBase: counted,
+          ...(owedBase !== undefined && { owedBase }),
           updatedAt: new Date(),
         })
         .where(
@@ -1014,12 +1062,7 @@ export class DebtService {
       // The rows as a read shows them, before the purchase.
       const owed = await this.owedOf(tx, row, timezone);
       const counted = await this.paymentsCounted(tx, row, timezone);
-      const entries =
-        (await this.scheduleOf(tx, row.workspaceId, [row.id])).get(row.id) ??
-        [];
-      const shown = coverSchedule(entries, counted - row.schedulePaidBase).map(
-        (each) => (owed === 0n ? { ...each, left: 0n } : each),
-      );
+      const shown = await this.shownSchedule(tx, row, owed, counted);
       const merged = mergeSchedule(shown, input.installments);
       if (merged.length > MAX_SCHEDULE_ENTRIES) {
         throw invalid('installments', 'A schedule has at most 24 rows');

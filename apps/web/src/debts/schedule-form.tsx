@@ -72,6 +72,11 @@ export function ScheduleForm({
         amountTouched: false,
       })),
   );
+  // Kept from the opening: a later read must not hide from the server that the
+  // lines above are older than it.
+  const [seenLeft] = useState(() =>
+    debt.schedule.reduce((sum, row) => sum + row.left, 0n),
+  );
   const [formError, setFormError] = useState<string | null>(null);
 
   const problems = dateProblems(lines, today, copy);
@@ -101,7 +106,7 @@ export function ScheduleForm({
       amount: line.amount!,
     }));
     const refusal = await save(
-      () => setDebtSchedule(workspaceId, debt.id, { entries }),
+      () => setDebtSchedule(workspaceId, debt.id, { entries, seenLeft }),
       copy.saved,
     );
     if (!refusal) return;

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { App } from '../app.js';
 import { createAppRouter } from '../routes.js';
-import { readApr } from './form-copy.js';
+import { FORM_COPY, readApr } from './form-copy.js';
 import { card, emptyView, friend, id, sampleView } from './test-data.js';
 
 vi.mock('../lib/auth-client.js', () => ({
@@ -1154,6 +1154,7 @@ describe('the payment schedule (ADR-074, AC-7)', () => {
             { dueOn: '2027-02-10', amount: '100000' },
             { dueOn: '2027-03-10', amount: '116919' },
           ],
+          seenLeft: '1158619',
         },
       },
     ]);
@@ -1184,6 +1185,7 @@ describe('the payment schedule (ADR-074, AC-7)', () => {
     await noForm();
     expect(server.writes[0]!.body).toEqual({
       entries: [{ dueOn: '2027-02-10', amount: '40000' }],
+      seenLeft: '40000',
     });
   });
 
@@ -1228,7 +1230,10 @@ describe('the payment schedule (ADR-074, AC-7)', () => {
     await user.click(await saveButton());
 
     await noForm();
-    expect(server.writes[0]!.body).toEqual({ entries: [] });
+    expect(server.writes[0]!.body).toEqual({
+      entries: [],
+      seenLeft: '941700',
+    });
   });
 
   it('stops adding at 24 lines', async () => {
@@ -1268,6 +1273,24 @@ describe('the payment schedule (ADR-074, AC-7)', () => {
     expect(alert.textContent).not.toBe('');
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect((await saveButton()).disabled).toBe(false);
+  });
+
+  it('says that the schedule changed when the server finds it stale (ADR-097)', async () => {
+    const { user } = open({
+      path,
+      view: viewOf(spay()),
+      writeAnswer: refused(409, 'CONFLICT', 'schedule'),
+    });
+    await user.click(await button('Sửa lịch'));
+    await lines();
+    await user.click(await saveButton());
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Lịch trả vừa thay đổi. Đóng và mở lại để sửa.',
+    );
+    expect(FORM_COPY.en.scheduleChanged).toBe(
+      'The schedule just changed. Close and open it again to edit.',
+    );
   });
 
   it('opens as a sheet on a phone', async () => {

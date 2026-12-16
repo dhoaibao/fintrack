@@ -78,6 +78,7 @@ export const FORM_COPY = defineCopy(
     walletTaken: 'Ví này đã dùng cho một khoản nợ khác.',
     cardArchived: 'Ví của thẻ đã lưu trữ. Khôi phục ví rồi ghi nhận lại.',
     payLaterArchived: 'Ví trả sau đã lưu trữ. Khôi phục ví rồi ghi nhận lại.',
+    scheduleChanged: 'Lịch trả vừa thay đổi. Đóng và mở lại để sửa.',
     walletsError: 'Không tải được danh sách ví.',
     loadingChoices: 'Đang tải ví và danh mục',
     choicesError: 'Không tải được ví và danh mục.',
@@ -131,6 +132,8 @@ export const FORM_COPY = defineCopy(
       'The card wallet is archived. Restore the wallet, then record again.',
     payLaterArchived:
       'The Pay later wallet is archived. Restore the wallet, then record again.',
+    scheduleChanged:
+      'The schedule just changed. Close and open it again to edit.',
     walletsError: "Couldn't load the wallet list.",
     loadingChoices: 'Loading wallets and categories',
     choicesError: "Couldn't load wallets and categories.",

@@ -376,6 +376,17 @@ describe('the schedule write (ADR-074)', () => {
       debtScheduleInputSchema.safeParse({ entries: [], extra: 1 }).success,
     ).toBe(false);
   });
+
+  it.each([
+    ['without what was left', {}, true],
+    ['with nothing left', { seenLeft: '0' }, true],
+    ['with what was left', { seenLeft: '1158619' }, true],
+    ['with a negative left', { seenLeft: '-1' }, false],
+  ])('judges a write %s', (_case, seen, valid) => {
+    expect(
+      debtScheduleInputSchema.safeParse({ entries: [], ...seen }).success,
+    ).toBe(valid);
+  });
 });
 
 describe('the simulation with a payment schedule (ADR-075)', () => {

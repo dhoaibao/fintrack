@@ -189,11 +189,13 @@ export function useDebtActions({
     kind: DebtKind | undefined,
   ): Refusal {
     if (cause instanceof ApiRequestError && cause.code === 'CONFLICT') {
-      // A write into an archived card or Trả sau wallet is refused on a path
-      // of its own.
+      // A stale schedule, and a write into an archived card or Trả sau wallet,
+      // are each refused on a path of their own.
+      const path = cause.details[0]?.path[0];
+      if (path === 'schedule') return { line: formCopy.scheduleChanged };
       return {
         line:
-          cause.details[0]?.path[0] !== 'card'
+          path !== 'card'
             ? formCopy.walletTaken
             : kind === 'pay_later'
               ? formCopy.payLaterArchived

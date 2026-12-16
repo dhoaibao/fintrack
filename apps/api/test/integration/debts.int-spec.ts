@@ -1189,6 +1189,180 @@ describe('debts', () => {
     });
   });
 
+  describe('a Trả sau schedule save (ADR-097)', () => {
+    const bills = (...amounts: string[]) =>
+      amounts.map((amount, index) => ({
+        dueOn: addDays(localToday(), 30 * (index + 1)),
+        amount,
+      }));
+    const original = () => bills('941700', '100000', '116919');
+    const put = (m: Member, debtId: string, body: object) =>
+      m.agent.put(`${m.debtsPath}/${debtId}/schedule`).send(body);
+    const saved = async (m: Member, debtId: string, entries: object[]) =>
+      named(
+        debtsViewSchema.parse(
+          (await put(m, debtId, { entries }).expect(200)).body,
+        ),
+        'Shopee SPayLater',
+      );
+    const spend = (m: Member, walletId: string, amount: string) =>
+      m.agent
+        .post(`${m.base}/transactions`)
+        .send({
+          kind: 'expense',
+          amount,
+          walletId,
+          categoryId: m.foodId,
+          occurredAt: new Date().toISOString(),
+        })
+        .expect(201);
+
+    async function payLater(name: string, owed = '1158619') {
+      const m = await member(name);
+      const debt = named(
+        await m.createDebt({
+          kind: 'pay_later',
+          name: 'Shopee SPayLater',
+          icon: 'card',
+          aprBps: 0,
+          owed,
+          newWallet: { name: 'SPayLater' },
+        }),
+        'Shopee SPayLater',
+      );
+      return { m, debt };
+    }
+
+    it('moves what is owed by the change of a row, with no transaction (AC-1)', async () => {
+      const { m, debt } = await payLater('Bích');
+      await saved(m, debt.id, original());
+
+      const view = debtsViewSchema.parse(
+        (
+          await put(m, debt.id, {
+            entries: bills('1041700', '100000', '116919'),
+            seenLeft: '1158619',
+          }).expect(200)
+        ).body,
+      );
+      expect(named(view, 'Shopee SPayLater').owed).toBe(1_258_619n);
+      expect(view.totals.owed).toBe(1_258_619n);
+      expect(named(await m.view(), 'Shopee SPayLater').owed).toBe(1_258_619n);
+      expect(await storedTransactions(m.workspaceId)).toEqual([]);
+
+      // And back down.
+      expect((await saved(m, debt.id, original())).owed).toBe(1_158_619n);
+    });
+
+    it('compares a partly paid row at what is left of it (AC-1)', async () => {
+      const { m, debt } = await payLater('Cúc');
+      await saved(m, debt.id, original());
+      await m
+        .pay(debt.id, { amount: '500000', walletId: m.walletId })
+        .expect(201);
+
+      expect(
+        (await saved(m, debt.id, bills('441700', '100000', '116919'))).owed,
+      ).toBe(658_619n);
+      expect(
+        (await saved(m, debt.id, bills('541700', '100000', '116919'))).owed,
+      ).toBe(758_619n);
+    });
+
+    it('raises it by an added row and lowers it by a removed one (AC-1)', async () => {
+      const { m, debt } = await payLater('Diệp');
+      await saved(m, debt.id, original());
+
+      const added = [...original(), ...bills('1', '1', '1', '250000').slice(3)];
+      expect((await saved(m, debt.id, added)).owed).toBe(1_408_619n);
+      const [first, , third] = original();
+      expect((await saved(m, debt.id, [first!, third!])).owed).toBe(1_058_619n);
+    });
+
+    it('leaves it on a first schedule and on a cleared one (AC-2)', async () => {
+      const { m, debt } = await payLater('Gấm');
+      expect((await saved(m, debt.id, bills('200000'))).owed).toBe(1_158_619n);
+      expect((await saved(m, debt.id, [])).owed).toBe(1_158_619n);
+    });
+
+    it('leaves it when every row is covered, or nothing is owed (AC-2)', async () => {
+      const { m, debt } = await payLater('Hạ', '300000');
+      await saved(m, debt.id, bills('100000'));
+      await m
+        .pay(debt.id, { amount: '100000', walletId: m.walletId })
+        .expect(201);
+      expect((await saved(m, debt.id, bills('200000'))).owed).toBe(200_000n);
+
+      await m
+        .pay(debt.id, { amount: '200000', walletId: m.walletId })
+        .expect(201);
+      expect((await saved(m, debt.id, bills('500000'))).owed).toBe(0n);
+    });
+
+    it('keeps what was spent outside the schedule (AC-3)', async () => {
+      const { m, debt } = await payLater('Khuê');
+      await saved(m, debt.id, original());
+      await spend(m, debt.walletId!, '300000');
+
+      expect(
+        (await saved(m, debt.id, bills('1041700', '100000', '116919'))).owed,
+      ).toBe(1_558_619n);
+    });
+
+    it('stops at zero, and leaves no credit for later spending (AC-4)', async () => {
+      const { m, debt } = await payLater('Loan', '100000');
+      const rows = bills('200000', '100000');
+      expect((await saved(m, debt.id, rows)).owed).toBe(100_000n);
+
+      expect((await saved(m, debt.id, [rows[1]!])).owed).toBe(0n);
+      await spend(m, debt.walletId!, '50000');
+      expect(named(await m.view(), 'Shopee SPayLater').owed).toBe(50_000n);
+    });
+
+    it('refuses a save from an editor opened before a payment (AC-5)', async () => {
+      const { m, debt } = await payLater('Mận');
+      await saved(m, debt.id, original());
+      await m
+        .pay(debt.id, { amount: '500000', walletId: m.walletId })
+        .expect(201);
+      const before = named(await m.view(), 'Shopee SPayLater');
+      const stored = () => db.select().from(debts).where(eq(debts.id, debt.id));
+      const keptBefore = await stored();
+
+      const response = await put(m, debt.id, {
+        entries: original(),
+        seenLeft: '1158619',
+      }).expect(409);
+      expect(apiErrorSchema.parse(response.body)).toMatchObject({
+        code: 'CONFLICT',
+        details: [{ path: ['schedule'] }],
+      });
+      expect(named(await m.view(), 'Shopee SPayLater')).toEqual(before);
+      expect(await stored()).toEqual(keptBefore);
+
+      await put(m, debt.id, {
+        entries: bills('441700', '100000', '116919'),
+        seenLeft: '658619',
+      }).expect(200);
+    });
+
+    it('leaves what a card owes alone, whatever was seen (AC-6)', async () => {
+      const m = await member('Nga');
+      const card = named(await m.createDebt(m.card()), 'Thẻ tín dụng VIB');
+      await put(m, card.id, { entries: bills('100000') }).expect(200);
+
+      const view = debtsViewSchema.parse(
+        (
+          await put(m, card.id, {
+            entries: bills('900000'),
+            seenLeft: '1',
+          }).expect(200)
+        ).body,
+      );
+      expect(named(view, 'Thẻ tín dụng VIB').owed).toBe(card.owed);
+    });
+  });
+
   describe('the payment schedule (ADR-074)', () => {
     /** The SPayLater case: 0% and three bills that skip the coming month. */
     const spay = (m: Member) =>
