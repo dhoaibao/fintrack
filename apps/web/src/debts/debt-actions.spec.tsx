@@ -1275,7 +1275,7 @@ describe('the payment schedule (ADR-074, AC-7)', () => {
     expect((await saveButton()).disabled).toBe(false);
   });
 
-  it('says that the schedule changed when the server finds it stale (ADR-097)', async () => {
+  it('says that the schedule changed when the server finds it stale (ADR-098)', async () => {
     const { user } = open({
       path,
       view: viewOf(spay()),

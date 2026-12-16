@@ -921,7 +921,7 @@ export class DebtService {
    * The debt keeps what its payments count as now, so that only the payments
    * made after this save cover the new rows. On a Trả sau, what is owed moves
    * by the difference between the new rows and what was left on the old ones
-   * (ADR-097).
+   * (ADR-098).
    */
   async setSchedule(
     workspaceId: string,

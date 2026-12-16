@@ -230,7 +230,7 @@ export const debtScheduleInputSchema = z
     /**
      * What was left on the rows that the sender edited. A Trả sau save moves
      * what is owed by the difference to it, so the server refuses a stale one
-     * (ADR-097).
+     * (ADR-098).
      */
     seenLeft: vndTotalSchema.optional(),
   })

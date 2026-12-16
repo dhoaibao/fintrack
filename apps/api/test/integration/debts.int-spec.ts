@@ -1189,7 +1189,7 @@ describe('debts', () => {
     });
   });
 
-  describe('a Trả sau schedule save (ADR-097)', () => {
+  describe('a Trả sau schedule save (ADR-098)', () => {
     const bills = (...amounts: string[]) =>
       amounts.map((amount, index) => ({
         dueOn: addDays(localToday(), 30 * (index + 1)),
