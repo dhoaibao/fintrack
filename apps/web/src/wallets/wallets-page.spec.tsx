@@ -680,6 +680,11 @@ describe('the archive of a wallet', () => {
 
   const confirmation = () => screen.findByRole('alertdialog');
 
+  async function openArchived(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: 'Đã lưu trữ' }));
+    return screen.getByRole('list', { name: 'Đã lưu trữ' });
+  }
+
   async function askFromMenu(
     user: ReturnType<typeof userEvent.setup>,
     name: string,
@@ -716,18 +721,32 @@ describe('the archive of a wallet', () => {
     expect(server.writes).toEqual([
       { call: `POST /${walletId(2)}/archive`, body: { rules: 1, goals: 2 } },
     ]);
-    const archived = within(
-      await screen.findByRole('list', { name: 'Đã lưu trữ' }),
-    );
-    expect(archived.getByRole('listitem').textContent).toContain(
-      'TechcombankLưu trữ 12/2026',
-    );
+    const toggle = await screen.findByRole('button', { name: 'Đã lưu trữ' });
+    await waitFor(() => expect(document.activeElement).toBe(toggle));
     expect(rows().join()).not.toContain('Techcombank');
     expect(screen.getByText('4 ví đang dùng · 1 ví đã lưu trữ')).toBeTruthy();
     expect(screen.getByText('Đã lưu trữ ví Techcombank')).toBeTruthy();
-    await waitFor(() =>
-      expect(document.activeElement?.textContent).toBe('Đã lưu trữ'),
+    const archived = within(await openArchived(user));
+    expect(archived.getByRole('listitem').textContent).toContain(
+      'TechcombankLưu trữ 12/2026',
     );
+  });
+
+  it('keeps the archived list closed until its heading is pressed', async () => {
+    server = walletServer(WITH_ARCHIVED());
+    vi.stubGlobal('fetch', server.fetch);
+    const { user } = open();
+    await loaded();
+    const toggle = screen.getByRole('button', { name: 'Đã lưu trữ' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('list', { name: 'Đã lưu trữ' })).toBeNull();
+
+    await user.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('list', { name: 'Đã lưu trữ' })).toBeTruthy();
+
+    await user.click(toggle);
+    expect(screen.queryByRole('list', { name: 'Đã lưu trữ' })).toBeNull();
   });
 
   it('says why a wallet cannot be archived, and offers only the way out', async () => {
@@ -782,7 +801,7 @@ describe('the archive of a wallet', () => {
     vi.stubGlobal('fetch', server.fetch);
     const { user } = open();
     await loaded();
-    const archived = screen.getByRole('list', { name: 'Đã lưu trữ' });
+    const archived = await openArchived(user);
     // 01/11 on the workspace's clock.
     expect(archived.textContent).toContain('ZaloPayLưu trữ 11/2026');
 
@@ -813,10 +832,10 @@ describe('the archive of a wallet', () => {
         });
       }),
     );
-    open();
+    const { user } = open();
     await loaded();
 
-    expect(screen.getByRole('list', { name: 'Đã lưu trữ' })).toBeTruthy();
+    expect(await openArchived(user)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Khôi phục/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Thao tác khác/ })).toBeNull();
   });

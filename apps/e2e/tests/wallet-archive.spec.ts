@@ -13,6 +13,9 @@ const rows = (page: Page, list: 'Đang dùng' | 'Đã lưu trữ') =>
 
 const confirmation = (page: Page) => page.getByRole('alertdialog');
 
+const archivedToggle = (page: Page) =>
+  page.getByRole('button', { name: 'Đã lưu trữ', exact: true });
+
 /** Writes what the test starts from, through the API of the signed-in page. */
 async function setUp(page: Page) {
   const listed = await page.request.get('/api/workspaces');
@@ -116,6 +119,11 @@ test('a wallet is archived with what uses it, and restored', async ({
       .click();
     await expect(confirmation(page)).toBeHidden();
     const month = `${clock().slice(5, 7)}/${clock().slice(0, 4)}`;
+    await expect(archivedToggle(page)).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    await archivedToggle(page).click();
     await expect(rows(page, 'Đã lưu trữ')).toContainText([
       `ZaloPayLưu trữ ${month}`,
     ]);
@@ -143,6 +151,7 @@ test('a wallet is archived with what uses it, and restored', async ({
 
   await test.step('restore brings it back and turns nothing on', async () => {
     await page.goto('/wallets');
+    await archivedToggle(page).click();
     await page.getByRole('button', { name: 'Khôi phục ví ZaloPay' }).click();
     await expect(page.getByRole('list', { name: 'Đã lưu trữ' })).toBeHidden();
     // In its old place, before the wallets made after it.
@@ -182,6 +191,7 @@ test.describe('on a phone', () => {
     await expect(confirmation(page)).toContainText('Lưu trữ ví “ZaloPay”?');
     await confirmation(page).getByRole('button', { name: 'Lưu trữ ví' }).tap();
     await expect(confirmation(page)).toBeHidden();
+    await archivedToggle(page).tap();
     await expect(rows(page, 'Đã lưu trữ')).toHaveCount(1);
     await expect(rows(page, 'Đang dùng')).toHaveCount(1);
 

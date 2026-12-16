@@ -58,7 +58,7 @@ export function WalletsPage() {
   const [asked, setAsked] = useState<{ open: boolean; wallet?: Wallet }>({
     open: false,
   });
-  const archivedHeading = useRef<HTMLHeadingElement>(null);
+  const archivedHeading = useRef<HTMLButtonElement>(null);
   // The row of an archived wallet is gone, so the focus goes to where it went.
   const archived = useRef(false);
   const { toast } = useToast();
@@ -387,7 +387,7 @@ function Archived({
   phone,
   owner,
 }: {
-  ref: Ref<HTMLHeadingElement>;
+  ref: Ref<HTMLButtonElement>;
   workspaceId: string;
   wallets: readonly Wallet[];
   timezone: string;

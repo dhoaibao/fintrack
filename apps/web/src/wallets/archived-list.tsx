@@ -1,15 +1,17 @@
 /** "Đã lưu trữ" of S10 (ADR-066). */
 import type { Wallet } from '@fintrack/shared';
 import { AmountText, Button, Card, cn, useCopy } from '@fintrack/ui';
-import { forwardRef } from 'react';
+import { ChevronRight } from 'lucide-react';
+import { forwardRef, useId, useState } from 'react';
 import { toFormDateTimeParts } from '../lib/date.js';
 import { Badge } from '../overview/block-parts.js';
 import { WALLET_TYPE_LABELS } from '../overview/copy.js';
 import { ARCHIVE_COPY, lastDigits } from './copy.js';
 import { WalletTile } from './wallet-tile.js';
 
+/** The ref is the button that opens the list, which takes the focus. */
 export const ArchivedList = forwardRef<
-  HTMLHeadingElement,
+  HTMLButtonElement,
   {
     wallets: readonly Wallet[];
     timezone: string;
@@ -21,8 +23,10 @@ export const ArchivedList = forwardRef<
   }
 >(function ArchivedList(
   { wallets, timezone, phone, onRestore, restoring },
-  heading,
+  toggle,
 ) {
+  const [open, setOpen] = useState(false);
+  const bodyId = useId();
   const copy = useCopy(ARCHIVE_COPY);
   const typeLabels = useCopy(WALLET_TYPE_LABELS);
   const rows = wallets.map((wallet) => (
@@ -81,16 +85,33 @@ export const ArchivedList = forwardRef<
 
   const title = (
     <h2
-      ref={heading}
-      tabIndex={-1}
-      className={cn(
-        'rounded-badge outline-hidden focus-visible:shadow-halo-button',
+      className={
         phone
-          ? 'px-1 pt-1 text-small font-semibold text-text-muted'
-          : 'text-card-title text-text',
-      )}
+          ? 'text-small font-semibold text-text-muted'
+          : 'text-card-title text-text'
+      }
     >
-      {copy.section}
+      <button
+        ref={toggle}
+        type="button"
+        aria-expanded={open}
+        aria-controls={open ? bodyId : undefined}
+        onClick={() => setOpen(!open)}
+        className={cn(
+          'flex w-full cursor-pointer items-center justify-between gap-3 text-left outline-hidden focus-visible:shadow-halo-button',
+          phone ? 'min-h-11 rounded-control px-1' : 'rounded-badge',
+        )}
+      >
+        {copy.section}
+        <ChevronRight
+          aria-hidden="true"
+          className={cn(
+            'size-4 flex-none text-text-muted',
+            open && 'rotate-90',
+          )}
+          strokeWidth={2.4}
+        />
+      </button>
     </h2>
   );
   const list = <ul aria-label={copy.section}>{rows}</ul>;
@@ -99,19 +120,25 @@ export const ArchivedList = forwardRef<
     return (
       <>
         {title}
-        <Card padding="none" className="px-4 py-0.5">
-          {list}
-        </Card>
+        {open ? (
+          <Card id={bodyId} padding="none" className="px-4 py-0.5">
+            {list}
+          </Card>
+        ) : null}
       </>
     );
   }
   return (
-    <Card padding="none" className="px-5 pt-5 pb-2">
-      <div className="flex flex-col gap-0.5 pb-2">
-        {title}
-        <p className="text-small text-text-muted">{copy.sectionNote}</p>
-      </div>
-      {list}
+    <Card padding="none" className={cn('px-5 pt-5', open ? 'pb-2' : 'pb-5')}>
+      {title}
+      {open ? (
+        <div id={bodyId}>
+          <p className="pt-0.5 pb-2 text-small text-text-muted">
+            {copy.sectionNote}
+          </p>
+          {list}
+        </div>
+      ) : null}
     </Card>
   );
 });
