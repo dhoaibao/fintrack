@@ -8,9 +8,7 @@ export default defineConfig({
     include: ['test/integration/*.int-spec.ts'],
     globalSetup: ['test/integration/support/global-setup.ts'],
     setupFiles: ['test/integration/support/use-test-database.ts'],
-    // The files share one database, so more workers raise the chance that one
-    // file sees another's rows.
-    maxWorkers: 2,
+    fileParallelism: false,
     testTimeout: 30_000,
     hookTimeout: 30_000,
     env: {
