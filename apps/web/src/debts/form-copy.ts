@@ -51,6 +51,9 @@ export const FORM_COPY = defineCopy(
     principal: 'Số tiền vay ban đầu',
     owed: 'Dư nợ hiện tại',
     owedHint: 'Chép từ sao kê mới nhất để số dư khớp.',
+    owedOptional: 'Dư nợ hiện tại (không bắt buộc)',
+    owedLaterHint:
+      'Để trống nếu chưa nợ; khi đó dư nợ là tổng lịch trả bạn nhập.',
     apr: 'Lãi suất (%/năm)',
     aprPlaceholder: 'Ví dụ: 28 hoặc 12,5',
     line: 'Lãi suất, mức trả tối thiểu và ngày đến hạn',
@@ -103,6 +106,9 @@ export const FORM_COPY = defineCopy(
     principal: 'Amount first borrowed',
     owed: 'Current balance owed',
     owedHint: 'Copy it from the latest statement so the balance matches.',
+    owedOptional: 'Current balance owed (optional)',
+    owedLaterHint:
+      'Leave it empty if nothing is owed yet; it then becomes the total of the schedule you enter.',
     apr: 'Interest rate (%/year)',
     aprPlaceholder: 'For example: 28 or 12,5',
     line: 'Interest rate, minimum payment, and due date',

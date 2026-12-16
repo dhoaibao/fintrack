@@ -43,8 +43,10 @@ export function ScheduleCard({
   const copy = useCopy(SCHEDULE_COPY);
   const purchase = useCopy(PURCHASE_COPY);
   const next = nextRowOf(debt);
-  // A paid-off debt has nothing left to schedule.
-  const editable = actions !== undefined && debt.owed > 0n;
+  // A paid-off debt has nothing left to schedule, except a Trả sau, which
+  // takes its rows as what is owed (ADR-099).
+  const editable =
+    actions !== undefined && (debt.owed > 0n || debt.kind === 'pay_later');
 
   return (
     <Card padding="none" className="flex flex-col px-5 py-4">

@@ -1285,7 +1285,7 @@ describe('debts', () => {
       expect((await saved(m, debt.id, [])).owed).toBe(1_158_619n);
     });
 
-    it('leaves it when every row is covered, or nothing is owed (AC-2)', async () => {
+    it('leaves it when every row is covered, and takes the rows once nothing is owed', async () => {
       const { m, debt } = await payLater('Hạ', '300000');
       await saved(m, debt.id, bills('100000'));
       await m
@@ -1296,7 +1296,96 @@ describe('debts', () => {
       await m
         .pay(debt.id, { amount: '200000', walletId: m.walletId })
         .expect(201);
-      expect((await saved(m, debt.id, bills('500000'))).owed).toBe(0n);
+      expect((await saved(m, debt.id, bills('500000'))).owed).toBe(500_000n);
+    });
+
+    it('owes the sum of the first rows of a new one that owed nothing (ADR-099)', async () => {
+      const { m, debt } = await payLater('Oanh', '0');
+      expect((await saved(m, debt.id, [])).owed).toBe(0n);
+
+      const after = await saved(m, debt.id, original());
+      expect(after.owed).toBe(1_158_619n);
+      expect(after.schedule.map((row) => row.left)).toEqual([
+        941_700n,
+        100_000n,
+        116_919n,
+      ]);
+      expect(await storedTransactions(m.workspaceId)).toEqual([]);
+    });
+
+    it('owes exactly the rows on a wallet that was paid past zero (ADR-099)', async () => {
+      const { m, debt } = await payLater('Phương', '0');
+      await m.agent
+        .post(`${m.base}/transactions`)
+        .send({
+          kind: 'transfer',
+          amount: '200000',
+          walletId: m.walletId,
+          toWalletId: debt.walletId,
+          occurredAt: new Date().toISOString(),
+        })
+        .expect(201);
+
+      expect((await saved(m, debt.id, bills('500000'))).owed).toBe(500_000n);
+    });
+
+    it('raises nothing on an archived wallet (ADR-099)', async () => {
+      const { m, debt } = await payLater('Quế', '0');
+      await db
+        .update(wallets)
+        .set({ archivedAt: new Date() })
+        .where(eq(wallets.id, debt.walletId!));
+      const stored = () => db.select().from(debts).where(eq(debts.id, debt.id));
+      const keptBefore = await stored();
+
+      const response = await put(m, debt.id, {
+        entries: bills('100000'),
+      }).expect(409);
+      expect(apiErrorSchema.parse(response.body)).toMatchObject({
+        code: 'CONFLICT',
+        details: [{ path: ['card'] }],
+      });
+      expect(await stored()).toEqual(keptBefore);
+      expect(named(await m.view(), 'Shopee SPayLater').schedule).toEqual([]);
+
+      await put(m, debt.id, { entries: [] }).expect(200);
+    });
+
+    it('refuses a save from an editor opened on the other side of zero (ADR-099)', async () => {
+      const { m, debt } = await payLater('Sen', '300000');
+      const open = { entries: bills('300000'), seenLeft: '0' };
+      await put(m, debt.id, { ...open, seenOwed: '0' }).expect(409);
+
+      await m
+        .pay(debt.id, { amount: '300000', walletId: m.walletId })
+        .expect(201);
+      const response = await put(m, debt.id, {
+        ...open,
+        seenOwed: '300000',
+      }).expect(409);
+      expect(apiErrorSchema.parse(response.body)).toMatchObject({
+        code: 'CONFLICT',
+        details: [{ path: ['schedule'] }],
+      });
+      const after = named(await m.view(), 'Shopee SPayLater');
+      expect(after.owed).toBe(0n);
+      expect(after.schedule).toEqual([]);
+
+      await put(m, debt.id, { ...open, seenOwed: '0' }).expect(200);
+    });
+
+    it('takes a save whose owed moved without crossing zero (ADR-099)', async () => {
+      const { m, debt } = await payLater('Thảo', '300000');
+      await m
+        .pay(debt.id, { amount: '100000', walletId: m.walletId })
+        .expect(201);
+
+      await put(m, debt.id, {
+        entries: bills('200000'),
+        seenLeft: '0',
+        seenOwed: '300000',
+      }).expect(200);
+      expect(named(await m.view(), 'Shopee SPayLater').owed).toBe(200_000n);
     });
 
     it('keeps what was spent outside the schedule (AC-3)', async () => {

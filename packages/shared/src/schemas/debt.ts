@@ -233,6 +233,12 @@ export const debtScheduleInputSchema = z
      * (ADR-098).
      */
     seenLeft: vndTotalSchema.optional(),
+    /**
+     * What was owed when the sender opened the editor. A Trả sau that owes
+     * nothing takes its rows as what is owed, so the server refuses a save
+     * that crossed zero since (ADR-099).
+     */
+    seenOwed: vndTotalSchema.optional(),
   })
   .superRefine((input, context) => {
     const seen = new Set<string>();

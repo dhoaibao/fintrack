@@ -250,8 +250,15 @@ export function DebtForm({
     if (!trimmedName || trimmedName.length > 100) wrong(found, 'name');
     const aprBps = readApr(apr);
     if (aprBps === null) wrong(found, 'aprBps');
-    // An empty field is not "nothing owed".
-    const owedNow = owed.text.trim() === '' ? null : owed.read({ zero: true });
+    // An empty field is not "nothing owed", except on a new Trả sau, whose
+    // schedule then says what is owed (ADR-099). Emptying a stored figure
+    // stays an error.
+    const owedEmpty = owed.text.trim() === '';
+    const owedNow = !owedEmpty
+      ? owed.read({ zero: true })
+      : isLater && !original
+        ? 0n
+        : null;
     if (owedNow === null) wrong(found, 'owed');
 
     const minimumEmpty = minPayment.text.trim() === '';
@@ -611,7 +618,7 @@ export function DebtForm({
 
         <div className="flex flex-col gap-1.5">
           <Amount
-            label={copy.owed}
+            label={isLater && !original ? copy.owedOptional : copy.owed}
             describedBy={`${hintId}-owed`}
             text={owed.text}
             error={errors.owed}
@@ -624,7 +631,7 @@ export function DebtForm({
             id={`${hintId}-owed`}
             className="text-caption leading-[17px] font-medium text-text-muted"
           >
-            {copy.owedHint}
+            {isLater && !original ? copy.owedLaterHint : copy.owedHint}
           </p>
         </div>
         <div className="grid grid-cols-2 items-start gap-3">

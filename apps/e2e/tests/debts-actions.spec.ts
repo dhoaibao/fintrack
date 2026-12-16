@@ -353,7 +353,10 @@ test('the owner adds a Trả sau and enters its schedule at both widths', async 
     await expect(form.getByLabel('Ngày sao kê')).toHaveCount(0);
     await form.getByLabel('Tên khoản nợ').fill('Shopee SPayLater');
     await form.getByLabel('Tên ví trả sau').fill('SPayLater');
-    await form.getByLabel('Dư nợ hiện tại').fill('1.158.619');
+    // Left empty: the schedule below is what will be owed (ADR-099).
+    await expect(
+      form.getByLabel('Dư nợ hiện tại (không bắt buộc)'),
+    ).toHaveValue('');
     await shot('form');
     await expectNoSidewaysScroll(page);
     await press('Lưu', form);
@@ -385,6 +388,17 @@ test('the owner adds a Trả sau and enters its schedule at both widths', async 
     await expect(
       list.getByRole('link', { name: 'Shopee SPayLater' }),
     ).toBeVisible();
+    await expect(
+      list.getByRole('listitem').filter({ hasText: 'Shopee SPayLater' }),
+    ).toContainText('941.700');
+    const listed = await page.request.get('/api/workspaces');
+    const { workspaces } = (await listed.json()) as {
+      workspaces: { id: string }[];
+    };
+    const stored = await page.request.get(
+      `/api/workspaces/${workspaces[0]!.id}/debts`,
+    );
+    expect(await stored.json()).toMatchObject({ totals: { owed: '941700' } });
     await expect(
       page.getByRole('progressbar', { name: /Shopee SPayLater/ }),
     ).toHaveCount(0);

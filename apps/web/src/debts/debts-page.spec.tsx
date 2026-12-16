@@ -772,6 +772,19 @@ describe('the payment schedule (ADR-074, AC-7)', () => {
     expect(pageText()).toContain('Đã trả đủ');
     expect(screen.queryByRole('button', { name: 'Sửa lịch' })).toBeNull();
   });
+
+  it('keeps the edit on a Trả sau that owes nothing (ADR-099)', async () => {
+    open({
+      path: `/debts/${id(601)}`,
+      view: viewOf(
+        spay({ kind: 'pay_later', owed: 0n, rank: null, schedule: [] }),
+      ),
+    });
+
+    expect(
+      await screen.findByRole('button', { name: 'Sửa lịch' }),
+    ).toBeTruthy();
+  });
 });
 
 describe('a Trả sau with no limit (ADR-076)', () => {

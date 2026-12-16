@@ -947,13 +947,31 @@ export class DebtService {
 
       const counted = await this.paymentsCounted(tx, row, timezone);
       let owedBase: bigint | undefined;
-      if (row.kind === 'pay_later') {
-        const owed = await this.owedOf(tx, row, timezone);
+      if (row.kind === 'pay_later' && row.walletId !== null) {
+        // Held after the debt, as a payment holds it, so that no archive comes
+        // between this check and the write.
+        const named = await this.walletService.findForWrite(
+          row.workspaceId,
+          [row.walletId],
+          tx,
+        );
+        // Read once: a balance read again for the new base could hold an
+        // expense that `owed` does not, which the base would then cancel.
+        const part = await this.ledgerPart(tx, row.workspaceId, row, timezone);
+        const owed = atLeastZero(row.owedBase - part);
         const shown = await this.shownSchedule(tx, row, owed, counted);
         const leftBefore = shown.reduce((sum, each) => sum + each.left, 0n);
         // A payment or a purchase since the editor opened would otherwise be
-        // undone by the difference below.
-        if (input.seenLeft !== undefined && input.seenLeft !== leftBefore) {
+        // undone below. At zero nothing is left on the rows either way, so
+        // crossing zero is told from what was owed (ADR-099).
+        const crossedZero =
+          input.seenOwed !== undefined &&
+          input.seenOwed !== owed &&
+          (input.seenOwed === 0n || owed === 0n);
+        if (
+          crossedZero ||
+          (input.seenLeft !== undefined && input.seenLeft !== leftBefore)
+        ) {
           throw new AppError(
             'CONFLICT',
             HttpStatus.CONFLICT,
@@ -961,18 +979,25 @@ export class DebtService {
             [{ path: ['schedule'], message: 'The schedule has changed' }],
           );
         }
-        // With nothing left, the new rows split what is already owed; and
-        // clearing the rows only stops tracking them.
-        if (leftBefore > 0n && input.entries.length > 0) {
+        // With something owed and nothing left, the new rows split what is
+        // already owed; and clearing the rows only stops tracking them.
+        if (input.entries.length > 0 && (leftBefore > 0n || owed === 0n)) {
           const total = input.entries.reduce(
             (sum, entry) => sum + entry.amount,
             0n,
           );
           // Zero is applied before the base is worked out, so that a removal
           // leaves no credit to swallow later spending.
-          owedBase =
-            atLeastZero(owed + total - leftBefore) +
-            (await this.ledgerPart(tx, row.workspaceId, row, timezone));
+          const next = atLeastZero(owed + total - leftBefore);
+          if (next > owed && named.get(row.walletId)?.archived) {
+            throw new AppError(
+              'CONFLICT',
+              HttpStatus.CONFLICT,
+              'The card wallet is archived',
+              [{ path: ['card'], message: 'The card wallet is archived' }],
+            );
+          }
+          owedBase = next + part;
         }
       }
 

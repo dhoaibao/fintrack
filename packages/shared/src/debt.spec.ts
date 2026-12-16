@@ -382,6 +382,9 @@ describe('the schedule write (ADR-074)', () => {
     ['with nothing left', { seenLeft: '0' }, true],
     ['with what was left', { seenLeft: '1158619' }, true],
     ['with a negative left', { seenLeft: '-1' }, false],
+    ['with nothing owed', { seenOwed: '0' }, true],
+    ['with what was owed', { seenOwed: '1158619' }, true],
+    ['with a negative owed', { seenOwed: '-1' }, false],
   ])('judges a write %s', (_case, seen, valid) => {
     expect(
       debtScheduleInputSchema.safeParse({ entries: [], ...seen }).success,

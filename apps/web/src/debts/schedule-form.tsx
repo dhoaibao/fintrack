@@ -77,6 +77,7 @@ export function ScheduleForm({
   const [seenLeft] = useState(() =>
     debt.schedule.reduce((sum, row) => sum + row.left, 0n),
   );
+  const [seenOwed] = useState(debt.owed);
   const [formError, setFormError] = useState<string | null>(null);
 
   const problems = dateProblems(lines, today, copy);
@@ -106,7 +107,8 @@ export function ScheduleForm({
       amount: line.amount!,
     }));
     const refusal = await save(
-      () => setDebtSchedule(workspaceId, debt.id, { entries, seenLeft }),
+      () =>
+        setDebtSchedule(workspaceId, debt.id, { entries, seenLeft, seenOwed }),
       copy.saved,
     );
     if (!refusal) return;

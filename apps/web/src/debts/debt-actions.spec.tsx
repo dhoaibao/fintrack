@@ -1155,6 +1155,7 @@ describe('the payment schedule (ADR-074, AC-7)', () => {
             { dueOn: '2027-03-10', amount: '116919' },
           ],
           seenLeft: '1158619',
+          seenOwed: '1158619',
         },
       },
     ]);
@@ -1186,6 +1187,7 @@ describe('the payment schedule (ADR-074, AC-7)', () => {
     expect(server.writes[0]!.body).toEqual({
       entries: [{ dueOn: '2027-02-10', amount: '40000' }],
       seenLeft: '40000',
+      seenOwed: '1158619',
     });
   });
 
@@ -1233,6 +1235,7 @@ describe('the payment schedule (ADR-074, AC-7)', () => {
     expect(server.writes[0]!.body).toEqual({
       entries: [],
       seenLeft: '941700',
+      seenOwed: '1158619',
     });
   });
 
@@ -1377,7 +1380,7 @@ describe('the Trả sau kind (ADR-076)', () => {
     ]);
     await type(user, 'Tên khoản nợ', 'Shopee SPayLater');
     await type(user, 'Tên ví trả sau', 'SPayLater');
-    await type(user, 'Dư nợ hiện tại', '1.158.619');
+    await type(user, 'Dư nợ hiện tại (không bắt buộc)', '1.158.619');
     expect(
       dialog.getByLabelText('Trả tối thiểu (không bắt buộc)'),
     ).toBeTruthy();
@@ -1409,6 +1412,39 @@ describe('the Trả sau kind (ADR-076)', () => {
     expect(server.writes).toHaveLength(1);
   });
 
+  it('sends a new Trả sau with nothing owed when the field is empty (ADR-099)', async () => {
+    const { server, user } = open({ after: withLater() });
+    await user.click(await button('Thêm khoản nợ'));
+    await pickKind(user, 'Trả sau');
+    await type(user, 'Tên khoản nợ', 'Shopee SPayLater');
+    await type(user, 'Tên ví trả sau', 'SPayLater');
+    expect(
+      (await inForm()).getByText(
+        'Để trống nếu chưa nợ; khi đó dư nợ là tổng lịch trả bạn nhập.',
+      ),
+    ).toBeTruthy();
+    await press(user, 'Lưu');
+
+    await screen.findByRole('dialog', {
+      name: 'Sửa lịch trả · Shopee SPayLater',
+    });
+    expect(server.writes[0]!.body).toMatchObject({
+      kind: 'pay_later',
+      owed: '0',
+    });
+  });
+
+  it('still asks a new card for what it owes', async () => {
+    const { server, user } = open();
+    await user.click(await button('Thêm khoản nợ'));
+    await pickKind(user, 'Thẻ tín dụng');
+    const owed = (await inForm()).getByLabelText('Dư nợ hiện tại');
+    await press(user, 'Lưu');
+
+    await waitFor(() => expect(owed.getAttribute('aria-invalid')).toBe('true'));
+    expect(server.writes).toEqual([]);
+  });
+
   it('takes a free wallet, a minimum and a due day when given', async () => {
     const { server, user } = open({ after: withLater() });
     await user.click(await button('Thêm khoản nợ'));
@@ -1416,7 +1452,7 @@ describe('the Trả sau kind (ADR-076)', () => {
     await type(user, 'Tên khoản nợ', 'Shopee SPayLater');
     await choose(user, 'Ví trả sau', 'Thẻ chưa dùng');
     expect((await inForm()).queryByLabelText('Tên ví trả sau')).toBeNull();
-    await type(user, 'Dư nợ hiện tại', '1.158.619');
+    await type(user, 'Dư nợ hiện tại (không bắt buộc)', '1.158.619');
     await type(user, /^Trả tối thiểu/, '300k');
     await choose(user, 'Ngày đến hạn', 'Ngày 10');
     await press(user, 'Lưu');
@@ -1501,7 +1537,7 @@ describe('the Trả sau kind (ADR-076)', () => {
     await pickKind(user, 'Trả sau');
     await type(user, 'Tên khoản nợ', 'Shopee SPayLater');
     await type(user, 'Tên ví trả sau', 'SPayLater');
-    await type(user, 'Dư nợ hiện tại', '1.158.619');
+    await type(user, 'Dư nợ hiện tại (không bắt buộc)', '1.158.619');
     await press(user, 'Lưu');
 
     expect(
@@ -1870,7 +1906,7 @@ describe('buying on Trả sau (ADR-077)', () => {
     ).toBeTruthy();
     await type(user, 'Tên khoản nợ', 'Shopee SPayLater');
     await type(user, 'Tên ví trả sau', 'SPayLater');
-    await type(user, 'Dư nợ hiện tại', '1.158.619');
+    await type(user, 'Dư nợ hiện tại (không bắt buộc)', '1.158.619');
     await press(user, 'Lưu');
 
     await screen.findByRole('dialog', {
