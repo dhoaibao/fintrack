@@ -12,7 +12,7 @@ ADR-074 keeps what a debt owes and its payment schedule apart: a save replaces t
 
 - **The difference moves what is owed.** On a save of a `pay_later` schedule, under the lock on the debt, owed becomes owed before plus the sum of the new amounts less the sum of what was left on the rows as a read showed them. It is restated in `owed_base` as an edit of the owed amount is, and no transaction is created, so balances, spending, and the budget do not move.
 - **Zero first.** A difference that would take owed below 0 gives 0, and `owed_base` is worked out from that, so that no credit is left to swallow later spending.
-- **Nothing left before, nothing moves.** With no rows, every row covered, or nothing owed, the new rows split what is already owed, and owed stays.
+- **Nothing left before, nothing moves.** With no rows, every row covered, or nothing owed, the new rows split what is already owed, and owed stays. _Superseded in part by [ADR-099](ADR-099-pay-later-owed-from-schedule.md): with nothing owed, the sum of the new rows becomes what is owed._
 - **Clearing is not paying.** An empty list stops tracking the rows and leaves owed.
 - **A stale editor is refused.** The write takes an optional `seenLeft`, the sum of what was left when the editor opened. A Trả sau save whose `seenLeft` is not that sum now answers `409` on the path `schedule` and stores nothing: without it, a payment made after the editor opened would be added back. A client that sends none is not checked.
 - **Cards and loans keep ADR-074.** A card's schedule is often one part of a statement, and a loan's may hold interest.
