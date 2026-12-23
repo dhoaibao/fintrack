@@ -17,7 +17,7 @@ This is the third run of the [program record](../specs/bun-migration.md). The us
   - `--environment=jsdom` and a preload in `packages/ui`, `apps/web`, and `apps/admin`; `--timeout 15000` in the two apps.
   - `--tsconfig-override` in `apps/api`: Bun does not follow its `extends` to the decorator settings.
   - `apps/api/test/setup-env.ts` sets the variables of the tests, so that the shell's values do not win.
-- **`bun test` has no global setup,** so `bun run test:integration` starts `test/integration/support/run-integration.ts`. It creates and migrates a database, runs the files one at a time, and drops the database after a pass, a failure, or an interrupt (SIGINT, SIGTERM, or SIGHUP). Nothing can catch SIGKILL.
+- **`bun test` has no global setup,** so `bun run test:integration` starts `test/integration/support/run-integration.ts`. It creates and migrates a database, runs the files one at a time, and drops the database after a pass, a failure, or an interrupt (SIGINT, SIGTERM, SIGHUP, or SIGQUIT). Nothing can catch SIGKILL. Turborepo does not pass SIGQUIT on: after Ctrl+\ on `bun run test:integration` the prompt returns, the tests go on, and the database is dropped when they end. Stop a run with Ctrl+C.
 - **The three jsdom setups turn React's `act` warnings off.** Testing Library turns them on when `beforeAll` is a global, which Bun always provides; Vitest did not.
 
 ## Consequences

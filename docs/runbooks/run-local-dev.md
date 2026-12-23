@@ -160,7 +160,7 @@ Keep `bun run dev` running and use a second terminal.
 
 7. With a valid `BREVO_API_KEY` and `EMAIL_FROM` in `.env`, open `http://localhost:5173/sign-up`, create an account, open the verification link in your inbox, and confirm it returns to `/verify-email` and lands in the authenticated FinTrack shell.
 
-8. The integration tests pass. They need only the services from step 2, not `bun run dev`. A running `bun run dev` can stay up; the build restarts its API and worker, because both write to the same build output. Each run creates its own database, named `fintrack_it_` plus a random suffix, drops it at the end, and leaves the one in `DATABASE_URL` unchanged. The database user must be allowed to create databases. A run that is interrupted can leave its database behind.
+8. The integration tests pass. They need only the services from step 2, not `bun run dev`. A running `bun run dev` can stay up; the build restarts its API and worker, because both write to the same build output. Each run creates its own database, named `fintrack_it_` plus a random suffix, drops it at the end, and leaves the one in `DATABASE_URL` unchanged. The database user must be allowed to create databases. An interrupted run drops its database too; only a killed one (SIGKILL) leaves it behind. Stop a run with Ctrl+C: after Ctrl+\ the prompt returns, but the tests go on and drop the database when they end ([ADR-102](../decisions/ADR-102-bun-test.md)).
 
    ```sh
    DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack bun run test:integration

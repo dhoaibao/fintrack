@@ -397,6 +397,6 @@ const started = start().catch((error: unknown) => {
 
 // Registered in the same turn that starts the create, so that no signal can
 // leave the database behind.
-for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT'] as const) {
   process.on(signal, () => stop(0));
 }

@@ -16,7 +16,7 @@ const files = readdirSync(new URL('../', import.meta.url))
 // handlers are here before the database is. Ctrl+C reaches the tests too.
 let interrupted = false;
 let tests: ChildProcess | undefined;
-for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT'] as const) {
   process.on(signal, () => {
     interrupted = true;
     tests?.kill(signal);
