@@ -35,8 +35,8 @@ export default defineConfig({
   webServer: [
     {
       name: 'api',
-      // exec: the shutdown signal and the wait must reach Node, not a shell.
-      command: 'exec node src/api-server.ts',
+      // exec: the shutdown signal and the wait must reach Bun, not a shell.
+      command: 'exec bun src/api-server.ts',
       url: 'http://127.0.0.1:3100/api/health',
       // The entry sets the auth and email settings itself.
       env: { NODE_ENV: 'test', DATABASE_URL: databaseUrl },

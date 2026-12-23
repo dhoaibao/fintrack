@@ -83,6 +83,16 @@ enabled="$(compose config --services | sort | tr '\n' ' ')"
 running="$(compose ps --status running --services | sort | tr '\n' ' ')"
 [[ $running == 'api postgres web worker ' ]] || fail "running services: $running"
 
+# The API image runs on Bun. Compose calls `node`, which the image links to Bun,
+# so that the same Compose file still starts an older Node.js image (ADR-101).
+runtime="$(docker run --rm --entrypoint node fintrack-smoke-api:local \
+  -p process.versions.bun)"
+[[ $runtime == 1.5.0 ]] || fail "node in the api image is not Bun 1.5.0: $runtime"
+for service in api worker; do
+  exe="$(compose exec -T "$service" readlink /proc/1/exe)"
+  [[ $exe == /usr/local/bin/bun ]] || fail "$service runs $exe"
+done
+
 published="$(compose port web 8080)"
 [[ $published == "127.0.0.1:$port" ]] || fail "web is published on $published"
 # bindings SERVICE: the host ports that its container publishes.

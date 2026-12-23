@@ -17,7 +17,7 @@ The credentials are throwaway values for local use. Do not reuse them anywhere e
 ## Prerequisites
 
 - Node.js 24.15 or later.
-- Bun 1.5.0, the version in `packageManager` in `package.json`. It installs the dependencies and runs the scripts; Node.js runs the apps ([ADR-100](../decisions/ADR-100-bun-package-manager.md)).
+- Bun 1.5.0, the version in `packageManager` in `package.json`. It installs the dependencies and runs the scripts ([ADR-100](../decisions/ADR-100-bun-package-manager.md)), and runs the API and the worker; Node.js runs the web tools and the tests of Vite and Playwright ([ADR-101](../decisions/ADR-101-bun-runtime.md)).
 - Docker with Compose, with the daemon running.
 - Free ports: 3000, 5173, 5174, and 5433.
 - A Brevo API key (`BREVO_API_KEY`) and verified sender email (`EMAIL_FROM`) for live email verification in `bun run dev`.
@@ -56,7 +56,7 @@ Run every command from the repository root. Keep the `run` in `bun run test` and
      DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack BETTER_AUTH_SECRET=replace-with-a-random-32-plus-character-secret BETTER_AUTH_URL=http://localhost:3000 BREVO_API_KEY=your-key EMAIL_FROM=noreply@example.com bun run dev
      ```
 
-   A variable set in the shell takes precedence over `.env`.
+   A variable set in the shell takes precedence over `.env`. Bun expands `$NAME` in a value of `.env`, also inside single quotes, so write a literal `$` as `\$`.
 
 4. Create or update the tables. Run it again whenever the repository gains a migration; neither the API nor the worker migrates on startup. Migrate before you start the worker, which uses the tables as soon as it starts:
 
@@ -103,7 +103,7 @@ The admin app is a separate app with its own sign-in ([ADR-089](../decisions/ADR
 3. Make that account an admin. Run this once `bun run dev` or `bun run build` has built the API, with the account's address in place of `<EMAIL>`:
 
    ```sh
-   (cd apps/api && node --env-file-if-exists=../../.env dist/auth/grant-admin.js <EMAIL>)
+   (cd apps/api && bun --env-file=../../.env dist/auth/grant-admin.js <EMAIL>)
    ```
 
 4. Open `http://127.0.0.1:5174` and sign in with the account's email and password.

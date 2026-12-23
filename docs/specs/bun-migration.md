@@ -3,7 +3,7 @@
 - Status: draft
 - Date: 2026-12-22, last changed 2026-12-23
 
-The first of three runs is done. The other two are written down here to be done later: **neither is approved, and each needs its own plan, with acceptance criteria that the user approves, before any code changes.**
+The first two of three runs are done in the repository. The third is written down here to be done later: **it is not approved, and it needs its own plan, with acceptance criteria that the user approves, before any code changes.**
 
 ## Goal
 
@@ -14,30 +14,21 @@ Bun 1.5.0 replaces pnpm, then Node.js as the runtime of the backend, then Vitest
 | Run | Goal | State |
 | --- | --- | --- |
 | 1. `bun-package-manager` | Bun is the package manager, the workspace tool, and the script runner. Node.js 24, Vitest, and Turborepo stay. | Done: [ADR-100](../decisions/ADR-100-bun-package-manager.md) |
-| 2. `bun-runtime` | The API, the worker, and the migrator run on Bun in development and in production. | To do |
+| 2. `bun-runtime` | The API, the worker, and the migrator run on Bun in development and in production. | Done, not yet deployed: [ADR-101](../decisions/ADR-101-bun-runtime.md) |
 | 3. `bun-test` | The Vitest suites move to `bun test`. | To do |
 
 Run 2 comes before run 3, so that the tests move last, onto the runtime that production uses. Neither needs the other.
 
 ## Run 2: the backend on Bun
 
-**What changes**
+Done on 2026-12-23; [ADR-101](../decisions/ADR-101-bun-runtime.md) records the runtime, the rollback, and what differs from Node.js. **After the first deploy, the user checks** that an existing account can sign in, that one real email arrives, and that the connection test of a saved AI provider passes.
 
-- `apps/api/package.json`: `start`, `start:worker`, `db:migrate`, `dev:http`, and `dev:worker` call `node`, with `--env-file-if-exists` and `--watch`.
-- `apps/api/Dockerfile`: the last stage is a Node.js image and starts `node`. Its user is `node`, which a Bun image may not have.
-- `infra/docker-compose.yml`: the commands of the migrator and the worker, and the health check of the API, call `node`.
-- `apps/e2e/playwright.config.ts` starts the test API with `node`, and so do the two grant-admin commands: the [local one](../runbooks/run-local-dev.md#use-the-admin-app-locally) and the [production one](../runbooks/grant-admin.md), which runs `node` inside the API image.
-- ADR-001 names no runtime version, but ADR-100 says that Node.js runs the code: a new ADR has to supersede that.
+**What the trials showed** (Bun 1.5.0, before the change)
 
-**Find out first**
-
-1. Does Bun load `.env` by itself into a script or an app, and does it expand `$` in a value? A password or a secret with `$` would change. A probe of run 1 on Bun 1.5.0 saw no root `.env` in package scripts; Bun's current documentation says that it loads one. If it does, `env = false` in `bunfig.toml` may turn it off (not tried).
-2. Do NestJS 12, Better Auth, `pg`, pg-boss, and Drizzle work on Bun? Nothing has been run there. Look at pool and shutdown behavior, `SIGTERM`, `AsyncLocalStorage`, and the encryption of the AI keys, which has to read what Node.js wrote.
-3. Does `bun --watch` start the API and the worker again after `tsc --watch` writes `dist`, and stop cleanly?
-
-**Accept it when** the integration tests, the browser tests, and the smoke test pass with the three processes on Bun, and a rollback to an earlier Node.js image still works with the Compose file.
-
-**Risk:** high. It changes what production runs, and a push to `main` can deploy.
+- Bun expands `$` in a `.env` value, also inside single quotes. Whether it loads `.env` by itself was not tried; the scripts name the file.
+- The API's tests, the guard on provider addresses, sessions, password hashes, stored provider keys, shutdown, and locale output behaved as on Node.js.
+- `bun --watch` restarts after `tsc --watch`, without running the shutdown hooks.
+- Idle memory was about 80 MiB for the API and 60 MiB for the worker, against about 220 and 235 MiB on Node.js.
 
 ## Run 3: the tests on `bun test`
 
@@ -84,6 +75,10 @@ The browser tests stay on Playwright.
 | 1 | What does the API image install? | `--omit=peer`, with `@opentelemetry/api` as a direct dependency | A plain production install: about twice the size, with test tools | User, 2026-12-22 |
 | 1 | From where does `eval:check` resolve a relative path? | From the repository root | Keep `INIT_CWD`, which Bun never sets | User, with the plan |
 | 1 | Are old specs and ADRs rewritten? | No; ADR-100 says how to read them | Rewrite about 15 historical files | User, with the plan |
+| 2 | Which image ends the API build? | `oven/bun:1.5.0-alpine`, user `bun` | The Debian slim image; the Node.js image with Bun copied in | User, 2026-12-23 |
+| 2 | How does one Compose file start old and new images? | It calls `node`, which the Bun image links to Bun | A shell line that picks a runtime | User, 2026-12-23 |
+| 2 | What about `$` in `.env`? | Write `\$` | A preload that reads `.env` as Node.js does | User, 2026-12-23 |
+| 2 | Where do the integration tests run? | On Bun, with Vitest and `--pool=threads` | On Node.js, with only the spawned processes on Bun | User, 2026-12-23 |
 
 ## Out of scope
 

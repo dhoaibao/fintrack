@@ -192,6 +192,7 @@ With the deploy on, in GitHub, open Actions > docker-publish > Run workflow on `
 
 - The Compose file comes from the head of `main`, not from the earlier release.
 - Migrations are never reverted. An earlier release must be able to work with the newer schema.
+- Releases before [ADR-101](../decisions/ADR-101-bun-runtime.md) run on Node.js, later ones on Bun. The Compose file starts both.
 
 ### Known limits
 

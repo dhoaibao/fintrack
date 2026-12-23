@@ -8,15 +8,15 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test:integration": "bun --bun vitest run --config vitest.integration.config.ts --pool=threads",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node --env-file-if-exists=../../.env dist/database/migrate.js",
-    "start": "node dist/main.js",
-    "start:worker": "node dist/worker.js",
+    "db:migrate": "bun --env-file=../../.env dist/database/migrate.js",
+    "start": "bun dist/main.js",
+    "start:worker": "bun dist/worker.js",
     "dev": "tsc -p tsconfig.build.json && bun run --parallel \"dev:*\"",
     "dev:compile": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
-    "dev:http": "node --env-file-if-exists=../../.env --watch dist/main.js",
-    "dev:worker": "node --env-file-if-exists=../../.env --watch dist/worker.js"
+    "dev:http": "bun --env-file=../../.env --watch dist/main.js",
+    "dev:worker": "bun --env-file=../../.env --watch dist/worker.js"
   },
   "dependencies": {
     "@fintrack/shared": "workspace:*",

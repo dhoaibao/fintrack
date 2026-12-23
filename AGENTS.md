@@ -33,7 +33,7 @@ See [`docs/README.md`](docs/README.md) before creating or updating project docs.
 
 ## Verification
 
-Run from the repository root after `bun install --frozen-lockfile`. Bun is the package manager and script runner, and Node.js runs the code ([ADR-100](docs/decisions/ADR-100-bun-package-manager.md)). Never leave out `run`: `bun test` and `bun build` are other commands.
+Run from the repository root after `bun install --frozen-lockfile`. Bun is the package manager, the script runner ([ADR-100](docs/decisions/ADR-100-bun-package-manager.md)), and the runtime of the API, the worker, the migrator, and the API integration tests; Node.js runs Vite, the unit tests, and Playwright ([ADR-101](docs/decisions/ADR-101-bun-runtime.md)). Never leave out `run`: `bun test` and `bun build` are other commands.
 
 - `bun run format:check`
 - `bun run lint`

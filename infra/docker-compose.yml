@@ -45,6 +45,8 @@ services:
   migrate:
     image: ${IMAGE_PREFIX:?}-api:${IMAGE_TAG:?}
     profiles: [tools]
+    # In the API image `node` is a link to Bun. Keep the name in every command
+    # here, so that this file also starts an older Node.js image (ADR-101).
     command: ['node', 'dist/database/migrate.js']
     restart: 'no'
     logging: *logging
