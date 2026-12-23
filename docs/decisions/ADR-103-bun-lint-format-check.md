@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-23
-- Supersedes: [ADR-001](ADR-001-tech-stack.md) (ESLint and Prettier in its monorepo line; the rest stands)
+- Supersedes: — (no earlier ADR recorded ESLint or Prettier)
 
 ## Context
 

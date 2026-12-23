@@ -176,7 +176,7 @@ The test signs up, verifies the email, adds a transaction, deletes it, undoes th
 DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack bun run test:e2e
 ```
 
-Each run creates its own database, named `fintrack_e2e_` plus a random suffix, drops it at the end, and leaves the one in `DATABASE_URL` unchanged. `DATABASE_URL` must point to a loopback host, and the database user must be allowed to create databases. A failed run keeps a trace in `apps/e2e/test-results/`.
+Each run creates its own database, named `fintrack_e2e_` plus a random suffix, drops it at the end, and leaves the one in `DATABASE_URL` unchanged. `DATABASE_URL` must point to a loopback host, and the database user must be allowed to create databases. A failed run keeps a trace in `apps/e2e/test-results/`. Stop a run with Ctrl+C, not Ctrl+\\: Playwright does not pass the latter on, so the test API may keep running, with its database.
 
 During a run Vite warns that port 5273 `is in use on a wildcard address`. That is expected: the test itself holds `[::1]:5273` ([ADR-022](../decisions/ADR-022-e2e-beside-dev.md)).
 
