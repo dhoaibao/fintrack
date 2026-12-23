@@ -29,7 +29,7 @@ FinTrack is a web app for Vietnamese users to track spending and plan their pers
 - **Web:** React 19, Vite, TanStack Router and Query, Tailwind CSS, Radix UI, Lucide.
 - **API and worker:** NestJS 12, Better Auth, Zod, pg-boss.
 - **Data:** PostgreSQL 18 with Drizzle ORM.
-- **Tooling:** TypeScript, Bun workspaces, Turborepo, `bun test`, Playwright, ESLint, Prettier.
+- **Tooling:** TypeScript, Bun workspaces, Turborepo, `bun test`, `bun check`, `bun lint`, `bun fmt`, Playwright.
 - **Email and deployment:** Brevo, Docker Compose, nginx, GitHub Actions, and GHCR.
 
 The reasons are in [ADR-001](docs/decisions/ADR-001-tech-stack.md).
@@ -45,7 +45,7 @@ The reasons are in [ADR-001](docs/decisions/ADR-001-tech-stack.md).
 | `apps/eval`       | Offline tools of the AI evaluation, [no longer used](docs/decisions/ADR-030-no-ai-evaluation.md) |
 | `packages/shared` | Schemas, types, money and date functions, quick-input parser                                     |
 | `packages/ui`     | UI components and design tokens                                                                  |
-| `packages/config` | Shared TypeScript and ESLint settings                                                            |
+| `packages/config` | Shared TypeScript settings                                                                       |
 | `infra`           | Docker Compose files, nginx configuration, smoke test                                            |
 | `docs`            | Specs, decisions, runbooks, design standard                                                      |
 

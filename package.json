@@ -10,19 +10,16 @@
     "dev": "turbo run dev",
     "db:migrate": "turbo run db:migrate",
     "build": "turbo run build",
-    "lint": "turbo run lint",
+    "lint": "bun lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:integration": "turbo run test:integration",
     "test:e2e": "turbo run build --filter=@fintrack/e2e^... && bun run --filter @fintrack/e2e e2e",
     "eval:check": "node apps/eval/src/check.ts",
-    "format": "turbo run //#format:write",
-    "format:check": "turbo run //#format:verify",
-    "format:write": "prettier --write .",
-    "format:verify": "prettier --check ."
+    "format": "bun fmt",
+    "format:check": "bun fmt --check"
   },
   "devDependencies": {
-    "prettier": "catalog:",
     "turbo": "catalog:"
   },
   "workspaces": {
@@ -31,7 +28,6 @@
       "packages/*"
     ],
     "catalog": {
-      "@eslint/js": "^10.0.1",
       "@types/node": "24.19.3",
       "@types/react": "19.3.1",
       "@types/react-dom": "^19.3.0",
@@ -39,13 +35,8 @@
       "lucide-react": "^1.80.0",
       "react": "^19.3.1",
       "react-dom": "^19.3.1",
-      "eslint": "^10.15.0",
-      "eslint-plugin-react-hooks": "^7.1.1",
-      "globals": "^17.14.0",
-      "prettier": "^3.10.1",
       "turbo": "^2.11.13",
       "typescript": "~6.0.3",
-      "typescript-eslint": "^8.74.0",
       "vite": "^8.3.8",
       "zod": "^4.6.7",
       "bun-types": "1.5.0"

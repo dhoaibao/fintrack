@@ -6,8 +6,7 @@
   "scripts": {
     "e2e": "playwright test",
     "icons": "node src/export-app-icons.ts",
-    "lint": "eslint .",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "bun check"
   },
   "devDependencies": {
     "@fintrack/admin": "workspace:*",
@@ -17,8 +16,6 @@
     "@playwright/test": "1.65.1",
     "@types/node": "catalog:",
     "@types/pg": "^8.23.1",
-    "eslint": "catalog:",
-    "pg": "^8.23.1",
-    "typescript": "catalog:"
+    "pg": "^8.23.1"
   }
 }

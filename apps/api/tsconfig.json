@@ -2,7 +2,10 @@
   "extends": "@fintrack/config/tsconfig.node.json",
   "compilerOptions": {
     "types": ["node", "bun-types/vitest"],
-    "noEmit": true
+    "noEmit": true,
+    // Nothing is emitted here, and `bun check` would report the declarations
+    // of the test helpers. tsconfig.build.json still emits and checks them.
+    "declaration": false
   },
   "include": ["src", "test", "drizzle.config.ts"]
 }

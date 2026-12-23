@@ -22,7 +22,7 @@ On 2026-12-22 the user asked to move the project from pnpm to Bun 1.5.0: first t
   | `minimumReleaseAge: 1440` (minutes), strict | `minimumReleaseAge = 86400` (seconds) in `bunfig.toml`. A younger release fails the install; one that is already in `bun.lock` is not checked again |
 
 - **The isolated linker,** set in `bunfig.toml`, so that a package still cannot import what it does not declare.
-- **TypeScript stays on 6** in the catalog: typescript-eslint and the Better Auth wrapper reject 7. JSON has no place for that comment, so it is here.
+- **TypeScript stays on 6** in the catalog: the Better Auth wrapper rejects 7. JSON has no place for that comment, so it is here. Since [ADR-103](ADR-103-bun-lint-format-check.md), `typecheck` runs `bun check`, which reports as TypeScript 7.1 does.
 - **The API image** installs with `--production --omit=peer`. Without `--omit=peer`, optional peers bring in Vite, Vitest, jsdom, and drizzle-kit, and `node_modules` doubles from about 100 MB. pg-boss imports `@opentelemetry/api`, which it declares only as a peer, so that package is now a direct dependency of `apps/api`, at the version that was already installed.
 
 ## Consequences

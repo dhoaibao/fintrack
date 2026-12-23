@@ -5,8 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.json && vite build",
-    "typecheck": "tsc -p tsconfig.json",
-    "lint": "eslint .",
+    "typecheck": "bun check",
     "test": "TZ=Asia/Ho_Chi_Minh bun test --parallel --environment=jsdom --preload ./src/test/setup.ts --timeout 15000 src",
     "dev": "vite",
     "gallery": "vite --port 5180"
@@ -36,7 +35,6 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "bun-types": "catalog:",
-    "eslint": "catalog:",
     "jsdom": "^31.0.1",
     "tailwindcss": "^4.3.5",
     "typescript": "catalog:",

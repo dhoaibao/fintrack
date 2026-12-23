@@ -17,7 +17,7 @@ FinTrack is a web app for Vietnamese users to track spending and plan their pers
 
 ### Architecture and change map
 
-Code lives in `apps/web`, `apps/admin` (the admin app of its own, S11), `apps/api` (HTTP entry `src/main.ts`, worker entry `src/worker.ts`), `apps/e2e` (Playwright browser tests), `apps/eval` (offline tools of the AI evaluation, unused since ADR-030: `bun run eval:check`, [runbook](docs/runbooks/check-evaluation-labels.md)), `packages/{shared,ui,config}`, and `infra/`. `packages/config` holds the shared TypeScript and ESLint settings, and dependency versions shared between packages are in the catalog in the root `package.json`. Place new code according to the [repository layout and module table](docs/specs/architecture.md#repository-layout). Modules call each other only through exported services and never access another module's tables.
+Code lives in `apps/web`, `apps/admin` (the admin app of its own, S11), `apps/api` (HTTP entry `src/main.ts`, worker entry `src/worker.ts`), `apps/e2e` (Playwright browser tests), `apps/eval` (offline tools of the AI evaluation, unused since ADR-030: `bun run eval:check`, [runbook](docs/runbooks/check-evaluation-labels.md)), `packages/{shared,ui,config}`, and `infra/`. `packages/config` holds the shared TypeScript settings, `bunfig.toml` the lint and format settings, and dependency versions shared between packages are in the catalog in the root `package.json`. Place new code according to the [repository layout and module table](docs/specs/architecture.md#repository-layout). Modules call each other only through exported services and never access another module's tables.
 
 Before wiring Better Auth into the API, read [Better Auth with NestJS](docs/references/better-auth-nestjs.md#implications-for-this-repo): it records a reproduced authorization bypass and the rule that avoids it.
 
@@ -33,7 +33,7 @@ See [`docs/README.md`](docs/README.md) before creating or updating project docs.
 
 ## Verification
 
-Run from the repository root after `bun install --frozen-lockfile`. Bun is the package manager, the script runner ([ADR-100](docs/decisions/ADR-100-bun-package-manager.md)), the runtime of the API, the worker, and the migrator ([ADR-101](docs/decisions/ADR-101-bun-runtime.md)), and the test runner ([ADR-102](docs/decisions/ADR-102-bun-test.md)); Node.js runs Vite and Playwright. Never leave out `run`: `bun test` and `bun build` are other commands.
+Run from the repository root after `bun install --frozen-lockfile`. Bun is the package manager, the script runner ([ADR-100](docs/decisions/ADR-100-bun-package-manager.md)), the runtime of the API, the worker, and the migrator ([ADR-101](docs/decisions/ADR-101-bun-runtime.md)), the test runner ([ADR-102](docs/decisions/ADR-102-bun-test.md)), and the type checker, linter, and formatter ([ADR-103](docs/decisions/ADR-103-bun-lint-format-check.md)); Node.js runs Vite and Playwright. Never leave out `run`: `bun test` and `bun build` are other commands.
 
 - `bun run format:check`
 - `bun run lint`

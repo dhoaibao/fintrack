@@ -45,7 +45,7 @@ fintrack/
 ├─ packages/
 │  ├─ shared/       Zod schemas, DTO types, money and date functions, "35k / 2tr5 / 3 củ" parser
 │  ├─ ui/           shadcn components customized per docs/DESIGN.md, Tailwind entry CSS
-│  └─ config/       shared tsconfig, eslint
+│  └─ config/       shared tsconfig
 ├─ infra/           docker-compose.yml, nginx configs, backup scripts
 └─ docs/
 ```
