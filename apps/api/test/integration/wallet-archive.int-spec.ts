@@ -12,6 +12,7 @@ import {
 } from '@fintrack/shared';
 import type { INestApplication } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
+import type pg from 'pg';
 import {
   afterAll,
   afterEach,
@@ -25,12 +26,14 @@ import { AppModule } from '../../src/app.module.js';
 import { createApp } from '../../src/bootstrap.js';
 import { BudgetWriteService } from '../../src/budget/budget-write.service.js';
 import { budgetStartDays } from '../../src/budget/budget.schema.js';
-import { DB } from '../../src/database/tokens.js';
+import { DB, PG_POOL } from '../../src/database/tokens.js';
 import type { Db } from '../../src/database/types.js';
 import { recurringRules } from '../../src/transaction/recurring-rule.schema.js';
+import { WalletArchiveService } from '../../src/wallet/wallet-archive.service.js';
 import { workspaceMembers } from '../../src/workspace/workspace.schema.js';
 import { createIpAllocator } from './support/auth-session.js';
 import { fakeModel } from './support/fake-model.js';
+import { withOneFreeConnection } from './support/one-connection.js';
 import { addDays, localToday, recurringMember } from './support/recurring.js';
 
 type Response = { body: unknown };
@@ -502,5 +505,45 @@ describe('wallet archive', () => {
     expect(paths(response)).toContain('toWalletId');
     await m.restore(to).expect(200);
     await move().expect(200);
+  });
+
+  // A read that asks the pool while a transaction holds its connection stops
+  // the API once every connection is held that way.
+  it('previews a card’s wallet on one connection', async () => {
+    const m = await member('Thu');
+    const owing = await m.card('6420000');
+    const paid = await m.card('0');
+    const preview = (walletId: string) =>
+      withOneFreeConnection(app.get<pg.Pool>(PG_POOL), () =>
+        app.get(WalletArchiveService).preview(m.workspaceId, walletId),
+      );
+
+    expect(await preview(owing.walletId!)).toEqual({
+      refusal: 'debt',
+      rules: 0,
+      goals: 0,
+    });
+    expect(await preview(paid.walletId!)).toEqual({
+      refusal: null,
+      rules: 0,
+      goals: 0,
+    });
+  });
+
+  it('archives a card’s wallet on one connection', async () => {
+    const m = await member('Khoa');
+    const paid = await m.card('0');
+
+    const result = await withOneFreeConnection(app.get<pg.Pool>(PG_POOL), () =>
+      app
+        .get(WalletArchiveService)
+        .archive(m.workspaceId, m.userId, paid.walletId!, {
+          rules: 0,
+          goals: 0,
+        }),
+    );
+
+    expect(result).toMatchObject({ rules: 0, goals: 0 });
+    expect(result.wallet.archivedAt).not.toBeNull();
   });
 });

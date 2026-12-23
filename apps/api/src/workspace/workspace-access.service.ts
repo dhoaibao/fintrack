@@ -2,7 +2,7 @@ import { idSchema } from '@fintrack/shared';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import { DB } from '../database/tokens.js';
-import type { Db } from '../database/types.js';
+import type { Db, Tx } from '../database/types.js';
 import { workspaceMembers, workspaces } from './workspace.schema.js';
 
 @Injectable()
@@ -114,9 +114,13 @@ export class WorkspaceAccessService {
     return row.day;
   }
 
-  async getTimezone(workspaceId: string): Promise<string> {
+  /** A caller inside a transaction passes it, or a second connection is taken. */
+  async getTimezone(
+    workspaceId: string,
+    reader: Db | Tx = this.db,
+  ): Promise<string> {
     const validWorkspaceId = idSchema.parse(workspaceId);
-    const [row] = await this.db
+    const [row] = await reader
       .select({ timezone: workspaces.timezone })
       .from(workspaces)
       .where(eq(workspaces.id, validWorkspaceId))

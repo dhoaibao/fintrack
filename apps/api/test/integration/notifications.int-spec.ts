@@ -9,6 +9,7 @@ import {
 } from '@fintrack/shared';
 import { Logger, type INestApplication } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
+import type pg from 'pg';
 import {
   afterAll,
   afterEach,
@@ -23,7 +24,7 @@ import { users } from '../../src/auth/auth.schema.js';
 import { createApp } from '../../src/bootstrap.js';
 import { BudgetWriteService } from '../../src/budget/budget-write.service.js';
 import { BudgetService } from '../../src/budget/budget.service.js';
-import { DB } from '../../src/database/tokens.js';
+import { DB, PG_POOL } from '../../src/database/tokens.js';
 import type { Db } from '../../src/database/types.js';
 import { DebtService } from '../../src/debt/debt.service.js';
 import { GoalService } from '../../src/goal/goal.service.js';
@@ -39,6 +40,7 @@ import { PlanningRunService } from '../../src/worker/planning-run.service.js';
 import type { QueueService } from '../../src/worker/queue.service.js';
 import { workspaceMembers } from '../../src/workspace/workspace.schema.js';
 import { createIpAllocator } from './support/auth-session.js';
+import { withOneFreeConnection } from './support/one-connection.js';
 import { addDays, localToday, recurringMember } from './support/recurring.js';
 
 describe('notifications', () => {
@@ -660,6 +662,27 @@ describe('notifications', () => {
     expect(send).toHaveBeenCalledTimes(3);
     expect(await stored(m.workspaceId)).toMatchObject([
       { emailState: 'failed', emailAttempts: 3 },
+    ]);
+  });
+
+  it('sends an email on the connection that holds its row', async () => {
+    const m = await member('Giang');
+    await m.debt('Xe', 1);
+    const [{ email }] = (await db
+      .select({ email: users.email })
+      .from(users)
+      .where(eq(users.id, m.userId))) as [{ email: string }];
+    const { sent } = fakeSender();
+    await center.checkWorkspace(m.workspaceId);
+
+    expect(
+      await withOneFreeConnection(app.get<pg.Pool>(PG_POOL), () =>
+        center.sendPendingEmails(m.workspaceId),
+      ),
+    ).toEqual({ sent: 1, failed: 0 });
+    expect(sent.map((message) => message.to)).toEqual([email]);
+    expect(await stored(m.workspaceId)).toMatchObject([
+      { emailState: 'sent', emailAttempts: 1 },
     ]);
   });
 

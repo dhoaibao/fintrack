@@ -350,7 +350,9 @@ export class NotificationCenterService {
       const wanted = setting?.email ?? true;
 
       const to = wanted
-        ? (await this.users.verifiedRecipientsOf([row.userId])).get(row.userId)
+        ? (await this.users.verifiedRecipientsOf([row.userId], tx)).get(
+            row.userId,
+          )
         : undefined;
       let attempts = row.emailAttempts;
       let state: 'none' | 'pending' | 'sent' | 'failed' = 'none';

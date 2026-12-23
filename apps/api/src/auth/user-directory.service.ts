@@ -2,7 +2,7 @@ import { DEFAULT_LANGUAGE, idSchema, type Language } from '@fintrack/shared';
 import { Inject, Injectable } from '@nestjs/common';
 import { eq, inArray } from 'drizzle-orm';
 import { DB } from '../database/tokens.js';
-import type { Db } from '../database/types.js';
+import type { Db, Tx } from '../database/types.js';
 import { users } from './auth.schema.js';
 
 /** Where an email goes, and the language to write it in. */
@@ -30,14 +30,16 @@ export class UserDirectoryService {
 
   /**
    * Each of `userIds` who may be sent email: the address is verified and the
-   * account is not disabled (ADR-087).
+   * account is not disabled (ADR-087). A caller inside a transaction passes
+   * it, or a second connection is taken.
    */
   async verifiedRecipientsOf(
     userIds: readonly string[],
+    reader: Db | Tx = this.db,
   ): Promise<Map<string, Recipient>> {
     const ids = userIds.map((id) => idSchema.parse(id));
     if (ids.length === 0) return new Map();
-    const rows = await this.db
+    const rows = await reader
       .select({
         id: users.id,
         email: users.email,

@@ -823,7 +823,10 @@ export class DebtService {
         ),
       );
     if (rows.length === 0) return false;
-    const timezone = await this.workspaceAccess.getTimezone(validWorkspaceId);
+    const timezone = await this.workspaceAccess.getTimezone(
+      validWorkspaceId,
+      tx,
+    );
     for (const row of rows) {
       if ((await this.owedOf(tx, row, timezone)) > 0n) return true;
     }
