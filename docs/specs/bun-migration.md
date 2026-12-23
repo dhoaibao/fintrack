@@ -26,7 +26,7 @@ Run 2 comes before run 3, so that the tests move last, onto the runtime that pro
 - `apps/api/package.json`: `start`, `start:worker`, `db:migrate`, `dev:http`, and `dev:worker` call `node`, with `--env-file-if-exists` and `--watch`.
 - `apps/api/Dockerfile`: the last stage is a Node.js image and starts `node`. Its user is `node`, which a Bun image may not have.
 - `infra/docker-compose.yml`: the commands of the migrator and the worker, and the health check of the API, call `node`.
-- `apps/e2e/playwright.config.ts` starts the test API with `node`, and the grant-admin command in the [runbook](../runbooks/run-local-dev.md) uses it too.
+- `apps/e2e/playwright.config.ts` starts the test API with `node`, and so do the two grant-admin commands: the [local one](../runbooks/run-local-dev.md#use-the-admin-app-locally) and the [production one](../runbooks/grant-admin.md), which runs `node` inside the API image.
 - ADR-001 names no runtime version, but ADR-100 says that Node.js runs the code: a new ADR has to supersede that.
 
 **Find out first**
@@ -47,11 +47,11 @@ Run 2 comes before run 3, so that the tests move last, onto the runtime that pro
 | --- | --- | --- |
 | `apps/web` | 1302 | jsdom, 57 `vi.mock`, 21 `vi.useFakeTimers`, about 150 `vi.stubGlobal` or `vi.stubEnv`, 17 `vi.hoisted` or `vi.importActual` |
 | `packages/shared` | 823 | Nothing found |
-| `packages/ui` | 769 | jsdom, and `css: true`, because the token scan reads CSS sources |
-| `apps/api` | 628 | SWC emits the decorator metadata that NestJS needs; the config sets the environment variables |
+| `packages/ui` | 769 | jsdom, and `css: true`, because the token scan reads CSS sources; 23 `vi.stubGlobal`, and one each of `vi.mock`, `vi.useFakeTimers`, and `vi.hoisted` |
+| `apps/api` | 628 | SWC emits the decorator metadata that NestJS needs; the config sets the environment variables; 15 `vi.stubEnv`, 2 `vi.stubGlobal` |
 | `apps/api`, integration | 466 | `globalSetup` with `inject`, one worker (`fileParallelism: false`) |
 | `apps/eval` | 111 | Runs `check.ts` with the runtime of the test itself |
-| `apps/admin` | 66 | jsdom, 7 `vi.mock` |
+| `apps/admin` | 66 | jsdom, 7 `vi.mock`, 3 `vi.hoisted`, 2 `vi.stubGlobal` |
 
 The browser tests stay on Playwright.
 
