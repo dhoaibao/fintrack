@@ -17,7 +17,7 @@ The credentials are throwaway values for local use. Do not reuse them anywhere e
 ## Prerequisites
 
 - Node.js 24.15 or later.
-- Bun 1.5.0, the version in `packageManager` in `package.json`. It installs the dependencies and runs the scripts ([ADR-100](../decisions/ADR-100-bun-package-manager.md)), and runs the API and the worker; Node.js runs the web tools and the tests of Vite and Playwright ([ADR-101](../decisions/ADR-101-bun-runtime.md)).
+- Bun 1.5.0, the version in `packageManager` in `package.json`. It installs the dependencies and runs the scripts ([ADR-100](../decisions/ADR-100-bun-package-manager.md)), runs the API and the worker ([ADR-101](../decisions/ADR-101-bun-runtime.md)), and runs the tests ([ADR-102](../decisions/ADR-102-bun-test.md)); Node.js runs Vite and Playwright.
 - Docker with Compose, with the daemon running.
 - Free ports: 3000, 5173, 5174, and 5433.
 - A Brevo API key (`BREVO_API_KEY`) and verified sender email (`EMAIL_FROM`) for live email verification in `bun run dev`.

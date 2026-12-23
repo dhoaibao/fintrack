@@ -1,6 +1,8 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
+    // The web app uses this package too: no Node types in what is built.
+    "types": [],
     "noEmit": false,
     "rootDir": "src",
     "outDir": "dist"

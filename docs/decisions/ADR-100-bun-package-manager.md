@@ -11,7 +11,7 @@ On 2026-12-22 the user asked to move the project from pnpm to Bun 1.5.0: first t
 ## Decision
 
 - **Bun 1.5.0** installs the dependencies, links the workspaces, and runs the scripts. `packageManager` in `package.json` and the Dockerfiles name the version. Turborepo still orders the tasks.
-- **Node.js 24 still runs everything else:** the API, the worker, the migrator, Vite, Vitest, and Playwright. No script uses `bun --bun`.
+- **Node.js 24 still runs everything else:** the API, the worker, the migrator, Vite, Vitest, and Playwright. No script uses `bun --bun`. Since [ADR-101](ADR-101-bun-runtime.md), Bun runs the backend.
 - **One lockfile, `bun.lock`,** converted from `pnpm-lock.yaml`. Every package kept its version and its integrity hash.
 - **Where the pnpm settings went:**
 

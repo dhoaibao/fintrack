@@ -1,13 +1,8 @@
 {
   "extends": "@fintrack/config/tsconfig.node.json",
   "compilerOptions": {
+    "types": ["node", "bun-types/vitest"],
     "noEmit": true
   },
-  "include": [
-    "src",
-    "test",
-    "vitest.config.ts",
-    "vitest.integration.config.ts",
-    "drizzle.config.ts"
-  ]
+  "include": ["src", "test", "drizzle.config.ts"]
 }

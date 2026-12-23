@@ -29,7 +29,7 @@ FinTrack is a web app for Vietnamese users to track spending and plan their pers
 - **Web:** React 19, Vite, TanStack Router and Query, Tailwind CSS, Radix UI, Lucide.
 - **API and worker:** NestJS 12, Better Auth, Zod, pg-boss.
 - **Data:** PostgreSQL 18 with Drizzle ORM.
-- **Tooling:** TypeScript, Bun workspaces, Turborepo, Vitest, Playwright, ESLint, Prettier.
+- **Tooling:** TypeScript, Bun workspaces, Turborepo, `bun test`, Playwright, ESLint, Prettier.
 - **Email and deployment:** Brevo, Docker Compose, nginx, GitHub Actions, and GHCR.
 
 The reasons are in [ADR-001](docs/decisions/ADR-001-tech-stack.md).

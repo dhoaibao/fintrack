@@ -219,8 +219,9 @@ function send(
   signal: AbortSignal,
 ): Promise<OutboundResult> {
   const secure = url.protocol === 'https:';
-  // The addresses that were checked, whatever the name resolves to by now. Node
-  // does not call this for a host that is an address, which was checked as is.
+  // The addresses that were checked, whatever the name resolves to by now. The
+  // runtime does not call this for a host that is an address, which was checked
+  // as is.
   const pinned: LookupFunction = (_host, options, callback) => {
     if (options.all) callback(null, checked);
     else callback(null, checked[0]!.address, checked[0]!.family);
@@ -248,8 +249,8 @@ function send(
     },
     agent,
     lookup: pinned,
-    // Node tries the checked addresses one at a time until one connects, and
-    // writes the request only there. Set here, so that no process-wide setting
+    // The checked addresses are tried one at a time until one connects, and the
+    // request is written only there. Set here, so that no process-wide setting
     // leaves only the first.
     autoSelectFamily: true,
     maxHeaderSize: MAX_HEADER_BYTES,

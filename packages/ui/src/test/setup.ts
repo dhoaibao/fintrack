@@ -1,5 +1,5 @@
 import { cleanup } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { afterEach, beforeAll } from 'vitest';
 
 afterEach(cleanup);
 
@@ -19,3 +19,9 @@ window.matchMedia = (media: string) => {
       window.removeEventListener('resize', listener),
   } as unknown as MediaQueryList;
 };
+
+// `bun test` always has a global `beforeAll`, so Testing Library turns React's
+// act warnings on. Vitest had none, and they stayed off (ADR-102).
+beforeAll(() => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: false });
+});

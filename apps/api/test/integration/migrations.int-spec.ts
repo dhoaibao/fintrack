@@ -5,13 +5,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runMigrations } from '../../src/database/run-migrations.js';
+import { testDatabaseUrl } from './support/test-database-url.js';
 
 const apiRoot = fileURLToPath(new URL('../../', import.meta.url));
 
 describe('migrations', () => {
-  const client = new pg.Client({ connectionString: inject('testDatabaseUrl') });
+  const client = new pg.Client({ connectionString: testDatabaseUrl() });
 
   beforeAll(() => client.connect());
   afterAll(() => client.end());
@@ -219,7 +220,7 @@ describe('migrations', () => {
 
   it('gives earlier wallets the new fields and rewrites none of them', async () => {
     const name = `wallet_fields_${randomBytes(8).toString('hex')}`;
-    const url = new URL(inject('testDatabaseUrl'));
+    const url = new URL(testDatabaseUrl());
     url.pathname = `/${name}`;
     const quoted = pg.escapeIdentifier(name);
     await client.query(`create database ${quoted}`);
@@ -296,7 +297,7 @@ describe('migrations', () => {
 
   it('adds the admin columns to existing users and rewrites nothing', async () => {
     const name = `admin_columns_${randomBytes(8).toString('hex')}`;
-    const url = new URL(inject('testDatabaseUrl'));
+    const url = new URL(testDatabaseUrl());
     url.pathname = `/${name}`;
     const quoted = pg.escapeIdentifier(name);
     await client.query(`create database ${quoted}`);
@@ -350,7 +351,7 @@ describe('migrations', () => {
 
   it('gives existing users Vietnamese and rewrites nothing else', async () => {
     const name = `user_language_${randomBytes(8).toString('hex')}`;
-    const url = new URL(inject('testDatabaseUrl'));
+    const url = new URL(testDatabaseUrl());
     url.pathname = `/${name}`;
     const quoted = pg.escapeIdentifier(name);
     await client.query(`create database ${quoted}`);
@@ -398,7 +399,7 @@ describe('migrations', () => {
 
   it('keys the default categories made with their workspace, and no other', async () => {
     const name = `default_keys_${randomBytes(8).toString('hex')}`;
-    const url = new URL(inject('testDatabaseUrl'));
+    const url = new URL(testDatabaseUrl());
     url.pathname = `/${name}`;
     const quoted = pg.escapeIdentifier(name);
     await client.query(`create database ${quoted}`);
@@ -532,7 +533,7 @@ describe('migrations', () => {
 
   it('widens the kinds for adjustments, and rewrites no transaction', async () => {
     const name = `adjustments_${randomBytes(8).toString('hex')}`;
-    const url = new URL(inject('testDatabaseUrl'));
+    const url = new URL(testDatabaseUrl());
     url.pathname = `/${name}`;
     const quoted = pg.escapeIdentifier(name);
     await client.query(`create database ${quoted}`);
@@ -609,7 +610,7 @@ describe('migrations', () => {
   // PostgreSQL cuts a longer name off, which lands in another database.
   it('runs no DDL when the server picks another database', async () => {
     const name = `${'b'.repeat(47)}${randomBytes(8).toString('hex')}`;
-    const url = new URL(inject('testDatabaseUrl'));
+    const url = new URL(testDatabaseUrl());
     url.pathname = `/${name}`;
     const quoted = pg.escapeIdentifier(name);
 

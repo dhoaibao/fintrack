@@ -1,5 +1,5 @@
 import { cleanup, configure } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { afterEach, beforeAll } from 'vitest';
 
 configure({ asyncUtilTimeout: 3000 });
 
@@ -47,3 +47,9 @@ if (typeof Element !== 'undefined') {
 }
 
 afterEach(cleanup);
+
+// `bun test` always has a global `beforeAll`, so Testing Library turns React's
+// act warnings on. Vitest had none, and they stayed off (ADR-102).
+beforeAll(() => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: false });
+});

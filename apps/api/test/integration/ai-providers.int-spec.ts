@@ -20,7 +20,6 @@ import {
   beforeAll,
   describe,
   expect,
-  inject,
   it,
   vi,
 } from 'vitest';
@@ -34,6 +33,7 @@ import { createApp } from '../../src/bootstrap.js';
 import { DB } from '../../src/database/tokens.js';
 import type { Db } from '../../src/database/types.js';
 import { createIpAllocator, signUpAndSignIn } from './support/auth-session.js';
+import { testDatabaseUrl } from './support/test-database-url.js';
 
 const MASTER_KEY = 'a1'.repeat(32);
 const OTHER_MASTER_KEY = 'b2'.repeat(32);
@@ -767,10 +767,10 @@ describe('AI provider profiles', () => {
       // Another change that moves the profile holds the row, and has not
       // committed yet.
       const holder = new pg.Client({
-        connectionString: inject('testDatabaseUrl'),
+        connectionString: testDatabaseUrl(),
       });
       const watcher = new pg.Client({
-        connectionString: inject('testDatabaseUrl'),
+        connectionString: testDatabaseUrl(),
       });
       await Promise.all([holder.connect(), watcher.connect()]);
       try {
@@ -1430,7 +1430,7 @@ describe('AI provider profiles', () => {
       const script = `
         import { get } from 'node:http';
         const { postJson } = await import(${JSON.stringify(outbound)});
-        // The control: Node's own agent goes through the proxy.
+        // The control: the default agent of node:http goes through the proxy.
         await new Promise((done) =>
           get('http://control.test/', (res) => res.resume().on('end', done))
             .on('error', done),

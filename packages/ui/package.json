@@ -14,7 +14,7 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "TZ=Asia/Ho_Chi_Minh bun test --parallel --environment=jsdom --preload ./src/test/setup.ts src"
   },
   "dependencies": {
     "@fintrack/shared": "workspace:*",
@@ -40,12 +40,12 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
+    "bun-types": "catalog:",
     "eslint": "catalog:",
     "jsdom": "^31.0.1",
     "react": "catalog:",
     "react-dom": "catalog:",
     "typescript": "catalog:",
-    "vite": "catalog:",
-    "vitest": "catalog:"
+    "vite": "catalog:"
   }
 }

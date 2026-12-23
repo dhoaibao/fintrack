@@ -13,16 +13,16 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "TZ=Asia/Ho_Chi_Minh bun test --parallel src"
   },
   "dependencies": {
     "zod": "catalog:"
   },
   "devDependencies": {
     "@fintrack/config": "workspace:*",
+    "@types/node": "catalog:",
+    "bun-types": "catalog:",
     "eslint": "catalog:",
-    "typescript": "catalog:",
-    "vite": "catalog:",
-    "vitest": "catalog:"
+    "typescript": "catalog:"
   }
 }

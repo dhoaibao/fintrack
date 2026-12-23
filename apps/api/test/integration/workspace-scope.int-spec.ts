@@ -3,11 +3,12 @@ import { NestFactory } from '@nestjs/core';
 import { DrizzleQueryError, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../../src/app.module.js';
 import { DB } from '../../src/database/tokens.js';
 import type { Db, Tx } from '../../src/database/types.js';
 import { runInWorkspace } from '../../src/database/workspace-scope.js';
+import { testDatabaseUrl } from './support/test-database-url.js';
 
 describe('runInWorkspace', () => {
   let pool: pg.Pool;
@@ -15,7 +16,7 @@ describe('runInWorkspace', () => {
 
   beforeAll(() => {
     // One connection, so every query below runs on the same session.
-    pool = new pg.Pool({ connectionString: inject('testDatabaseUrl'), max: 1 });
+    pool = new pg.Pool({ connectionString: testDatabaseUrl(), max: 1 });
     db = drizzle(pool);
   });
 
@@ -101,7 +102,7 @@ describe('runInWorkspace', () => {
     // Each test has its own pool, so a lost connection cannot affect another.
     function createSingleConnection() {
       const ownPool = new pg.Pool({
-        connectionString: inject('testDatabaseUrl'),
+        connectionString: testDatabaseUrl(),
         max: 1,
         connectionTimeoutMillis: 1000,
       });
@@ -153,7 +154,7 @@ describe('runInWorkspace', () => {
         connectionEnded = new Promise((resolve) => client.once('end', resolve));
       });
       const admin = new pg.Client({
-        connectionString: inject('testDatabaseUrl'),
+        connectionString: testDatabaseUrl(),
       });
       await admin.connect();
       let brokenPid: number | undefined;

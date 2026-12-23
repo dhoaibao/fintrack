@@ -1,9 +1,9 @@
 # Migration from pnpm to Bun
 
-- Status: draft
+- Status: implemented
 - Date: 2026-12-22, last changed 2026-12-23
 
-The first two of three runs are done in the repository. The third is written down here to be done later: **it is not approved, and it needs its own plan, with acceptance criteria that the user approves, before any code changes.**
+All three runs are done in the repository. The first two are deployed.
 
 ## Goal
 
@@ -14,14 +14,14 @@ Bun 1.5.0 replaces pnpm, then Node.js as the runtime of the backend, then Vitest
 | Run | Goal | State |
 | --- | --- | --- |
 | 1. `bun-package-manager` | Bun is the package manager, the workspace tool, and the script runner. Node.js 24, Vitest, and Turborepo stay. | Done: [ADR-100](../decisions/ADR-100-bun-package-manager.md) |
-| 2. `bun-runtime` | The API, the worker, and the migrator run on Bun in development and in production. | Done, not yet deployed: [ADR-101](../decisions/ADR-101-bun-runtime.md) |
-| 3. `bun-test` | The Vitest suites move to `bun test`. | To do |
+| 2. `bun-runtime` | The API, the worker, and the migrator run on Bun in development and in production. | Done and deployed: [ADR-101](../decisions/ADR-101-bun-runtime.md) |
+| 3. `bun-test` | The Vitest suites move to `bun test`. | Done: [ADR-102](../decisions/ADR-102-bun-test.md) |
 
 Run 2 comes before run 3, so that the tests move last, onto the runtime that production uses. Neither needs the other.
 
 ## Run 2: the backend on Bun
 
-Done on 2026-12-23; [ADR-101](../decisions/ADR-101-bun-runtime.md) records the runtime, the rollback, and what differs from Node.js. **After the first deploy, the user checks** that an existing account can sign in, that one real email arrives, and that the connection test of a saved AI provider passes.
+Done on 2026-12-23; [ADR-101](../decisions/ADR-101-bun-runtime.md) records the runtime, the rollback, and what differs from Node.js. It was deployed on 2026-12-23, and the user tested it and reported no failure.
 
 **What the trials showed** (Bun 1.5.0, before the change)
 
@@ -32,31 +32,14 @@ Done on 2026-12-23; [ADR-101](../decisions/ADR-101-bun-runtime.md) records the r
 
 ## Run 3: the tests on `bun test`
 
-**What there is** (2026-12-23)
+Done on 2026-12-23; [ADR-102](../decisions/ADR-102-bun-test.md) records the flags, the integration launcher, and what differs from Vitest. The browser tests stay on Playwright. Vite and Playwright still run on Node.js, which was never part of this program.
 
-| Package | Tests | What makes the move harder |
-| --- | --- | --- |
-| `apps/web` | 1302 | jsdom, 57 `vi.mock`, 21 `vi.useFakeTimers`, about 150 `vi.stubGlobal` or `vi.stubEnv`, 17 `vi.hoisted` or `vi.importActual` |
-| `packages/shared` | 823 | Nothing found |
-| `packages/ui` | 769 | jsdom, and `css: true`, because the token scan reads CSS sources; 23 `vi.stubGlobal`, and one each of `vi.mock`, `vi.useFakeTimers`, and `vi.hoisted` |
-| `apps/api` | 628 | SWC emits the decorator metadata that NestJS needs; the config sets the environment variables; 15 `vi.stubEnv`, 2 `vi.stubGlobal` |
-| `apps/api`, integration | 466 | `globalSetup` with `inject`, one worker (`fileParallelism: false`) |
-| `apps/eval` | 111 | Runs `check.ts` with the runtime of the test itself |
-| `apps/admin` | 66 | jsdom, 7 `vi.mock`, 3 `vi.hoisted`, 2 `vi.stubGlobal` |
+**What the trials showed** (Bun 1.5.0, before the change)
 
-The browser tests stay on Playwright.
-
-**Find out first**
-
-1. Which of these have a counterpart in `bun test`: hoisted module mocks that do not leak into other files, fake timers with a set date, `stubGlobal` and `stubEnv`, a global setup that passes values to the tests, and decorator metadata?
-2. Does jsdom 31 work on Bun with Testing Library?
-3. Is it worth it? If the slowest suite, `apps/web` (85 s alone), does not get faster, keeping Vitest is a fair answer.
-
-**Suggested order:** `packages/shared` and `apps/eval` first, as a trial; then `apps/api`; then the three packages with jsdom. Stop after the trial if it does not pay off.
-
-**Accept it when** every package reports at least the number of tests above, and none is skipped or weakened to pass.
-
-**Risk:** no change to production, but a large change to the tests that protect it.
+- The same counts passed: shared 823, ui 769, web 1302, admin 66, api 628, eval 111, and 468 integration tests.
+- Module mocks, fake timers, stubbed globals and variables, and jsdom 31 behaved as under Vitest.
+- 17 faults put into the code on purpose failed the same tests in both runners.
+- `bun run test` went from about 150 to 100 seconds; `apps/web` alone from about 120 to 65.
 
 ## What run 1 taught
 
@@ -79,6 +62,9 @@ The browser tests stay on Playwright.
 | 2 | How does one Compose file start old and new images? | It calls `node`, which the Bun image links to Bun | A shell line that picks a runtime | User, 2026-12-23 |
 | 2 | What about `$` in `.env`? | Write `\$` | A preload that reads `.env` as Node.js does | User, 2026-12-23 |
 | 2 | Where do the integration tests run? | On Bun, with Vitest and `--pool=threads` | On Node.js, with only the spawned processes on Bun | User, 2026-12-23 |
+| 3 | How far does the move go? | All suites | Unit suites only; API unit tests on Bun with Vitest; keep Vitest | User, 2026-12-23 |
+| 3 | Where do the types of `'vitest'` come from? | `bun-types` | The `vitest` package, kept for its types | User, 2026-12-23 |
+| 3 | Are the Vitest config files deleted? | Yes | Keep them, unused | User, 2026-12-23 |
 
 ## Out of scope
 

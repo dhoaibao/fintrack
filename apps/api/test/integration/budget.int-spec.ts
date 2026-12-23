@@ -10,7 +10,7 @@ import { eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../../src/app.module.js';
 import { BudgetService } from '../../src/budget/budget.service.js';
 import { CategoryService } from '../../src/category/category.service.js';
@@ -28,6 +28,7 @@ import { categories } from '../../src/category/category.schema.js';
 import { DB } from '../../src/database/tokens.js';
 import type { Db } from '../../src/database/types.js';
 import { createIpAllocator, signUpAndSignIn } from './support/auth-session.js';
+import { testDatabaseUrl } from './support/test-database-url.js';
 
 const DAY_MS = 86_400_000;
 
@@ -1495,7 +1496,7 @@ describe('Budget API integration', () => {
     // A pool of one slot: a view that asked the pool for a second connection
     // while holding the snapshot would wait for itself.
     const pool = new pg.Pool({
-      connectionString: inject('testDatabaseUrl'),
+      connectionString: testDatabaseUrl(),
       max: 1,
     });
     const db = drizzle(pool);

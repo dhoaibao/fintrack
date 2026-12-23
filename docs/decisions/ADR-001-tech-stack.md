@@ -22,7 +22,7 @@ FinTrack serves multiple registered users and is self-hosted on one VPS. The bac
 - **Background jobs:** pg-boss, running on the same PostgreSQL.
 - **Infrastructure:** Docker Compose on the VPS; Caddy as reverse proxy and for TLS (superseded by [ADR-014](ADR-014-production-deployment.md)).
 - **CI/CD:** GitHub Actions → GHCR → deploy over SSH.
-- **Testing:** Vitest (unit), Playwright (e2e).
+- **Testing:** Vitest (unit), Playwright (e2e). Since [ADR-102](ADR-102-bun-test.md), `bun test` replaces Vitest.
 
 ## Consequences
 

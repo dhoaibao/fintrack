@@ -33,12 +33,12 @@ See [`docs/README.md`](docs/README.md) before creating or updating project docs.
 
 ## Verification
 
-Run from the repository root after `bun install --frozen-lockfile`. Bun is the package manager, the script runner ([ADR-100](docs/decisions/ADR-100-bun-package-manager.md)), and the runtime of the API, the worker, the migrator, and the API integration tests; Node.js runs Vite, the unit tests, and Playwright ([ADR-101](docs/decisions/ADR-101-bun-runtime.md)). Never leave out `run`: `bun test` and `bun build` are other commands.
+Run from the repository root after `bun install --frozen-lockfile`. Bun is the package manager, the script runner ([ADR-100](docs/decisions/ADR-100-bun-package-manager.md)), the runtime of the API, the worker, and the migrator ([ADR-101](docs/decisions/ADR-101-bun-runtime.md)), and the test runner ([ADR-102](docs/decisions/ADR-102-bun-test.md)); Node.js runs Vite and Playwright. Never leave out `run`: `bun test` and `bun build` are other commands.
 
 - `bun run format:check`
 - `bun run lint`
 - `bun run typecheck`
-- `bun run test` (Vitest; needs no database or Docker)
+- `bun run test` (`bun test`; needs no database or Docker)
 - `bun run build`
 - `docker compose -f infra/docker-compose.dev.yml up -d --wait && DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack bun run test:integration` for the worker, the migrations, the table constraints, and the workspace context
 - `docker compose -f infra/docker-compose.dev.yml up -d --wait && DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack bun run test:e2e` for the browser flow from sign-up to undo; it needs Google Chrome; it uses ports 3100, 5273, and 5274, so `bun run dev` can stay up ([ADR-022](docs/decisions/ADR-022-e2e-beside-dev.md))

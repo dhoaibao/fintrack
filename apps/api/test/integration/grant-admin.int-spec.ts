@@ -5,14 +5,15 @@ import { promisify } from 'node:util';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { auditLogs } from '../../src/audit/audit.schema.js';
 import { users } from '../../src/auth/auth.schema.js';
+import { testDatabaseUrl } from './support/test-database-url.js';
 
 const apiRoot = fileURLToPath(new URL('../../', import.meta.url));
 
 describe('the first-admin command', () => {
-  const pool = new pg.Pool({ connectionString: inject('testDatabaseUrl') });
+  const pool = new pg.Pool({ connectionString: testDatabaseUrl() });
   const db = drizzle(pool);
 
   beforeAll(async () => {
@@ -43,7 +44,7 @@ describe('the first-admin command', () => {
           cwd: apiRoot,
           env: {
             PATH: process.env.PATH,
-            DATABASE_URL: inject('testDatabaseUrl'),
+            DATABASE_URL: testDatabaseUrl(),
           },
           timeout: 20_000,
         },

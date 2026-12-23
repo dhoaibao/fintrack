@@ -1,11 +1,14 @@
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
-import type { TestProject } from 'vitest/node';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import setup, { requireDatabase } from './support/global-setup.js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import setup, {
+  requireDatabase,
+  type TestProject,
+} from './support/global-setup.js';
+import { testDatabaseUrl } from './support/test-database-url.js';
 
 describe('integration test database', () => {
-  const client = new pg.Client({ connectionString: inject('testDatabaseUrl') });
+  const client = new pg.Client({ connectionString: testDatabaseUrl() });
 
   beforeAll(() => client.connect());
   afterAll(() => client.end());
@@ -40,7 +43,7 @@ describe('integration test database', () => {
 
       expect(await exists(second)).toBe(false);
       expect(await exists(first)).toBe(true);
-      expect(await exists(inject('testDatabaseUrl'))).toBe(true);
+      expect(await exists(testDatabaseUrl())).toBe(true);
     } finally {
       await dropFirst();
     }
@@ -51,7 +54,7 @@ describe('integration test database', () => {
   // used to be cut off and decoded back into it.
   it('leaves a configured database with an awkward name untouched', async () => {
     const configuredName = `${'a'.repeat(44)}${randomBytes(8).toString('hex')}%23`;
-    const configuredUrl = new URL(inject('testDatabaseUrl'));
+    const configuredUrl = new URL(testDatabaseUrl());
     configuredUrl.pathname = `/${configuredName}`;
     const quoted = pg.escapeIdentifier(configuredName);
     const originalUrl = process.env.DATABASE_URL;
@@ -92,7 +95,7 @@ describe('integration test database', () => {
 
   it('refuses a URL that leads to another database', async () => {
     await expect(
-      requireDatabase(inject('testDatabaseUrl'), 'another_database'),
+      requireDatabase(testDatabaseUrl(), 'another_database'),
     ).rejects.toThrow('does not lead to that database');
   });
 });

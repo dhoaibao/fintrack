@@ -1,12 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
-import type { TestProject } from 'vitest/node';
 import { runMigrations } from '../../../src/database/run-migrations.js';
 
-declare module 'vitest' {
-  export interface ProvidedContext {
-    testDatabaseUrl: string;
-  }
+export interface TestProject {
+  provide(key: 'testDatabaseUrl', url: string): void;
 }
 
 async function runOn(connectionString: string, statement: string) {

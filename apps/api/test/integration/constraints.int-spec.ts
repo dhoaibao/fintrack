@@ -3,7 +3,7 @@ import { MAX_VND_AMOUNT } from '@fintrack/shared';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { users } from '../../src/auth/auth.schema.js';
 import { categories } from '../../src/category/category.schema.js';
 import type { Db } from '../../src/database/types.js';
@@ -14,6 +14,7 @@ import {
 } from '../../src/transaction/transaction.schema.js';
 import { wallets } from '../../src/wallet/wallet.schema.js';
 import { workspaces } from '../../src/workspace/workspace.schema.js';
+import { testDatabaseUrl } from './support/test-database-url.js';
 
 const CHECK_VIOLATION = '23514';
 const FOREIGN_KEY_VIOLATION = '23503';
@@ -37,7 +38,7 @@ describe('table constraints', () => {
   }
 
   beforeAll(async () => {
-    pool = new pg.Pool({ connectionString: inject('testDatabaseUrl') });
+    pool = new pg.Pool({ connectionString: testDatabaseUrl() });
     db = drizzle(pool);
     workspaceId = await createWorkspace();
     otherWorkspaceId = await createWorkspace();
