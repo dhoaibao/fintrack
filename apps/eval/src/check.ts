@@ -1,5 +1,5 @@
 /**
- * `pnpm eval:check [path]`: checks the label file of the evaluation (ADR-025).
+ * `bun run eval:check [path]`: checks the label file of the evaluation (ADR-025).
  * It only reads that file, and it prints nothing that the file says.
  */
 import { readFileSync, statSync } from 'node:fs';
@@ -14,13 +14,13 @@ const MAX_BYTES = 1024 * 1024;
 const WITH_ERRORS = 1;
 const UNREAD = 2;
 
-/** The path as the user meant it, from where they typed the command. */
+/** The path as the user meant it. */
 function locate(path: string): string {
   if (path === '~' || path.startsWith('~/')) {
     return join(homedir(), path.slice(1));
   }
-  // pnpm runs a script at the root, and says here where it was called.
-  return resolve(process.env.INIT_CWD ?? process.cwd(), path);
+  // Bun runs a script at the root, and does not say where it was called.
+  return resolve(path);
 }
 
 class Unread extends Error {}
@@ -74,7 +74,7 @@ function describe(report: LabelReport): string[] {
 
 /** The exit code. */
 function main(args: string[]): number {
-  // pnpm can pass on the "--" that was typed before the path.
+  // A "--" can be typed before the path when Node runs this file directly.
   const [path = DEFAULT_PATH, ...others] = args.filter((arg) => arg !== '--');
   if (others.length > 0) {
     console.error('chỉ nhận một đường dẫn');

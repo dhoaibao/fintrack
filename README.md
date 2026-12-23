@@ -29,7 +29,7 @@ FinTrack is a web app for Vietnamese users to track spending and plan their pers
 - **Web:** React 19, Vite, TanStack Router and Query, Tailwind CSS, Radix UI, Lucide.
 - **API and worker:** NestJS 12, Better Auth, Zod, pg-boss.
 - **Data:** PostgreSQL 18 with Drizzle ORM.
-- **Tooling:** TypeScript, pnpm workspaces, Turborepo, Vitest, Playwright, ESLint, Prettier.
+- **Tooling:** TypeScript, Bun workspaces, Turborepo, Vitest, Playwright, ESLint, Prettier.
 - **Email and deployment:** Brevo, Docker Compose, nginx, GitHub Actions, and GHCR.
 
 The reasons are in [ADR-001](docs/decisions/ADR-001-tech-stack.md).
@@ -51,12 +51,12 @@ The reasons are in [ADR-001](docs/decisions/ADR-001-tech-stack.md).
 
 ## Getting started
 
-You need Node.js 24.15 or later, pnpm 12.15.0, and Docker with Compose. Ports 3000, 5173, 5174, and 5433 must be free.
+You need Node.js 24.15 or later, Bun 1.5.0, and Docker with Compose. Ports 3000, 5173, 5174, and 5433 must be free.
 
 1. Install the dependencies:
 
    ```sh
-   pnpm install --frozen-lockfile
+   bun install --frozen-lockfile
    ```
 
 2. Start PostgreSQL:
@@ -74,13 +74,13 @@ You need Node.js 24.15 or later, pnpm 12.15.0, and Docker with Compose. Ports 30
 4. Create the tables:
 
    ```sh
-   pnpm db:migrate
+   bun run db:migrate
    ```
 
 5. Start the web app, the API, the worker, and the admin app:
 
    ```sh
-   pnpm dev
+   bun run dev
    ```
 
 6. Open `http://localhost:5173`.
@@ -89,23 +89,25 @@ The [local development runbook](docs/runbooks/run-local-dev.md) covers the optio
 
 ## Checks
 
+Keep the `run`: `bun test` and `bun build` are other commands of Bun.
+
 | Command                    | What it checks                                                                                                    |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `pnpm format:check`        | Formatting                                                                                                        |
-| `pnpm lint`                | Lint rules                                                                                                        |
-| `pnpm typecheck`           | Types                                                                                                             |
-| `pnpm test`                | Unit and component tests; no database or Docker needed                                                            |
-| `pnpm build`               | Production build                                                                                                  |
-| `pnpm test:integration`    | Worker, migrations, table constraints, and workspace context                                                      |
-| `pnpm test:e2e`            | Browser flows; needs Google Chrome and free ports 3100, 5273, and 5274                                            |
+| `bun run format:check`     | Formatting                                                                                                        |
+| `bun run lint`             | Lint rules                                                                                                        |
+| `bun run typecheck`        | Types                                                                                                             |
+| `bun run test`             | Unit and component tests; no database or Docker needed                                                            |
+| `bun run build`            | Production build                                                                                                  |
+| `bun run test:integration` | Worker, migrations, table constraints, and workspace context                                                      |
+| `bun run test:e2e`         | Browser flows; needs Google Chrome and free ports 3100, 5273, and 5274                                            |
 | `bash infra/smoke-test.sh` | Production images and Compose file; needs Docker and port 18080, and removes the containers and volume it creates |
 
 The integration and browser tests need the development database and its URL:
 
 ```sh
 docker compose -f infra/docker-compose.dev.yml up -d --wait
-DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm test:integration
-DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm test:e2e
+DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack bun run test:integration
+DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack bun run test:e2e
 ```
 
 ## Deployment

@@ -41,13 +41,13 @@ afterAll(() => {
 });
 
 /** Runs the command as a user does, with a home folder of the test's own. */
-function run(args: string[], env: Record<string, string> = {}) {
+function run(args: string[]) {
   const { status, stdout, stderr } = spawnSync(
     process.execPath,
     [COMMAND, ...args],
     {
       cwd: elsewhere,
-      env: { PATH: process.env.PATH, HOME: home, ...env },
+      env: { PATH: process.env.PATH, HOME: home },
       encoding: 'utf8',
     },
   );
@@ -78,11 +78,7 @@ describe('which file the command reads (AC-6)', () => {
     expect(run(['--', '~/fintrack-eval/inputs.txt'])).toEqual(ok);
   });
 
-  it('takes a relative path from where pnpm was called', () => {
-    expect(run(['fintrack-eval/inputs.txt'], { INIT_CWD: home })).toEqual(ok);
-  });
-
-  it('takes a relative path from the working folder without pnpm', () => {
+  it('takes a relative path from the working folder', () => {
     file('here.txt', GOOD);
 
     expect(run(['here.txt'])).toEqual(ok);

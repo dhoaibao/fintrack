@@ -645,7 +645,7 @@ describe('migrations', () => {
   it('changes nothing when the migrate command runs again', async () => {
     const before = await describeSchema();
 
-    // The built entry point that `pnpm db:migrate` runs.
+    // The built entry point that `bun run db:migrate` runs.
     const { stdout } = await promisify(execFile)(
       process.execPath,
       ['dist/database/migrate.js'],

@@ -1,0 +1,5 @@
+[install]
+# Each package sees only the dependencies that it declares.
+linker = "isolated"
+# Skip releases younger than a day, in seconds. Do not add an exemption.
+minimumReleaseAge = 86400

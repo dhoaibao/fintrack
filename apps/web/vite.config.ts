@@ -2,9 +2,9 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-// The browser e2e sets this, so that its servers run beside `pnpm dev`
+// The browser e2e sets this, so that its servers run beside `bun run dev`
 // (ADR-022). One switch for both ports: the page can then not reach the API of
-// `pnpm dev` by half of a setting.
+// `bun run dev` by half of a setting.
 const forE2e = process.env.FINTRACK_E2E === '1';
 
 export default defineConfig({

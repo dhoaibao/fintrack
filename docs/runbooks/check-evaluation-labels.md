@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Write the inputs and labels of an AI quick add evaluation, and check the file offline ([ADR-025](../decisions/ADR-025-evaluation-labels.md)). Nothing is sent anywhere, and `pnpm dev` can stay up.
+Write the inputs and labels of an AI quick add evaluation, and check the file offline ([ADR-025](../decisions/ADR-025-evaluation-labels.md)). Nothing is sent anywhere, and `bun run dev` can stay up.
 
 The evaluation is no longer part of Phase 2 ([ADR-030](../decisions/ADR-030-no-ai-evaluation.md)). Nothing needs this file; this runbook is for taking the work up again.
 
@@ -10,8 +10,8 @@ The file holds what you really typed. Keep it outside the repository, and leave 
 
 ## Prerequisites
 
-- The setup of [Run local development](run-local-dev.md): Node.js, pnpm, and `pnpm install --frozen-lockfile`. No database or Docker.
-- A build of `packages/shared`, which `pnpm dev` and `pnpm build` make.
+- The setup of [Run local development](run-local-dev.md): Node.js, Bun, and `bun install --frozen-lockfile`. No database or Docker.
+- A build of `packages/shared`, which `bun run dev` and `bun run build` make.
 
 ## Steps
 
@@ -73,10 +73,10 @@ The file holds what you really typed. Keep it outside the repository, and leave 
 6. Check the file as often as you like, also before it has 200 inputs. From the repository root:
 
    ```bash
-   pnpm eval:check
+   bun run eval:check
    ```
 
-   For a file somewhere else: `pnpm eval:check path/to/file.txt`.
+   For a file somewhere else: `bun run eval:check path/to/file.txt`. A relative path starts at the repository root.
 
 ## Verify
 
@@ -90,7 +90,7 @@ số câu 8, số khoản 11, đánh dấu x 1, giữ kín 2, chuyển tiền đ
 
 ## Troubleshooting
 
-- **`[ELIFECYCLE] Command failed with exit code 1`:** pnpm adds this line when the file has errors. The lines above it say what they are.
+- **`error: script "eval:check" exited with code 1`:** Bun adds this line when the file has errors. The lines above it say what they are.
 - **No message names your text.** An issue gives the line number only, so open the file at that line.
 - **`không đọc được file: không tìm thấy`:** the path is wrong, or the file is not at `~/fintrack-eval/inputs.txt` yet.
-- **`ERR_MODULE_NOT_FOUND` for `@fintrack/shared`:** run `pnpm build`.
+- **`ERR_MODULE_NOT_FOUND` for `@fintrack/shared`:** run `bun run build`.

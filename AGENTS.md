@@ -3,7 +3,7 @@
 
 ## Repository Purpose
 
-FinTrack is a web app for Vietnamese users to track spending and plan their personal finances. Its UI is in Vietnamese by default, with English as a second language ([ADR-090](docs/decisions/ADR-090-multi-language.md)). It is multi-user and self-hosted on a VPS with Docker. The repository is a pnpm + Turborepo monorepo: the web app, the API with its worker, browser tests, shared packages, and docs. Phases 1 and 2 are implemented. The features of phase 3 (the budget, recurring transactions, goals, debts, notifications, the full overview, and the automation rules) are built, and the phase waits for the acceptance that only the user's own period close can give. A [UI redesign](docs/specs/ui-redesign.md) has rebuilt every screen with one set of tokens and components, in a Light or a Dark theme that each device chooses, and its parts that needed a backend are built ([ADR-061](docs/decisions/ADR-061-redesign-vertical-slices.md)).
+FinTrack is a web app for Vietnamese users to track spending and plan their personal finances. Its UI is in Vietnamese by default, with English as a second language ([ADR-090](docs/decisions/ADR-090-multi-language.md)). It is multi-user and self-hosted on a VPS with Docker. The repository is a Bun + Turborepo monorepo: the web app, the API with its worker, browser tests, shared packages, and docs. Phases 1 and 2 are implemented. The features of phase 3 (the budget, recurring transactions, goals, debts, notifications, the full overview, and the automation rules) are built, and the phase waits for the acceptance that only the user's own period close can give. A [UI redesign](docs/specs/ui-redesign.md) has rebuilt every screen with one set of tokens and components, in a Light or a Dark theme that each device chooses, and its parts that needed a backend are built ([ADR-061](docs/decisions/ADR-061-redesign-vertical-slices.md)).
 
 ## Project Operating Guide
 
@@ -17,7 +17,7 @@ FinTrack is a web app for Vietnamese users to track spending and plan their pers
 
 ### Architecture and change map
 
-Code lives in `apps/web`, `apps/admin` (the admin app of its own, S11), `apps/api` (HTTP entry `src/main.ts`, worker entry `src/worker.ts`), `apps/e2e` (Playwright browser tests), `apps/eval` (offline tools of the AI evaluation, unused since ADR-030: `pnpm eval:check`, [runbook](docs/runbooks/check-evaluation-labels.md)), `packages/{shared,ui,config}`, and `infra/`. `packages/config` holds the shared TypeScript and ESLint settings, and dependency versions shared between packages are in the catalog in `pnpm-workspace.yaml`. Place new code according to the [repository layout and module table](docs/specs/architecture.md#repository-layout). Modules call each other only through exported services and never access another module's tables.
+Code lives in `apps/web`, `apps/admin` (the admin app of its own, S11), `apps/api` (HTTP entry `src/main.ts`, worker entry `src/worker.ts`), `apps/e2e` (Playwright browser tests), `apps/eval` (offline tools of the AI evaluation, unused since ADR-030: `bun run eval:check`, [runbook](docs/runbooks/check-evaluation-labels.md)), `packages/{shared,ui,config}`, and `infra/`. `packages/config` holds the shared TypeScript and ESLint settings, and dependency versions shared between packages are in the catalog in the root `package.json`. Place new code according to the [repository layout and module table](docs/specs/architecture.md#repository-layout). Modules call each other only through exported services and never access another module's tables.
 
 Before wiring Better Auth into the API, read [Better Auth with NestJS](docs/references/better-auth-nestjs.md#implications-for-this-repo): it records a reproduced authorization bypass and the rule that avoids it.
 
@@ -33,15 +33,15 @@ See [`docs/README.md`](docs/README.md) before creating or updating project docs.
 
 ## Verification
 
-Run from the repository root after `pnpm install --frozen-lockfile`:
+Run from the repository root after `bun install --frozen-lockfile`. Bun is the package manager and script runner, and Node.js runs the code ([ADR-100](docs/decisions/ADR-100-bun-package-manager.md)). Never leave out `run`: `bun test` and `bun build` are other commands.
 
-- `pnpm format:check`
-- `pnpm lint`
-- `pnpm typecheck`
-- `pnpm test` (Vitest; needs no database or Docker)
-- `pnpm build`
-- `docker compose -f infra/docker-compose.dev.yml up -d --wait && DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm test:integration` for the worker, the migrations, the table constraints, and the workspace context
-- `docker compose -f infra/docker-compose.dev.yml up -d --wait && DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack pnpm test:e2e` for the browser flow from sign-up to undo; it needs Google Chrome; it uses ports 3100, 5273, and 5274, so `pnpm dev` can stay up ([ADR-022](docs/decisions/ADR-022-e2e-beside-dev.md))
+- `bun run format:check`
+- `bun run lint`
+- `bun run typecheck`
+- `bun run test` (Vitest; needs no database or Docker)
+- `bun run build`
+- `docker compose -f infra/docker-compose.dev.yml up -d --wait && DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack bun run test:integration` for the worker, the migrations, the table constraints, and the workspace context
+- `docker compose -f infra/docker-compose.dev.yml up -d --wait && DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack bun run test:e2e` for the browser flow from sign-up to undo; it needs Google Chrome; it uses ports 3100, 5273, and 5274, so `bun run dev` can stay up ([ADR-022](docs/decisions/ADR-022-e2e-beside-dev.md))
 - `bash infra/smoke-test.sh` for the production images and `infra/docker-compose.yml`; it needs Docker and port 18080, and removes the containers and the volume it creates
 
 To run the app, follow [`docs/runbooks/run-local-dev.md`](docs/runbooks/run-local-dev.md). To deploy, follow [`docs/runbooks/deploy-production.md`](docs/runbooks/deploy-production.md). The only workflow, `.github/workflows/docker-publish.yml`, publishes the images of a push to `main`, deploys them only while the repository variable `DEPLOY_ENABLED` is `true`, and runs none of these checks.

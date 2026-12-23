@@ -10,8 +10,8 @@ import type {
 import pg from 'pg';
 
 const HOST = '127.0.0.1';
-// Not the ports of `pnpm dev`, which can stay up (ADR-022). The web server of
-// the e2e proxies /api to this one: see apps/web/vite.config.ts.
+// Not the ports of `bun run dev`, which can stay up (ADR-022). The web server
+// of the e2e proxies /api to this one: see apps/web/vite.config.ts.
 const PORT = 3100;
 const WEB_PORT = 5273;
 // The admin app, by address and not by name, so that its cookie stays apart

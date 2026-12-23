@@ -40,8 +40,8 @@ fintrack/
 │  ├─ web/          React + Vite, screens S01–S08
 │  ├─ api/          NestJS: HTTP API + worker (same image, different start command)
 │  ├─ admin/        React + Vite admin app, screen S11 (ADR-089)
-│  ├─ e2e/          Playwright browser tests (pnpm test:e2e) and their test-only API entry (ADR-011)
-│  └─ eval/         offline tools of the AI evaluation: pnpm eval:check (ADR-025; unused, ADR-030)
+│  ├─ e2e/          Playwright browser tests (bun run test:e2e) and their test-only API entry (ADR-011)
+│  └─ eval/         offline tools of the AI evaluation: bun run eval:check (ADR-025; unused, ADR-030)
 ├─ packages/
 │  ├─ shared/       Zod schemas, DTO types, money and date functions, "35k / 2tr5 / 3 củ" parser
 │  ├─ ui/           shadcn components customized per docs/DESIGN.md, Tailwind entry CSS

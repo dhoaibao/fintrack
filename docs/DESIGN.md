@@ -204,7 +204,7 @@ The shell is F07 ([ADR-047](decisions/ADR-047-redesign-app-shell.md), [ADR-084](
 
 Icons are lucide-react with a 2px stroke and round caps; some small action icons take up to 2.6. Sizes: 14px in a badge or key, 16px in a button or input, 17px in a 36px icon box, 18px in the sidebar, 20px in a 44px icon box, 22px in the bottom bar. The one icon that is not lucide is Google's "G" on the Google sign-in button: inline SVG in Google's four colors, 16px, the same in both themes, never recolored ([ADR-073](decisions/ADR-073-google-logo.md)).
 
-The app icon is two stacked wallet cards with a rising balance line that ends in an orange dot, on the indigo of the Light `primary`, with corners rounded at 28% of the side. It keeps its colors in both themes. Do not recolor the cards, add a shadow, stretch it, or place it on a busy image; around the horizontal logo with the name, leave at least half the icon's height free. The sources are in `apps/web/icons`; `pnpm --filter @fintrack/e2e icons` renders the exports into `apps/web/public`. The link-preview image is not made yet ([ADR-043](decisions/ADR-043-ui-redesign-foundations.md#app-icon)).
+The app icon is two stacked wallet cards with a rising balance line that ends in an orange dot, on the indigo of the Light `primary`, with corners rounded at 28% of the side. It keeps its colors in both themes. Do not recolor the cards, add a shadow, stretch it, or place it on a busy image; around the horizontal logo with the name, leave at least half the icon's height free. The sources are in `apps/web/icons`; `bun run --filter @fintrack/e2e icons` renders the exports into `apps/web/public`. The link-preview image is not made yet ([ADR-043](decisions/ADR-043-ui-redesign-foundations.md#app-icon)).
 
 ## Component and screen codes
 
@@ -231,7 +231,7 @@ The app icon is two stacked wallet cards with a rising balance line that ends in
 
 ## Component patterns
 
-F01 to F07 describe the shared components and the patterns of the screens. Components live in `packages/ui`, written by hand in the shadcn/ui pattern over Radix behavior ([ADR-006](decisions/ADR-006-design-system-foundation.md), [ADR-007](decisions/ADR-007-overlay-components.md), [ADR-044](decisions/ADR-044-redesign-shared-components.md), [ADR-045](decisions/ADR-045-redesign-pickers.md), [ADR-046](decisions/ADR-046-redesign-remaining-components.md)). The gallery (`pnpm build && pnpm --filter @fintrack/web gallery`) shows them in both themes.
+F01 to F07 describe the shared components and the patterns of the screens. Components live in `packages/ui`, written by hand in the shadcn/ui pattern over Radix behavior ([ADR-006](decisions/ADR-006-design-system-foundation.md), [ADR-007](decisions/ADR-007-overlay-components.md), [ADR-044](decisions/ADR-044-redesign-shared-components.md), [ADR-045](decisions/ADR-045-redesign-pickers.md), [ADR-046](decisions/ADR-046-redesign-remaining-components.md)). The gallery (`bun run build && bun run --filter @fintrack/web gallery`) shows them in both themes.
 
 ### F01 Tokens
 

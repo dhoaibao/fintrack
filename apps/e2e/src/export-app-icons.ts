@@ -1,7 +1,7 @@
 // Renders the app icon exports of the web app from the SVG sources in
 // apps/web/icons, with the installed Google Chrome that the browser e2e uses,
 // so that no image library is needed (ADR-043). Run it after changing a
-// source: pnpm --filter @fintrack/e2e icons
+// source: bun run --filter @fintrack/e2e icons
 import { copyFile, mkdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';

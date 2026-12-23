@@ -10,7 +10,7 @@ FinTrack serves multiple registered users and is self-hosted on one VPS. The bac
 
 ## Decision
 
-- **Monorepo:** pnpm workspaces + Turborepo.
+- **Monorepo:** pnpm workspaces (superseded by [ADR-100](ADR-100-bun-package-manager.md): Bun) + Turborepo.
   - `apps/web`, `apps/api`.
   - `packages/shared`, `packages/ui`, `packages/config`.
   - `infra/`.

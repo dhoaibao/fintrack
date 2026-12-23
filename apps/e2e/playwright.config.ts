@@ -30,8 +30,8 @@ export default defineConfig({
       },
     },
   ],
-  // Servers of the e2e's own, on other ports than `pnpm dev`, which sends real
-  // email and writes the development database. Never reuse one.
+  // Servers of the e2e's own, on other ports than `bun run dev`, which sends
+  // real email and writes the development database. Never reuse one.
   webServer: [
     {
       name: 'api',
@@ -46,7 +46,7 @@ export default defineConfig({
     },
     {
       name: 'web',
-      command: 'pnpm --filter @fintrack/web dev',
+      command: 'bun run --filter @fintrack/web dev',
       env: { FINTRACK_E2E: '1' },
       url: 'http://127.0.0.1:5273/',
       reuseExistingServer: false,
@@ -54,7 +54,7 @@ export default defineConfig({
     },
     {
       name: 'admin',
-      command: 'pnpm --filter @fintrack/admin dev',
+      command: 'bun run --filter @fintrack/admin dev',
       env: { FINTRACK_E2E: '1' },
       url: 'http://127.0.0.1:5274/',
       reuseExistingServer: false,
