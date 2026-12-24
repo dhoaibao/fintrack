@@ -186,7 +186,14 @@ To switch the admin app off, remove the values from `ENV_FILE`, deploy, and then
 cd /opt/fintrack && docker compose --profile admin rm -sf admin
 ```
 
-Switch it off this way **before** rolling back to a release older than the admin app, which has no admin image. To close the way in at once, remove `/etc/nginx/sites-enabled/fintrack-admin` and reload nginx.
+Then remove the nginx site, from your own account, and delete the DNS record of `admin.<DOMAIN>` in Cloudflare. A site left in place serves whatever takes the port later under the admin host name.
+
+```sh
+sudo rm /etc/nginx/sites-enabled/fintrack-admin
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Switch it off this way **before** rolling back to a release older than the admin app, which has no admin image. To close the way in at once, run these two `sudo` commands first.
 
 A server that ran the admin app behind a Cloudflare Tunnel loses `cloudflared` at the next deploy. Then delete the tunnel, its DNS record, and the Access application in Cloudflare, and remove `CLOUDFLARE_TUNNEL_TOKEN` from `ENV_FILE`.
 
