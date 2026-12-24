@@ -4,7 +4,7 @@
 
 Run FinTrack on a VPS that other services share, with images from the GitHub Container Registry (GHCR) and PostgreSQL in Docker ([ADR-060](../decisions/ADR-060-deploy-with-ghcr.md)).
 
-Request path: browser → Cloudflare proxy → host nginx → `web` on `127.0.0.1:WEB_PORT` → `api` → `postgres`. The [admin app](#enable-the-admin-app), when it is on, has a path of its own: browser → Cloudflare Access → Cloudflare Tunnel → `cloudflared` → `admin` → `api`.
+Request path: browser → Cloudflare proxy → host nginx → `web` on `127.0.0.1:WEB_PORT` → `api` → `postgres`. The [admin app](#enable-the-admin-app), when it is on, has a host name of its own on the same path: browser → Cloudflare proxy → host nginx → `admin` on `127.0.0.1:ADMIN_PORT` → `api`.
 
 [`.github/workflows/docker-publish.yml`](../../.github/workflows/docker-publish.yml) builds `ghcr.io/<owner>/<repo>-api`, `-web`, and `-admin` on every push to `main`. It runs no tests first. It deploys them over SSH only while the repository variable `DEPLOY_ENABLED` is `true`; until step 10 sets it, the `deploy` job is skipped.
 
@@ -54,7 +54,7 @@ Replace `<DOMAIN>`, `<HOST>`, and `<PORT>` (the SSH port) with your own values. 
    ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub   # on the server
    ```
 
-4. **Cloudflare.** Add a proxied `A` record for `<DOMAIN>` to the server's public IPv4. Under SSL/TLS > Origin Server, create an origin certificate for `<DOMAIN>`, and set the SSL/TLS mode to **Full (strict)**. Save the certificate and key on the server:
+4. **Cloudflare.** Add a proxied `A` record for `<DOMAIN>` to the server's public IPv4. Under SSL/TLS > Origin Server, create an origin certificate for `<DOMAIN>` and `*.<DOMAIN>` (the second name is for the [admin app](#enable-the-admin-app)), and set the SSL/TLS mode to **Full (strict)**. Save the certificate and key on the server:
 
    ```sh
    sudo mkdir -p /etc/ssl/cloudflare
@@ -85,7 +85,7 @@ Replace `<DOMAIN>`, `<HOST>`, and `<PORT>` (the SSH port) with your own values. 
    sudo nginx -t && sudo systemctl reload nginx
    ```
 
-7. **Firewall.** Allow only SSH, 80, and 443. Docker publishes ports around UFW, which is why `web` listens on the loopback address and no other service publishes a port.
+7. **Firewall.** Allow only SSH, 80, and 443. Docker publishes ports around UFW, which is why `web`, and `admin` when it is on, listen on the loopback address and no other service publishes a port.
 
 8. **`ENV_FILE`**: the server's `.env`. Create each secret with `openssl rand -hex 32`.
 
@@ -133,50 +133,62 @@ Remove both variables from `ENV_FILE` and redeploy to disable Google. Setting on
 
 ### Enable the admin app
 
-The admin app runs on its own host name, `admin.<DOMAIN>` here, under the Compose profile `admin`. `<DOMAIN>` must be the root of the Cloudflare zone, because the free edge certificate covers one level below it. The server's nginx has no part in it: a Cloudflare Tunnel is the only way in ([ADR-088](../decisions/ADR-088-admin-tunnel.md)). Do the steps in this order, so that the host name never answers without Access.
+The admin app runs on its own host name, `admin.<DOMAIN>` here, under the Compose profile `admin`. `<DOMAIN>` must be the root of the Cloudflare zone, because the free edge certificate covers one level below it. The host nginx serves it as it serves the main site, and its sign-in page is open to the internet: the account's password and the admin role protect it ([ADR-104](../decisions/ADR-104-admin-through-host-nginx.md)).
 
-1. **Access application.** In Cloudflare Zero Trust, add a self-hosted Access application for `admin.<DOMAIN>` with a policy that allows only the admins' email addresses.
-2. **Tunnel.** Create a Cloudflare Tunnel and copy its token. Do not run the install command that Cloudflare shows; Compose runs `cloudflared`. First delete any `A` or `AAAA` record that already exists for `admin.<DOMAIN>`. Then give the tunnel the public host name `admin.<DOMAIN>` with the service `http://admin:8080`, and in that host name's Access settings turn **Protect with Access** on for the application of step 1.
-3. **Outbound firewall.** If the server restricts outgoing traffic, allow TCP ports 7844 and 443. Open no incoming port.
-4. **`ENV_FILE`.** Add to the secret:
+1. **Origin certificate.** On the server, check that the certificate of step 4 names the admin host, as `admin.<DOMAIN>` or `*.<DOMAIN>`:
+
+   ```sh
+   sudo openssl x509 -in /etc/ssl/cloudflare/origin.pem -noout -ext subjectAltName
+   ```
+
+   If it does not, create a new origin certificate for `<DOMAIN>` and `*.<DOMAIN>`, and save it over the old one as in step 4.
+
+2. **Port.** `ADMIN_PORT`, 8081 by default, must be free on the loopback address (`sudo ss -ltn`).
+3. **nginx site.** Copy [`infra/nginx/fintrack-admin.conf.example`](../../infra/nginx/fintrack-admin.conf.example) to the server as `/etc/nginx/sites-available/fintrack-admin`, replace `admin.fintrack.example.com` with `admin.<DOMAIN>` in an editor, and change `8081` if `ADMIN_PORT` differs. It uses the address ranges of step 5 and logs no request. Then:
+
+   ```sh
+   sudo ln -sf /etc/nginx/sites-available/fintrack-admin /etc/nginx/sites-enabled/fintrack-admin
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+
+4. **DNS.** In Cloudflare, add a proxied `A` record for `admin.<DOMAIN>` to the server's public IPv4.
+5. **`ENV_FILE`.** Add to the secret, with `ADMIN_PORT` only if it is not 8081:
 
    ```sh
    ADMIN_ORIGIN=https://admin.<DOMAIN>
-   CLOUDFLARE_TUNNEL_TOKEN=<token of step 2>
    COMPOSE_PROFILES=admin
    ```
 
-   Whoever holds the token can run the tunnel. If it leaks, rotate it in Cloudflare, change this line, and deploy.
-
-5. **Deploy.** In GitHub, check that the `-admin` package is private; a public package cannot be made private again.
-6. [Make the first admin](grant-admin.md).
+6. **Deploy.** In GitHub, check that the `-admin` package is private; a public package cannot be made private again.
+7. [Make the first admin](grant-admin.md).
 
 Verify:
 
-1. On the server, as `deploy` (from your own account, `sudo -iu deploy`): `admin` and `cloudflared` are `healthy`.
+1. On the server, as `deploy` (from your own account, `sudo -iu deploy`): `admin` is `healthy`.
 
    ```sh
    cd /opt/fintrack && docker compose ps
    ```
 
-2. In Cloudflare, the public host name of the tunnel shows Protect with Access on. A healthy `cloudflared` does not show it.
-3. In a private window, `https://admin.<DOMAIN>` asks for Cloudflare Access before it shows anything.
-4. From another machine, the server's own address does not serve the admin app, and the main site does not serve the admin routes:
+2. In a private window, `https://admin.<DOMAIN>` shows the admin sign-in page.
+3. From another machine, the admin port does not answer, and the main site does not serve the admin routes:
 
    ```sh
-   curl -sk --resolve admin.<DOMAIN>:443:<server public IP> https://admin.<DOMAIN>/ | grep -c 'FinTrack Quản trị'    # 0
-   curl -s -o /dev/null -w '%{http_code}\n' https://<DOMAIN>/api/admin/users                                        # 404
+   curl -m 5 -sI http://<server public IP>:8081/ || echo closed
+   curl -s -o /dev/null -w '%{http_code}\n' https://<DOMAIN>/api/admin/users    # 404
    ```
 
-5. After you sign in to the admin app, the newest rate-limit key starts with your own public address (step 4 of [Verify](#verify)). This shows that the tunnel passes your address on.
+4. After you sign in to the admin app, the newest rate-limit key starts with your own public address (step 4 of [Verify](#verify)).
 
-To switch the admin app off, remove the three values from `ENV_FILE`, deploy, and then on the server, as `deploy`, remove the two containers that are left:
+To switch the admin app off, remove the values from `ENV_FILE`, deploy, and then on the server, as `deploy`, remove the container that is left:
 
 ```sh
-cd /opt/fintrack && docker compose --profile admin rm -sf admin cloudflared
+cd /opt/fintrack && docker compose --profile admin rm -sf admin
 ```
 
-Switch it off this way **before** rolling back to a release older than the admin app, which has no admin image. To close the way in at once, delete the tunnel's public host name in Cloudflare.
+Switch it off this way **before** rolling back to a release older than the admin app, which has no admin image. To close the way in at once, remove `/etc/nginx/sites-enabled/fintrack-admin` and reload nginx.
+
+A server that ran the admin app behind a Cloudflare Tunnel loses `cloudflared` at the next deploy. Then delete the tunnel, its DNS record, and the Access application in Cloudflare, and remove `CLOUDFLARE_TUNNEL_TOKEN` from `ENV_FILE`.
 
 ### Deploy again
 
@@ -199,8 +211,7 @@ With the deploy on, in GitHub, open Actions > docker-publish > Run workflow on `
 - GitHub keeps one waiting run per concurrency group. The newest commit can stay undeployed, shown as a cancelled run; start a manual run with its `sha-` tag.
 - A failed deploy is not rolled back. The server keeps what the failed run left; read the logs, then fix forward or roll back.
 - Nothing removes old images from GHCR. Delete old versions by hand in the package settings.
-- With the admin app on, a deploy also waits for the tunnel to connect. If Cloudflare cannot be reached, the token is wrong, or the port is blocked, the `deploy` job fails although the main app was already updated. Fix the tunnel, or switch the admin app off.
-- Nothing raises the `cloudflared` version. Change its tag in `infra/docker-compose.yml` now and then; Cloudflare supports releases up to a year older than the newest.
+- With the admin app on, a taken `ADMIN_PORT` fails the `deploy` job, and the main app may be updated already. Choose a free port, or switch the admin app off.
 - The deploy runs `docker image prune -f`, which removes dangling images of every project on the host.
 - The services connect as the database superuser, and there is no row-level security ([ADR-060](../decisions/ADR-060-deploy-with-ghcr.md)).
 
@@ -237,8 +248,9 @@ With the deploy on, in GitHub, open Actions > docker-publish > Run workflow on `
 - **The `deploy` job is skipped:** the repository variable `DEPLOY_ENABLED` is not `true`, the run is not on `main`, or `main` has a newer commit.
 - **`docker compose pull` is denied:** link each package to the repository (package settings > Manage Actions access). If a server pull is still denied, log in on the server with a classic token that has only `read:packages`.
 - **`up --wait` times out:** the job prints the states and the last log lines. On the server, `docker compose logs --tail 100 api worker web` shows more. A variable missing from `ENV_FILE` stops Compose before anything starts and names it.
-- **`cloudflared` never becomes healthy:** the token is missing or wrong, or outgoing port 7844 is blocked. On the server, `docker compose logs --tail 50 cloudflared` says which.
-- **The admin host answers 502:** the service of the tunnel's public host name must be `http://admin:8080`.
+- **The admin host answers 502:** the `admin` container is not running, or the port in its nginx site differs from `ADMIN_PORT`.
+- **The admin host answers 526:** the origin certificate does not name it (step 1 of [Enable the admin app](#enable-the-admin-app)).
+- **The admin host shows another site:** its nginx site is not enabled.
 - **Admin sign-in says it cannot do the request:** `ADMIN_ORIGIN` must be exactly the address in the browser, with `https://` and no final `/`.
 - **`migrate` fails:** the new containers are not started. Fix the migration in a new commit; do not edit one that already ran.
 - **The API cannot log in to PostgreSQL:** `POSTGRES_PASSWORD` differs from the one the volume was created with (step 8).

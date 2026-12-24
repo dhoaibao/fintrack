@@ -3,9 +3,9 @@
 # machine as the project fintrack-smoke, with throwaway values. The containers,
 # the networks, and the volume are removed at the end; the images are kept.
 #
-# It never reaches Cloudflare: cloudflared is created and not started. The
-# tunnel, the Access check, and the client address that arrives through them are
-# checked on the server (docs/runbooks/deploy-production.md).
+# The host nginx and Cloudflare are not part of it. The client address that
+# arrives through them is checked on the server
+# (docs/runbooks/deploy-production.md).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -13,17 +13,19 @@ cd "$(dirname "$0")/.."
 # A variable of the shell would win over the env file, a real key included.
 unset IMAGE_PREFIX IMAGE_TAG WEB_PORT POSTGRES_PASSWORD BETTER_AUTH_SECRET \
   BETTER_AUTH_URL BREVO_API_KEY EMAIL_FROM AI_MASTER_KEY AI_ALLOWED_ORIGINS \
-  GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET ADMIN_ORIGIN CLOUDFLARE_TUNNEL_TOKEN \
+  GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET ADMIN_ORIGIN ADMIN_PORT \
   COMPOSE_FILE COMPOSE_PROFILES COMPOSE_PROJECT_NAME
 
 port="${SMOKE_WEB_PORT:-18080}"
 base="http://127.0.0.1:$port"
+admin_port="${SMOKE_ADMIN_PORT:-18081}"
 work="$(mktemp -d)"
 
 cat >"$work/env" <<EOF
 IMAGE_PREFIX=fintrack-smoke
 IMAGE_TAG=local
 WEB_PORT=$port
+ADMIN_PORT=$admin_port
 POSTGRES_PASSWORD=$(openssl rand -hex 16)
 BETTER_AUTH_SECRET=$(openssl rand -hex 32)
 BETTER_AUTH_URL=$base
@@ -207,50 +209,25 @@ has_header Location "$base/sign-in[?]google=failed" || fail 'Google callback exp
 web_logs="$(compose logs --no-color web)"
 [[ $web_logs != *smoke-callback-log-marker* ]] || fail 'Google callback query was logged'
 
-# The admin profile, with no tunnel token.
+# The admin profile.
 admin_origin=https://admin.smoke.test
 printf 'ADMIN_ORIGIN=%s\nCOMPOSE_PROFILES=admin\n' "$admin_origin" >>"$work/env"
 enabled="$(compose config --services | sort | tr '\n' ' ')"
-[[ $enabled == 'admin api cloudflared postgres web worker ' ]] ||
+[[ $enabled == 'admin api postgres web worker ' ]] ||
   fail "enabled services with the admin profile: $enabled"
 compose up -d --wait --wait-timeout 120 --no-deps --force-recreate api admin
-compose create --no-recreate cloudflared
 
-for service in admin cloudflared; do
-  bound="$(bindings "$service")"
-  [[ -z $bound ]] || fail "$service publishes: $bound"
-done
+published="$(compose port admin 8080)"
+[[ $published == "127.0.0.1:$admin_port" ]] || fail "admin is published on $published"
+bound="$(bindings admin)"
+[[ $bound == "127.0.0.1:$admin_port " ]] || fail "admin publishes: $bound"
 
-networks() {
-  docker inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}' \
-    "$(compose ps --all -q "$1")"
-}
-[[ $(networks cloudflared) == 'fintrack-smoke_admin-edge ' ]] ||
-  fail "cloudflared is on: $(networks cloudflared)"
-[[ $(networks admin) == 'fintrack-smoke_admin-edge fintrack-smoke_default ' ]] ||
-  fail "admin is on: $(networks admin)"
-
-tunnel_image="$(docker inspect --format '{{.Config.Image}}' "$(compose ps --all -q cloudflared)")"
-[[ $tunnel_image =~ ^cloudflare/cloudflared:[0-9]{4}\.[0-9]+\.[0-9]+$ ]] ||
-  fail "cloudflared is not pinned: $tunnel_image"
-# Over the default protocol, a failed delivery logs the address with its query.
-tunnel_command="$(docker inspect --format '{{join .Config.Cmd " "}}' "$(compose ps --all -q cloudflared)")"
-[[ $tunnel_command == *'--protocol http2'* ]] ||
-  fail "cloudflared would log searches: $tunnel_command"
-# With no tunnel running, the health command has to fail by asking for /ready.
-ready="$(docker run --rm --network none "$tunnel_image" \
-  tunnel --metrics 127.0.0.1:20241 ready 2>&1)" && fail 'ready passed with no tunnel'
-[[ $ready == */ready* ]] || fail "cloudflared has no ready command: $ready"
-
-# admin_get PATH [CURL OPTIONS]: as get, sent from inside the admin container,
-# which publishes no port.
+# admin_get PATH [CURL OPTIONS]: as get, on the admin port.
 admin_get() {
   local path="$1"
   shift
-  code="$(compose exec -T admin curl -sS --max-time 10 --path-as-is \
-    -D /tmp/headers -o /tmp/body -w '%{http_code}' "$@" "http://127.0.0.1:8080$path")"
-  compose exec -T admin cat /tmp/headers >"$work/headers"
-  compose exec -T admin cat /tmp/body >"$work/body"
+  code="$(curl -sS --max-time 10 --path-as-is -D "$work/headers" \
+    -o "$work/body" -w '%{http_code}' "$@" "http://127.0.0.1:$admin_port$path")"
 }
 
 for path in / /users/some-user; do
@@ -277,10 +254,11 @@ admin_get /api/auth/get-session
 [[ $code == 200 ]] || fail "get-session on admin answered $code"
 admin_get /api/auth/sign-out -X POST -H "Origin: $admin_origin"
 [[ $code == 200 ]] || fail "sign-out on admin answered $code"
-# Of the two addresses, only the one that Cloudflare sets may count.
+# The host nginx overwrites X-Forwarded-For. A CF-Connecting-IP is whatever the
+# caller sent, so it must count for nothing.
 admin_get /api/auth/sign-in/email -H "Origin: $admin_origin" \
   -H 'Content-Type: application/json' \
-  -H 'CF-Connecting-IP: 203.0.113.9' -H 'X-Forwarded-For: 198.51.100.1' \
+  -H 'X-Forwarded-For: 203.0.113.9' -H 'CF-Connecting-IP: 198.51.100.1' \
   --data '{"email":"smoke@example.com","password":"not-the-password"}'
 [[ $code == 401 ]] || fail "sign-in on admin answered $code"
 counted="$(compose exec -T postgres psql -U fintrack -d fintrack -tAc \

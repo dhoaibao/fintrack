@@ -91,16 +91,16 @@ The [local development runbook](docs/runbooks/run-local-dev.md) covers the optio
 
 Keep the `run`: `bun test` and `bun build` are other commands of Bun.
 
-| Command                    | What it checks                                                                                                    |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `bun run format:check`     | Formatting                                                                                                        |
-| `bun run lint`             | Lint rules                                                                                                        |
-| `bun run typecheck`        | Types                                                                                                             |
-| `bun run test`             | Unit and component tests; no database or Docker needed                                                            |
-| `bun run build`            | Production build                                                                                                  |
-| `bun run test:integration` | Worker, migrations, table constraints, and workspace context                                                      |
-| `bun run test:e2e`         | Browser flows; needs Google Chrome and free ports 3100, 5273, and 5274                                            |
-| `bash infra/smoke-test.sh` | Production images and Compose file; needs Docker and port 18080, and removes the containers and volume it creates |
+| Command                    | What it checks                                                                                                               |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `bun run format:check`     | Formatting                                                                                                                   |
+| `bun run lint`             | Lint rules                                                                                                                   |
+| `bun run typecheck`        | Types                                                                                                                        |
+| `bun run test`             | Unit and component tests; no database or Docker needed                                                                       |
+| `bun run build`            | Production build                                                                                                             |
+| `bun run test:integration` | Worker, migrations, table constraints, and workspace context                                                                 |
+| `bun run test:e2e`         | Browser flows; needs Google Chrome and free ports 3100, 5273, and 5274                                                       |
+| `bash infra/smoke-test.sh` | Production images and Compose file; needs Docker and ports 18080 and 18081, and removes the containers and volume it creates |
 
 The integration and browser tests need the development database and its URL:
 

@@ -1,6 +1,6 @@
 # ADR-088: The admin host is reached only through a Cloudflare Tunnel
 
-- Status: Accepted
+- Status: Accepted; the tunnel and its client address are superseded by [ADR-104](ADR-104-admin-through-host-nginx.md), the admin nginx's routes and logs and the main site's 404 stand
 - Date: 2026-12-10
 - Supersedes: in [ADR-089](ADR-089-admin-access.md), the origin certificate and the nginx site that the operator adds; for the admin host only, the request path that [ADR-060](ADR-060-deploy-with-ghcr.md) point 8 keeps
 

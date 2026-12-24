@@ -42,7 +42,7 @@ Run from the repository root after `bun install --frozen-lockfile`. Bun is the p
 - `bun run build`
 - `docker compose -f infra/docker-compose.dev.yml up -d --wait && DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack bun run test:integration` for the worker, the migrations, the table constraints, and the workspace context
 - `docker compose -f infra/docker-compose.dev.yml up -d --wait && DATABASE_URL=postgres://fintrack:fintrack@127.0.0.1:5433/fintrack bun run test:e2e` for the browser flow from sign-up to undo; it needs Google Chrome; it uses ports 3100, 5273, and 5274, so `bun run dev` can stay up ([ADR-022](docs/decisions/ADR-022-e2e-beside-dev.md))
-- `bash infra/smoke-test.sh` for the production images and `infra/docker-compose.yml`; it needs Docker and port 18080, and removes the containers and the volume it creates
+- `bash infra/smoke-test.sh` for the production images and `infra/docker-compose.yml`; it needs Docker and ports 18080 and 18081, and removes the containers and the volume it creates
 
 To run the app, follow [`docs/runbooks/run-local-dev.md`](docs/runbooks/run-local-dev.md). To deploy, follow [`docs/runbooks/deploy-production.md`](docs/runbooks/deploy-production.md). The only workflow, `.github/workflows/docker-publish.yml`, publishes the images of a push to `main`, deploys them only while the repository variable `DEPLOY_ENABLED` is `true`, and runs none of these checks.
 <!-- b-init-managed:end -->

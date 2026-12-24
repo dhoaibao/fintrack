@@ -24,7 +24,7 @@ The command prints the account's id, and exits with 1 when it grants nothing. Th
 
 ## Verify
 
-Open `https://admin.<DOMAIN>`, pass Cloudflare Access, and sign in with the account's email and password. The user list shows, with the account marked "Quản trị viên".
+Open `https://admin.<DOMAIN>` and sign in with the account's email and password. The user list shows, with the account marked "Quản trị viên".
 
 ## Troubleshooting
 

@@ -1,6 +1,6 @@
 # ADR-089: A separate admin app with its own guard
 
-- Status: Accepted
+- Status: Accepted; Cloudflare Access is superseded by [ADR-104](ADR-104-admin-through-host-nginx.md), the rest stands
 - Date: 2026-12-10
 - Supersedes: in [the architecture](../specs/architecture.md), that every request reaches the API through the one `web` container; and, for the admin routes only, that every query is scoped by `workspace_id`
 
