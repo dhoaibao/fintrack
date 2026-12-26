@@ -9,56 +9,30 @@ import {
   AmountText,
   Button,
   Card,
-  Input,
-  MoneyInput,
   cn,
   useCopy,
   useLanguage,
 } from '@fintrack/ui';
 import { useState } from 'react';
 import { setupBudget } from '../lib/api.js';
-import { useActiveWorkspace } from '../lib/workspace.js';
 import { NOTICE } from '../shell/form-overlay.js';
 import {
   METHOD_COPY,
   METHOD_ORDER,
   SEGMENT_COLORS,
-  dayLabel,
   shareLabel,
 } from './copy.js';
 import { SETUP_COPY } from './form-copy.js';
+import { IncomeCard } from './income-card.js';
 import type { BudgetWrite } from './queries.js';
 
-/** The day of that instant in the workspace timezone, not in UTC. */
-function localDay(occurredAt: string, timezone: string): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(
-    new Date(occurredAt),
-  );
-}
-
 /**
- * What S08 holds while the workspace has no plan: the method, the income, and
- * the start day. The page keeps it, as its header holds the start button.
+ * What S08 holds while the workspace has no plan: the method alone (ADR-105).
+ * The page keeps it, as its header holds the start button.
  */
-export function useSetup(view: BudgetView | undefined) {
+export function useSetup() {
   const [method, setMethod] = useState<BudgetMethod>('jars');
-  // Undefined until something is typed, so that the suggestion stands.
-  const [typed, setIncome] = useState<bigint | null | undefined>(undefined);
-  const [startDay, setStartDay] = useState('1');
-  const income =
-    typed === undefined ? (view?.salarySuggestion?.amount ?? null) : typed;
-  const day = Number(startDay);
-  const dayIsValid = Number.isInteger(day) && day >= 1 && day <= 28;
-  return {
-    method,
-    setMethod,
-    income,
-    setIncome,
-    startDay,
-    setStartDay,
-    day,
-    dayIsValid,
-  };
+  return { method, setMethod };
 }
 
 export type Setup = ReturnType<typeof useSetup>;
@@ -77,19 +51,14 @@ export function StartButton({
 }) {
   const copy = useCopy(SETUP_COPY);
   const methods = useCopy(METHOD_COPY);
-  const { method, income, day, dayIsValid } = setup;
+  const { method } = setup;
   return (
     <Button
       size={phone ? 'lg' : 'md'}
       className={phone ? 'w-full shadow-overlay' : undefined}
       loading={write.pending}
-      disabled={income === null || income <= 0n || !dayIsValid || write.pending}
-      onClick={() => {
-        if (income === null) return;
-        void write.run(() =>
-          setupBudget(workspaceId, { method, income, startDay: day }),
-        );
-      }}
+      disabled={write.pending}
+      onClick={() => void write.run(() => setupBudget(workspaceId, { method }))}
     >
       {copy.startWith(methods[method].name)}
     </Button>
@@ -97,50 +66,37 @@ export function StartButton({
 }
 
 /**
- * S08: the workspace has no plan yet, so it picks a method and the income the
- * plan is built on. The income always accepts a typed amount, and the split is
- * shown before anything is saved.
+ * S08: the workspace has no plan yet, so it picks a method. The income is what
+ * the month recorded, less what is unticked here, and the split is shown before
+ * the plan is saved.
  */
 export function SetupBody({
+  workspaceId,
   view,
   setup,
   error,
 }: {
+  workspaceId: string;
   view: BudgetView;
   setup: Setup;
   error: string | null;
 }) {
   const words = useCopy(SETUP_COPY);
   const methods = useCopy(METHOD_COPY);
-  const timezone = useActiveWorkspace().timezone;
-  const suggestion = view.salarySuggestion;
-  const { method, setMethod, income, setIncome, startDay, setStartDay } = setup;
+  const { method, setMethod } = setup;
+  const income = view.income.total;
   const defaults = presetBuckets(method, useLanguage());
-  const shares = defaults.map((bucket) => bucket.shareBps);
   const parts =
-    income !== null && shares.length > 0 ? allocate(income, shares) : [];
+    defaults.length > 0
+      ? allocate(
+          income,
+          defaults.map((bucket) => bucket.shareBps),
+        )
+      : [];
 
   return (
     <>
-      <Card className="flex flex-col gap-3 max-md:p-4 md:flex-row md:items-center md:gap-6">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h2 className="text-card-title text-text">{words.income}</h2>
-          <p className="text-small text-text-muted">
-            {suggestion
-              ? words.fromSalary(
-                  dayLabel(localDay(suggestion.occurredAt, timezone)),
-                )
-              : words.noSalary}
-          </p>
-        </div>
-        <MoneyInput
-          className="border border-border md:w-85"
-          label={words.amount}
-          kind="income"
-          value={income}
-          onValueChange={setIncome}
-        />
-      </Card>
+      <IncomeCard workspaceId={workspaceId} view={view} month={null} />
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
         {METHOD_ORDER.map((item) => {
@@ -203,27 +159,13 @@ export function SetupBody({
       </div>
 
       <Card className="flex flex-col gap-4 max-md:p-4">
-        <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <h2 className="text-card-title text-text">
-              {income !== null && parts.length > 0
-                ? words.previewWith(methods[method].name, formatVnd(income))
-                : words.preview(methods[method].name)}
-            </h2>
-            <p className="text-small text-text-muted">{words.editLater}</p>
-          </div>
-          <div className="md:w-50">
-            <Input
-              label={<span className="sr-only">{words.startDay}</span>}
-              suffix={words.startDaySuffix}
-              type="number"
-              min={1}
-              max={28}
-              value={startDay}
-              onChange={(event) => setStartDay(event.target.value)}
-              className="pr-32 tabular-nums"
-            />
-          </div>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 className="text-card-title text-text">
+            {income > 0n
+              ? words.previewWith(methods[method].name, formatVnd(income))
+              : words.preview(methods[method].name)}
+          </h2>
+          <p className="text-small text-text-muted">{words.editLater}</p>
         </div>
 
         {parts.length > 0 ? (
@@ -256,7 +198,7 @@ export function SetupBody({
               {method === 'envelopes' ? words.envelopes : words.zeroBased}
             </span>
             <span className="text-small text-text-muted">
-              {income !== null
+              {income > 0n
                 ? words.unassigned(formatVnd(income))
                 : words.needIncome}
             </span>
@@ -264,11 +206,6 @@ export function SetupBody({
         )}
       </Card>
 
-      {!setup.dayIsValid ? (
-        <p role="alert" className={cn(NOTICE, 'bg-danger-soft text-danger')}>
-          {words.startDayError}
-        </p>
-      ) : null}
       {error ? (
         <p role="alert" className={cn(NOTICE, 'bg-danger-soft text-danger')}>
           {error}

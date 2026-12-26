@@ -167,7 +167,7 @@ export class NotificationCenterService {
     return this.settings(validWorkspaceId, validUserId);
   }
 
-  /** The jars of the open period that are past their alert share. */
+  /** The jars of the current month that are past their alert share. */
   private async jarAlerts(workspaceId: string): Promise<Candidate[]> {
     const view = await this.budget.getView(workspaceId);
     return alertingBuckets(view).map((bucket) => ({

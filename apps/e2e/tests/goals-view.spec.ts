@@ -100,9 +100,11 @@ test('goals show on the list and open at both widths', async ({
     await expect(list.getByRole('listitem')).toHaveCount(1);
     await expect(list).toContainText('Tết sắp tới');
     await expect(list).toContainText('Cần góp thêm');
-    // A new workspace has no complete period, so the fund has no months yet.
+    // A new workspace has no complete month, so the fund has no months yet.
     await expect(
-      page.getByText('Cần ít nhất một kỳ chi tiêu trọn vẹn', { exact: false }),
+      page.getByText('Cần ít nhất một tháng chi tiêu trọn vẹn', {
+        exact: false,
+      }),
     ).toBeVisible();
     await expectNoSidewaysScroll(page);
 

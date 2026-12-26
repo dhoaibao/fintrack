@@ -390,47 +390,6 @@ export class TransactionService {
   }
 
   /**
-   * A titled transfer between two wallets, dated now, in the caller's
-   * transaction, with source `transfer` (ADR-040). Both wallets must be in the
-   * workspace, as for a manual transfer. Returns its id.
-   */
-  async createTransfer(
-    tx: Tx,
-    workspaceId: string,
-    transfer: {
-      title: string;
-      amount: bigint;
-      walletId: string;
-      toWalletId: string;
-    },
-  ): Promise<string> {
-    const validWorkspaceId = idSchema.parse(workspaceId);
-    await this.validateReferences(
-      validWorkspaceId,
-      {
-        kind: 'transfer',
-        walletId: transfer.walletId,
-        toWalletId: transfer.toWalletId,
-      },
-      tx,
-    );
-    const [inserted] = await tx
-      .insert(transactions)
-      .values({
-        workspaceId: validWorkspaceId,
-        kind: 'transfer',
-        amount: transfer.amount,
-        walletId: transfer.walletId,
-        toWalletId: transfer.toWalletId,
-        occurredAt: sql`now()`,
-        title: transfer.title,
-        source: 'transfer',
-      })
-      .returning({ id: transactions.id });
-    return inserted!.id;
-  }
-
-  /**
    * One payment of a debt, dated now, in the caller's transaction (ADR-037): a
    * transfer into a card's wallet with source `transfer`, or a loan's expense,
    * entered as a manual one is. The caller has checked the paying wallet. A bad
@@ -1088,48 +1047,74 @@ export class TransactionService {
     return BigInt(row!.net);
   }
 
-  /** The most recent income in one of `categoryIds`, and its category. */
-  async findLatestIncome(
+  /**
+   * The non-deleted incomes of a local date period, the newest first, for the
+   * budget to split (ADR-105). An adjustment is no income.
+   */
+  async listIncome(
     workspaceId: string,
-    categoryIds: readonly string[],
+    period: BudgetPeriod,
+    timezone: string,
     reader: Db | Tx = this.db,
-  ): Promise<{
-    amount: bigint;
-    occurredAt: Date;
-    categoryId: string;
-  } | null> {
-    const validWorkspaceId = idSchema.parse(workspaceId);
-    const validCategoryIds = categoryIds.map((id) => idSchema.parse(id));
-    if (validCategoryIds.length === 0) return null;
-
-    const [row] = await reader
+  ): Promise<
+    {
+      id: string;
+      title: string | null;
+      categoryId: string | null;
+      day: string;
+      amount: bigint;
+    }[]
+  > {
+    return reader
       .select({
-        amount: transactions.amount,
-        occurredAt: transactions.occurredAt,
+        id: transactions.id,
+        title: transactions.title,
         categoryId: transactions.categoryId,
+        day: sql<string>`to_char(${transactions.occurredAt} at time zone ${timezone}, 'YYYY-MM-DD')`,
+        amount: transactions.amount,
       })
       .from(transactions)
       .where(
         and(
-          eq(transactions.workspaceId, validWorkspaceId),
+          eq(transactions.workspaceId, idSchema.parse(workspaceId)),
           eq(transactions.kind, 'income'),
           isNull(transactions.deletedAt),
-          inArray(transactions.categoryId, validCategoryIds),
+          gte(
+            transactions.occurredAt,
+            sql`(${period.start}::date::timestamp at time zone ${timezone})`,
+          ),
+          lt(
+            transactions.occurredAt,
+            sql`((${period.end}::date + 1)::timestamp at time zone ${timezone})`,
+          ),
         ),
       )
       .orderBy(
         desc(transactions.occurredAt),
         desc(transactions.createdAt),
         desc(transactions.id),
+      );
+  }
+
+  /** Whether that is an income of the workspace that is not deleted. */
+  async isLiveIncome(
+    workspaceId: string,
+    transactionId: string,
+    reader: Db | Tx = this.db,
+  ): Promise<boolean> {
+    const [row] = await reader
+      .select({ id: transactions.id })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.workspaceId, idSchema.parse(workspaceId)),
+          eq(transactions.id, idSchema.parse(transactionId)),
+          eq(transactions.kind, 'income'),
+          isNull(transactions.deletedAt),
+        ),
       )
       .limit(1);
-
-    if (!row || row.categoryId === null) return null;
-    return {
-      amount: row.amount,
-      occurredAt: row.occurredAt,
-      categoryId: row.categoryId,
-    };
+    return row !== undefined;
   }
 
   async listInUtcRange(

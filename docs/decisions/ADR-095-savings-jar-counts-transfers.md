@@ -1,6 +1,6 @@
 # ADR-095: The savings jar counts what was set aside
 
-- Status: Accepted
+- Status: Accepted; [ADR-105](ADR-105-budget-calendar-month.md) removes the closed periods and the leftover offer. What the jar counts stands.
 - Date: 2026-12-11
 - Supersedes: for what is named here, [ADR-032](ADR-032-budget-slice-1.md) (a jar counts spending only), [ADR-036](ADR-036-goals-and-funds.md) (a contribution changes no jar), [ADR-040](ADR-040-budget-automation-rules.md) (a jar to set aside shows no transfer, and the leftover is income less spending), and [ADR-051](ADR-051-redesign-budget.md) ("Đã để dành" is hidden)
 

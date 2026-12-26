@@ -290,32 +290,6 @@ async function start() {
     response.json(emails.filter((email) => email.to === request.query.to));
   });
 
-  // Moves the day a workspace's budget starts, so a browser test can have an
-  // ended period that belongs to its plan. Only this process reaches the e2e
-  // database, so a test cannot change it any other way.
-  server.get('/__e2e/budget-start-day', (request, response) => {
-    const { workspaceId, effectiveFrom } = request.query;
-    if (
-      typeof workspaceId !== 'string' ||
-      typeof effectiveFrom !== 'string' ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom)
-    ) {
-      response.status(400).json({ error: 'workspaceId and effectiveFrom' });
-      return;
-    }
-    runOn(
-      databaseUrl.href,
-      'update budget_start_days set effective_from = $2 where workspace_id = $1',
-      [workspaceId, effectiveFrom],
-    ).then(
-      () => response.json({ ok: true }),
-      (error: unknown) => {
-        console.error(error);
-        response.status(500).json({ ok: false });
-      },
-    );
-  });
-
   // Takes the mark of a verified address back, so a browser test can see what an
   // unverified one sees while signed in: no route of the product leads there.
   server.get('/__e2e/email-unverified', (request, response) => {

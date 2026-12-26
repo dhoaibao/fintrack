@@ -3,7 +3,6 @@ import { z } from 'zod';
 import {
   idSchema,
   isoDateSchema,
-  isoDateTimeSchema,
   vndAmountSchema,
   vndNonNegativeSchema,
   vndSignedTotalSchema,
@@ -44,11 +43,13 @@ export const sharesSchema = z
     },
   );
 
-/** The first day of a budget period: within the days every month has. */
-export const periodStartDaySchema = z.int().min(1).max(28);
-export type PeriodStartDay = z.output<typeof periodStartDaySchema>;
+/** The calendar month that a budget counts, as `YYYY-MM` (ADR-105). */
+export const budgetMonthSchema = z
+  .string()
+  .regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/, 'A month is written as YYYY-MM');
+export type BudgetMonth = z.output<typeof budgetMonthSchema>;
 
-/** One period, as the workspace counts it: both days included. */
+/** The first and the last day of that month: both days included. */
 export const budgetPeriodSchema = z.object({
   start: isoDateSchema,
   end: isoDateSchema,
@@ -145,18 +146,9 @@ export const jarSharesSchema = sharesSchema.refine(
   { message: 'six jars' },
 );
 
-/** The income that a plan is built from, and the method it uses. */
-export const budgetSetupSchema = z.object({
-  method: budgetMethodSchema,
-  income: vndNonNegativeSchema,
-  startDay: periodStartDaySchema,
-});
+/** A plan starts from its method alone: the income is read, never typed. */
+export const budgetSetupSchema = z.object({ method: budgetMethodSchema });
 export type BudgetSetup = z.output<typeof budgetSetupSchema>;
-
-/** A plan is kept as a draft only while zero-based money is still unassigned. */
-export const budgetPlanStatuses = ['draft', 'active'] as const;
-export const budgetPlanStatusSchema = z.enum(budgetPlanStatuses);
-export type BudgetPlanStatus = z.output<typeof budgetPlanStatusSchema>;
 
 /**
  * What a bucket is for: a group holds a share of income, a bucket a limit of
@@ -166,7 +158,7 @@ export const budgetBucketRoles = ['group', 'bucket', 'other'] as const;
 export const budgetBucketRoleSchema = z.enum(budgetBucketRoles);
 export type BudgetBucketRole = z.output<typeof budgetBucketRoleSchema>;
 
-/** How much of a period has passed, counting today. */
+/** How much of a month has passed, counting today. */
 export const budgetPaceSchema = z.object({
   elapsedDays: z.int().min(1),
   totalDays: z.int().min(1),
@@ -182,9 +174,10 @@ export const budgetBucketViewSchema = z.object({
   role: budgetBucketRoleSchema,
   name: z.string().trim().min(1).max(60),
   shareBps: shareBpsSchema.nullable(),
-  limit: vndNonNegativeSchema,
+  /** A group's is a part of the income, which is a sum: a total like it. */
+  limit: vndTotalSchema,
   spent: vndTotalSchema,
-  expected: vndNonNegativeSchema,
+  expected: vndTotalSchema,
   /** Null where a bucket has no pace, such as a jar to set aside. */
   status: bucketStatusSchema.nullable(),
 });
@@ -198,16 +191,6 @@ export const budgetUnmappedLineSchema = z.object({
 });
 export type BudgetUnmappedLine = z.output<typeof budgetUnmappedLineSchema>;
 
-/** The income transaction that S08 offers before the owner types an amount. */
-export const budgetSalarySuggestionSchema = z.object({
-  amount: vndAmountSchema,
-  occurredAt: isoDateTimeSchema,
-  categoryId: idSchema,
-});
-export type BudgetSalarySuggestion = z.output<
-  typeof budgetSalarySuggestionSchema
->;
-
 /** The bucket of the method that a category's spending is counted in. */
 export const budgetMappingViewSchema = z.object({
   categoryId: idSchema,
@@ -218,61 +201,73 @@ export type BudgetMappingView = z.output<typeof budgetMappingViewSchema>;
 /** The plan of a workspace, as S04 shows it. */
 export const budgetPlanViewSchema = z.object({
   method: budgetMethodSchema,
-  status: budgetPlanStatusSchema,
-  income: vndNonNegativeSchema,
-  startDay: periodStartDaySchema,
   /** Moves with every write, so an offer cannot outlive the plan it saw. */
   revision: z.int().min(0),
 });
 export type BudgetPlanView = z.output<typeof budgetPlanViewSchema>;
 
-/** Everything S04 and S08 read for one period, open or closed. */
+/** One income of the month, and whether the budget splits it. */
+export const budgetIncomeLineSchema = z.object({
+  id: idSchema,
+  title: z.string().nullable(),
+  categoryId: idSchema.nullable(),
+  /** Its day on the workspace's clock. */
+  day: isoDateSchema,
+  amount: vndAmountSchema,
+  included: z.boolean(),
+});
+export type BudgetIncomeLine = z.output<typeof budgetIncomeLineSchema>;
+
+/** The income that the budget splits (ADR-105). */
+export const budgetIncomeSchema = z.object({
+  /** The ticked incomes of the month, or of the month before it. */
+  total: vndTotalSchema,
+  /** The month before, while it stands in for a month with none ticked. */
+  provisionalFrom: budgetMonthSchema.nullable(),
+  /** Every income of the month itself, the newest first, ticked or not. */
+  transactions: z.array(budgetIncomeLineSchema),
+});
+export type BudgetIncome = z.output<typeof budgetIncomeSchema>;
+
+/** Everything S04 and S08 read for one month, always live. */
 export const budgetViewSchema = z.object({
   /** Null before the workspace has a plan, which is when S08 opens. */
   plan: budgetPlanViewSchema.nullable(),
   period: budgetPeriodSchema,
   pace: budgetPaceSchema,
+  income: budgetIncomeSchema,
   buckets: z.array(budgetBucketViewSchema),
-  /** The mapping that this period counts the spending with. */
+  /** The mapping that the spending is counted with. */
   mapping: z.array(budgetMappingViewSchema),
   unmapped: z.array(budgetUnmappedLineSchema),
-  /** What zero-based still has to place; 0 for the other methods. */
-  unassigned: vndNonNegativeSchema,
-  /** Every đồng of spending in the period, mapped or not. */
+  /**
+   * What zero-based still has to place, below zero when it placed more than the
+   * income; 0 for the other methods.
+   */
+  unassigned: vndSignedTotalSchema,
+  /** Every đồng of spending in the month, mapped or not. */
   spentTotal: vndTotalSchema,
   /**
-   * The net moved into savings wallets in the period, never below zero. It is
+   * The net moved into savings wallets in the month, never below zero. It is
    * counted in the savings jar and is no spending (ADR-095).
    */
   setAside: vndTotalSchema,
-  salarySuggestion: budgetSalarySuggestionSchema.nullable(),
-  /** When set, the period was closed and the rest is its frozen image. */
-  closedAt: isoDateTimeSchema.nullable(),
 });
 export type BudgetView = z.output<typeof budgetViewSchema>;
 
-/** The day of the period that S04 asks for; absent reads today's. */
+/** The month that S04 asks for, or writes in; absent is the current one. */
 export const budgetViewQuerySchema = z.object({
-  periodStart: isoDateSchema.optional(),
+  month: budgetMonthSchema.optional(),
 });
 export type BudgetViewQuery = z.output<typeof budgetViewQuerySchema>;
 
 /** What S04 may change on the plan itself. */
-export const budgetPlanUpdateSchema = z
-  .object({
-    method: budgetMethodSchema.optional(),
-    income: vndAmountSchema.optional(),
-  })
-  .refine((value) => value.method !== undefined || value.income !== undefined, {
-    message: 'nothing to change',
-  });
+export const budgetPlanUpdateSchema = z.object({ method: budgetMethodSchema });
 export type BudgetPlanUpdate = z.output<typeof budgetPlanUpdateSchema>;
 
-/** A new first day of the period, which applies at once (ADR-086). */
-export const budgetStartDayChangeSchema = z.object({
-  startDay: periodStartDaySchema,
-});
-export type BudgetStartDayChange = z.output<typeof budgetStartDayChangeSchema>;
+/** Whether the budget splits one income transaction. */
+export const budgetIncomeUpdateSchema = z.object({ included: z.boolean() });
+export type BudgetIncomeUpdate = z.output<typeof budgetIncomeUpdateSchema>;
 
 /** A bucket that S04 adds: a limit of its own, under a jar or at the top. */
 export const budgetBucketCreateSchema = z.object({
@@ -326,7 +321,7 @@ export const budgetCoverSchema = z.object({
   bucketId: idSchema,
   /** The "Khác" the owner confirmed, never one that only looks the same. */
   sourceBucketId: idSchema,
-  /** The open period the offer belonged to. */
+  /** The first day of the month the offer belonged to. */
   periodStart: isoDateSchema,
   amount: vndAmountSchema,
   /** The two limits the owner saw; the cover writes nothing if either moved. */
@@ -334,59 +329,3 @@ export const budgetCoverSchema = z.object({
   expectedSourceLimit: vndNonNegativeSchema,
 });
 export type BudgetCover = z.output<typeof budgetCoverSchema>;
-
-/** A period that has ended may be closed by hand. */
-export const budgetCloseSchema = z.object({ periodStart: isoDateSchema });
-export type BudgetClose = z.output<typeof budgetCloseSchema>;
-
-/**
- * The two automation rules of the plan and what they last did (ADR-040). The
- * leftover offer is a sum of a closed period, so it travels as a total.
- */
-export const budgetAutomationSchema = z.object({
-  /** On payday, the plan income follows the salary of the period. */
-  splitOnPayday: z.boolean(),
-  /** At the end of a period, the leftover is offered to move to savings. */
-  suggestLeftover: z.boolean(),
-  /** The period whose income the split set; null before it ever ran. */
-  splitPeriodStart: isoDateSchema.nullable(),
-  /** The newest closed period, with income above its spending; else null. */
-  leftover: z
-    .object({
-      periodStart: isoDateSchema,
-      periodEnd: isoDateSchema,
-      amount: vndTotalSchema,
-    })
-    .nullable(),
-});
-export type BudgetAutomation = z.output<typeof budgetAutomationSchema>;
-
-/** Only the switches that are sent change, so none is put back by a draft. */
-export const budgetAutomationUpdateSchema = z
-  .strictObject({
-    splitOnPayday: z.boolean().optional(),
-    suggestLeftover: z.boolean().optional(),
-  })
-  .refine(
-    (value) =>
-      value.splitOnPayday !== undefined || value.suggestLeftover !== undefined,
-    { message: 'nothing to change' },
-  );
-export type BudgetAutomationUpdate = z.output<
-  typeof budgetAutomationUpdateSchema
->;
-
-/** The owner's confirmation of the offer: one transfer between two wallets. */
-export const budgetLeftoverMoveSchema = z
-  .strictObject({
-    /** The period the owner was offered. */
-    periodStart: isoDateSchema,
-    amount: vndAmountSchema,
-    walletId: idSchema,
-    toWalletId: idSchema,
-  })
-  .refine((value) => value.walletId !== value.toWalletId, {
-    message: 'Choose two different wallets',
-    path: ['toWalletId'],
-  });
-export type BudgetLeftoverMove = z.output<typeof budgetLeftoverMoveSchema>;

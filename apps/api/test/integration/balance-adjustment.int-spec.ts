@@ -226,10 +226,7 @@ describe('balance adjustment', () => {
       toWalletId: left,
       categoryId: undefined,
     });
-    await m.agent
-      .post(`${m.base}/budget`)
-      .send({ method: 'jars', income: '10000000', startDay: 1 })
-      .expect(201);
+    await m.agent.post(`${m.base}/budget`).send({ method: 'jars' }).expect(201);
     const read = async () => ({
       overview: overviewSchema.parse(
         (await m.agent.get(`${m.base}/overview`).expect(200)).body,

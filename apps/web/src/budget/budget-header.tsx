@@ -13,6 +13,7 @@ export function BudgetHeader({
   phone,
   title,
   line,
+  picker,
   switcher,
   action,
 }: {
@@ -20,6 +21,8 @@ export function BudgetHeader({
   title: string;
   /** The line under the title; empty until the plan is read. */
   line: string;
+  /** The month picker of a plan. */
+  picker: ReactNode;
   /** The method switch of a plan. */
   switcher: ReactNode;
   /** The primary action of the setup, from 768px. */
@@ -56,6 +59,7 @@ export function BudgetHeader({
           </div>
         </header>
         <PlanSwitch current="budget" />
+        {picker}
         {switcher}
       </>
     );
@@ -68,6 +72,7 @@ export function BudgetHeader({
         <p className="min-h-5 text-body text-text-muted">{line}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        {picker}
         {switcher}
         {narrow ? <AddTransactionButton /> : null}
         {action}

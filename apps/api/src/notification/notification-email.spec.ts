@@ -45,12 +45,12 @@ describe('the email of a notification', () => {
     expect(message.html).toContain('>09:00, 28/11/2026</p>');
     expect(message.html).toContain('Lọ Thiết yếu đã dùng 90% hạn mức</h1>');
     expect(message.text).toContain(
-      'Đã chi trong kỳ: 15.840.000 ₫\nHạn mức 17.600.000 ₫ · 90% hạn mức',
+      'Đã chi trong tháng: 15.840.000 ₫\nHạn mức 17.600.000 ₫ · 90% hạn mức',
     );
     expect(message.text).toContain(
       [
         'Lọ: Thiết yếu',
-        'Kỳ: 01/11/2026 – 30/11/2026',
+        'Tháng: 11/2026',
         'Hạn mức: 17.600.000 ₫',
         'Đã chi: 15.840.000 ₫',
         'Còn lại: 1.760.000 ₫',
@@ -62,6 +62,27 @@ describe('the email of a notification', () => {
     );
     expect(message.text).toContain('cho mục “Lọ dùng quá 85%”');
   });
+
+  it.each([
+    ['vi', 'Thời gian: 25/11/2026 – 24/12/2026'],
+    ['en', 'Dates: 25/11/2026 – 24/12/2026'],
+  ] as const)(
+    'keeps the dates of an older alert that are no month, in %s',
+    (language, dates) => {
+      const { text } = buildNotificationEmail(
+        'a@example.com',
+        { ...JAR_ALERT, periodStart: '2026-11-25', periodEnd: '2026-12-24' },
+        ORIGIN,
+        NOW,
+        language,
+      );
+
+      expect(text).toContain(dates);
+      expect(text).not.toMatch(
+        /trong tháng|in the month|Tháng:|Month:|Kỳ|eriod/,
+      );
+    },
+  );
 
   it('tells a jar over its limit what it went over by, in danger', () => {
     const message = buildNotificationEmail(
@@ -286,12 +307,12 @@ describe('the email of a notification in English', () => {
     expect(message.html).toContain('>Budget alert</p>');
     expect(message.html).toContain('jar has used 90% of its limit</h1>');
     expect(message.text).toContain(
-      'Spent in the period: 15.840.000 ₫\nLimit 17.600.000 ₫ · 90% of limit',
+      'Spent in the month: 15.840.000 ₫\nLimit 17.600.000 ₫ · 90% of limit',
     );
     expect(message.text).toContain(
       [
         'Jar: Thiết yếu',
-        'Period: 01/11/2026 – 30/11/2026',
+        'Month: 11/2026',
         'Limit: 17.600.000 ₫',
         'Spent: 15.840.000 ₫',
         'Remaining: 1.760.000 ₫',

@@ -124,7 +124,7 @@ export function bucketViewsOf(args: {
   });
 }
 
-/** What a period set aside: taking out more than was put in saves nothing. */
+/** What a month set aside: taking out more than was put in saves nothing. */
 export function setAsideOf(net: bigint): bigint {
   return net > 0n ? net : 0n;
 }
@@ -149,7 +149,7 @@ export function withSetAside(
   );
 }
 
-/** What zero-based has left to place, never below zero. */
+/** What zero-based has left to place, below zero when it placed too much. */
 export function unassignedOf(
   income: bigint,
   buckets: readonly BudgetBucketView[],
@@ -157,8 +157,7 @@ export function unassignedOf(
   const assigned = buckets
     .filter((bucket) => bucket.parentId === null)
     .reduce((sum, bucket) => sum + bucket.limit, 0n);
-  const left = income - assigned;
-  return left > 0n ? left : 0n;
+  return income - assigned;
 }
 
 /**

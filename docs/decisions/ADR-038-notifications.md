@@ -1,6 +1,6 @@
 # ADR-038: Notifications
 
-- Status: Accepted; [ADR-047](ADR-047-redesign-app-shell.md#search-and-the-bell-until-a-screen-draws-them) places the bell anew, and [ADR-055](ADR-055-redesign-notifications.md) rebuilds the list and the settings.
+- Status: Accepted; [ADR-047](ADR-047-redesign-app-shell.md#search-and-the-bell-until-a-screen-draws-them) places the bell anew, and [ADR-055](ADR-055-redesign-notifications.md) rebuilds the list and the settings. [ADR-105](ADR-105-budget-calendar-month.md) alerts for a calendar month, without a draft or a close.
 - Date: 2026-11-30
 - Supersedes: parts of the [architecture spec](../specs/architecture.md), in how a notification starts: no domain event follows each transaction write.
 

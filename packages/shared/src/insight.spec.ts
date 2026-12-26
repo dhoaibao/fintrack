@@ -238,23 +238,16 @@ function bucket(changes: Partial<BudgetBucketView>): BudgetBucketView {
 }
 
 const budget = (buckets: BudgetBucketView[]): BudgetView => ({
-  plan: {
-    method: 'jars',
-    status: 'active',
-    income: 10_000n,
-    startDay: 1,
-    revision: 1,
-  },
+  plan: { method: 'jars', revision: 1 },
   period: { start: '2026-11-01', end: '2026-11-30' },
   pace: { elapsedDays: 20, totalDays: 30 },
+  income: { total: 10_000n, provisionalFrom: null, transactions: [] },
   buckets,
   mapping: [],
   unmapped: [],
   unassigned: 0n,
   spentTotal: 0n,
   setAside: 0n,
-  salarySuggestion: null,
-  closedAt: null,
 });
 
 function goal(n: number, changes: Partial<Goal>): Goal {

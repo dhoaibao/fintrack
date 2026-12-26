@@ -24,6 +24,7 @@ import {
 import { users } from '../auth/auth.schema.js';
 import { categories } from '../category/category.schema.js';
 import { isOneOf, isWithinMaxAmount, timestamps } from '../database/columns.js';
+import { transactions } from '../transaction/transaction.schema.js';
 import { workspaces } from '../workspace/workspace.schema.js';
 import type { BudgetSnapshot } from './budget.snapshot.js';
 
@@ -194,6 +195,35 @@ export const budgetCategoryMappings = pgTable(
     ),
   ],
 );
+
+/**
+ * An income transaction that the owner unticked, so that the budget does not
+ * split it (ADR-105). Every other income counts, later ones included, so only
+ * these have a row. It outlives a delete and a move of its transaction.
+ */
+export const budgetIncomeExclusions = pgTable(
+  'budget_income_exclusions',
+  {
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    transactionId: uuid('transaction_id').notNull(),
+    ...timestamps(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.transactionId] }),
+    // Composite, so a transaction of another workspace cannot be named.
+    foreignKey({
+      name: 'budget_income_exclusions_transaction_fk',
+      columns: [table.workspaceId, table.transactionId],
+      foreignColumns: [transactions.workspaceId, transactions.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+// The two tables below, and the plan's income, status, split, and leftover
+// columns, belong to the budget before ADR-105. No code reads them any more; they
+// stay so that the image before it can still run.
 
 /**
  * A confirmed first day of the period, from the day it applies to. The open

@@ -1,6 +1,7 @@
-/** S04: the plan of the open period, as redesigned (ADR-051). */
+/** S04: the plan in one calendar month (ADR-051, ADR-105). */
 import {
   formatVnd,
+  monthOf,
   type BudgetBucketView,
   type BudgetMethod,
   type BudgetView,
@@ -19,7 +20,7 @@ import {
   useCopy,
   useLanguage,
 } from '@fintrack/ui';
-import { Info } from 'lucide-react';
+import { ChevronRight, Info } from 'lucide-react';
 import { useRef, useState } from 'react';
 import {
   coverBudgetBucket,
@@ -27,18 +28,20 @@ import {
   updateBudgetPlan,
 } from '../lib/api.js';
 import { NOTICE } from '../shell/form-overlay.js';
-import { AutomationBlock } from './automation-block.js';
 import { BucketCard, type OnCover, type OnLimit } from './bucket-card.js';
+import { CategoryCard } from './category-card.js';
 import {
   BUDGET_COPY,
   METHOD_COPY,
   METHOD_ORDER,
   SEGMENT_COLORS,
   daysLeft,
+  monthName,
   pacePercent,
   shareLabel,
   shortVnd,
 } from './copy.js';
+import { IncomeCard } from './income-card.js';
 import { PlanSettings, type SettingsPanel } from './plan-settings.js';
 import type { BudgetWrite } from './queries.js';
 
@@ -110,14 +113,15 @@ function Figure({ label, amount }: { label: string; amount: bigint }) {
   );
 }
 
-function Summary({ view }: { view: BudgetView }) {
+function Summary({ view, past }: { view: BudgetView; past: boolean }) {
   const copy = useCopy(BUDGET_COPY);
   const language = useLanguage();
   const plan = view.plan!;
   const spent = view.spentTotal;
   // What was set aside is not spent, and is not left to spend either.
   const used = spent + view.setAside;
-  const left = plan.income > used ? plan.income - used : 0n;
+  const income = view.income.total;
+  const left = income > used ? income - used : 0n;
   const days = daysLeft(view.pace);
   const groups = view.buckets.filter(
     (bucket) => bucket.parentId === null && bucket.shareBps !== null,
@@ -128,91 +132,92 @@ function Summary({ view }: { view: BudgetView }) {
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="flex flex-col gap-0.5">
           <span className="text-small text-text-muted">
-            {copy.leftThisPeriod}
+            {past
+              ? copy.leftIn(monthName(monthOf(view.period.start), language))
+              : copy.leftThisMonth}
           </span>
           <AmountText amount={left} size={30} className="leading-11" />
-          <span className="text-caption font-semibold text-primary">
-            {copy.perDayLeft(formatVnd(left / BigInt(days)), days)}
-          </span>
+          {past ? null : (
+            <span className="text-caption font-semibold text-primary">
+              {copy.perDayLeft(formatVnd(left / BigInt(days)), days)}
+            </span>
+          )}
         </div>
         <div className="flex flex-wrap gap-x-9 gap-y-3 max-md:grid max-md:grid-cols-3 max-md:gap-x-3">
-          <Figure label={copy.income} amount={plan.income} />
+          <Figure label={copy.income} amount={income} />
           <Figure label={copy.spent} amount={spent} />
           {plan.method === 'jars' || plan.method === 'fifty_thirty_twenty' ? (
             <Figure label={copy.setAside} amount={view.setAside} />
           ) : null}
           {plan.method === 'zero_based' ? (
-            <Figure label={copy.unassigned} amount={view.unassigned} />
+            view.unassigned < 0n ? (
+              <Figure label={copy.overAssigned} amount={-view.unassigned} />
+            ) : (
+              <Figure label={copy.unassigned} amount={view.unassigned} />
+            )
           ) : null}
         </div>
       </div>
 
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={cn(
-              'inline-flex h-5.5 items-center rounded-badge px-2 text-caption font-semibold whitespace-nowrap',
-              plan.status === 'active'
-                ? 'bg-success-soft text-success'
-                : 'bg-warning-soft text-warning',
-            )}
-          >
-            {plan.status === 'active' ? copy.planActive : copy.planDraft}
-          </span>
-          <span className="text-caption font-medium text-text-muted">
-            {copy.paceDay(
-              pacePercent(view.pace),
-              view.pace.elapsedDays,
-              view.pace.totalDays,
-            )}
-          </span>
-        </div>
-        {groups.length > 0 ? (
-          <>
-            <div aria-hidden="true" className="flex gap-0.75">
-              {groups.map((group, index) => (
-                <div
-                  key={group.id}
-                  className={cn(
-                    'h-2.5 rounded-[3px]',
-                    SEGMENT_COLORS[index % SEGMENT_COLORS.length],
-                  )}
-                  style={{ flex: `${group.shareBps ?? 0} 1 0` }}
-                />
-              ))}
-            </div>
-            {/* Named below rather than under each part: a 5% part holds no words. */}
-            <ul className="flex flex-wrap gap-x-4 gap-y-1">
-              {groups.map((group, index) => (
-                <li
-                  key={group.id}
-                  className="flex min-w-0 items-center gap-1.5"
-                >
-                  <span
-                    aria-hidden="true"
+      {past && groups.length === 0 ? null : (
+        <div className="flex flex-col gap-2">
+          {past ? null : (
+            <span className="text-caption font-medium text-text-muted">
+              {copy.paceDay(
+                pacePercent(view.pace),
+                view.pace.elapsedDays,
+                view.pace.totalDays,
+              )}
+            </span>
+          )}
+          {groups.length > 0 ? (
+            <>
+              <div aria-hidden="true" className="flex gap-0.75">
+                {groups.map((group, index) => (
+                  <div
+                    key={group.id}
                     className={cn(
-                      'size-2 flex-none rounded-[3px]',
+                      'h-2.5 rounded-[3px]',
                       SEGMENT_COLORS[index % SEGMENT_COLORS.length],
                     )}
+                    style={{ flex: `${group.shareBps ?? 0} 1 0` }}
                   />
-                  <span className="text-caption font-medium text-text-muted">
-                    <span className="font-semibold text-text">
-                      {group.name}
-                    </span>{' '}
-                    {shareLabel(group.shareBps ?? 0)} ·{' '}
-                    {shortVnd(group.limit, language)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : null}
-      </div>
+                ))}
+              </div>
+              {/* Named below rather than under each part: a 5% part holds no words. */}
+              <ul className="flex flex-wrap gap-x-4 gap-y-1">
+                {groups.map((group, index) => (
+                  <li
+                    key={group.id}
+                    className="flex min-w-0 items-center gap-1.5"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'size-2 flex-none rounded-[3px]',
+                        SEGMENT_COLORS[index % SEGMENT_COLORS.length],
+                      )}
+                    />
+                    <span className="text-caption font-medium text-text-muted">
+                      <span className="font-semibold text-text">
+                        {group.name}
+                      </span>{' '}
+                      {shareLabel(group.shareBps ?? 0)} ·{' '}
+                      {shortVnd(group.limit, language)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </div>
+      )}
     </Card>
   );
 }
 
-function PaceNote({ view }: { view: BudgetView }) {
+/** What the pace is today, or that the figures of a past month are recomputed. */
+function MonthNote({ view, past }: { view: BudgetView; past: boolean }) {
   const copy = useCopy(BUDGET_COPY);
   return (
     <div className="flex items-start gap-3 rounded-notice border border-primary/30 bg-primary-soft px-4 py-3.5">
@@ -224,17 +229,43 @@ function PaceNote({ view }: { view: BudgetView }) {
       </span>
       <div className="flex min-w-0 flex-col gap-0.5">
         <strong className="text-body font-semibold text-text">
-          {copy.paceTitle}
+          {past ? copy.pastTitle : copy.paceTitle}
         </strong>
         <p className="text-small leading-[19px] text-text-2">
-          {copy.paceText(
-            view.pace.elapsedDays,
-            view.pace.totalDays,
-            pacePercent(view.pace),
-          )}
+          {past
+            ? copy.pastText
+            : copy.paceText(
+                view.pace.elapsedDays,
+                view.pace.totalDays,
+                pacePercent(view.pace),
+              )}
         </p>
       </div>
     </div>
+  );
+}
+
+/** The way from the summary to the categories whose spending is in no jar. */
+function WaitingLine({
+  view,
+  onOpen,
+}: {
+  view: BudgetView;
+  onOpen: () => void;
+}) {
+  const copy = useCopy(BUDGET_COPY);
+  const language = useLanguage();
+  if (view.unmapped.length === 0) return null;
+  const spent = view.unmapped.reduce((sum, line) => sum + line.spent, 0n);
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-notice bg-warning-soft px-4 py-2.5 text-left text-small font-semibold text-warning outline-hidden focus-visible:shadow-halo-button"
+    >
+      {copy.waitingLine(view.unmapped.length, shortVnd(spent, language))}
+      <ChevronRight aria-hidden="true" className="size-4 flex-none" />
+    </button>
   );
 }
 
@@ -249,23 +280,26 @@ interface Cover {
 export function PlanScreen({
   workspaceId,
   view,
+  month,
   write,
 }: {
   workspaceId: string;
   view: BudgetView;
+  /** The earlier month that `view` holds; null for the current one. */
+  month: string | null;
   write: BudgetWrite;
 }) {
   const copy = useCopy(BUDGET_COPY);
-  const language = useLanguage();
   const plan = view.plan!;
-  const { run, pending, error, notice } = write;
+  const { run, pending, error } = write;
   const [covering, setCovering] = useState<Cover | null>(null);
   const [panel, setPanel] = useState<SettingsPanel | null>(null);
   // What asked for the cover, which gets the focus back while it stands.
   const asked = useRef<Element | null>(null);
 
   const topLevel = view.buckets.filter((bucket) => bucket.parentId === null);
-  const closed = view.closedAt !== null;
+  const past = month !== null;
+  const categories = useRef<HTMLHeadingElement>(null);
 
   const onCover: OnCover = (bucket, source) => {
     asked.current = document.activeElement;
@@ -286,8 +320,16 @@ export function PlanScreen({
 
   return (
     <>
-      <Summary view={view} />
-      <PaceNote view={view} />
+      <Summary view={view} past={past} />
+      <WaitingLine
+        view={view}
+        onOpen={() => {
+          // Not every DOM has scrollIntoView.
+          categories.current?.scrollIntoView?.({ block: 'start' });
+          categories.current?.focus({ preventScroll: true });
+        }}
+      />
+      <MonthNote view={view} past={past} />
 
       {/* An open setting says its own failure. */}
       {error && !panel ? (
@@ -295,12 +337,6 @@ export function PlanScreen({
           {error}
         </p>
       ) : null}
-      {notice ? (
-        <p role="status" className={cn(NOTICE, 'bg-success-soft text-success')}>
-          {notice}
-        </p>
-      ) : null}
-
       {/* Envelopes and zero-based start with none. */}
       {topLevel.length > 0 ? (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3">
@@ -310,6 +346,7 @@ export function PlanScreen({
               view={view}
               bucket={bucket}
               place={place}
+              past={past}
               onCover={onCover}
               onLimit={onLimit}
             />
@@ -317,40 +354,16 @@ export function PlanScreen({
         </div>
       ) : null}
 
-      {view.unmapped.length > 0 ? (
-        <Card className="flex flex-col gap-1 max-md:p-4">
-          <h2 className="text-card-title text-text">{copy.unmappedTitle}</h2>
-          <p className="text-small text-text-muted">{copy.unmappedText}</p>
-          <ul className="flex flex-col pt-1">
-            {view.unmapped.map((line) => (
-              <li
-                key={line.categoryId}
-                className="flex min-h-11 items-center justify-between gap-3 border-t border-border first:border-t-0"
-              >
-                <span className="text-body text-text">{line.name}</span>
-                <span className="text-body font-semibold text-text tabular-nums">
-                  {shortVnd(line.spent, language)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ) : null}
-
-      <div
-        className={cn(
-          'grid grid-cols-1 items-start gap-3 md:gap-4',
-          !closed && 'lg:grid-cols-2',
-        )}
-      >
-        {/* The rules run for the open period; a closed one is only read. */}
-        {closed ? null : (
-          <AutomationBlock
-            workspaceId={workspaceId}
-            method={plan.method}
-            periodStart={view.period.start}
-          />
-        )}
+      <div className="grid grid-cols-1 items-start gap-3 md:gap-4 lg:grid-cols-2">
+        <IncomeCard workspaceId={workspaceId} view={view} month={month} />
+        <CategoryCard
+          workspaceId={workspaceId}
+          view={view}
+          month={month}
+          headingRef={categories}
+        />
+      </div>
+      {past ? null : (
         <PlanSettings
           workspaceId={workspaceId}
           view={view}
@@ -358,7 +371,7 @@ export function PlanScreen({
           panel={panel}
           onPanel={setPanel}
         />
-      </div>
+      )}
 
       <Dialog
         open={covering !== null}

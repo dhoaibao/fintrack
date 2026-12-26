@@ -37,23 +37,16 @@ function view(
   changes: Partial<BudgetView> = {},
 ): BudgetView {
   return {
-    plan: {
-      method: 'jars',
-      status: 'active',
-      income: 32_000_000n,
-      startDay: 1,
-      revision: 1,
-    },
+    plan: { method: 'jars', revision: 1 },
     period: { start: '2026-11-01', end: '2026-11-30' },
     pace: { elapsedDays: 15, totalDays: 30 },
+    income: { total: 32_000_000n, provisionalFrom: null, transactions: [] },
     buckets,
     mapping: [],
     unmapped: [],
     unassigned: 0n,
     spentTotal: 0n,
     setAside: 0n,
-    salarySuggestion: null,
-    closedAt: null,
     ...changes,
   };
 }
@@ -75,7 +68,7 @@ describe('the jar alert', () => {
     expect(usedPercent(10n ** 29n, 1n)).toBe(99_999);
   });
 
-  it('takes the top-level paced buckets of an open active plan', () => {
+  it('takes the top-level paced buckets of a plan', () => {
     const jar = bucket();
     const envelope = bucket({ id: `${ID}-2`, parentId: ID });
     const saving = bucket({ id: `${ID}-3`, key: 'savings', status: null });
@@ -85,14 +78,6 @@ describe('the jar alert', () => {
 
     expect(alertingBuckets(view(all))).toEqual([jar]);
     expect(alertingBuckets(view(all, { plan: null }))).toEqual([]);
-    expect(
-      alertingBuckets(
-        view(all, { plan: { ...view([]).plan!, status: 'draft' } }),
-      ),
-    ).toEqual([]);
-    expect(
-      alertingBuckets(view(all, { closedAt: '2026-12-01T00:00:00.000Z' })),
-    ).toEqual([]);
   });
 });
 
@@ -136,7 +121,7 @@ describe('the debt reminder', () => {
 });
 
 describe('the keys and the wire shapes', () => {
-  it('keys a jar by period and a debt by due date', () => {
+  it('keys a jar by month and a debt by due date', () => {
     expect(jarAlertKey(ID, '2026-11-01')).toBe(`${ID}:2026-11-01`);
     expect(debtDueKey(ID, '2026-12-05')).toBe(`${ID}:2026-12-05`);
   });

@@ -1,6 +1,6 @@
 # ADR-051: Redesign of the budget
 
-- Status: Accepted; [ADR-084](ADR-084-navigation-by-task.md) moves search of the wide header into the side and adds the plan switch on a phone.
+- Status: Accepted; [ADR-084](ADR-084-navigation-by-task.md) moves search of the wide header into the side and adds the plan switch on a phone. [ADR-105](ADR-105-budget-calendar-month.md) replaces the setup, the period settings, the mapping, and the automation block, and shows the month stepper.
 - Date: 2026-12-03
 - Supersedes: the layout of S04 and of the budget setup in [ADR-032](ADR-032-budget-slice-1.md) and of the automation block in [ADR-040](ADR-040-budget-automation-rules.md); the shell row of [ADR-047](ADR-047-redesign-app-shell.md#search-and-the-bell-until-a-screen-draws-them) on `/budget`. Their rules stand.
 

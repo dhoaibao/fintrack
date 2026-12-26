@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { vndTotalSchema } from './schemas/budget.js';
+import { budgetMonthSchema, vndTotalSchema } from './schemas/budget.js';
 import {
   allocate,
   bucketStatus,
@@ -10,42 +10,37 @@ import {
 } from './budget.js';
 
 describe('budgetPeriod', () => {
-  it.each<[string, number, string, string]>([
-    ['2026-03-10', 1, '2026-03-01', '2026-03-31'],
-    ['2026-03-25', 25, '2026-03-25', '2026-04-24'],
-    ['2026-03-24', 25, '2026-02-25', '2026-03-24'],
-    ['2026-02-28', 28, '2026-02-28', '2026-03-27'],
-    ['2026-03-01', 28, '2026-02-28', '2026-03-27'],
-    // A leap February, and the day after the shortest month ends.
-    ['2028-02-29', 28, '2028-02-28', '2028-03-27'],
-    ['2026-01-05', 5, '2026-01-05', '2026-02-04'],
-    ['2026-01-03', 5, '2025-12-05', '2026-01-04'],
-  ])('%s with day %i runs %s to %s', (date, startDay, start, end) => {
-    expect(budgetPeriod(date, startDay)).toEqual({ start, end });
-  });
-
-  it('leaves no gap and no overlap between two periods', () => {
-    const first = budgetPeriod('2026-03-01', 25);
-    const second = budgetPeriod('2026-03-25', 25);
-
-    expect(
-      new Date(second.start).getTime() - new Date(first.end).getTime(),
-    ).toBe(86_400_000);
+  it.each<[string, string, string]>([
+    ['2026-03', '2026-03-01', '2026-03-31'],
+    ['2026-02', '2026-02-01', '2026-02-28'],
+    ['2028-02', '2028-02-01', '2028-02-29'],
+    ['2026-12', '2026-12-01', '2026-12-31'],
+  ])('%s runs %s to %s', (month, start, end) => {
+    expect(budgetPeriod(month)).toEqual({ start, end });
   });
 });
 
+describe('budgetMonthSchema', () => {
+  it.each(['2026-00', '2026-13', '2026-1', '0000-01', '2026-01-01', ''])(
+    'refuses %s',
+    (month) => {
+      expect(budgetMonthSchema.safeParse(month).success).toBe(false);
+    },
+  );
+});
+
 describe('paceOf', () => {
-  const period = { start: '2027-02-25', end: '2027-03-24' };
+  const period = budgetPeriod('2027-02');
 
   it.each<[string, number, number]>([
-    ['2027-02-25', 1, 28],
-    ['2027-03-10', 14, 28],
-    ['2027-03-24', 28, 28],
+    ['2027-02-01', 1, 28],
+    ['2027-02-14', 14, 28],
+    ['2027-02-28', 28, 28],
   ])('on %s counts %i of %i days', (today, elapsedDays, totalDays) => {
     expect(paceOf(period, today)).toEqual({ elapsedDays, totalDays });
   });
 
-  it('counts today when the date is outside the period', () => {
+  it('counts today when the date is outside the month', () => {
     expect(paceOf(period, '2028-01-01')).toEqual({
       elapsedDays: 28,
       totalDays: 28,
@@ -59,23 +54,23 @@ describe('paceOf', () => {
 
 describe('the pace of a limit', () => {
   const plan = 2_800_000n;
-  const period = { start: '2027-02-25', end: '2027-03-24' };
+  const period = budgetPeriod('2027-02');
 
   it.each<[string, bigint]>([
-    ['2027-02-25', 100_000n],
-    ['2027-03-10', 1_400_000n],
-    ['2027-03-24', 2_800_000n],
+    ['2027-02-01', 100_000n],
+    ['2027-02-14', 1_400_000n],
+    ['2027-02-28', 2_800_000n],
   ])('on %s allows %i đồng', (today, expected) => {
     expect(expectedSpend(plan, paceOf(period, today))).toBe(expected);
   });
 
   it.each<[string, bigint, 'over_plan' | 'ahead_of_pace' | 'on_pace']>([
-    ['2027-03-10', 0n, 'on_pace'],
-    ['2027-03-10', 1_400_000n, 'on_pace'],
-    ['2027-03-10', 1_400_001n, 'ahead_of_pace'],
-    ['2027-03-10', 2_800_001n, 'over_plan'],
+    ['2027-02-14', 0n, 'on_pace'],
+    ['2027-02-14', 1_400_000n, 'on_pace'],
+    ['2027-02-14', 1_400_001n, 'ahead_of_pace'],
+    ['2027-02-14', 2_800_001n, 'over_plan'],
     // Whole đồng, so one đồng over the pace is already ahead of it.
-    ['2027-02-25', 100_001n, 'ahead_of_pace'],
+    ['2027-02-01', 100_001n, 'ahead_of_pace'],
   ])('with %i đồng spent on %s is %s', (today, spent, status) => {
     expect(bucketStatus(spent, plan, paceOf(period, today))).toBe(status);
   });

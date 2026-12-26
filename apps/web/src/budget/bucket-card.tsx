@@ -65,26 +65,39 @@ const LOOKS = {
     bar: 'bg-success',
     line: 'text-text-muted',
   },
+  none: {
+    tile: 'bg-surface-2 text-text-2',
+    badge: 'bg-surface-2 text-text-2',
+    bar: 'bg-surface-3',
+    line: 'text-text-muted',
+  },
 } as const;
 
-function lookOf(bucket: BudgetBucketView) {
+/** A share of no income: the jar has no limit yet to stand against. */
+const hasNoLimit = (view: BudgetView, bucket: BudgetBucketView) =>
+  bucket.shareBps !== null && view.income.total === 0n;
+
+function lookOf(view: BudgetView, bucket: BudgetBucketView) {
+  if (hasNoLimit(view, bucket)) return LOOKS.none;
   return LOOKS[bucket.status === null ? 'saving' : STATUS_TONES[bucket.status]];
 }
 
 function BucketBar({
   view,
   bucket,
+  past,
 }: {
   view: BudgetView;
   bucket: BudgetBucketView;
+  past: boolean;
 }) {
   return (
     <div className="relative h-1.5 rounded-full bg-surface-3">
       <div
-        className={cn('h-full rounded-full', lookOf(bucket).bar)}
+        className={cn('h-full rounded-full', lookOf(view, bucket).bar)}
         style={{ width: `${percentOf(bucket.spent, bucket.limit)}%` }}
       />
-      {bucket.status === null ? null : (
+      {bucket.status === null || past || hasNoLimit(view, bucket) ? null : (
         <span
           aria-hidden="true"
           data-testid="pace-tick"
@@ -191,11 +204,13 @@ function coverIsOffered(
 function Envelope({
   view,
   child,
+  past,
   onCover,
   onLimit,
 }: {
   view: BudgetView;
   child: BudgetBucketView;
+  past: boolean;
   onCover: OnCover;
   onLimit: OnLimit;
 }) {
@@ -214,34 +229,39 @@ function Envelope({
           {shortVnd(child.spent, language)} / {shortVnd(child.limit, language)}
         </span>
       </div>
-      <BucketBar view={view} bucket={child} />
-      <span className={cn('text-caption font-medium', lookOf(child).line)}>
+      <BucketBar view={view} bucket={child} past={past} />
+      <span
+        className={cn('text-caption font-medium', lookOf(view, child).line)}
+      >
         {cardPaceText(
           child.status,
           child.spent,
           child.limit,
           child.expected,
           language,
+          past,
         )}
       </span>
-      <div className="flex flex-wrap items-center gap-3">
-        {coverIsOffered(child, source) ? (
+      {past ? null : (
+        <div className="flex flex-wrap items-center gap-3">
+          {coverIsOffered(child, source) ? (
+            <button
+              type="button"
+              className={LINK}
+              onClick={() => onCover(child, source)}
+            >
+              {copy.coverFrom(source.name)}
+            </button>
+          ) : null}
           <button
             type="button"
             className={LINK}
-            onClick={() => onCover(child, source)}
+            onClick={draft.editing ? draft.close : draft.open}
           >
-            {copy.coverFrom(source.name)}
+            {draft.editing ? copy.stopEditing : copy.editLimit}
           </button>
-        ) : null}
-        <button
-          type="button"
-          className={LINK}
-          onClick={draft.editing ? draft.close : draft.open}
-        >
-          {draft.editing ? copy.stopEditing : copy.editLimit}
-        </button>
-      </div>
+        </div>
+      )}
       {draft.editing ? (
         <LimitEditor
           label={copy.envelopeLimit}
@@ -258,6 +278,7 @@ export function BucketCard({
   view,
   bucket,
   place,
+  past,
   onCover,
   onLimit,
 }: {
@@ -265,6 +286,8 @@ export function BucketCard({
   bucket: BudgetBucketView;
   /** Its place among the jars, which names its icon when it has no key. */
   place: number;
+  /** A month that is over: it has no pace, and its plan is not edited here. */
+  past: boolean;
   onCover: OnCover;
   onLimit: OnLimit;
 }) {
@@ -272,8 +295,8 @@ export function BucketCard({
   const statuses = useCopy(STATUS_COPY);
   const language = useLanguage();
   const draft = useLimitDraft(bucket);
-  const saving = bucket.status === null;
-  const look = lookOf(bucket);
+  const noLimit = hasNoLimit(view, bucket);
+  const look = lookOf(view, bucket);
   const envelopes = view.buckets.filter((item) => item.parentId === bucket.id);
   // Picked per jar, so it is an element and not a component made in render.
   const icon = createElement(jarLook(bucket, place).Icon, {
@@ -301,7 +324,13 @@ export function BucketCard({
           {bucket.name}
         </h2>
         <span className={cn(BADGE, look.badge)}>
-          {bucket.status === null ? copy.saving : statuses[bucket.status]}
+          {noLimit
+            ? copy.noLimit
+            : bucket.status === null
+              ? copy.saving
+              : past && bucket.status !== 'over_plan'
+                ? copy.withinPlan
+                : statuses[bucket.status]}
         </span>
       </div>
 
@@ -311,24 +340,29 @@ export function BucketCard({
           size={20}
           className="leading-[29px]"
         />
-        <span className="text-small text-text-muted tabular-nums">
-          / {formatVnd(bucket.limit)} ₫
-        </span>
+        {noLimit ? null : (
+          <span className="text-small text-text-muted tabular-nums">
+            / {formatVnd(bucket.limit)} ₫
+          </span>
+        )}
       </div>
 
-      <BucketBar view={view} bucket={bucket} />
+      <BucketBar view={view} bucket={bucket} past={past} />
 
       <div className="mt-2.5 flex flex-wrap justify-between gap-x-3 text-caption font-medium">
         <span className={look.line}>
-          {cardPaceText(
-            bucket.status,
-            bucket.spent,
-            bucket.limit,
-            bucket.expected,
-            language,
-          )}
+          {noLimit
+            ? copy.noLimitText
+            : cardPaceText(
+                bucket.status,
+                bucket.spent,
+                bucket.limit,
+                bucket.expected,
+                language,
+                past,
+              )}
         </span>
-        {saving ? null : (
+        {bucket.status === null || past || noLimit ? null : (
           <span className="text-text-muted tabular-nums">
             {perDayText(bucket.limit, bucket.spent, view.pace, language)}
           </span>
@@ -342,6 +376,7 @@ export function BucketCard({
               key={child.id}
               view={view}
               child={child}
+              past={past}
               onCover={onCover}
               onLimit={onLimit}
             />
@@ -349,7 +384,7 @@ export function BucketCard({
         </div>
       ) : null}
 
-      {bucket.shareBps === null ? (
+      {bucket.shareBps === null && !past ? (
         <div className="mt-auto flex flex-col pt-2.5">
           <div className="border-t border-border pt-1.5">
             {draft.editing ? (

@@ -20,7 +20,6 @@ import {
 import { AppModule } from '../../src/app.module.js';
 import { users } from '../../src/auth/auth.schema.js';
 import { createApp } from '../../src/bootstrap.js';
-import { BudgetWriteService } from '../../src/budget/budget-write.service.js';
 import { categories as categoryRows } from '../../src/category/category.schema.js';
 import { DB } from '../../src/database/tokens.js';
 import type { Db } from '../../src/database/types.js';
@@ -38,14 +37,12 @@ interface Named {
 describe('an English account (ADR-090)', () => {
   let app: INestApplication;
   let db: Db;
-  let job: BudgetWriteService;
   const uniqueIp = createIpAllocator('198.18.9', 10);
 
   beforeAll(async () => {
     app = await createApp(AppModule, { logger: false });
     await app.init();
     db = app.get<Db>(DB);
-    job = app.get(BudgetWriteService);
   });
 
   afterEach(() => {
@@ -179,18 +176,13 @@ describe('an English account (ADR-090)', () => {
       ENGLISH_CATEGORIES,
     );
 
-    // The salary suggestion and the default mapping read the English names.
+    // The default mapping reads the English names.
     await m.entry('income', 'Salary', '12000000');
-    const before = budgetViewSchema.parse(
-      (await m.agent.get(`${m.base}/budget`).expect(200)).body,
-    );
-    expect(before.salarySuggestion).not.toBeNull();
-
     const view = budgetViewSchema.parse(
       (
         await m.agent
           .post(`${m.base}/budget`)
-          .send({ method: 'jars', income: '10000000', startDay: 1 })
+          .send({ method: 'jars' })
           .expect(201)
       ).body,
     );
@@ -214,12 +206,6 @@ describe('an English account (ADR-090)', () => {
     );
     expect(mapped).toEqual(expected.sort());
 
-    await m.agent
-      .patch(`${m.base}/budget/automation`)
-      .send({ splitOnPayday: true })
-      .expect(200);
-    expect(await job.splitPayday(m.workspace.id)).toBe(true);
-
     const switched = budgetViewSchema.parse(
       (
         await m.agent
@@ -228,7 +214,7 @@ describe('an English account (ADR-090)', () => {
           .expect(200)
       ).body,
     );
-    expect(switched.plan!.income).toBe(12_000_000n);
+    expect(switched.income.total).toBe(12_000_000n);
     expect(switched.buckets.map((each) => each.name)).toEqual([
       'Needs',
       'Wants',
@@ -365,7 +351,7 @@ describe('an English account (ADR-090)', () => {
     // Zero-based keeps no default mapping, so the spending is an unmapped line.
     await m.agent
       .post(`${m.base}/budget`)
-      .send({ method: 'zero_based', income: '10000000', startDay: 1 })
+      .send({ method: 'zero_based' })
       .expect(201);
 
     await setLanguage(m.user.id, 'en');
@@ -389,7 +375,7 @@ describe('an English account (ADR-090)', () => {
       (
         await m.agent
           .patch(`${m.base}/budget`)
-          .send({ income: '11000000' })
+          .send({ method: 'zero_based' })
           .expect(200)
       ).body,
     );

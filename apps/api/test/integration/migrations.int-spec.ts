@@ -65,6 +65,7 @@ describe('migrations', () => {
       'audit_logs',
       'budget_buckets',
       'budget_category_mappings',
+      'budget_income_exclusions',
       'budget_period_snapshots',
       'budget_plans',
       'budget_start_days',

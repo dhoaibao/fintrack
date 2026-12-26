@@ -1,6 +1,7 @@
 import type { Goal } from '@fintrack/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  GOALS_COPY,
   behindText,
   fundCardHeading,
   goalTransfer,
@@ -94,8 +95,13 @@ describe('the words of S05', () => {
       'Nên bắt đầu với quỹ khẩn cấp: 6 tháng chi tiêu, khoảng 60.000.000 ₫.',
     );
     expect(offerText(null, true)).toBe(
-      'Nên bắt đầu với quỹ khẩn cấp: 6 tháng chi tiêu. Cần ít nhất một kỳ chi tiêu trọn vẹn để tính số tháng.',
+      'Nên bắt đầu với quỹ khẩn cấp: 6 tháng chi tiêu. Cần ít nhất một tháng chi tiêu trọn vẹn để tính số tháng.',
     );
+  });
+
+  it('counts full months of spending in both languages', () => {
+    expect(GOALS_COPY.vi.noBasis).toContain('một tháng chi tiêu trọn vẹn');
+    expect(GOALS_COPY.en.noBasis).toContain('one full month of spending');
   });
 
   it('says how a goal behind can be on time again', () => {

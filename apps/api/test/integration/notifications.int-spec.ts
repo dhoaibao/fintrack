@@ -72,11 +72,25 @@ describe('notifications', () => {
         (await m.agent.get(`${base}/notifications`).expect(200)).body,
       );
 
+    /** An income of now, which the budget splits. */
+    const earn = (amount: string) =>
+      m.agent
+        .post(`${m.base}/transactions`)
+        .send({
+          kind: 'income',
+          amount,
+          walletId: m.walletId,
+          categoryId: m.salaryId,
+          occurredAt: new Date().toISOString(),
+        })
+        .expect(201);
+
     /** A six-jar plan: "Thiết yếu" holds 17.600.000 of 32.000.000. */
     async function plan() {
+      await earn('32000000');
       const response = await m.agent
         .post(`${m.base}/budget`)
-        .send({ method: 'jars', income: '32000000', startDay: 1 })
+        .send({ method: 'jars' })
         .expect(201);
       return budgetViewSchema.parse(response.body);
     }
@@ -119,7 +133,7 @@ describe('notifications', () => {
         .debts.find((each) => each.name === debtName)!.id;
     }
 
-    return { ...m, list, plan, spend, debt };
+    return { ...m, list, earn, plan, spend, debt };
   }
 
   type Member = Awaited<ReturnType<typeof member>>;
@@ -212,11 +226,12 @@ describe('notifications', () => {
     expect((await guest.list()).notifications).toEqual([]);
   });
 
-  it('says nothing for a draft plan (AC-2)', async () => {
+  it('alerts while zero-based still has money to place (ADR-105)', async () => {
     const m = await member('Chi');
+    await m.earn('5000000');
     await m.agent
       .post(`${m.base}/budget`)
-      .send({ method: 'zero_based', income: '5000000', startDay: 1 })
+      .send({ method: 'zero_based' })
       .expect(201);
     const added = budgetViewSchema.parse(
       (
@@ -232,6 +247,7 @@ describe('notifications', () => {
       .expect(200);
     await m.spend('200000');
 
+    expect(await center.checkWorkspace(m.workspaceId)).toBe(1);
     expect(await center.checkWorkspace(m.workspaceId)).toBe(0);
   });
 

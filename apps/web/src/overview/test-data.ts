@@ -292,15 +292,23 @@ export function bucket(
 }
 
 export const BUDGET: BudgetView = {
-  plan: {
-    method: 'jars',
-    status: 'active',
-    income: 32_000_000n,
-    startDay: 1,
-    revision: 1,
-  },
+  plan: { method: 'jars', revision: 1 },
   period: { start: '2026-11-01', end: '2026-11-30' },
   pace: { elapsedDays: 26, totalDays: 30 },
+  income: {
+    total: 32_000_000n,
+    provisionalFrom: null,
+    transactions: [
+      {
+        id: id(900),
+        title: 'Lương tháng 11',
+        categoryId: SALARY.id,
+        day: '2026-11-05',
+        amount: 32_000_000n,
+        included: true,
+      },
+    ],
+  },
   buckets: [
     bucket(1, 'essentials', 'Thiết yếu', 17_600_000n, 12_980_000n),
     bucket(2, 'savings', 'Tiết kiệm', 3_200_000n, 3_200_000n, {
@@ -324,8 +332,6 @@ export const BUDGET: BudgetView = {
   unassigned: 0n,
   spentTotal: 17_440_000n,
   setAside: 0n,
-  salarySuggestion: null,
-  closedAt: null,
 };
 
 export const NO_PLAN: BudgetView = {

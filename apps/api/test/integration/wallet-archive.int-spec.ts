@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
   apiErrorSchema,
-  budgetPeriod,
   debtsViewSchema,
   goalsViewSchema,
   quickAddParseSchema,
@@ -24,8 +23,6 @@ import {
 } from 'vitest';
 import { AppModule } from '../../src/app.module.js';
 import { createApp } from '../../src/bootstrap.js';
-import { BudgetWriteService } from '../../src/budget/budget-write.service.js';
-import { budgetStartDays } from '../../src/budget/budget.schema.js';
 import { DB, PG_POOL } from '../../src/database/tokens.js';
 import type { Db } from '../../src/database/types.js';
 import { recurringRules } from '../../src/transaction/recurring-rule.schema.js';
@@ -461,50 +458,6 @@ describe('wallet archive', () => {
 
     await m.restore(closed).expect(200);
     await m.add({ walletId: closed }).expect(201);
-  });
-
-  it('refuses the leftover move into an archived wallet (AC-3)', async () => {
-    const m = await member('Hà');
-    const startDay = Math.min(Number(addDays(localToday(), -5).slice(8)), 28);
-    const budget = `${m.base}/budget`;
-    await m.agent
-      .post(budget)
-      .send({ method: 'jars', income: '20000000', startDay })
-      .expect(201);
-    const open = budgetPeriod(localToday(), startDay);
-    const ended = budgetPeriod(addDays(open.start, -1), startDay);
-    await db
-      .update(budgetStartDays)
-      .set({ effectiveFrom: ended.start })
-      .where(eq(budgetStartDays.workspaceId, m.workspaceId));
-    await m
-      .add({
-        amount: '17500000',
-        occurredAt: `${addDays(ended.start, 1)}T10:00:00+07:00`,
-      })
-      .expect(201);
-    expect(
-      await app.get(BudgetWriteService).closeDuePeriods(m.workspaceId),
-    ).toBe(1);
-    await m.agent
-      .patch(`${budget}/automation`)
-      .send({ suggestLeftover: true })
-      .expect(200);
-    const to = await m.wallet({ type: 'savings' });
-    const move = () =>
-      m.agent.post(`${budget}/leftover`).send({
-        periodStart: ended.start,
-        amount: '1000000',
-        walletId: m.walletId,
-        toWalletId: to,
-      });
-    await m.archive(to).expect(200);
-
-    const response = await move().expect(400);
-
-    expect(paths(response)).toContain('toWalletId');
-    await m.restore(to).expect(200);
-    await move().expect(200);
   });
 
   // A read that asks the pool while a transaction holds its connection stops

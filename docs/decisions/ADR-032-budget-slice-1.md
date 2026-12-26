@@ -1,6 +1,6 @@
 # ADR-032: Budget slice 1, limits without wallets
 
-- Status: Accepted
+- Status: Accepted; [ADR-105](ADR-105-budget-calendar-month.md) replaces its periods, start day, close, typed income, and zero-based draft.
 - Date: 2026-11-29
 - Supersedes: the parts of the [Phase 3 spec](../specs/phase-3-financial-planning.md) that left these open; on 2026-11-29 the user settled them, and this ADR records how slice 1 builds them
 

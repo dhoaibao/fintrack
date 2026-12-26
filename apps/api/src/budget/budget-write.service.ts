@@ -2,22 +2,17 @@ import {
   MAX_VND_AMOUNT,
   budgetPeriod,
   idSchema,
-  paceOf,
+  monthOf,
   type BudgetBucketCreate,
   type BudgetBucketUpdate,
-  type BudgetAutomation,
-  type BudgetAutomationUpdate,
   type BudgetCover,
-  type BudgetLeftoverMove,
   type BudgetMethod,
-  type BudgetPeriod,
   type BudgetPlanUpdate,
   type BudgetShares,
   type BudgetSetup,
   type BudgetView,
   type Category,
   presetBuckets,
-  SYSTEM_NAMES,
   isDefaultCategoryName,
   type DefaultCategoryKey,
   type Language,
@@ -28,46 +23,26 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, eq, gte, max, sql } from 'drizzle-orm';
+import { and, asc, eq, max, sql } from 'drizzle-orm';
 import { CategoryService } from '../category/category.service.js';
 import { AppError } from '../common/errors/app-error.js';
 import { DB } from '../database/tokens.js';
 import type { Db, Tx } from '../database/types.js';
 import { runInWorkspace } from '../database/workspace-scope.js';
-import { RecurringRuleService } from '../transaction/recurring-rule.service.js';
-import { TransactionLedgerService } from '../transaction/transaction-ledger.service.js';
 import { TransactionService } from '../transaction/transaction.service.js';
 import { WorkspaceAccessService } from '../workspace/workspace-access.service.js';
 import {
-  leftoverOffer,
-  newestClosedPeriod,
-  splitIncomeOf,
-} from './budget-automation.js';
-import {
-  bucketViewsOf,
   spentTotals,
   spendingByBucket,
-  unassignedOf,
-  unmappedLinesOf,
-  withSetAside,
   type BudgetBucketRow,
 } from './budget-calc.js';
 import {
   budgetBuckets,
   budgetCategoryMappings,
-  budgetPeriodSnapshots,
+  budgetIncomeExclusions,
   budgetPlans,
-  budgetStartDays,
-  type BudgetPlanStatus as PlanStatus,
 } from './budget.schema.js';
-import {
-  BudgetService,
-  duePeriodsToClose,
-  endedPeriodsBefore,
-  rescheduleStartDay,
-  resolveBudgetPeriod,
-} from './budget.service.js';
-import type { BudgetSnapshot } from './budget.snapshot.js';
+import { BudgetService } from './budget.service.js';
 import { UserDirectoryService } from '../auth/user-directory.service.js';
 
 /** The six jars share the whole income. */
@@ -93,19 +68,7 @@ const DEFAULT_MAPPING_BY_KEY: Record<string, readonly DefaultCategoryKey[]> = {
 interface PlanRow {
   id: string;
   method: BudgetMethod;
-  income: bigint;
-  status: PlanStatus;
   revision: number;
-  splitOnPayday: boolean;
-  splitPeriodStart: string | null;
-  suggestLeftover: boolean;
-  leftoverPeriodStart: string | null;
-}
-
-interface StartDayChange {
-  startDay: number;
-  effectiveFrom: string;
-  bridgingEnd: string | null;
 }
 
 function conflict(message: string): AppError {
@@ -121,8 +84,8 @@ function invalid(path: (string | number)[], message: string): AppError {
   );
 }
 
-/** A path id that cannot be one of ours is a 404, as for a transaction id. */
-function bucketIdOf(id: string): string {
+/** A path id that cannot be one of ours is a 404. */
+function pathIdOf(id: string): string {
   const parsed = idSchema.safeParse(id);
   if (!parsed.success) throw new NotFoundException();
   return parsed.data;
@@ -137,9 +100,9 @@ function isUniqueViolation(error: unknown): boolean {
 
 /**
  * Every change that S04 and S08 make to the plan (ADR-032). A limit never moves
- * money: no method here writes a transaction, a wallet balance, or a closed
- * period. Each write holds the workspace's budget lock, so two of them cannot
- * both read the same plan and then both pass its checks.
+ * money: no method here writes a transaction or a wallet balance. Each write
+ * holds the workspace's budget lock, so two of them cannot both read the same
+ * plan and then both pass its checks.
  */
 @Injectable()
 export class BudgetWriteService {
@@ -149,8 +112,6 @@ export class BudgetWriteService {
     private readonly categoryService: CategoryService,
     private readonly transactionService: TransactionService,
     private readonly budgetService: BudgetService,
-    private readonly recurringRules: RecurringRuleService,
-    private readonly ledger: TransactionLedgerService,
     private readonly users: UserDirectoryService,
   ) {}
 
@@ -158,7 +119,7 @@ export class BudgetWriteService {
   private async viewFor(
     workspaceId: string,
     userId: string,
-    options: { periodStart?: string } = {},
+    options: { month?: string } = {},
   ): Promise<BudgetView> {
     return this.budgetService.getView(workspaceId, {
       ...options,
@@ -201,11 +162,24 @@ export class BudgetWriteService {
     return row.today;
   }
 
-  /** Moves the plan's revision, so a client's offer names the plan it saw. */
-  private async bumpRevision(tx: Tx, workspaceId: string, id: string) {
+  /**
+   * Moves the plan's revision, so a client's offer names the plan it saw. A plan
+   * has no draft (ADR-105); one stored before that is made active on the way,
+   * because the table allows a draft for zero-based alone.
+   */
+  private async bumpRevision(
+    tx: Tx,
+    workspaceId: string,
+    id: string,
+    changes: { method?: BudgetMethod } = {},
+  ) {
     await tx
       .update(budgetPlans)
-      .set({ revision: sql`${budgetPlans.revision} + 1` })
+      .set({
+        ...changes,
+        status: 'active',
+        revision: sql`${budgetPlans.revision} + 1`,
+      })
       .where(
         and(eq(budgetPlans.workspaceId, workspaceId), eq(budgetPlans.id, id)),
       );
@@ -216,13 +190,7 @@ export class BudgetWriteService {
       .select({
         id: budgetPlans.id,
         method: budgetPlans.method,
-        income: budgetPlans.income,
-        status: budgetPlans.status,
         revision: budgetPlans.revision,
-        splitOnPayday: budgetPlans.splitOnPayday,
-        splitPeriodStart: budgetPlans.splitPeriodStart,
-        suggestLeftover: budgetPlans.suggestLeftover,
-        leftoverPeriodStart: budgetPlans.leftoverPeriodStart,
       })
       .from(budgetPlans)
       .where(eq(budgetPlans.workspaceId, workspaceId))
@@ -234,21 +202,6 @@ export class BudgetWriteService {
     const plan = await this.planIn(tx, workspaceId);
     if (!plan) throw conflict('The workspace has no budget plan yet');
     return plan;
-  }
-
-  private async changesIn(
-    tx: Tx,
-    workspaceId: string,
-  ): Promise<StartDayChange[]> {
-    return tx
-      .select({
-        startDay: budgetStartDays.startDay,
-        effectiveFrom: budgetStartDays.effectiveFrom,
-        bridgingEnd: budgetStartDays.bridgingEnd,
-      })
-      .from(budgetStartDays)
-      .where(eq(budgetStartDays.workspaceId, workspaceId))
-      .orderBy(asc(budgetStartDays.effectiveFrom));
   }
 
   private async bucketsIn(
@@ -299,62 +252,6 @@ export class BudgetWriteService {
         ),
       );
     return new Map(rows.map((row) => [row.categoryId, row.bucketId]));
-  }
-
-  private async closedStartsIn(
-    tx: Tx,
-    workspaceId: string,
-  ): Promise<Set<string>> {
-    const rows = await tx
-      .select({ start: budgetPeriodSnapshots.periodStart })
-      .from(budgetPeriodSnapshots)
-      .where(eq(budgetPeriodSnapshots.workspaceId, workspaceId));
-    return new Set(rows.map((row) => row.start));
-  }
-
-  /**
-   * The plan of a period that has ended is its own: once a period has rolled
-   * over, the open plan may not change until that period is closed, so a later
-   * method or limit cannot leak into it.
-   */
-  private async assertOpenPlan(
-    tx: Tx,
-    workspaceId: string,
-    changes: readonly StartDayChange[],
-    fallbackStartDay: number,
-    today: string,
-  ): Promise<void> {
-    const { period } = resolveBudgetPeriod(today, changes, fallbackStartDay);
-    const ended = endedPeriodsBefore(period, changes, fallbackStartDay);
-    if (ended.length === 0) return;
-    const closed = await this.closedStartsIn(tx, workspaceId);
-    if (ended.some((item) => !closed.has(item.start))) {
-      throw conflict(
-        'Close every period that has ended before changing the plan',
-      );
-    }
-  }
-
-  /**
-   * Zero-based is a draft until every đồng is placed; the other methods are
-   * always whole. An assigned sum above the income cannot be saved at all.
-   */
-  private zeroBasedStatus(
-    plan: { method: BudgetMethod; income: bigint },
-    buckets: readonly BudgetBucketRow[],
-    limits: ReadonlyMap<string, bigint>,
-  ): PlanStatus {
-    if (plan.method !== 'zero_based') return 'active';
-    const assigned = buckets
-      .filter((bucket) => bucket.parentId === null)
-      .reduce((sum, bucket) => sum + (limits.get(bucket.id) ?? 0n), 0n);
-    if (assigned > plan.income) {
-      throw invalid(
-        ['limit'],
-        'The limits add up to more than the plan income',
-      );
-    }
-    return assigned === plan.income ? 'active' : 'draft';
   }
 
   /** The buckets and the default mapping that a method starts with. */
@@ -424,26 +321,20 @@ export class BudgetWriteService {
   ): Promise<BudgetView> {
     const validWorkspaceId = idSchema.parse(workspaceId);
     await this.requireOwner(validWorkspaceId, userId);
-    const calendar = await this.workspaceAccess.getCalendar(validWorkspaceId);
     const categories = await this.categoryService.listOrdered(validWorkspaceId);
     const language = await this.users.languageOf(userId);
 
     try {
       await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
         await this.lockPlan(tx, validWorkspaceId);
-        const today = await this.todayIn(tx, calendar.timezone);
         if (await this.planIn(tx, validWorkspaceId)) {
           throw conflict('The workspace already has a budget plan');
         }
         await tx.insert(budgetPlans).values({
           workspaceId: validWorkspaceId,
           method: input.method,
-          income: input.income,
-          status: this.zeroBasedStatus(
-            { method: input.method, income: input.income },
-            [],
-            new Map(),
-          ),
+          // The income is read from the transactions; the column is unused.
+          income: 0n,
         });
         await this.createDefaults(
           tx,
@@ -452,16 +343,6 @@ export class BudgetWriteService {
           categories,
           language,
         );
-        // The first confirmation counts from the period that holds today, so the
-        // day applies at once; no earlier boundary exists to bridge.
-        await tx.insert(budgetStartDays).values({
-          workspaceId: validWorkspaceId,
-          startDay: input.startDay,
-          effectiveFrom: budgetPeriod(today, input.startDay).start,
-          bridgingEnd: null,
-          previousStartDay: null,
-          confirmedBy: userId,
-        });
       });
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -480,46 +361,14 @@ export class BudgetWriteService {
   ): Promise<BudgetView> {
     const validWorkspaceId = idSchema.parse(workspaceId);
     await this.requireOwner(validWorkspaceId, userId);
-    const calendar = await this.workspaceAccess.getCalendar(validWorkspaceId);
     const categories = await this.categoryService.listOrdered(validWorkspaceId);
     const language = await this.users.languageOf(userId);
 
     await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
       await this.lockPlan(tx, validWorkspaceId);
       const plan = await this.requirePlan(tx, validWorkspaceId);
-      const changes = await this.changesIn(tx, validWorkspaceId);
-      const day = await this.todayIn(tx, calendar.timezone);
-      await this.assertOpenPlan(
-        tx,
-        validWorkspaceId,
-        changes,
-        calendar.monthStartDay,
-        day,
-      );
-
-      const method = input.method ?? plan.method;
-      const income = input.income ?? plan.income;
-      const buckets = await this.bucketsIn(tx, validWorkspaceId, method);
-      const status = this.zeroBasedStatus(
-        { method, income },
-        buckets,
-        new Map(buckets.map((bucket) => [bucket.id, bucket.limitAmount])),
-      );
-
-      await tx
-        .update(budgetPlans)
-        .set({
-          method,
-          income,
-          status,
-          revision: sql`${budgetPlans.revision} + 1`,
-        })
-        .where(
-          and(
-            eq(budgetPlans.workspaceId, validWorkspaceId),
-            eq(budgetPlans.id, plan.id),
-          ),
-        );
+      const { method } = input;
+      await this.bumpRevision(tx, validWorkspaceId, plan.id, { method });
 
       // A method keeps the buckets it already has; a new one starts from its
       // defaults, so switching back and forth never loses a limit.
@@ -550,80 +399,6 @@ export class BudgetWriteService {
   }
 
   /**
-   * A new first day applies at once (ADR-086): the open period moves to the new
-   * day's period, and no closed period changes. An ended period that is still
-   * open does not block it, because this write can redraw that period.
-   */
-  async changeStartDay(
-    workspaceId: string,
-    userId: string,
-    startDay: number,
-  ): Promise<BudgetView> {
-    const validWorkspaceId = idSchema.parse(workspaceId);
-    await this.requireOwner(validWorkspaceId, userId);
-    const calendar = await this.workspaceAccess.getCalendar(validWorkspaceId);
-
-    await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
-      await this.lockPlan(tx, validWorkspaceId);
-      const plan = await this.requirePlan(tx, validWorkspaceId);
-      const changes = await this.changesIn(tx, validWorkspaceId);
-      const today = await this.todayIn(tx, calendar.timezone);
-      const open = resolveBudgetPeriod(today, changes, calendar.monthStartDay);
-      const closed = await newestClosedPeriod(tx, validWorkspaceId);
-      const { deleteFrom, rows } = rescheduleStartDay({
-        changes,
-        fallbackStartDay: calendar.monthStartDay,
-        today,
-        startDay,
-        closedEnd: closed?.periodEnd ?? null,
-      });
-
-      await tx
-        .delete(budgetStartDays)
-        .where(
-          and(
-            eq(budgetStartDays.workspaceId, validWorkspaceId),
-            gte(budgetStartDays.effectiveFrom, deleteFrom),
-          ),
-        );
-      if (rows.length > 0) {
-        await tx.insert(budgetStartDays).values(
-          rows.map((row) => ({
-            workspaceId: validWorkspaceId,
-            ...row,
-            previousStartDay: open.startDay,
-            confirmedBy: userId,
-          })),
-        );
-      }
-
-      // The split ran for the open period; moving its start must not run it again.
-      const { period } = resolveBudgetPeriod(
-        today,
-        await this.changesIn(tx, validWorkspaceId),
-        calendar.monthStartDay,
-      );
-      await tx
-        .update(budgetPlans)
-        .set({
-          splitPeriodStart:
-            plan.splitPeriodStart === open.period.start
-              ? period.start
-              : plan.splitPeriodStart,
-          revision: sql`${budgetPlans.revision} + 1`,
-        })
-        .where(
-          and(
-            eq(budgetPlans.workspaceId, validWorkspaceId),
-            eq(budgetPlans.id, plan.id),
-          ),
-        );
-    });
-
-    return this.viewFor(validWorkspaceId, userId);
-  }
-
-  /**
    * The shares of every jar at once: they must add up to the whole income, which
    * one share on its own can never do.
    */
@@ -634,7 +409,6 @@ export class BudgetWriteService {
   ): Promise<BudgetView> {
     const validWorkspaceId = idSchema.parse(workspaceId);
     await this.requireOwner(validWorkspaceId, userId);
-    const calendar = await this.workspaceAccess.getCalendar(validWorkspaceId);
 
     await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
       await this.lockPlan(tx, validWorkspaceId);
@@ -645,16 +419,6 @@ export class BudgetWriteService {
           'Only the six jars split the income by a share that the owner edits',
         );
       }
-      const changes = await this.changesIn(tx, validWorkspaceId);
-      const day = await this.todayIn(tx, calendar.timezone);
-      await this.assertOpenPlan(
-        tx,
-        validWorkspaceId,
-        changes,
-        calendar.monthStartDay,
-        day,
-      );
-
       const buckets = await this.bucketsIn(tx, validWorkspaceId, plan.method);
       const groups = new Map(
         buckets
@@ -730,21 +494,10 @@ export class BudgetWriteService {
   ): Promise<BudgetView> {
     const validWorkspaceId = idSchema.parse(workspaceId);
     await this.requireOwner(validWorkspaceId, userId);
-    const calendar = await this.workspaceAccess.getCalendar(validWorkspaceId);
 
     await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
       await this.lockPlan(tx, validWorkspaceId);
       const plan = await this.requirePlan(tx, validWorkspaceId);
-      const changes = await this.changesIn(tx, validWorkspaceId);
-      const day = await this.todayIn(tx, calendar.timezone);
-      await this.assertOpenPlan(
-        tx,
-        validWorkspaceId,
-        changes,
-        calendar.monthStartDay,
-        day,
-      );
-
       const buckets = await this.bucketsIn(tx, validWorkspaceId, plan.method);
       const parentId = input.parentId ?? null;
       if (parentId !== null) {
@@ -775,7 +528,6 @@ export class BudgetWriteService {
         position: await this.nextPosition(tx, validWorkspaceId, plan.method),
       });
 
-      await this.refreshStatus(tx, validWorkspaceId, plan);
       await this.bumpRevision(tx, validWorkspaceId, plan.id);
     });
 
@@ -789,23 +541,12 @@ export class BudgetWriteService {
     input: BudgetBucketUpdate,
   ): Promise<BudgetView> {
     const validWorkspaceId = idSchema.parse(workspaceId);
-    const validBucketId = bucketIdOf(bucketId);
+    const validBucketId = pathIdOf(bucketId);
     await this.requireOwner(validWorkspaceId, userId);
-    const calendar = await this.workspaceAccess.getCalendar(validWorkspaceId);
 
     await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
       await this.lockPlan(tx, validWorkspaceId);
       const plan = await this.requirePlan(tx, validWorkspaceId);
-      const changes = await this.changesIn(tx, validWorkspaceId);
-      const day = await this.todayIn(tx, calendar.timezone);
-      await this.assertOpenPlan(
-        tx,
-        validWorkspaceId,
-        changes,
-        calendar.monthStartDay,
-        day,
-      );
-
       const buckets = await this.bucketsIn(tx, validWorkspaceId, plan.method);
       const bucket = buckets.find((item) => item.id === validBucketId);
       if (!bucket) throw invalid(['bucketId'], 'No such bucket in this method');
@@ -843,7 +584,6 @@ export class BudgetWriteService {
           ),
         );
 
-      await this.refreshStatus(tx, validWorkspaceId, plan);
       await this.bumpRevision(tx, validWorkspaceId, plan.id);
     });
 
@@ -856,23 +596,12 @@ export class BudgetWriteService {
     bucketId: string,
   ): Promise<BudgetView> {
     const validWorkspaceId = idSchema.parse(workspaceId);
-    const validBucketId = bucketIdOf(bucketId);
+    const validBucketId = pathIdOf(bucketId);
     await this.requireOwner(validWorkspaceId, userId);
-    const calendar = await this.workspaceAccess.getCalendar(validWorkspaceId);
 
     await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
       await this.lockPlan(tx, validWorkspaceId);
       const plan = await this.requirePlan(tx, validWorkspaceId);
-      const changes = await this.changesIn(tx, validWorkspaceId);
-      const day = await this.todayIn(tx, calendar.timezone);
-      await this.assertOpenPlan(
-        tx,
-        validWorkspaceId,
-        changes,
-        calendar.monthStartDay,
-        day,
-      );
-
       const buckets = await this.bucketsIn(tx, validWorkspaceId, plan.method);
       const bucket = buckets.find((item) => item.id === validBucketId);
       if (!bucket) throw invalid(['bucketId'], 'No such bucket in this method');
@@ -895,65 +624,77 @@ export class BudgetWriteService {
           ),
         );
 
-      await this.refreshStatus(tx, validWorkspaceId, plan);
       await this.bumpRevision(tx, validWorkspaceId, plan.id);
     });
 
     return this.viewFor(validWorkspaceId, userId);
   }
 
-  /** Recomputes zero-based draft or active from the limits as they now stand. */
-  private async refreshStatus(
-    tx: Tx,
+  /**
+   * Ticks or unticks one income of the workspace, also before there is a plan
+   * (ADR-105). Only an unticked one has a row. Answers with `month`, the one the
+   * owner is looking at.
+   */
+  async setIncome(
     workspaceId: string,
-    plan: PlanRow,
-  ): Promise<void> {
-    const buckets = await this.bucketsIn(tx, workspaceId, plan.method);
-    const status = this.zeroBasedStatus(
-      plan,
-      buckets,
-      new Map(buckets.map((bucket) => [bucket.id, bucket.limitAmount])),
-    );
-    if (status !== plan.status) {
+    userId: string,
+    transactionId: string,
+    included: boolean,
+    month?: string,
+  ): Promise<BudgetView> {
+    const validWorkspaceId = idSchema.parse(workspaceId);
+    const validTransactionId = pathIdOf(transactionId);
+    await this.requireOwner(validWorkspaceId, userId);
+    await this.budgetService.requireBegunMonth(validWorkspaceId, month);
+
+    await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
+      await this.lockPlan(tx, validWorkspaceId);
+      const live = await this.transactionService.isLiveIncome(
+        validWorkspaceId,
+        validTransactionId,
+        tx,
+      );
+      if (!live) throw new NotFoundException();
+      if (included) {
+        await tx
+          .delete(budgetIncomeExclusions)
+          .where(
+            and(
+              eq(budgetIncomeExclusions.workspaceId, validWorkspaceId),
+              eq(budgetIncomeExclusions.transactionId, validTransactionId),
+            ),
+          );
+        return;
+      }
       await tx
-        .update(budgetPlans)
-        .set({ status })
-        .where(
-          and(
-            eq(budgetPlans.workspaceId, workspaceId),
-            eq(budgetPlans.id, plan.id),
-          ),
-        );
-    }
+        .insert(budgetIncomeExclusions)
+        .values({
+          workspaceId: validWorkspaceId,
+          transactionId: validTransactionId,
+        })
+        .onConflictDoNothing();
+    });
+
+    return this.viewFor(validWorkspaceId, userId, { month });
   }
 
+  /** Counts for every month. Answers with `month`, the one on the screen. */
   async setMapping(
     workspaceId: string,
     userId: string,
     categoryId: string,
     bucketId: string | null,
+    month?: string,
   ): Promise<BudgetView> {
     const validWorkspaceId = idSchema.parse(workspaceId);
-    const parsedCategory = idSchema.safeParse(categoryId);
-    if (!parsedCategory.success) throw new NotFoundException();
-    const validCategoryId = parsedCategory.data;
-    const validBucketId = bucketId === null ? null : bucketIdOf(bucketId);
+    const validCategoryId = pathIdOf(categoryId);
+    const validBucketId = bucketId === null ? null : pathIdOf(bucketId);
     await this.requireOwner(validWorkspaceId, userId);
-    const calendar = await this.workspaceAccess.getCalendar(validWorkspaceId);
+    await this.budgetService.requireBegunMonth(validWorkspaceId, month);
 
     await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
       await this.lockPlan(tx, validWorkspaceId);
       const plan = await this.requirePlan(tx, validWorkspaceId);
-      const changes = await this.changesIn(tx, validWorkspaceId);
-      const day = await this.todayIn(tx, calendar.timezone);
-      await this.assertOpenPlan(
-        tx,
-        validWorkspaceId,
-        changes,
-        calendar.monthStartDay,
-        day,
-      );
-
       const category = await this.categoryService.findInWorkspace(
         validWorkspaceId,
         validCategoryId,
@@ -1004,15 +745,14 @@ export class BudgetWriteService {
       await this.bumpRevision(tx, validWorkspaceId, plan.id);
     });
 
-    return this.viewFor(validWorkspaceId, userId);
+    return this.viewFor(validWorkspaceId, userId, { month });
   }
 
   /**
-   * A full cover from the "Khác" the owner confirmed, in the period the offer
-   * was shown, and only that: both limits change in one write, their total
-   * stays the same, and nothing becomes a transfer. A stale request, another
-   * source, another period, or a source that no longer holds enough writes
-   * nothing.
+   * A full cover from the "Khác" the owner confirmed, in the month the offer was
+   * shown, and only that: both limits change in one write, their total stays the
+   * same, and nothing becomes a transfer. A stale request, another source,
+   * another month, or a source that no longer holds enough writes nothing.
    */
   async cover(
     workspaceId: string,
@@ -1021,7 +761,7 @@ export class BudgetWriteService {
   ): Promise<BudgetView> {
     const validWorkspaceId = idSchema.parse(workspaceId);
     await this.requireOwner(validWorkspaceId, userId);
-    const calendar = await this.workspaceAccess.getCalendar(validWorkspaceId);
+    const timezone = await this.workspaceAccess.getTimezone(validWorkspaceId);
 
     await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
       await this.lockPlan(tx, validWorkspaceId);
@@ -1029,23 +769,9 @@ export class BudgetWriteService {
       if (plan.revision !== input.expectedRevision) {
         throw conflict('The plan changed; read it again');
       }
-      const changes = await this.changesIn(tx, validWorkspaceId);
-      const day = await this.todayIn(tx, calendar.timezone);
-      await this.assertOpenPlan(
-        tx,
-        validWorkspaceId,
-        changes,
-        calendar.monthStartDay,
-        day,
-      );
-      const open = resolveBudgetPeriod(day, changes, calendar.monthStartDay);
-      const asked = resolveBudgetPeriod(
-        input.periodStart,
-        changes,
-        calendar.monthStartDay,
-      );
-      if (open.period.start !== asked.period.start) {
-        throw conflict('The offer belongs to another period');
+      const month = monthOf(await this.todayIn(tx, timezone));
+      if (monthOf(input.periodStart) !== month) {
+        throw conflict('The offer belongs to another month');
       }
 
       const buckets = await this.bucketsIn(tx, validWorkspaceId, plan.method);
@@ -1079,8 +805,8 @@ export class BudgetWriteService {
         this.mappingIn(tx, validWorkspaceId, plan.method),
         this.transactionService.sumExpensesByCategory(
           validWorkspaceId,
-          open.period,
-          calendar.timezone,
+          budgetPeriod(month),
+          timezone,
           tx,
         ),
       ]);
@@ -1152,339 +878,10 @@ export class BudgetWriteService {
   }
 
   /**
-   * Writes the snapshot of an ended period. The close by hand and the close job
-   * both go through here, so they freeze the same image. The caller holds the
-   * budget lock and has checked that the period may close.
-   */
-  private async freezePeriod(
-    tx: Tx,
-    {
-      workspaceId,
-      timezone,
-      categories,
-      plan,
-      period,
-      startDay,
-      closedBy,
-    }: {
-      workspaceId: string;
-      timezone: string;
-      categories: Category[];
-      plan: PlanRow;
-      period: BudgetPeriod;
-      startDay: number;
-      /** Null when the job closes the period (ADR-033). */
-      closedBy: string | null;
-    },
-  ): Promise<void> {
-    const [buckets, mapping, spending] = await Promise.all([
-      this.bucketsIn(tx, workspaceId, plan.method),
-      this.mappingIn(tx, workspaceId, plan.method),
-      this.transactionService.sumExpensesByCategory(
-        workspaceId,
-        period,
-        timezone,
-        tx,
-      ),
-    ]);
-    // The period is over, so the whole of it has passed.
-    const views = bucketViewsOf({
-      income: plan.income,
-      buckets,
-      own: spendingByBucket(mapping, spending),
-      pace: paceOf(period, period.end),
-    });
-    const unmapped = unmappedLinesOf(categories, mapping, spending);
-    const spentTotal =
-      views
-        .filter((bucket) => bucket.parentId === null)
-        .reduce((sum, bucket) => sum + bucket.spent, 0n) +
-      unmapped.reduce((sum, line) => sum + line.spent, 0n);
-    const setAside = await this.budgetService.setAsideIn(
-      tx,
-      workspaceId,
-      plan.method,
-      period,
-      timezone,
-    );
-
-    const snapshot: BudgetSnapshot = {
-      method: plan.method,
-      status: plan.status,
-      revision: plan.revision,
-      income: plan.income.toString(),
-      startDay,
-      period,
-      spentTotal: spentTotal.toString(),
-      setAside: setAside.toString(),
-      buckets: withSetAside(views, plan.method, setAside).map((bucket) => ({
-        id: bucket.id,
-        parentId: bucket.parentId,
-        key: bucket.key,
-        role: bucket.role,
-        name: bucket.name,
-        shareBps: bucket.shareBps,
-        limit: bucket.limit.toString(),
-        spent: bucket.spent.toString(),
-        expected: bucket.expected.toString(),
-        status: bucket.status,
-      })),
-      mapping: Array.from(mapping, ([categoryId, bucketId]) => ({
-        categoryId,
-        bucketId,
-      })),
-      unmapped: unmapped.map((line) => ({
-        categoryId: line.categoryId,
-        name: line.name,
-        spent: line.spent.toString(),
-      })),
-      unassigned:
-        plan.method === 'zero_based'
-          ? unassignedOf(plan.income, views).toString()
-          : '0',
-    };
-
-    await tx.insert(budgetPeriodSnapshots).values({
-      workspaceId,
-      periodStart: period.start,
-      periodEnd: period.end,
-      method: plan.method,
-      income: plan.income,
-      snapshot,
-      closedBy,
-    });
-    await this.bumpRevision(tx, workspaceId, plan.id);
-  }
-
-  /**
-   * The owner's close by hand: freezes the plan and the spending of a period
-   * that has ended, read in one transaction with the mapping it was counted
-   * with. It may run as soon as the period has ended, without the job's grace.
-   */
-  async close(
-    workspaceId: string,
-    userId: string,
-    periodStart: string,
-  ): Promise<BudgetView> {
-    const validWorkspaceId = idSchema.parse(workspaceId);
-    await this.requireOwner(validWorkspaceId, userId);
-    const calendar = await this.workspaceAccess.getCalendar(validWorkspaceId);
-    const categories = await this.categoryService.listOrdered(validWorkspaceId);
-
-    try {
-      await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
-        await this.lockPlan(tx, validWorkspaceId);
-        const plan = await this.requirePlan(tx, validWorkspaceId);
-        const changes = await this.changesIn(tx, validWorkspaceId);
-        const day = await this.todayIn(tx, calendar.timezone);
-        const { period, startDay } = resolveBudgetPeriod(
-          periodStart,
-          changes,
-          calendar.monthStartDay,
-        );
-        if (period.end >= day) {
-          throw conflict('The period has not ended yet');
-        }
-        const firstDay = changes.reduce<string | null>(
-          (first, change) =>
-            first === null || change.effectiveFrom < first
-              ? change.effectiveFrom
-              : first,
-          null,
-        );
-        if (firstDay !== null && period.end < firstDay) {
-          throw conflict('The period ended before the plan began');
-        }
-        const [closed] = await tx
-          .select({ id: budgetPeriodSnapshots.id })
-          .from(budgetPeriodSnapshots)
-          .where(
-            and(
-              eq(budgetPeriodSnapshots.workspaceId, validWorkspaceId),
-              eq(budgetPeriodSnapshots.periodStart, period.start),
-            ),
-          )
-          .limit(1);
-        if (closed) throw conflict('The period is already closed');
-
-        await this.freezePeriod(tx, {
-          workspaceId: validWorkspaceId,
-          timezone: calendar.timezone,
-          categories,
-          plan,
-          period,
-          startDay,
-          closedBy: userId,
-        });
-      });
-    } catch (error) {
-      if (isUniqueViolation(error)) {
-        throw conflict('The period is already closed');
-      }
-      throw error;
-    }
-
-    return this.viewFor(validWorkspaceId, userId, { periodStart });
-  }
-
-  /**
-   * The owner's switches. Only the ones that are sent change, under the lock, so
-   * that no switch is put back from an earlier read (ADR-040).
-   */
-  async updateAutomation(
-    workspaceId: string,
-    userId: string,
-    input: BudgetAutomationUpdate,
-  ): Promise<BudgetAutomation> {
-    const validWorkspaceId = idSchema.parse(workspaceId);
-    await this.requireOwner(validWorkspaceId, userId);
-
-    await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
-      await this.lockPlan(tx, validWorkspaceId);
-      const plan = await this.requirePlan(tx, validWorkspaceId);
-      await tx
-        .update(budgetPlans)
-        .set({
-          ...(input.splitOnPayday === undefined
-            ? {}
-            : { splitOnPayday: input.splitOnPayday }),
-          ...(input.suggestLeftover === undefined
-            ? {}
-            : { suggestLeftover: input.suggestLeftover }),
-          revision: sql`${budgetPlans.revision} + 1`,
-        })
-        .where(
-          and(
-            eq(budgetPlans.workspaceId, validWorkspaceId),
-            eq(budgetPlans.id, plan.id),
-          ),
-        );
-    });
-
-    return this.budgetService.getAutomation(validWorkspaceId);
-  }
-
-  /**
-   * Sets the plan income from the salary of the open period, once for each
-   * period, for the planning run (ADR-040). It waits while an ended period is
-   * open, so a new salary cannot reach that period's snapshot. It writes the plan
-   * and nothing else. True when it set the income.
-   */
-  async splitPayday(workspaceId: string): Promise<boolean> {
-    const validWorkspaceId = idSchema.parse(workspaceId);
-    const calendar = await this.workspaceAccess.getCalendar(validWorkspaceId);
-    const categories = await this.categoryService.listOrdered(validWorkspaceId);
-    const salaryIds = categories
-      .filter(
-        (category) =>
-          category.kind === 'income' &&
-          isDefaultCategoryName(category.name, 'salary'),
-      )
-      .map((category) => category.id);
-    if (salaryIds.length === 0) return false;
-
-    return runInWorkspace(this.db, validWorkspaceId, async (tx) => {
-      await this.lockPlan(tx, validWorkspaceId);
-      const plan = await this.planIn(tx, validWorkspaceId);
-      if (!plan?.splitOnPayday || !RATIO_METHODS.includes(plan.method)) {
-        return false;
-      }
-      const changes = await this.changesIn(tx, validWorkspaceId);
-      const today = await this.todayIn(tx, calendar.timezone);
-      const { period } = resolveBudgetPeriod(
-        today,
-        changes,
-        calendar.monthStartDay,
-      );
-      if (plan.splitPeriodStart === period.start) return false;
-      const ended = endedPeriodsBefore(period, changes, calendar.monthStartDay);
-      const closed = await this.closedStartsIn(tx, validWorkspaceId);
-      if (ended.some((item) => !closed.has(item.start))) return false;
-
-      const income = splitIncomeOf(
-        await this.ledger.sumIncomeByCategory(
-          validWorkspaceId,
-          { start: period.start, end: today },
-          calendar.timezone,
-          tx,
-        ),
-        salaryIds,
-      );
-      if (income === null) return false;
-
-      await tx
-        .update(budgetPlans)
-        .set({
-          income,
-          splitPeriodStart: period.start,
-          revision: sql`${budgetPlans.revision} + 1`,
-        })
-        .where(
-          and(
-            eq(budgetPlans.workspaceId, validWorkspaceId),
-            eq(budgetPlans.id, plan.id),
-          ),
-        );
-      return true;
-    });
-  }
-
-  /**
-   * The owner's confirmation of the leftover offer: one transfer between two
-   * wallets, once for the newest closed period (ADR-040). What it checks, it
-   * checks under the lock, so a replay or a second confirmation finds the period
-   * already moved and writes nothing.
-   */
-  async moveLeftover(
-    workspaceId: string,
-    userId: string,
-    input: BudgetLeftoverMove,
-  ): Promise<BudgetAutomation> {
-    const validWorkspaceId = idSchema.parse(workspaceId);
-    await this.requireOwner(validWorkspaceId, userId);
-    const language = await this.users.languageOf(userId);
-
-    await runInWorkspace(this.db, validWorkspaceId, async (tx) => {
-      await this.lockPlan(tx, validWorkspaceId);
-      const plan = await this.requirePlan(tx, validWorkspaceId);
-      const offer = leftoverOffer(
-        plan,
-        await newestClosedPeriod(tx, validWorkspaceId),
-      );
-      if (!offer || offer.periodStart !== input.periodStart) {
-        throw conflict('This offer is old or was already moved');
-      }
-      if (input.amount > offer.amount) {
-        throw invalid(['amount'], 'Move at most the leftover');
-      }
-      await this.transactionService.createTransfer(tx, validWorkspaceId, {
-        // As S01 draws the transfer to savings.
-        title: SYSTEM_NAMES.leftoverTransfer[language],
-        amount: input.amount,
-        walletId: input.walletId,
-        toWalletId: input.toWalletId,
-      });
-      await tx
-        .update(budgetPlans)
-        .set({
-          leftoverPeriodStart: offer.periodStart,
-          revision: sql`${budgetPlans.revision} + 1`,
-        })
-        .where(
-          and(
-            eq(budgetPlans.workspaceId, validWorkspaceId),
-            eq(budgetPlans.id, plan.id),
-          ),
-        );
-    });
-
-    return this.budgetService.getAutomation(validWorkspaceId);
-  }
-
-  /**
-   * The workspaces that have a budget plan, for the close job. This is the
-   * budget's one query across workspaces (ADR-034): it selects ids and nothing
-   * else. The other modules with background work have one of their own.
+   * The workspaces that have a budget plan, whose jars the planning run checks
+   * for an alert. This is the budget's one query across workspaces (ADR-034): it
+   * selects ids and nothing else. The other modules with background work have one
+   * of their own.
    */
   async workspacesWithPlan(): Promise<string[]> {
     const rows = await this.db
@@ -1492,66 +889,5 @@ export class BudgetWriteService {
       .from(budgetPlans)
       .orderBy(asc(budgetPlans.workspaceId));
     return rows.map((row) => row.workspaceId);
-  }
-
-  /**
-   * The close job for one workspace: closes every period past its grace, oldest
-   * first, each in its own transaction, and returns how many it closed. A
-   * failure keeps the periods already closed and leaves the later ones open.
-   */
-  async closeDuePeriods(workspaceId: string): Promise<number> {
-    const validWorkspaceId = idSchema.parse(workspaceId);
-    const calendar = await this.workspaceAccess.getCalendar(validWorkspaceId);
-    const categories = await this.categoryService.listOrdered(validWorkspaceId);
-    let closed = 0;
-    while (
-      await this.closeOldestDuePeriod(validWorkspaceId, calendar, categories)
-    ) {
-      closed += 1;
-    }
-    return closed;
-  }
-
-  /**
-   * Reads what is due under the lock, so a period that was just closed by hand
-   * is skipped. A period also waits while a recurring rule still owes a date up
-   * to its end (ADR-034); the close by hand does not. False when nothing is to
-   * be closed now.
-   */
-  private async closeOldestDuePeriod(
-    workspaceId: string,
-    calendar: { timezone: string; monthStartDay: number },
-    categories: Category[],
-  ): Promise<boolean> {
-    return runInWorkspace(this.db, workspaceId, async (tx) => {
-      await this.lockPlan(tx, workspaceId);
-      const plan = await this.planIn(tx, workspaceId);
-      if (!plan) return false;
-      const changes = await this.changesIn(tx, workspaceId);
-      const today = await this.todayIn(tx, calendar.timezone);
-      const [period] = duePeriodsToClose(
-        today,
-        changes,
-        calendar.monthStartDay,
-        await this.closedStartsIn(tx, workspaceId),
-      );
-      if (!period) return false;
-      const owed = await this.recurringRules.earliestOwedDate(workspaceId, tx);
-      if (owed !== null && owed <= period.end) return false;
-      await this.freezePeriod(tx, {
-        workspaceId,
-        timezone: calendar.timezone,
-        categories,
-        plan,
-        period,
-        startDay: resolveBudgetPeriod(
-          period.start,
-          changes,
-          calendar.monthStartDay,
-        ).startDay,
-        closedBy: null,
-      });
-      return true;
-    });
   }
 }

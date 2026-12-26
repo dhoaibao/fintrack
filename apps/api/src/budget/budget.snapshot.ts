@@ -1,10 +1,10 @@
 import type {
   BudgetBucketRole,
   BudgetMethod,
-  BudgetPlanStatus,
   BudgetPeriod,
   BucketStatus,
 } from '@fintrack/shared';
+import type { BudgetPlanStatus } from './budget.schema.js';
 
 /** A closed period's bucket, frozen; money is a digit string, as JSON has no bigint. */
 export interface BudgetSnapshotBucket {
@@ -35,7 +35,8 @@ export interface BudgetSnapshotLine {
 
 /**
  * The limits, the mapping, and the spending of a period as it was closed
- * (ADR-032). A transaction recorded later with an earlier date leaves it alone,
+ * (ADR-032). No period is closed any more (ADR-105): this is the type of a
+ * column that stays for the image before it. A transaction recorded later with an earlier date leaves it alone,
  * so reading the period again returns the same image.
  */
 export interface BudgetSnapshot {

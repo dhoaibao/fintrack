@@ -1,65 +1,67 @@
 /**
- * "Thiết lập kỳ" of S04: the period's settings, each behind a row that opens it
- * as a dialog or a bottom sheet (ADR-051). A failed write stays in it.
+ * "Cài đặt ngân sách" of S04: the settings of the plan, each behind a row that
+ * opens it as a dialog or a bottom sheet (ADR-051), and the way to the alert. A
+ * failed write stays in its setting.
  */
-import { formatVnd, type BudgetView } from '@fintrack/shared';
+import type { BudgetView } from '@fintrack/shared';
 import {
   Button,
   Card,
   Checkbox,
-  DatePicker,
   DialogActions,
   Input,
   MoneyInput,
   Select,
-  Skeleton,
   cn,
   useCopy,
 } from '@fintrack/ui';
+import { Link } from '@tanstack/react-router';
 import {
-  Banknote,
-  CalendarDays,
+  Bell,
   ChevronRight,
-  Lock,
   Percent,
   Plus,
-  Tags,
   type LucideIcon,
 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import {
-  changeBudgetStartDay,
-  closeBudgetPeriod,
-  createBudgetBucket,
-  setBudgetMapping,
-  updateBudgetPlan,
-  updateBudgetShares,
-} from '../lib/api.js';
-import { getTodayIsoDate } from '../lib/date.js';
+import { createBudgetBucket, updateBudgetShares } from '../lib/api.js';
 import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
-import { useActiveWorkspace, useCategoriesQuery } from '../lib/workspace.js';
+import { NOTIFICATION_SETTINGS_PATH } from '../notifications/path.js';
 import { FORM_ACTIONS, FormOverlay, NOTICE } from '../shell/form-overlay.js';
 import { BUDGET_COPY, parseShareBps, shareLabel } from './copy.js';
 import { PANEL_COPY, SETTINGS_COPY } from './form-copy.js';
 import type { BudgetWrite } from './queries.js';
 
-export type SettingsPanel =
-  'income' | 'start-day' | 'mapping' | 'add' | 'shares' | 'close';
+export type SettingsPanel = 'add' | 'shares';
 
 const PANEL_ICONS: Record<SettingsPanel, LucideIcon> = {
-  income: Banknote,
-  'start-day': CalendarDays,
-  mapping: Tags,
   add: Plus,
   shares: Percent,
-  close: Lock,
 };
+
+const ROW =
+  'flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-icon-sm text-left outline-hidden hover:bg-surface-2 focus-visible:shadow-halo-button';
+
+function RowParts({ Icon, title }: { Icon: LucideIcon; title: string }) {
+  return (
+    <>
+      <span className="flex size-7.5 flex-none items-center justify-center rounded-icon-sm bg-surface-2 text-text-2">
+        <Icon aria-hidden="true" className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1 text-body text-text">{title}</span>
+      <ChevronRight
+        aria-hidden="true"
+        className="size-4 flex-none text-text-muted"
+      />
+    </>
+  );
+}
 
 /**
  * A bottom sheet has no line under its title, so what a setting does opens its
  * body there. Which layer it is was settled as it opened, as the overlay does.
  */
-export function SheetNote({ text }: { text: string }) {
+function SheetNote({ text }: { text: string }) {
   const [sheet] = useState(useMediaQuery(PHONE_QUERY));
   return sheet ? (
     <p className="pb-3 text-small leading-[19px] text-text-muted">{text}</p>
@@ -117,141 +119,6 @@ function SettingForm({
         </Button>
       </DialogActions>
     </form>
-  );
-}
-
-function IncomeForm({ workspaceId, view, write, onClose }: FormProps) {
-  const words = useCopy(SETTINGS_COPY);
-  const current = view.plan!.income;
-  const [income, setIncome] = useState<bigint | null>(current);
-  return (
-    <SettingForm
-      write={write}
-      submit={words.saveIncome}
-      disabled={income === null || income <= 0n || income === current}
-      onClose={onClose}
-      onSubmit={async () =>
-        income !== null &&
-        (await write.run(() => updateBudgetPlan(workspaceId, { income }))) !==
-          null
-      }
-    >
-      <MoneyInput
-        className="border border-border"
-        label={words.amount}
-        kind="income"
-        value={income}
-        onValueChange={setIncome}
-      />
-    </SettingForm>
-  );
-}
-
-function StartDayForm({ workspaceId, view, write, onClose }: FormProps) {
-  const words = useCopy(SETTINGS_COPY);
-  const current = view.plan!.startDay;
-  const [startDay, setStartDay] = useState(String(current));
-  const day = Number(startDay);
-  return (
-    <SettingForm
-      write={write}
-      submit={words.saveDay}
-      disabled={
-        !Number.isInteger(day) || day < 1 || day > 28 || day === current
-      }
-      onClose={onClose}
-      onSubmit={async () =>
-        (await write.run(() =>
-          changeBudgetStartDay(workspaceId, { startDay: day }),
-        )) !== null
-      }
-    >
-      <Input
-        label={words.day}
-        type="number"
-        min={1}
-        max={28}
-        value={startDay}
-        onChange={(event) => setStartDay(event.target.value)}
-        className="tabular-nums"
-      />
-    </SettingForm>
-  );
-}
-
-/** Written as each category changes, so it has no save of its own. */
-function MappingForm({ workspaceId, view, write }: FormProps) {
-  const copy = useCopy(BUDGET_COPY);
-  const categories = useCategoriesQuery(workspaceId);
-  const options = [
-    { value: 'none', label: copy.unmappedTitle },
-    ...view.buckets
-      .filter((bucket) => bucket.parentId === null)
-      .map((bucket) => ({ value: bucket.id, label: bucket.name })),
-    ...view.buckets
-      .filter((bucket) => bucket.parentId !== null)
-      .map((bucket) => ({ value: bucket.id, label: `— ${bucket.name}` })),
-  ];
-
-  if (!categories.data) {
-    return categories.isError ? (
-      <div className="flex flex-col items-center gap-3 py-4 text-center">
-        <p role="alert" className="text-small text-text-2">
-          {copy.categoriesError}
-        </p>
-        <Button
-          variant="secondary"
-          className="max-md:h-11"
-          onClick={() => void categories.refetch()}
-        >
-          {copy.retry}
-        </Button>
-      </div>
-    ) : (
-      <div
-        role="status"
-        aria-label={copy.categoriesLoading}
-        className="flex flex-col gap-3"
-      >
-        <Skeleton className="h-10 w-full rounded-control" />
-        <Skeleton className="h-10 w-full rounded-control" />
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-3">
-      {write.error ? (
-        <p role="alert" className={cn(NOTICE, 'bg-danger-soft text-danger')}>
-          {write.error}
-        </p>
-      ) : null}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        {categories.data
-          .filter((category) => category.kind === 'expense')
-          .map((category) => (
-            <Select
-              key={category.id}
-              label={category.name}
-              options={options}
-              value={
-                view.mapping.find((line) => line.categoryId === category.id)
-                  ?.bucketId ?? 'none'
-              }
-              disabled={write.pending}
-              onValueChange={(bucketId) => {
-                void write.run(() =>
-                  setBudgetMapping(
-                    workspaceId,
-                    category.id,
-                    bucketId === 'none' ? null : bucketId,
-                  ),
-                );
-              }}
-            />
-          ))}
-      </div>
-    </div>
   );
 }
 
@@ -388,42 +255,9 @@ function SharesForm({ workspaceId, view, write, onClose }: FormProps) {
   );
 }
 
-function CloseForm({ workspaceId, write, onClose }: FormProps) {
-  const copy = useCopy(BUDGET_COPY);
-  const words = useCopy(SETTINGS_COPY);
-  const timezone = useActiveWorkspace().timezone;
-  const today = getTodayIsoDate(timezone);
-  const [day, setDay] = useState(today);
-  return (
-    <SettingForm
-      write={write}
-      submit={words.closePeriod}
-      disabled={day === ''}
-      onClose={onClose}
-      onSubmit={async () =>
-        (await write.run(() => closeBudgetPeriod(workspaceId, day), {
-          refreshCurrent: true,
-          notice: copy.closedNotice,
-        })) !== null
-      }
-    >
-      <DatePicker
-        label={words.dayInPeriod}
-        today={today}
-        value={day}
-        onValueChange={setDay}
-      />
-    </SettingForm>
-  );
-}
-
 const FORMS = {
-  income: IncomeForm,
-  'start-day': StartDayForm,
-  mapping: MappingForm,
   add: AddForm,
   shares: SharesForm,
-  close: CloseForm,
 };
 
 export function PlanSettings({
@@ -440,18 +274,13 @@ export function PlanSettings({
   onPanel: (panel: SettingsPanel | null) => void;
 }) {
   const copy = useCopy(BUDGET_COPY);
-  const words = useCopy(SETTINGS_COPY);
   const panels = useCopy(PANEL_COPY);
   // The last one stays named while its layer closes.
-  const [last, setLast] = useState<SettingsPanel>('start-day');
+  const [last, setLast] = useState<SettingsPanel>('add');
   const shown = panel ?? last;
   const rows: SettingsPanel[] = [
-    'income',
-    'start-day',
-    'mapping',
     'add',
     ...(view.plan!.method === 'jars' ? (['shares'] as const) : []),
-    'close',
   ];
   const Form = FORMS[shown];
 
@@ -471,34 +300,18 @@ export function PlanSettings({
       <Card className="flex flex-col max-md:p-4">
         <h2 className="pb-1 text-card-title text-text">{copy.settingsTitle}</h2>
         <ul className="flex flex-col">
-          {rows.map((row) => {
-            const { title } = panels[row];
-            const Icon = PANEL_ICONS[row];
-            return (
-              <li key={row} className="border-t border-border first:border-t-0">
-                <button
-                  type="button"
-                  onClick={() => open(row)}
-                  className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-icon-sm text-left outline-hidden hover:bg-surface-2 focus-visible:shadow-halo-button"
-                >
-                  <span className="flex size-7.5 flex-none items-center justify-center rounded-icon-sm bg-surface-2 text-text-2">
-                    <Icon aria-hidden="true" className="size-4" />
-                  </span>
-                  <span className="min-w-0 flex-1 text-body text-text">
-                    {row === 'start-day'
-                      ? words.startDayRow(title, view.plan!.startDay)
-                      : row === 'income'
-                        ? `${title} · ${formatVnd(view.plan!.income)} ₫`
-                        : title}
-                  </span>
-                  <ChevronRight
-                    aria-hidden="true"
-                    className="size-4 flex-none text-text-muted"
-                  />
-                </button>
-              </li>
-            );
-          })}
+          {rows.map((row) => (
+            <li key={row} className="border-t border-border first:border-t-0">
+              <button type="button" onClick={() => open(row)} className={ROW}>
+                <RowParts Icon={PANEL_ICONS[row]} title={panels[row].title} />
+              </button>
+            </li>
+          ))}
+          <li className="border-t border-border">
+            <Link to={NOTIFICATION_SETTINGS_PATH} className={ROW}>
+              <RowParts Icon={Bell} title={copy.alertLink} />
+            </Link>
+          </li>
         </ul>
       </Card>
       <FormOverlay

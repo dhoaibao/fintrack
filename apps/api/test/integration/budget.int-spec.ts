@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import {
   apiErrorSchema,
-  budgetPeriod,
   budgetViewSchema,
+  type BudgetMethod,
   type BudgetView,
 } from '@fintrack/shared';
 import type { INestApplication } from '@nestjs/common';
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import request from 'supertest';
@@ -18,10 +18,7 @@ import type { GoalWalletsService } from '../../src/goal/goal-wallets.service.js'
 import type { WalletService } from '../../src/wallet/wallet.service.js';
 import { TransactionService } from '../../src/transaction/transaction.service.js';
 import { WorkspaceAccessService } from '../../src/workspace/workspace-access.service.js';
-import {
-  budgetCategoryMappings,
-  budgetStartDays,
-} from '../../src/budget/budget.schema.js';
+import { budgetCategoryMappings } from '../../src/budget/budget.schema.js';
 import { workspaceMembers } from '../../src/workspace/workspace.schema.js';
 import { createApp } from '../../src/bootstrap.js';
 import { categories } from '../../src/category/category.schema.js';
@@ -43,10 +40,6 @@ function addDays(date: string, days: number): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS)
     .toISOString()
     .slice(0, 10);
-}
-
-function firstOfMonth(date: string): string {
-  return `${date.slice(0, 7)}-01`;
 }
 
 describe('Budget API integration', () => {
@@ -78,13 +71,54 @@ describe('Budget API integration', () => {
       return id;
     };
 
+    const base = `/api/workspaces/${workspaceId}/budget`;
+    const setup = async (method: BudgetMethod) =>
+      view((await agent.post(base).send({ method }).expect(201)).body);
+    /** An income of today, which the budget splits. */
+    const earn = (amount: string) =>
+      agent
+        .post(`/api/workspaces/${workspaceId}/transactions`)
+        .send({
+          kind: 'income',
+          amount,
+          walletId: cashWalletId,
+          categoryId: categoryId('Lương'),
+          occurredAt: `${localToday()}T09:00:00+07:00`,
+        })
+        .expect(201);
+    /** A limit of 100.000, and two edits of it made at once. */
+    const limitRace = async () => {
+      const added = view(
+        (
+          await agent
+            .post(`${base}/buckets`)
+            .send({ name: 'Nhà', limit: '100000' })
+            .expect(201)
+        ).body,
+      );
+      const id = added.buckets.find((bucket) => bucket.name === 'Nhà')!.id;
+      const edit = async (path: string, limit: string) =>
+        (
+          await agent
+            .patch(`${path}/buckets/${id}`)
+            .send({ limit, expectedLimit: '100000' })
+        ).status;
+      const race = async (first: string, second: string) =>
+        (
+          await Promise.all([edit(first, '60000'), edit(second, '70000')])
+        ).sort();
+      return { id, race };
+    };
+
     return {
       agent,
       workspaceId,
       cashWalletId,
-      base: `/api/workspaces/${workspaceId}/budget`,
+      base,
       categoryId,
-      salaryCategoryId: categoryId('Lương'),
+      setup,
+      earn,
+      limitRace,
     };
   }
 
@@ -108,44 +142,26 @@ describe('Budget API integration', () => {
     await app.close();
   });
 
-  it('opens with no plan, offers the salary, and saves the six jars (AC-1, AC-3)', async () => {
+  it('opens with no plan, shows the income, and saves the six jars (AC-1, AC-3)', async () => {
     const m = await setupMember('An');
-    const today = localToday();
 
     const empty = view((await m.agent.get(m.base).expect(200)).body);
     expect(empty.plan).toBeNull();
     expect(empty.buckets).toEqual([]);
     expect(empty.unmapped).toEqual([]);
-    expect(empty.salarySuggestion).toBeNull();
-
-    await m.agent
-      .post(`/api/workspaces/${m.workspaceId}/transactions`)
-      .send({
-        kind: 'income',
-        amount: '32000000',
-        walletId: m.cashWalletId,
-        categoryId: m.salaryCategoryId,
-        occurredAt: `${today}T09:00:00+07:00`,
-      })
-      .expect(201);
-
-    const suggested = view((await m.agent.get(m.base).expect(200)).body);
-    expect(suggested.salarySuggestion).toMatchObject({
-      amount: 32_000_000n,
-      categoryId: m.salaryCategoryId,
+    expect(empty.income).toEqual({
+      total: 0n,
+      provisionalFrom: null,
+      transactions: [],
     });
 
-    const created = await m.agent
-      .post(m.base)
-      .send({ method: 'jars', income: '32000000', startDay: 25 })
-      .expect(201);
-    const plan = view(created.body);
-    expect(plan.plan).toMatchObject({
-      method: 'jars',
-      status: 'active',
-      income: 32_000_000n,
-      startDay: 25,
-    });
+    await m.earn('32000000');
+    const offered = view((await m.agent.get(m.base).expect(200)).body);
+    expect(offered.plan).toBeNull();
+    expect(offered.income.total).toBe(32_000_000n);
+
+    const plan = await m.setup('jars');
+    expect(plan.plan).toMatchObject({ method: 'jars' });
     expect(plan.buckets.map((bucket) => bucket.name)).toEqual([
       'Thiết yếu',
       'Tiết kiệm',
@@ -179,216 +195,26 @@ describe('Budget API integration', () => {
       .expect(400);
     expect(apiErrorSchema.parse(refused.body).code).toBe('VALIDATION_FAILED');
 
-    // An income that does not divide evenly still adds up, to the đồng.
-    const odd = view(
-      (await m.agent.patch(m.base).send({ income: '32000001' }).expect(200))
-        .body,
-    );
-    expect(odd.buckets.reduce((sum, bucket) => sum + bucket.limit, 0n)).toBe(
-      32_000_001n,
-    );
-
-    await m.agent
-      .post(m.base)
-      .send({ method: 'jars', income: '1000000', startDay: 1 })
-      .expect(409);
+    await m.agent.post(m.base).send({ method: 'jars' }).expect(409);
   });
 
-  it('keeps zero-based a draft until every đồng is placed (AC-3)', async () => {
+  it('shows what zero-based has left, or has placed beyond the income (AC-3)', async () => {
     const m = await setupMember('Bình');
+    await m.earn('5000000');
+    expect((await m.setup('zero_based')).unassigned).toBe(5_000_000n);
 
-    const draft = view(
-      (
-        await m.agent
-          .post(m.base)
-          .send({ method: 'zero_based', income: '5000000', startDay: 1 })
-          .expect(201)
-      ).body,
-    );
-    expect(draft.plan).toMatchObject({ status: 'draft' });
-    expect(draft.unassigned).toBe(5_000_000n);
-
-    const partly = view(
-      (
-        await m.agent
-          .post(`${m.base}/buckets`)
-          .send({ name: 'Nhà cửa', limit: '2000000' })
-          .expect(201)
-      ).body,
-    );
-    expect(partly.plan).toMatchObject({ status: 'draft' });
-    expect(partly.unassigned).toBe(3_000_000n);
-
-    // More than the income cannot be assigned at all.
-    await m.agent
-      .post(`${m.base}/buckets`)
-      .send({ name: 'Quá tay', limit: '4000000' })
-      .expect(400);
-
-    const whole = view(
-      (
-        await m.agent
-          .post(`${m.base}/buckets`)
-          .send({ name: 'Sinh hoạt', limit: '3000000' })
-          .expect(201)
-      ).body,
-    );
-    expect(whole.plan).toMatchObject({ status: 'active' });
-    expect(whole.unassigned).toBe(0n);
-  });
-
-  /**
-   * A plan whose open period began at least five days ago, with a start day to
-   * move to whose period began shortly before it. With `earlier`, the plan also
-   * holds the period before the open one, which setup alone cannot give it.
-   */
-  async function planToMove(name: string, earlier: boolean) {
-    const m = await setupMember(name);
-    const today = localToday();
-    const startDay = Math.min(Number(addDays(today, -5).slice(8)), 28);
-    await m.agent
-      .post(m.base)
-      .send({ method: 'jars', income: '10000000', startDay })
-      .expect(201);
-    const open = budgetPeriod(today, startDay);
-    const previous = budgetPeriod(addDays(open.start, -1), startDay);
-    if (earlier) {
-      await db
-        .update(budgetStartDays)
-        .set({ effectiveFrom: previous.start })
-        .where(eq(budgetStartDays.workspaceId, m.workspaceId));
-    }
-    const movedStart = [1, 2, 3, 4]
-      .map((days) => addDays(open.start, -days))
-      .find((day) => Number(day.slice(8)) <= 28)!;
-    const newDay = Number(movedStart.slice(8));
-
-    const periodAt = async (day: string) =>
-      view(
-        (await m.agent.get(m.base).query({ periodStart: day }).expect(200))
-          .body,
-      );
-    const change = async (day: number) =>
+    const add = async (name: string, limit: string) =>
       view(
         (
           await m.agent
-            .post(`${m.base}/start-day`)
-            .send({ startDay: day })
-            .expect(200)
+            .post(`${m.base}/buckets`)
+            .send({ name, limit })
+            .expect(201)
         ).body,
-      );
-    const switchMethod = () =>
-      m.agent.patch(m.base).send({ method: 'fifty_thirty_twenty' });
-
-    return {
-      ...m,
-      today,
-      startDay,
-      open,
-      previous,
-      movedStart,
-      newDay,
-      periodAt,
-      change,
-      switchMethod,
-    };
-  }
-
-  it('moves the open period to the new start day at once (AC-1)', async () => {
-    const m = await planToMove('Chi', true);
-
-    const changed = await m.change(m.newDay);
-
-    expect(changed.plan).toMatchObject({ startDay: m.newDay });
-    expect(changed.period).toEqual(budgetPeriod(m.today, m.newDay));
-    expect(changed.period.start).toBe(m.movedStart);
-    expect((await m.periodAt(m.today)).period).toEqual(changed.period);
-    const cut = await m.periodAt(addDays(m.movedStart, -1));
-    expect(cut.period).toEqual({
-      start: m.previous.start,
-      end: addDays(m.movedStart, -1),
-    });
-
-    // The cut period has ended, so the plan waits for its close.
-    await m.switchMethod().expect(409);
-    await m.agent
-      .post(`${m.base}/close`)
-      .send({ periodStart: m.previous.start })
-      .expect(200);
-    await m.switchMethod().expect(200);
-
-    // The first day of a period is within the days every month has.
-    await m.agent
-      .post(`${m.base}/start-day`)
-      .send({ startDay: 29 })
-      .expect(400);
-  });
-
-  it('keeps the open start when the period before is closed (AC-2)', async () => {
-    const m = await planToMove('Lam', true);
-    await m.agent
-      .post(`${m.base}/close`)
-      .send({ periodStart: m.previous.start })
-      .expect(200);
-    const frozen = await m.periodAt(m.previous.start);
-
-    const changed = await m.change(m.newDay);
-
-    expect(changed.plan).toMatchObject({ startDay: m.newDay });
-    expect(changed.period).toEqual({
-      start: m.open.start,
-      end: budgetPeriod(m.today, m.newDay).end,
-    });
-    const after = await m.periodAt(m.previous.start);
-    expect(after.period).toEqual(frozen.period);
-    expect(after.closedAt).toEqual(frozen.closedAt);
-  });
-
-  it('moves the first period of a plan as a new setup would (AC-3)', async () => {
-    const m = await planToMove('Mai', false);
-
-    const changed = await m.change(m.newDay);
-
-    expect(changed.period).toEqual(budgetPeriod(m.today, m.newDay));
-    const before = await m.periodAt(addDays(changed.period.start, -1));
-    expect(before.plan).toBeNull();
-    expect(before.period.end).toBe(addDays(changed.period.start, -1));
-    await m.switchMethod().expect(200);
-  });
-
-  it('drops a start day scheduled for later (AC-4)', async () => {
-    const m = await planToMove('Nam', false);
-    const [row] = await db
-      .select()
-      .from(budgetStartDays)
-      .where(eq(budgetStartDays.workspaceId, m.workspaceId));
-    const scheduledFrom = addDays(m.open.end, 1);
-    const schedule = () =>
-      db.insert(budgetStartDays).values({
-        workspaceId: m.workspaceId,
-        startDay: m.newDay,
-        effectiveFrom: scheduledFrom,
-        bridgingEnd: null,
-        previousStartDay: m.startDay,
-        confirmedBy: row!.confirmedBy,
-      });
-    const scheduled = async () =>
-      (
-        await db
-          .select({ from: budgetStartDays.effectiveFrom })
-          .from(budgetStartDays)
-          .where(eq(budgetStartDays.workspaceId, m.workspaceId))
-      ).filter((item) => item.from === scheduledFrom);
-
-    await schedule();
-    const same = await m.change(m.startDay);
-    expect(same.period).toEqual(m.open);
-    expect(same.plan).toMatchObject({ startDay: m.startDay });
-    expect(await scheduled()).toEqual([]);
-
-    await schedule();
-    await m.change(m.newDay);
-    expect(await scheduled()).toEqual([]);
+      ).unassigned;
+    expect(await add('Nhà cửa', '2000000')).toBe(3_000_000n);
+    expect(await add('Sinh hoạt', '3000000')).toBe(0n);
+    expect(await add('Quá tay', '4000000')).toBe(-4_000_000n);
   });
 
   it('counts each expense once per method mapping and shows unmapped ones apart (AC-4)', async () => {
@@ -403,12 +229,7 @@ describe('Budget API integration', () => {
     const bankId = bank.body.id as string;
 
     const plan = view(
-      (
-        await m.agent
-          .post(m.base)
-          .send({ method: 'jars', income: '10000000', startDay: 1 })
-          .expect(201)
-      ).body,
+      (await m.agent.post(m.base).send({ method: 'jars' }).expect(201)).body,
     );
 
     // A category that the defaults do not map.
@@ -520,12 +341,7 @@ describe('Budget API integration', () => {
     const base = `/api/workspaces/${m.workspaceId}`;
 
     const plan = view(
-      (
-        await m.agent
-          .post(m.base)
-          .send({ method: 'jars', income: '10000000', startDay: 1 })
-          .expect(201)
-      ).body,
+      (await m.agent.post(m.base).send({ method: 'jars' }).expect(201)).body,
     );
     const essentials = bucketIdOf(plan, 'essentials');
 
@@ -698,111 +514,12 @@ describe('Budget API integration', () => {
     );
   });
 
-  it('keeps a closed period frozen (AC-8)', async () => {
-    const m = await setupMember('Giang');
-    const base = `/api/workspaces/${m.workspaceId}`;
-    const today = localToday();
-    const past = firstOfMonth(addDays(firstOfMonth(today), -1));
-    const inPast = addDays(past, 3);
-
-    const plan = view(
-      (
-        await m.agent
-          .post(m.base)
-          .send({ method: 'jars', income: '10000000', startDay: 1 })
-          .expect(201)
-      ).body,
-    );
-
-    const expense = (date: string) =>
-      m.agent
-        .post(`${base}/transactions`)
-        .send({
-          kind: 'expense',
-          amount: '250000',
-          walletId: m.cashWalletId,
-          categoryId: m.categoryId('Ăn uống'),
-          occurredAt: `${date}T10:00:00+07:00`,
-        })
-        .expect(201);
-    await expense(inPast);
-
-    // The plan began before the period that is closed, which it must have.
-    await db
-      .update(budgetStartDays)
-      .set({ effectiveFrom: past })
-      .where(eq(budgetStartDays.workspaceId, m.workspaceId));
-
-    // A period that has not ended cannot be closed.
-    await m.agent
-      .post(`${m.base}/close`)
-      .send({ periodStart: plan.period.start })
-      .expect(409);
-
-    const closeResponse = await m.agent
-      .post(`${m.base}/close`)
-      .send({ periodStart: past });
-    expect(closeResponse.status, JSON.stringify(closeResponse.body)).toBe(200);
-    const closed = view(closeResponse.body);
-    expect(closed.closedAt).not.toBeNull();
-    expect(closed.period.start).toBe(past);
-    expect(closed.salarySuggestion).toBeNull();
-    expect(
-      closed.buckets.find(
-        (bucket) => bucket.id === bucketIdOf(plan, 'essentials'),
-      )!.spent,
-    ).toBe(250_000n);
-
-    const frozen = (
-      await m.agent.get(m.base).query({ periodStart: past }).expect(200)
-    ).body as Record<string, unknown>;
-    expect(frozen).toEqual(
-      (await m.agent.get(m.base).query({ periodStart: past }).expect(200)).body,
-    );
-
-    // A late transaction and a changed plan leave the image as it was.
-    await expense(inPast);
-    await m.agent
-      .patch(m.base)
-      .send({ method: 'fifty_thirty_twenty' })
-      .expect(200);
-    await m.agent
-      .patch(`${m.base}/buckets/${bucketIdOf(plan, 'essentials')}`)
-      .send({ shareBps: 5000 })
-      .expect(400);
-    const laterPlan = view((await m.agent.get(m.base).expect(200)).body);
-    await m.agent
-      .patch(`${m.base}/buckets/${laterPlan.buckets[0]!.id}`)
-      .send({ limit: '1' })
-      .expect(400);
-
-    expect(
-      (await m.agent.get(m.base).query({ periodStart: past }).expect(200)).body,
-    ).toEqual(frozen);
-
-    // Closing it again is refused, and no transfer is written.
-    await m.agent
-      .post(`${m.base}/close`)
-      .send({ periodStart: past })
-      .expect(409);
-    const transactions = await m.agent
-      .get(`${base}/transactions`)
-      .query({ kind: 'transfer' })
-      .expect(200);
-    expect(transactions.body.days).toEqual([]);
-  });
-
   it('refuses another workspace, an absent session, and cross references (AC-7)', async () => {
     const a = await setupMember('Hà');
     const b = await setupMember('Khoa');
 
     const plan = view(
-      (
-        await a.agent
-          .post(a.base)
-          .send({ method: 'jars', income: '10000000', startDay: 1 })
-          .expect(201)
-      ).body,
+      (await a.agent.post(a.base).send({ method: 'jars' }).expect(201)).body,
     );
 
     // No session at all.
@@ -815,10 +532,7 @@ describe('Budget API integration', () => {
     const forbidden = await b.agent.get(a.base).expect(403);
     expect(apiErrorSchema.parse(forbidden.body).code).toBe('FORBIDDEN');
 
-    await b.agent
-      .post(b.base)
-      .send({ method: 'jars', income: '1000000', startDay: 1 })
-      .expect(201);
+    await b.agent.post(b.base).send({ method: 'jars' }).expect(201);
 
     // Another workspace's category and bucket are not references it may use,
     // even under its own workspace in the path.
@@ -846,13 +560,9 @@ describe('Budget API integration', () => {
   it('edits every jar share in one write, so a redistribution is possible (AC-3)', async () => {
     const m = await setupMember('Linh');
     // An income that no share divides evenly, so rounding has to be exact.
+    await m.earn('1000001');
     const plan = view(
-      (
-        await m.agent
-          .post(m.base)
-          .send({ method: 'jars', income: '1000001', startDay: 1 })
-          .expect(201)
-      ).body,
+      (await m.agent.post(m.base).send({ method: 'jars' }).expect(201)).body,
     );
     const shares = plan.buckets.map((bucket) => ({
       bucketId: bucket.id,
@@ -904,133 +614,26 @@ describe('Budget API integration', () => {
     );
   });
 
-  it('serializes budget writes, so two allocations cannot both pass (AC-3)', async () => {
+  it('serializes budget writes, so two edits of one limit cannot both pass (AC-3)', async () => {
     const m = await setupMember('Mai');
-    await m.agent
-      .post(m.base)
-      .send({ method: 'zero_based', income: '100000', startDay: 1 })
-      .expect(201);
+    await m.setup('zero_based');
+    const { id, race } = await m.limitRace();
 
-    const [first, second] = await Promise.all([
-      m.agent
-        .post(`${m.base}/buckets`)
-        .send({ name: 'Nhà', limit: '60000' })
-        .then((response) => response.status),
-      m.agent
-        .post(`${m.base}/buckets`)
-        .send({ name: 'Ăn', limit: '60000' })
-        .then((response) => response.status),
-    ]);
-    expect([first, second].sort()).toEqual([201, 400]);
+    expect(await race(m.base, m.base)).toEqual([200, 409]);
 
     const after = view((await m.agent.get(m.base).expect(200)).body);
-    const assigned = after.buckets.reduce(
-      (sum, bucket) => sum + bucket.limit,
-      0n,
+    expect([60_000n, 70_000n]).toContain(
+      after.buckets.find((bucket) => bucket.id === id)!.limit,
     );
-    expect(assigned).toBeLessThanOrEqual(100_000n);
-    expect(after.unassigned).toBe(100_000n - assigned);
   });
 
-  it('keeps the periods before the first start day out of the open one (AC-2)', async () => {
-    const m = await setupMember('Nam');
-    const plan = view(
-      (
-        await m.agent
-          .post(m.base)
-          .send({ method: 'jars', income: '10000000', startDay: 25 })
-          .expect(201)
-      ).body,
-    );
-
-    const before = view(
-      (
-        await m.agent
-          .get(m.base)
-          .query({ periodStart: addDays(plan.period.start, -1) })
-          .expect(200)
-      ).body,
-    );
-    // No day is in two periods and none is missing.
-    expect(before.period.end).toBe(addDays(plan.period.start, -1));
-    expect(addDays(before.period.end, 1)).toBe(plan.period.start);
-  });
-
-  it('freezes a draft as a draft and holds the plan until a period is closed (AC-8, AC-3)', async () => {
-    const m = await setupMember('Oanh');
-    const today = localToday();
-    const past = firstOfMonth(addDays(firstOfMonth(today), -1));
-
-    // A zero-based plan with nothing assigned is a draft.
-    const plan = view(
-      (
-        await m.agent
-          .post(m.base)
-          .send({ method: 'zero_based', income: '5000000', startDay: 1 })
-          .expect(201)
-      ).body,
-    );
-    expect(plan.plan).toMatchObject({ status: 'draft' });
-
-    // The plan began before the period that is closed.
-    await db
-      .update(budgetStartDays)
-      .set({ effectiveFrom: past })
-      .where(eq(budgetStartDays.workspaceId, m.workspaceId));
-
-    const closed = view(
-      (
-        await m.agent
-          .post(`${m.base}/close`)
-          .send({ periodStart: past })
-          .expect(200)
-      ).body,
-    );
-    // The image keeps the status the plan had, not an assumed active one.
-    expect(closed.plan).toMatchObject({
-      status: 'draft',
-      method: 'zero_based',
-    });
-    expect(closed.period.start).toBe(past);
-
-    // A plan whose first period began earlier may not change until that period
-    // is closed, so a later method cannot leak into it.
-    const other = await setupMember('Phúc');
-    await other.agent
-      .post(other.base)
-      .send({ method: 'jars', income: '10000000', startDay: 1 })
-      .expect(201);
-    await db
-      .update(budgetStartDays)
-      .set({ effectiveFrom: past })
-      .where(eq(budgetStartDays.workspaceId, other.workspaceId));
-
-    await other.agent
-      .patch(other.base)
-      .send({ method: 'fifty_thirty_twenty' })
-      .expect(409);
-    await other.agent
-      .post(`${other.base}/close`)
-      .send({ periodStart: past })
-      .expect(200);
-    await other.agent
-      .patch(other.base)
-      .send({ method: 'fifty_thirty_twenty' })
-      .expect(200);
-  });
-
-  it('binds a cover to its own source and period (AC-5)', async () => {
+  it('binds a cover to its own source and month (AC-5)', async () => {
     const m = await setupMember('Quyên');
     const today = localToday();
     const base = `/api/workspaces/${m.workspaceId}`;
 
     const plan = view(
-      (
-        await m.agent
-          .post(m.base)
-          .send({ method: 'jars', income: '10000000', startDay: 1 })
-          .expect(201)
-      ).body,
+      (await m.agent.post(m.base).send({ method: 'jars' }).expect(201)).body,
     );
     const essentials = bucketIdOf(plan, 'essentials');
 
@@ -1091,7 +694,7 @@ describe('Budget API integration', () => {
       expectedBucketLimit: '1000000',
       expectedSourceLimit: '500000',
     };
-    // Another source, another period, and a missing source write nothing.
+    // Another source, another month, and a missing source write nothing.
     await m.agent
       .post(`${m.base}/cover`)
       .send({ ...body, sourceBucketId: envelopeId })
@@ -1131,10 +734,7 @@ describe('Budget API integration', () => {
   it('answers the contract for bad ids and for a member who is not the owner (AC-7)', async () => {
     const owner = await setupMember('Sơn');
     const guest = await setupMember('Tâm');
-    await owner.agent
-      .post(owner.base)
-      .send({ method: 'jars', income: '10000000', startDay: 1 })
-      .expect(201);
+    await owner.agent.post(owner.base).send({ method: 'jars' }).expect(201);
 
     // A path id that is not one of ours is a 404, not a crash.
     const malformedBucket = await owner.agent
@@ -1160,7 +760,7 @@ describe('Budget API integration', () => {
     await guest.agent.get(owner.base).expect(200);
     const denied = await guest.agent
       .patch(owner.base)
-      .send({ income: '20000000' })
+      .send({ method: 'envelopes' })
       .expect(403);
     expect(apiErrorSchema.parse(denied.body).code).toBe('FORBIDDEN');
     await guest.agent
@@ -1174,10 +774,7 @@ describe('Budget API integration', () => {
     const today = localToday();
     const base = `/api/workspaces/${m.workspaceId}`;
 
-    await m.agent
-      .post(m.base)
-      .send({ method: 'jars', income: '10000000', startDay: 1 })
-      .expect(201);
+    await m.agent.post(m.base).send({ method: 'jars' }).expect(201);
 
     // Two entries that are each within the entry cap but add up past it.
     for (const amount of ['500000000000000', '500000000000000']) {
@@ -1203,79 +800,19 @@ describe('Budget API integration', () => {
     // A write still answers with the same view, not a 500 on encode.
     const afterWrite = await m.agent
       .patch(m.base)
-      .send({ income: '11000000' })
+      .send({ method: 'jars' })
       .expect(200);
     expect(view(afterWrite.body).spentTotal).toBe(1_000_000_000_000_000n);
   });
 
   it('takes one lock for two spellings of a workspace id (AC-3)', async () => {
     const m = await setupMember('Vy');
-    await m.agent
-      .post(m.base)
-      .send({ method: 'zero_based', income: '100000', startDay: 1 })
-      .expect(201);
+    await m.setup('zero_based');
+    const { race } = await m.limitRace();
 
     // The same workspace, written in another case: one lock, so one write wins.
-    const upper = m.workspaceId.toUpperCase();
-    const [first, second] = await Promise.all([
-      m.agent
-        .post(`/api/workspaces/${upper}/budget/buckets`)
-        .send({ name: 'Nhà', limit: '60000' })
-        .then((response) => response.status),
-      m.agent
-        .post(`${m.base}/buckets`)
-        .send({ name: 'Ăn', limit: '60000' })
-        .then((response) => response.status),
-    ]);
-    expect([first, second].sort()).toEqual([201, 400]);
-    const after = view((await m.agent.get(m.base).expect(200)).body);
-    expect(
-      after.buckets.reduce((sum, bucket) => sum + bucket.limit, 0n),
-    ).toBeLessThanOrEqual(100_000n);
-  });
-
-  it('holds the plan until every ended period is closed (AC-8)', async () => {
-    const m = await setupMember('Yến');
-    const today = localToday();
-    const thisMonth = firstOfMonth(today);
-    const lastMonth = firstOfMonth(addDays(thisMonth, -1));
-    const twoMonthsAgo = firstOfMonth(addDays(lastMonth, -1));
-
-    await m.agent
-      .post(m.base)
-      .send({ method: 'jars', income: '10000000', startDay: 1 })
-      .expect(201);
-    // The plan began two months ago, so two periods have ended since.
-    await db
-      .update(budgetStartDays)
-      .set({ effectiveFrom: twoMonthsAgo })
-      .where(eq(budgetStartDays.workspaceId, m.workspaceId));
-
-    // Neither a configuration write nor a cover may move the plan yet.
-    await m.agent
-      .patch(m.base)
-      .send({ method: 'fifty_thirty_twenty' })
-      .expect(409);
-    await m.agent.post(`${m.base}/cover`).send({}).expect(400);
-
-    // Closing only the newer period still leaves the older one unprotected.
-    await m.agent
-      .post(`${m.base}/close`)
-      .send({ periodStart: lastMonth })
-      .expect(200);
-    await m.agent
-      .patch(m.base)
-      .send({ method: 'fifty_thirty_twenty' })
-      .expect(409);
-
-    await m.agent
-      .post(`${m.base}/close`)
-      .send({ periodStart: twoMonthsAgo })
-      .expect(200);
-    await m.agent
-      .patch(m.base)
-      .send({ method: 'fifty_thirty_twenty' })
-      .expect(200);
+    const upper = `/api/workspaces/${m.workspaceId.toUpperCase()}/budget`;
+    expect(await race(upper, m.base)).toEqual([200, 409]);
   });
 
   it('refuses a cover from a bucket that is not a sibling of a jar (AC-5)', async () => {
@@ -1283,10 +820,7 @@ describe('Budget API integration', () => {
     const today = localToday();
     const base = `/api/workspaces/${m.workspaceId}`;
 
-    await m.agent
-      .post(m.base)
-      .send({ method: 'envelopes', income: '10000000', startDay: 1 })
-      .expect(201);
+    await m.agent.post(m.base).send({ method: 'envelopes' }).expect(201);
     const food = view(
       (
         await m.agent
@@ -1346,12 +880,7 @@ describe('Budget API integration', () => {
     const MAX = '999999999999999';
 
     const plan = view(
-      (
-        await m.agent
-          .post(m.base)
-          .send({ method: 'jars', income: '10000000', startDay: 1 })
-          .expect(201)
-      ).body,
+      (await m.agent.post(m.base).send({ method: 'jars' }).expect(201)).body,
     );
     const essentials = bucketIdOf(plan, 'essentials');
     const withEnvelope = view(
@@ -1431,12 +960,7 @@ describe('Budget API integration', () => {
   it('takes every jar once in a share update (AC-3)', async () => {
     const m = await setupMember('Cẩm');
     const plan = view(
-      (
-        await m.agent
-          .post(m.base)
-          .send({ method: 'jars', income: '10000000', startDay: 1 })
-          .expect(201)
-      ).body,
+      (await m.agent.post(m.base).send({ method: 'jars' }).expect(201)).body,
     );
     const shares = plan.buckets.map((bucket) => ({
       bucketId: bucket.id,
@@ -1452,46 +976,9 @@ describe('Budget API integration', () => {
       .expect(400);
   });
 
-  it('keeps the periods before the plan out of its history (AC-8)', async () => {
-    const m = await setupMember('Duyên');
-    const today = localToday();
-    const lastMonth = firstOfMonth(addDays(firstOfMonth(today), -1));
-
-    await m.agent
-      .post(m.base)
-      .send({ method: 'jars', income: '10000000', startDay: 1 })
-      .expect(201);
-
-    // A period that ended before the plan began holds no plan of its own.
-    const before = view(
-      (await m.agent.get(m.base).query({ periodStart: lastMonth }).expect(200))
-        .body,
-    );
-    expect(before.plan).toBeNull();
-    expect(before.buckets).toEqual([]);
-    await m.agent
-      .post(`${m.base}/close`)
-      .send({ periodStart: lastMonth })
-      .expect(409);
-
-    // A method change does not leak into it either.
-    await m.agent
-      .patch(m.base)
-      .send({ method: 'fifty_thirty_twenty' })
-      .expect(200);
-    const after = view(
-      (await m.agent.get(m.base).query({ periodStart: lastMonth }).expect(200))
-        .body,
-    );
-    expect(after.plan).toBeNull();
-  });
-
   it('reads a whole view on one connection (AC-3)', async () => {
     const m = await setupMember('Giang');
-    await m.agent
-      .post(m.base)
-      .send({ method: 'jars', income: '10000000', startDay: 1 })
-      .expect(201);
+    await m.agent.post(m.base).send({ method: 'jars' }).expect(201);
 
     // A pool of one slot: a view that asked the pool for a second connection
     // while holding the snapshot would wait for itself.
@@ -1524,14 +1011,24 @@ describe('Budget API integration', () => {
         reads.push('sum');
         return new Map<string, bigint>();
       },
-      findLatestIncome: async (
+      listIncome: async (
         _workspaceId: string,
-        _categoryIds: readonly string[],
+        period: { start: string },
+        _timezone: string,
         reader = db,
       ) => {
         await reader.execute(sql`select 1 as one`);
-        reads.push('salary');
-        return null;
+        reads.push('income');
+        // One of them, so that the unticked ones are read too.
+        return [
+          {
+            id: randomUUID(),
+            title: null,
+            categoryId: null,
+            day: period.start,
+            amount: 10_000_000n,
+          },
+        ];
       },
     } as unknown as TransactionService;
     const ids = async (_workspaceId: string, reader = db) => {
@@ -1550,14 +1047,14 @@ describe('Budget API integration', () => {
 
     try {
       const withPlan = await service.getView(m.workspaceId);
-      expect(withPlan.plan?.income).toBe(10_000_000n);
-      expect(reads).toEqual(['sum', 'wallets', 'wallets', 'net']);
+      expect(withPlan.income.total).toBe(10_000_000n);
+      expect(reads).toEqual(['income', 'sum', 'wallets', 'wallets', 'net']);
 
-      // A workspace without a plan reads its salary offer inside the same slot.
+      // A workspace without a plan reads its income inside the same slot.
       const other = await setupMember('Hạnh');
       const offered = await service.getView(other.workspaceId);
       expect(offered.plan).toBeNull();
-      expect(reads).toContain('salary');
+      expect(offered.income.total).toBe(10_000_000n);
     } finally {
       await pool.end();
     }
@@ -1566,12 +1063,7 @@ describe('Budget API integration', () => {
   it('refuses a limit written against a limit that has moved (AC-5)', async () => {
     const m = await setupMember('Huyền');
     const plan = view(
-      (
-        await m.agent
-          .post(m.base)
-          .send({ method: 'jars', income: '10000000', startDay: 1 })
-          .expect(201)
-      ).body,
+      (await m.agent.post(m.base).send({ method: 'jars' }).expect(201)).body,
     );
     const essentials = bucketIdOf(plan, 'essentials');
     const withEnvelope = view(

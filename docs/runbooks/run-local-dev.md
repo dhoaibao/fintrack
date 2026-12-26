@@ -70,7 +70,7 @@ Run every command from the repository root. Keep the `run` in `bun run test` and
    bun run dev
    ```
 
-The worker creates recurring transactions, makes goal contributions, closes budget periods, splits the income of a plan on payday where the owner turned that on, and makes notifications and their email ([ADR-033](../decisions/ADR-033-recurring-and-period-job.md), [ADR-034](../decisions/ADR-034-recurring-rules-backend.md)). It runs once when it starts and then every hour, on the database in `DATABASE_URL`. In each workspace it first creates the transactions that recurring rules owe up to today, at most 100 for each rule, and then closes each period that ended before yesterday in the workspace's timezone, oldest first. A period waits while a rule still owes a date in it. A closed period cannot be opened again. Rules are managed on the recurring rules screen ([ADR-035](../decisions/ADR-035-recurring-rules-screen.md)). After the close, the split of income and the notifications follow in each workspace ([ADR-038](../decisions/ADR-038-notifications.md), [ADR-040](../decisions/ADR-040-budget-automation-rules.md)).
+The worker creates recurring transactions, makes goal contributions, and makes notifications and their email ([ADR-033](../decisions/ADR-033-recurring-and-period-job.md), [ADR-034](../decisions/ADR-034-recurring-rules-backend.md)). It runs once when it starts and then every hour, on the database in `DATABASE_URL`. In each workspace it first creates the transactions that recurring rules owe up to today, at most 100 for each rule. Rules are managed on the recurring rules screen ([ADR-035](../decisions/ADR-035-recurring-rules-screen.md)). The goal contributions and then the notifications follow in each workspace ([ADR-038](../decisions/ADR-038-notifications.md)).
 
 The button of a notification email starts with `BETTER_AUTH_URL`, which on a development machine is the API on port 3000, so it answers 404 there. Without that variable the worker sends its email with no link ([ADR-070](../decisions/ADR-070-email-templates.md#links-from-the-worker)).
 
@@ -144,7 +144,7 @@ Keep `bun run dev` running and use a second terminal.
    curl -fsS http://localhost:5173/ | grep '<title>FinTrack</title>'
    ```
 
-4. In the `bun run dev` output, the worker has logged `pg-boss started` and `planning run scheduled every hour`. It also logs `created N recurring transaction(s)`, `made N goal contribution(s)`, `closed N budget period(s)`, `split the income of N budget plan(s)`, and `made N notification(s)` when it does any of them.
+4. In the `bun run dev` output, the worker has logged `pg-boss started` and `planning run scheduled every hour`. It also logs `created N recurring transaction(s)`, `made N goal contribution(s)`, and `made N notification(s)` when it does any of them.
 
 5. The tables exist. Expected output: one line for each table that the modules describe in `apps/api/src/<module>/<module>.schema.ts`, such as `budget_plans`, `debts`, `goals`, `notifications`, `recurring_rules`, `transactions`, and `workspaces`.
 
@@ -203,7 +203,7 @@ Verify:
 - **The API stops with `AI_ALLOWED_ORIGINS must be a comma-separated list of http(s) origin URLs`.** Write each entry as scheme, host, and port only, in lowercase, without a path, a final `/`, or a default port.
 - **The admin sign-in shows "Không thể thực hiện yêu cầu lúc này. Vui lòng thử lại."** `ADMIN_ORIGIN` is not set, so the API refuses a sign-in from the admin address. Complete step 1 of [Use the admin app locally](#use-the-admin-app-locally).
 - **A query fails because a relation does not exist.** Run `bun run db:migrate` (step 4).
-- **The worker logs `budget close failed for workspace <id>`, `recurring creation failed for rule <id>` or `for workspace <id>`, or `finding the workspaces failed`.** The line names the error's type and code, never its message. The other workspaces and rules go on, and the next hourly run tries again. A period stays open while a failing rule owes a date in it; pause or delete the rule, or close the period by hand. If the code is `42P01` (missing table) or `23502` (a required value is missing), run `bun run db:migrate` (step 4).
+- **The worker logs `recurring creation failed for rule <id>` or `for workspace <id>`, or `finding the workspaces failed`.** The line names the error's type and code, never its message. The other workspaces and rules go on, and the next hourly run tries again. Pause or delete a rule that keeps failing. If the code is `42P01` (missing table) or `23502` (a required value is missing), run `bun run db:migrate` (step 4).
 - **The worker logs `paused recurring rule <id>`.** The rule's wallet or category is no longer valid. Reading the rule shows the reason; correct the rule, then resume it.
 - **The worker logs `the start-up run was skipped`.** A run is already queued or active. After a crash this can be an orphaned run, which expires on its own; a later hourly run does the work.
 - **The worker cannot connect.** Check `docker compose -f infra/docker-compose.dev.yml ps`; `postgres` must be `healthy`.

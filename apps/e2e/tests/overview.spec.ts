@@ -44,11 +44,7 @@ async function seed(page: Page) {
   const categoryId = (name: string) =>
     categories.find((each) => each.name === name)!.id;
 
-  await create(page, `${base}/budget`, {
-    method: 'jars',
-    income: '20000000',
-    startDay: 1,
-  });
+  await create(page, `${base}/budget`, { method: 'jars' });
 
   const now = new Date();
   const entry = (
@@ -126,8 +122,8 @@ async function expectNoSidewaysScroll(page: Page) {
   ).toBe(0);
 }
 
-/** The budget card, named by its period. */
-const BUDGET = /^Ngân sách (tháng|\d)/;
+/** The budget card, named by its month. */
+const BUDGET = /^Ngân sách tháng \d/;
 
 /** Search, the bell, quick add, and add, from the header or the band. */
 async function useHeader(page: Page) {

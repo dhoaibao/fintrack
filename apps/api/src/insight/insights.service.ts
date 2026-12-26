@@ -28,7 +28,7 @@ import { TransactionService } from '../transaction/transaction.service.js';
 import { WalletService } from '../wallet/wallet.service.js';
 import { WorkspaceAccessService } from '../workspace/workspace-access.service.js';
 
-/** How many complete budget periods a category's average takes. */
+/** How many complete months a category's average takes. */
 const AVERAGE_PERIODS = 3;
 
 const total = (amounts: Iterable<bigint>) => {

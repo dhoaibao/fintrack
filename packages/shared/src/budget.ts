@@ -1,7 +1,9 @@
 /**
- * The period, the pace, and the split of income that screen S04 and S08 share
- * (ADR-032). Everything here is pure, and money is whole đồng in `bigint`.
+ * The month, the pace, and the split of income that screen S04 and S08 share
+ * (ADR-032, ADR-105). Everything here is pure, and money is whole đồng in
+ * `bigint`.
  */
+import { lastDayOf } from './insight.js';
 
 const DAY_MS = 86_400_000;
 
@@ -15,46 +17,9 @@ function dayNumber(date: string): number {
   return Date.UTC(year, month - 1, day) / DAY_MS;
 }
 
-function isoDate(day: number): string {
-  return new Date(day * DAY_MS).toISOString().slice(0, 10);
-}
-
-/** The day of the month of a date, and of the month before it. */
-function partsOf(date: string) {
-  const [year, month, day] = date.split('-').map(Number) as [
-    number,
-    number,
-    number,
-  ];
-  return { year, month, day };
-}
-
-function lastDayOfMonth(year: number, month: number): number {
-  return new Date(Date.UTC(year, month, 0)).getUTCDate();
-}
-
-/**
- * The period that holds `date`: it begins on `startDay` of that month or of the
- * month before, and ends the day before the next one begins.
- */
-export function budgetPeriod(date: string, startDay: number) {
-  const { year, month, day } = partsOf(date);
-  const beginsThisMonth = day >= startDay;
-  const startYear = beginsThisMonth ? year : month === 1 ? year - 1 : year;
-  const startMonth = beginsThisMonth ? month : month === 1 ? 12 : month - 1;
-  const start = isoDate(
-    dayNumber(`${startYear}-${pad(startMonth)}-${pad(startDay)}`),
-  );
-  const nextYear = startMonth === 12 ? startYear + 1 : startYear;
-  const nextMonth = startMonth === 12 ? 1 : startMonth + 1;
-  const nextStart = dayNumber(
-    `${nextYear}-${pad(nextMonth)}-${pad(Math.min(startDay, lastDayOfMonth(nextYear, nextMonth)))}`,
-  );
-  return { start, end: isoDate(nextStart - 1) };
-}
-
-function pad(value: number): string {
-  return String(value).padStart(2, '0');
+/** The first and the last day of a `YYYY-MM` month (ADR-105). */
+export function budgetPeriod(month: string): { start: string; end: string } {
+  return { start: `${month}-01`, end: lastDayOf(month) };
 }
 
 /** How much of a period has passed, counting today. */

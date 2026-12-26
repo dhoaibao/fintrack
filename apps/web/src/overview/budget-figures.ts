@@ -1,4 +1,4 @@
-/** What the open period has left, from the same view that S04 reads. */
+/** What the month has left, from the same view that S04 reads. */
 import type { BudgetView } from '@fintrack/shared';
 import { pacePercent } from '../budget/copy.js';
 
@@ -15,7 +15,7 @@ export interface BudgetLeft {
 /** Null before the workspace has a plan. */
 export function budgetLeft(view: BudgetView): BudgetLeft | null {
   if (!view.plan) return null;
-  const { income } = view.plan;
+  const income = view.income.total;
   const spent = view.spentTotal;
   const { elapsedDays, totalDays } = view.pace;
   // What was set aside is not left to spend; the pace is about spending alone.

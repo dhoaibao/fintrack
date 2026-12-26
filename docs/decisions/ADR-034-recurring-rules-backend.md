@@ -1,6 +1,6 @@
 # ADR-034: Recurring rules in the backend
 
-- Status: Accepted
+- Status: Accepted; [ADR-105](ADR-105-budget-calendar-month.md) removes the close that waited for owed dates.
 - Date: 2026-11-30
 - Supersedes: parts of earlier decisions. In [ADR-033](ADR-033-recurring-and-period-job.md#workspace-scoping), that the jobs run one query across workspaces: they run one for each module that has due work. In the data table of the [architecture spec](../specs/architecture.md#data), that a rule's template is one JSON column. The rest of both stands.
 

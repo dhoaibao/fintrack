@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { MAX_VND_AMOUNT } from '@fintrack/shared';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -328,6 +328,45 @@ describe('table constraints', () => {
     );
 
     await db.insert(transactionSplits).values(baseSplit);
+  });
+
+  it('keeps an unticked income in the workspace of its transaction', async () => {
+    const [own] = await db.insert(wallets).values(wallet()).returning();
+    const [salary] = await db
+      .insert(categories)
+      .values(category({ name: 'Lương', kind: 'income' }))
+      .returning();
+    const [income] = await db
+      .insert(transactions)
+      .values({
+        workspaceId,
+        kind: 'income',
+        amount: 1_000n,
+        walletId: own!.id,
+        categoryId: salary!.id,
+        occurredAt: new Date(),
+      })
+      .returning();
+    const exclude = (workspace: string, transactionId: string) =>
+      db.execute(sql`
+        insert into budget_income_exclusions (workspace_id, transaction_id)
+        values (${workspace}, ${transactionId})
+      `);
+
+    await expectViolation(
+      exclude(otherWorkspaceId, income!.id),
+      FOREIGN_KEY_VIOLATION,
+      'budget_income_exclusions_transaction_fk',
+    );
+    await expectViolation(
+      exclude(workspaceId, randomUUID()),
+      FOREIGN_KEY_VIOLATION,
+      'budget_income_exclusions_transaction_fk',
+    );
+    await exclude(workspaceId, income!.id);
+    await expect(exclude(workspaceId, income!.id)).rejects.toMatchObject({
+      cause: { code: UNIQUE_VIOLATION },
+    });
   });
 
   it('keeps one recurring transaction for a rule and date, and checks a rule', async () => {

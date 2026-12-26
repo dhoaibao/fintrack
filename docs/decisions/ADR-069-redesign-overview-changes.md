@@ -1,6 +1,6 @@
 # ADR-069: Monthly changes, trend lines, and comparison chips
 
-- Status: Accepted
+- Status: Accepted; [ADR-105](ADR-105-budget-calendar-month.md) counts the budget trend by calendar month.
 - Date: 2026-12-04
 - Supersedes: in [ADR-048](ADR-048-redesign-overview.md#what-is-shown-in-place-of-what-the-boards-draw), the month's net beside the total, the wallet card without a change, and the figure cards without comparisons and lines; in [ADR-065](ADR-065-redesign-wallets.md#departures-from-the-boards), that the changes wait
 

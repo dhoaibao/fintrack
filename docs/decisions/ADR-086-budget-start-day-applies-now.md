@@ -1,6 +1,6 @@
 # ADR-086: A new budget start day applies at once
 
-- Status: Accepted
+- Status: Superseded by [ADR-105](ADR-105-budget-calendar-month.md): a budget has no start day.
 - Date: 2026-12-10
 - Supersedes: the start-day bullet under "Periods" in [ADR-032](ADR-032-budget-slice-1.md)
 

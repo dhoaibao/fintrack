@@ -15,7 +15,7 @@ import {
   phoneMedia,
 } from '../overview/test-data.js';
 import { createAppRouter } from '../routes.js';
-import { cardPaceText, offerText, periodLine, shortVnd } from './copy.js';
+import { cardPaceText, monthLine, shortVnd } from './copy.js';
 
 vi.mock('../lib/features.js', () => ({
   FEATURES: {
@@ -79,14 +79,6 @@ function open(width: number, view: BudgetView = BUDGET) {
       if (url === `${base}/categories`) {
         return json({ categories: CATEGORIES });
       }
-      if (url === `${base}/budget/automation`) {
-        return json({
-          splitOnPayday: false,
-          suggestLeftover: true,
-          splitPeriodStart: null,
-          leftover: null,
-        });
-      }
       if (url === `${base}/budget`) return json(view);
       return json({ code: 'NOT_FOUND', message: 'Not found' }, 404);
     }),
@@ -115,62 +107,43 @@ describe('the words of the budget in English', () => {
       cardPaceText('on_pace', 1_000_000n, 3_000_000n, 2_000_000n, 'en'),
     ).toBe('On pace · 2,00m left');
     expect(
-      offerText(
-        { periodStart: '2026-10-01', periodEnd: '2026-10-31' },
-        640_000n,
-        'en',
-      ),
-    ).toBe('Period 1/10–31/10 has 640.000 ₫ left over');
-    expect(
-      periodLine(
-        { start: '2026-11-01', end: '2026-11-30' },
-        'jars',
-        true,
-        'en',
-      ),
-    ).toBe('Period 01/11 – 30/11 · 6 jars · period closed');
+      cardPaceText('on_pace', 1_000_000n, 3_000_000n, 3_000_000n, 'en', true),
+    ).toBe('2,00m left');
+    expect(monthLine('2026-11', 'jars', 'en')).toBe('November · 6 jars');
   });
 });
 
 describe.each([1440, 390])('the budget in English at %ipx', (width) => {
-  it('draws the plan and a period setting', async () => {
+  it('draws the plan and a setting', async () => {
     open(width);
     const actions = userEvent.setup();
     await screen.findByText('What is pace?');
 
     expect(screen.getByRole('heading', { level: 1, name: 'Budget' }));
-    expect(screen.getByText('Left this period')).toBeTruthy();
-    expect(screen.getByText('Plan is running')).toBeTruthy();
+    expect(screen.getByText('Left this month')).toBeTruthy();
     expect(screen.getByRole('group', { name: 'Method' })).toBeTruthy();
-    expect(
-      await screen.findByRole('region', { name: 'Automation rules' }),
-    ).toBeTruthy();
+    for (const name of ['November income', 'Assign categories']) {
+      expect(screen.getByRole('region', { name })).toBeTruthy();
+    }
 
-    const settings = screen.getByRole('region', { name: 'Period setup' });
+    const settings = screen.getByRole('region', { name: 'Budget settings' });
     await actions.click(
-      within(settings).getByRole('button', {
-        name: 'Period income · 32.000.000 ₫',
-      }),
+      within(settings).getByRole('button', { name: 'Add limit' }),
     );
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Period income',
-    });
-    expect(
-      within(dialog).getByRole('button', { name: 'Save income' }),
-    ).toBeTruthy();
+    const dialog = await screen.findByRole('dialog', { name: 'Add limit' });
+    expect(within(dialog).getByRole('button', { name: 'Add' })).toBeTruthy();
   });
 
   it('draws the setup', async () => {
     open(width, NO_PLAN);
 
     expect(
-      await screen.findByRole('heading', { name: 'Monthly income' }),
+      await screen.findByRole('heading', { name: 'November income' }),
     ).toBeTruthy();
     expect(
       screen.getByRole('heading', { level: 1, name: 'Set up budget' }),
     ).toBeTruthy();
     expect(screen.getByText('Recommended')).toBeTruthy();
-    expect(screen.getByLabelText('Period start day')).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Start with 6 jars' }),
     ).toBeTruthy();
@@ -178,8 +151,7 @@ describe.each([1440, 390])('the budget in English at %ipx', (width) => {
 
   it('previews the jars under their English names', async () => {
     open(width, NO_PLAN);
-    await screen.findByRole('heading', { name: 'Monthly income' });
-    await userEvent.setup().type(screen.getByRole('textbox'), '32000000');
+    await screen.findByRole('heading', { name: 'November income' });
 
     for (const name of [
       'Essentials',

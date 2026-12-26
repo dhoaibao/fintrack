@@ -5,6 +5,7 @@ import {
   type Language,
 } from '@fintrack/shared';
 import { defineCopy } from '@fintrack/ui';
+import { formatMonthChipLabel } from '../lib/date.js';
 
 /** What S08 says about each method: S-Empty-Desktop.dc.html:33-49. */
 export const METHOD_COPY = defineCopy(
@@ -105,14 +106,7 @@ const WORDS = defineCopy(
     underPace: (amount: string) => `Còn dư ${amount} so với nhịp`,
     remaining: (left: string, perDay: string) =>
       `Còn ${left} ₫ · ${perDay} ₫/ngày`,
-    split: (jars: boolean) =>
-      `Ngày lương tự chia vào ${jars ? '6 lọ' : '3 nhóm'}`,
-    offer: (from: string, to: string, amount: string) =>
-      `Kỳ ${from}–${to} còn dư ${amount}`,
-    limit: (amount: string) => `Chỉ chuyển được tối đa ${amount} ₫.`,
-    period: (from: string, to: string, method: string) =>
-      `Kỳ ${from} – ${to} · ${method}`,
-    periodClosed: 'kỳ đã chốt',
+    left: (amount: string) => `Còn ${amount}`,
     perDay: (amount: string) => `${amount} ₫/ngày`,
     setAside: (full: boolean) => `Lọ để dành · ${full ? 'đã đủ' : 'chưa đủ'}`,
     onPaceLeft: (amount: string) => `Trong nhịp · còn ${amount}`,
@@ -123,11 +117,7 @@ const WORDS = defineCopy(
     aheadOfPace: (amount) => `Ahead of pace by ${amount} ₫`,
     underPace: (amount) => `${amount} under pace`,
     remaining: (left, perDay) => `${left} ₫ left · ${perDay} ₫/day`,
-    split: (jars) => `On payday, split into ${jars ? '6 jars' : '3 groups'}`,
-    offer: (from, to, amount) => `Period ${from}–${to} has ${amount} left over`,
-    limit: (amount) => `You can move at most ${amount} ₫.`,
-    period: (from, to, method) => `Period ${from} – ${to} · ${method}`,
-    periodClosed: 'period closed',
+    left: (amount) => `${amount} left`,
     perDay: (amount) => `${amount} ₫/day`,
     setAside: (full) => `Savings jar · ${full ? 'full' : 'not full yet'}`,
     onPaceLeft: (amount) => `On pace · ${amount} left`,
@@ -219,100 +209,13 @@ export function percentOf(part: bigint, whole: bigint): number {
   return Math.min(Math.max(percent, 0), 100);
 }
 
-/** How much of the period has passed, in whole percent. */
+/** How much of the month has passed, in whole percent. */
 export function pacePercent(pace: {
   elapsedDays: number;
   totalDays: number;
 }): number {
   if (pace.totalDays <= 0) return 0;
   return Math.round((pace.elapsedDays * 100) / pace.totalDays);
-}
-
-/** The words of the automation block of S04 (ADR-040). */
-export const AUTOMATION_COPY = defineCopy(
-  {
-    title: 'Quy tắc tự động',
-    loading: 'Đang tải quy tắc tự động',
-    loadError: 'Không tải được quy tắc tự động.',
-    retry: 'Thử lại',
-    memberNote: 'Chỉ chủ sở hữu đổi được các quy tắc này.',
-    splitText: 'Lấy thu nhập của kỳ từ khoản Lương, một lần mỗi kỳ',
-    splitDone: 'Kỳ này đã chia theo lương',
-    alertTitle: 'Báo khi lọ dùng quá 85%',
-    alertText: 'Bật hoặc tắt trong cài đặt thông báo của bạn',
-    leftoverTitle: 'Tiền thừa cuối kỳ sang Tiết kiệm',
-    leftoverText: 'Gợi ý khi kỳ đóng, chỉ chuyển khi bạn xác nhận',
-    offerAction: 'Chuyển tiền dư',
-    sheetText:
-      'Chỉ ghi một giao dịch chuyển ví khi bạn xác nhận. Hạn mức và kỳ đã đóng không đổi.',
-    amount: 'Số tiền',
-    atMost: (amount: string) => `Tối đa ${amount} ₫`,
-    from: 'Từ ví',
-    to: 'Về ví',
-    walletEmpty: 'Chọn ví',
-    submit: 'Chuyển',
-    cancel: 'Huỷ',
-    sameWallet: 'Chọn hai ví khác nhau.',
-    needWallet: 'Chọn ví.',
-    needAmount: 'Nhập số tiền.',
-    conflict: 'Gợi ý này đã cũ hoặc đã được chuyển.',
-    failed: 'Không lưu được. Vui lòng thử lại.',
-    noWallets: 'Cần ít nhất hai ví, không tính thẻ tín dụng.',
-  },
-  {
-    title: 'Automation rules',
-    loading: 'Loading the automation rules',
-    loadError: "Couldn't load the automation rules.",
-    retry: 'Try again',
-    memberNote: 'Only the owner can change these rules.',
-    splitText: "Takes the period's income from Salary, once a period",
-    splitDone: 'This period is already split from the salary',
-    alertTitle: 'Alert when a jar is over 85% used',
-    alertText: 'Turn on or off in your notification settings',
-    leftoverTitle: 'Move period-end leftover to Savings',
-    leftoverText:
-      'Suggested when the period closes, moved only when you confirm',
-    offerAction: 'Move leftover',
-    sheetText:
-      'A transfer is recorded only when you confirm. Limits and closed periods do not change.',
-    amount: 'Amount',
-    atMost: (amount) => `At most ${amount} ₫`,
-    from: 'From wallet',
-    to: 'To wallet',
-    walletEmpty: 'Choose a wallet',
-    submit: 'Transfer',
-    cancel: 'Cancel',
-    sameWallet: 'Choose two different wallets.',
-    needWallet: 'Choose a wallet.',
-    needAmount: 'Enter an amount.',
-    conflict: 'This suggestion is out of date or was already moved.',
-    failed: "Couldn't save. Please try again.",
-    noWallets: 'You need at least two wallets, not counting credit cards.',
-  },
-);
-
-/** "Gồm 6 lọ" and "3 nhóm": what the split divides the income into. */
-export function splitTitle(
-  method: BudgetMethod,
-  language: Language = 'vi',
-): string {
-  return WORDS[language].split(method === 'jars');
-}
-
-export function offerText(
-  period: { periodStart: string; periodEnd: string },
-  amount: bigint,
-  language: Language = 'vi',
-): string {
-  return WORDS[language].offer(
-    dayLabel(period.periodStart),
-    dayLabel(period.periodEnd),
-    shortVnd(amount, language),
-  );
-}
-
-export function limitText(amount: bigint, language: Language = 'vi'): string {
-  return WORDS[language].limit(formatVnd(amount));
 }
 
 // The words of S04 and S08 as redesigned (ADR-051). The helpers above also feed
@@ -336,10 +239,14 @@ export const BUDGET_COPY = defineCopy(
     paceTitle: 'Nhịp là gì?',
     paceText: (elapsed: number, total: number, percent: number) =>
       `Hôm nay là ngày ${elapsed}/${total}, nếu chi đều tay thì mỗi lọ đã dùng khoảng ${percent}%. Vạch dọc trên thanh đánh dấu mức đó.`,
-    settingsTitle: 'Thiết lập kỳ',
-    unmappedTitle: 'Chưa phân loại',
-    unmappedText:
-      'Những danh mục này chưa thuộc lọ nào, nên đứng riêng thay vì bị gộp vào Khác. Số đã chi ở trên đã tính cả chúng.',
+    pastTitle: 'Tháng đã qua',
+    pastText:
+      'Số liệu được tính lại theo phương pháp, hạn mức và danh mục hiện tại.',
+    chooseMonth: 'Chọn tháng',
+    settingsTitle: 'Cài đặt ngân sách',
+    alertLink: 'Báo khi lọ dùng quá 85%',
+    waitingLine: (count: number, amount: string) =>
+      `${count} danh mục chưa xếp đã chi ${amount}`,
     saving: 'Để dành',
     editLimit: 'Sửa hạn mức',
     stopEditing: 'Thôi sửa',
@@ -353,21 +260,20 @@ export const BUDGET_COPY = defineCopy(
     coverText:
       'Chỉ hai hạn mức đổi, tổng không đổi và không có giao dịch nào được ghi.',
     coverConfirm: 'Xác nhận bù',
-    closedNotice: 'Đã chốt kỳ. Kế hoạch đang mở vẫn là kỳ hiện tại.',
     categoriesLoading: 'Đang tải danh mục',
     categoriesError: 'Không tải được danh mục.',
-    walletsLoading: 'Đang tải ví',
-    walletsError: 'Không tải được ví.',
-    // The figures and the status of the open period.
-    leftThisPeriod: 'Còn lại kỳ này',
+    leftThisMonth: 'Còn lại tháng này',
+    leftIn: (month: string) => `Còn lại của ${month}`,
     perDayLeft: (amount: string, days: number) =>
       `${amount} ₫/ngày · còn ${days} ngày`,
     income: 'Thu nhập',
     spent: 'Đã chi',
     setAside: 'Đã để dành',
     unassigned: 'Chưa phân bổ',
-    planActive: 'Kế hoạch đang chạy',
-    planDraft: 'Bản nháp · còn tiền chưa phân bổ',
+    overAssigned: 'Phân bổ vượt',
+    withinPlan: 'Trong kế hoạch',
+    noLimit: 'Chưa có hạn mức',
+    noLimitText: 'Chưa có thu nhập để chia',
     paceDay: (percent: number, elapsed: number, total: number) =>
       `Nhịp ${percent}% · ngày ${elapsed}/${total}`,
   },
@@ -387,10 +293,14 @@ export const BUDGET_COPY = defineCopy(
     paceTitle: 'What is pace?',
     paceText: (elapsed, total, percent) =>
       `Today is day ${elapsed}/${total}. Spending evenly, each jar would be about ${percent}% used. The vertical mark on a bar shows that level.`,
-    settingsTitle: 'Period setup',
-    unmappedTitle: 'Uncategorized',
-    unmappedText:
-      'These categories belong to no jar yet, so they stand apart instead of being added to Other. The spent figure above already includes them.',
+    pastTitle: 'Past month',
+    pastText:
+      'Figures are recalculated with the current method, limits, and categories.',
+    chooseMonth: 'Choose month',
+    settingsTitle: 'Budget settings',
+    alertLink: 'Alert when a jar is over 85% used',
+    waitingLine: (count, amount) =>
+      `${count} unassigned ${count === 1 ? 'category' : 'categories'} spent ${amount}`,
     saving: 'Saving',
     editLimit: 'Edit limit',
     stopEditing: 'Stop editing',
@@ -404,49 +314,49 @@ export const BUDGET_COPY = defineCopy(
     coverText:
       'Only the two limits change. The total stays the same and no transaction is recorded.',
     coverConfirm: 'Confirm cover',
-    closedNotice: 'Period closed. The open plan is still the current period.',
     categoriesLoading: 'Loading categories',
     categoriesError: "Couldn't load categories.",
-    walletsLoading: 'Loading wallets',
-    walletsError: "Couldn't load wallets.",
-    leftThisPeriod: 'Left this period',
+    leftThisMonth: 'Left this month',
+    leftIn: (month) => `Left in ${month}`,
     perDayLeft: (amount, days) =>
       `${amount} ₫/day · ${days} ${days === 1 ? 'day' : 'days'} left`,
     income: 'Income',
     spent: 'Spent',
     setAside: 'Set aside',
     unassigned: 'Unassigned',
-    planActive: 'Plan is running',
-    planDraft: 'Draft · money still unassigned',
+    overAssigned: 'Over-assigned',
+    withinPlan: 'Within plan',
+    noLimit: 'No limit yet',
+    noLimitText: 'No income to split yet',
     paceDay: (percent, elapsed, total) =>
       `Pace ${percent}% · day ${elapsed}/${total}`,
   },
 );
 
-/** "01/12", as the header of the redesign writes a day. */
+/** "01/12", as the redesign writes a day. */
 export function paddedDay(date: string): string {
   const [, month, day] = date.split('-');
   return `${day}/${month}`;
 }
 
-export function periodLine(
-  period: { start: string; end: string },
+/** "tháng 11" inside a sentence, and "November". */
+export function monthName(month: string, language: Language = 'vi'): string {
+  const name = formatMonthChipLabel(month, language);
+  return language === 'vi' ? name.toLowerCase() : name;
+}
+
+/** "Tháng 11 · 6 chiếc lọ": the line of the header. */
+export function monthLine(
+  month: string,
   method: BudgetMethod,
-  closed: boolean,
   language: Language = 'vi',
 ): string {
-  const words = WORDS[language];
-  const line = words.period(
-    paddedDay(period.start),
-    paddedDay(period.end),
-    METHOD_COPY[language][method].name,
-  );
-  return closed ? `${line} · ${words.periodClosed}` : line;
+  return `${formatMonthChipLabel(month, language)} · ${METHOD_COPY[language][method].name}`;
 }
 
 type Pace = { elapsedDays: number; totalDays: number };
 
-/** The days of the period that still count, today among them. */
+/** The days of the month that still count, today among them. */
 export function daysLeft(pace: Pace): number {
   return Math.max(pace.totalDays - pace.elapsedDays + 1, 1);
 }
@@ -462,17 +372,24 @@ export function perDayText(
   return WORDS[language].perDay(formatVnd(left / BigInt(daysLeft(pace))));
 }
 
-/** The line under the bar of a card; a jar to set aside has no pace. */
+/**
+ * The line under the bar of a card; a jar to set aside has no pace, and a month
+ * that is over has none either.
+ */
 export function cardPaceText(
   status: BucketStatus | null,
   spent: bigint,
   limit: bigint,
   expected: bigint,
   language: Language = 'vi',
+  past = false,
 ): string {
   const words = WORDS[language];
   if (status === null) {
     return words.setAside(limit > 0n && spent >= limit);
+  }
+  if (past && status !== 'over_plan') {
+    return words.left(shortVnd(limit - spent, language));
   }
   if (status === 'on_pace') {
     const left = limit > spent ? limit - spent : 0n;
@@ -480,3 +397,39 @@ export function cardPaceText(
   }
   return paceText(status, spent, limit, expected, language);
 }
+
+/** The words of the income card and of the category card (ADR-105). */
+export const CARD_COPY = defineCopy(
+  {
+    income: (month: string) => `Thu nhập ${month}`,
+    incomeText: 'Bỏ chọn khoản không dùng để chia, như tiền được hoàn.',
+    provisional: (month: string) => `Tạm tính theo ${month}`,
+    noIncome: (month: string) => `Chưa có khoản thu nào trong ${month}.`,
+    addTransaction: 'Thêm giao dịch',
+    untitled: 'Khoản thu',
+    incomeMember: 'Chỉ chủ sở hữu chọn được khoản thu để chia.',
+    categories: 'Xếp danh mục',
+    categoriesText:
+      'Chọn nơi tính chi tiêu của từng danh mục. Thay đổi áp dụng cho mọi tháng.',
+    categoriesMember: 'Chỉ chủ sở hữu xếp được danh mục.',
+    waiting: 'Chưa xếp',
+    waitingCount: (count: number, amount: string) =>
+      `${count} danh mục · đã chi ${amount}`,
+  },
+  {
+    income: (month) => `${month} income`,
+    incomeText: 'Untick what should not be split, such as a refund.',
+    provisional: (month) => `Estimated from ${month}`,
+    noIncome: (month) => `No income in ${month} yet.`,
+    addTransaction: 'Add transaction',
+    untitled: 'Income',
+    incomeMember: 'Only the owner can choose the income to split.',
+    categories: 'Assign categories',
+    categoriesText:
+      'Choose where the spending of each category counts. A change applies to every month.',
+    categoriesMember: 'Only the owner can assign categories.',
+    waiting: 'Not assigned',
+    waitingCount: (count, amount) =>
+      `${count} ${count === 1 ? 'category' : 'categories'} · spent ${amount}`,
+  },
+);

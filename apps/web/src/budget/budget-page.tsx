@@ -1,8 +1,18 @@
-import { Button, Card, Skeleton, useCopy, useLanguage } from '@fintrack/ui';
+import { monthOf } from '@fintrack/shared';
+import {
+  Button,
+  Card,
+  MonthPicker,
+  Skeleton,
+  useCopy,
+  useLanguage,
+} from '@fintrack/ui';
+import { useState } from 'react';
+import { getTodayIsoDate } from '../lib/date.js';
 import { PHONE_QUERY, useMediaQuery } from '../lib/use-media-query.js';
 import { useActiveWorkspace } from '../lib/workspace.js';
 import { BudgetHeader } from './budget-header.js';
-import { BUDGET_COPY, periodLine } from './copy.js';
+import { BUDGET_COPY, monthLine } from './copy.js';
 import { MethodSwitch, PlanScreen } from './plan-screen.js';
 import { useBudgetQuery, useBudgetWrite } from './queries.js';
 import { SetupBody, StartButton, useSetup } from './setup-screen.js';
@@ -48,21 +58,34 @@ function LoadError({ onRetry }: { onRetry: () => void }) {
 }
 
 /**
- * /budget: S08 while the workspace has no plan, S04 once it has one. The screen
- * reads the plan of the open period; a closed period is only read on its own.
- * One header stands over every state, so what it holds is never remounted.
+ * /budget: S08 while the workspace has no plan, S04 once it has one. It opens on
+ * the current month, and an earlier one is picked in the header (ADR-105). One
+ * header stands over every state, so what it holds is never remounted.
  */
 export function BudgetPage() {
   const copy = useCopy(BUDGET_COPY);
   const language = useLanguage();
   const workspace = useActiveWorkspace();
   const workspaceId = workspace.workspaceId ?? undefined;
-  const budget = useBudgetQuery(workspaceId);
-  const write = useBudgetWrite(workspaceId);
+  const today = getTodayIsoDate(workspace.timezone);
+  // Of the workspace it was picked in, so that another one opens on its own.
+  const [picked, setPicked] = useState<{
+    workspaceId: string | undefined;
+    month: string;
+  } | null>(null);
+  /** The earlier month on the screen; null for the current one. */
+  const month =
+    picked?.workspaceId === workspaceId &&
+    picked !== null &&
+    picked.month < monthOf(today)
+      ? picked.month
+      : null;
+  const budget = useBudgetQuery(workspaceId, month);
+  const write = useBudgetWrite(workspaceId, month);
   const phone = useMediaQuery(PHONE_QUERY);
   const view = budget.data;
   const plan = view?.plan ?? null;
-  const setup = useSetup(view);
+  const setup = useSetup();
   const settingUp = view !== undefined && plan === null;
   const failed =
     view === undefined && (budget.isError || Boolean(workspace.error));
@@ -93,20 +116,30 @@ export function BudgetPage() {
               ? copy.setupShort
               : copy.setupLine
             : plan && view
-              ? periodLine(
-                  view.period,
-                  plan.method,
-                  view.closedAt !== null,
-                  language,
-                )
+              ? monthLine(monthOf(view.period.start), plan.method, language)
               : ''
+        }
+        picker={
+          settingUp ? null : (
+            <MonthPicker
+              label={copy.chooseMonth}
+              today={today}
+              value={month ?? monthOf(today)}
+              max={monthOf(today)}
+              onValueChange={(next) => {
+                write.clearError();
+                setPicked({ workspaceId, month: next });
+              }}
+              className="max-md:h-11 max-md:self-start"
+            />
+          )
         }
         switcher={
           settingUp || failed ? null : (
             <MethodSwitch
               workspaceId={workspaceId}
               method={plan?.method ?? null}
-              disabled={!plan || write.pending || view?.closedAt !== null}
+              disabled={!plan || write.pending || month !== null}
               write={write}
             />
           )
@@ -119,10 +152,22 @@ export function BudgetPage() {
       ) : !view || !workspaceId ? (
         <BudgetSkeleton />
       ) : plan ? (
-        <PlanScreen workspaceId={workspaceId} view={view} write={write} />
+        <PlanScreen
+          // Another month starts anew: no draft or open setting goes with it.
+          key={view.period.start}
+          workspaceId={workspaceId}
+          view={view}
+          month={month}
+          write={write}
+        />
       ) : (
         <>
-          <SetupBody view={view} setup={setup} error={write.error} />
+          <SetupBody
+            workspaceId={workspaceId}
+            view={view}
+            setup={setup}
+            error={write.error}
+          />
           {phone ? (
             // Above the bar of the phone, where the board sets it.
             <div className="sticky bottom-24 z-10">{start}</div>

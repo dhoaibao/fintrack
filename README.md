@@ -8,7 +8,7 @@ FinTrack is a web app for Vietnamese users to track spending and plan their pers
 - **Wallets:** cash, bank, e-wallet, savings, and credit wallets; ordering, a default wallet, archive and restore, and balance adjustments.
 - **Transactions:** income, expenses, transfers between wallets, split expenses, custom categories, and recurring rules.
 - **Quick add:** type a sentence such as `cf 35k, grab 52k momo, lẩu 420k chia 4` (coffee 35k, a 52k ride paid with MoMo, a 420k hotpot split four ways). The user's own AI providers (OpenAI-compatible, Anthropic, or Gemini) read it, so quick add needs at least one.
-- **Budget:** 6 jars, 50/30/20, envelopes, or zero-based, with the spending pace, period close, and optional automation rules.
+- **Budget:** 6 jars, 50/30/20, envelopes, or zero-based, for each calendar month, split from the income that was recorded, with the spending pace.
 - **Goals:** an emergency fund and savings goals, with automatic contributions.
 - **Debts:** credit cards, installments, and personal debts, with Avalanche and Snowball repayment orders.
 - **Overview and notifications:** cash flow and spending against last month; budget and debt alerts in the app and by email.
@@ -20,7 +20,7 @@ FinTrack is a web app for Vietnamese users to track spending and plan their pers
 | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Phase 1: foundation and bookkeeping](docs/specs/phase-1-foundation.md) | Implemented                                                                                                                                                                   |
 | [Phase 2: AI quick add](docs/specs/phase-2-ai-quick-add.md)             | Implemented                                                                                                                                                                   |
-| [Phase 3: financial planning](docs/specs/phase-3-financial-planning.md) | Features built; acceptance waits for a budget period closed on real data                                                                                                      |
+| [Phase 3: financial planning](docs/specs/phase-3-financial-planning.md) | Features built; waits for the user's acceptance after trying the new budget                                                                                                   |
 | [UI redesign](docs/specs/ui-redesign.md)                                | Existing screens rebuilt; creating and switching workspaces and the getting-started card are [still to come](docs/specs/ui-redesign-backend-runs.md#where-the-program-stands) |
 | [Phase 4: open to other users](docs/specs/phase-4-public-launch.md)     | Draft; includes statement import, PWA, and account and data features                                                                                                          |
 

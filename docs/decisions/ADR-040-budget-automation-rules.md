@@ -1,6 +1,6 @@
 # ADR-040: The automation rules of the budget
 
-- Status: Accepted
+- Status: Superseded by [ADR-105](ADR-105-budget-calendar-month.md), which removes the payday split and the leftover move.
 - Date: 2026-12-02
 - Supersedes: the last paragraph of the Decision of [ADR-033](ADR-033-recurring-and-period-job.md), which left the payday split and the leftover move unbuilt and the S04 automation block hidden. The 85% alert stays with [ADR-038](ADR-038-notifications.md).
 

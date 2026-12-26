@@ -1,10 +1,13 @@
 /** Every string of the notifications (ADR-038). */
-import type {
-  Language,
-  NotificationPayload,
-  NotificationType,
+import {
+  budgetPeriod,
+  monthOf,
+  type Language,
+  type NotificationPayload,
+  type NotificationType,
 } from '@fintrack/shared';
 import { defineCopy } from '@fintrack/ui';
+import { monthName } from '../budget/copy.js';
 import { money } from '../goals/copy.js';
 
 export const NOTIFICATION_COPY = defineCopy(
@@ -94,7 +97,7 @@ export const TYPE_COPY = defineCopy<
     jar_alert: {
       title: 'Lọ dùng quá 85%',
       description:
-        'Báo một lần mỗi kỳ khi một lọ có nhịp chi đã dùng quá 85% hạn mức.',
+        'Báo một lần mỗi tháng khi một lọ có nhịp chi đã dùng quá 85% hạn mức.',
     },
     debt_due: {
       title: 'Nhắc hạn trả nợ',
@@ -105,7 +108,7 @@ export const TYPE_COPY = defineCopy<
     jar_alert: {
       title: 'Jar over 85% used',
       description:
-        'Alerts once per period when a jar with a spending pace has used more than 85% of its limit.',
+        'Alerts once a month when a jar with a spending pace has used more than 85% of its limit.',
     },
     debt_due: {
       title: 'Debt due reminders',
@@ -118,8 +121,10 @@ const ROW_COPY = defineCopy(
   {
     jarTitle: (name: string, percent: number) =>
       `Lọ ${name} đã dùng ${percent}%`,
-    jarText: (spent: string, limit: string, from: string, to: string) =>
-      `Đã chi ${spent} / ${limit} trong kỳ ${from}–${to}.`,
+    jarMonth: (spent: string, limit: string, month: string) =>
+      `Đã chi ${spent} / ${limit} trong ${month}.`,
+    jarDates: (spent: string, limit: string, from: string, to: string) =>
+      `Đã chi ${spent} / ${limit} từ ${from} đến ${to}.`,
     dueTitle: (name: string, day: string) => `${name} đến hạn ${day}`,
     payInFull: (amount: string) => `Trả đủ ${amount} để không bị tính lãi.`,
     payByDue: (amount: string) => `Cần trả ${amount} trước hạn.`,
@@ -128,8 +133,10 @@ const ROW_COPY = defineCopy(
   {
     jarTitle: (name: string, percent: number) =>
       `${name} jar is ${percent}% used`,
-    jarText: (spent: string, limit: string, from: string, to: string) =>
-      `Spent ${spent} / ${limit} in the period ${from}–${to}.`,
+    jarMonth: (spent: string, limit: string, month: string) =>
+      `Spent ${spent} / ${limit} in ${month}.`,
+    jarDates: (spent: string, limit: string, from: string, to: string) =>
+      `Spent ${spent} / ${limit} from ${from} to ${to}.`,
     dueTitle: (name: string, day: string) => `${name} is due ${day}`,
     payInFull: (amount: string) => `Pay ${amount} in full to avoid interest.`,
     payByDue: (amount: string) => `Pay ${amount} before the due date.`,
@@ -152,14 +159,22 @@ export function rowWords(
 } {
   const words = ROW_COPY[language];
   if (payload.type === 'jar_alert') {
+    const [spent, limit] = [money(payload.spent), money(payload.limit)];
+    const month = monthOf(payload.periodStart);
+    // An alert from before ADR-105 may name a period that is no month.
+    const isMonth =
+      budgetPeriod(month).start === payload.periodStart &&
+      budgetPeriod(month).end === payload.periodEnd;
     return {
       title: words.jarTitle(payload.bucketName, payload.percent),
-      text: words.jarText(
-        money(payload.spent),
-        money(payload.limit),
-        dayText(payload.periodStart),
-        dayText(payload.periodEnd),
-      ),
+      text: isMonth
+        ? words.jarMonth(spent, limit, monthName(month, language))
+        : words.jarDates(
+            spent,
+            limit,
+            dayText(payload.periodStart),
+            dayText(payload.periodEnd),
+          ),
     };
   }
   const amount = money(payload.amount);

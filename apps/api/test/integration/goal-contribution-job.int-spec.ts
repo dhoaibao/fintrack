@@ -375,14 +375,14 @@ describe('goal contribution job', () => {
     }
   });
 
-  it('finds the workspace and works in order: rules, goals, close (AC-8)', async () => {
+  it('finds the workspace and works in order: rules, goals, notifications (AC-8)', async () => {
     const m = await member('Minh');
     const goal = await m.createGoal();
     await owingSince(goal.id, fifthOf(1));
     expect(await service.workspacesWithDueContributions()).toContain(
       m.workspaceId,
     );
-    const budget = app.get(BudgetWriteService);
+    const center = app.get(NotificationCenterService);
     const rules = app.get(RecurringRuleService);
     const steps: string[] = [];
     const record = <T>(name: string, workspaceId: string, value: T) => {
@@ -391,7 +391,7 @@ describe('goal contribution job', () => {
     };
     const createDue = rules.createDue.bind(rules);
     const contributeDue = service.contributeDue.bind(service);
-    const closeDue = budget.closeDuePeriods.bind(budget);
+    const check = center.checkWorkspace.bind(center);
     const spies = [
       vi
         .spyOn(rules, 'createDue')
@@ -400,24 +400,24 @@ describe('goal contribution job', () => {
         .spyOn(service, 'contributeDue')
         .mockImplementation((id) => record('goals', id, contributeDue(id))),
       vi
-        .spyOn(budget, 'closeDuePeriods')
-        .mockImplementation((id) => record('close', id, closeDue(id))),
+        .spyOn(center, 'checkWorkspace')
+        .mockImplementation((id) => record('notifications', id, check(id))),
     ];
 
     try {
       await new PlanningRunService(
         {} as QueueService,
-        budget,
+        app.get(BudgetWriteService),
         rules,
         service,
         app.get(DebtService),
-        app.get(NotificationCenterService),
+        center,
       ).run();
     } finally {
       for (const spy of spies) spy.mockRestore();
     }
 
-    expect(steps).toEqual(['rules', 'goals', 'close']);
+    expect(steps).toEqual(['rules', 'goals', 'notifications']);
     expect(await contributionsOf(goal.id)).toHaveLength(
       dueThroughToday(fifthOf(1)).length,
     );

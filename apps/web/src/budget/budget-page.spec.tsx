@@ -108,14 +108,6 @@ function open({ view = ENVELOPES, reply }: Setup = {}) {
           ? json({ code: 'INTERNAL', message: 'x' }, 500)
           : json({ categories: CATEGORIES });
       }
-      if (url === `${base}/budget/automation`) {
-        return json({
-          splitOnPayday: false,
-          suggestLeftover: false,
-          splitPeriodStart: null,
-          leftover: null,
-        });
-      }
       if (url.startsWith(`${base}/budget`)) {
         if (method === 'GET') {
           if (hold) await hold;
@@ -180,14 +172,14 @@ const loaded = () => screen.findByText('Nhịp là gì?');
 const noDialog = () =>
   waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-/** Opens one of the rows of "Thiết lập kỳ". */
+/** Opens one of the rows of "Cài đặt ngân sách". */
 async function setting(
   actions: ReturnType<typeof user>,
   row: string | RegExp,
   title: string,
 ) {
   await loaded();
-  const card = screen.getByRole('region', { name: 'Thiết lập kỳ' });
+  const card = screen.getByRole('region', { name: 'Cài đặt ngân sách' });
   await actions.click(within(card).getByRole('button', { name: row }));
   return screen.findByRole('dialog', { name: title });
 }
@@ -226,13 +218,13 @@ afterEach(() => {
 });
 
 describe('the header of /budget', () => {
-  it('holds the title, the period, and the switch, and leaves search to the side (AC-1)', async () => {
+  it('holds the title, the month, and the switch, and leaves search to the side (AC-1)', async () => {
     page();
     await loaded();
     expect(
       main().getByRole('heading', { level: 1, name: 'Ngân sách' }),
     ).toBeTruthy();
-    expect(main().getByText('Kỳ 01/11 – 30/11 · 6 chiếc lọ')).toBeTruthy();
+    expect(main().getByText('Tháng 11 · 6 chiếc lọ')).toBeTruthy();
     expect(
       main()
         .getByRole('button', { name: '6 chiếc lọ' })
@@ -263,7 +255,10 @@ describe('the header of /budget', () => {
     expect(main().queryByRole('button', { name: 'Thêm giao dịch' })).toBeNull();
     expect(main().queryByRole('button', { name: 'Tài khoản' })).toBeNull();
     // Every jar stands open, its envelopes with it.
-    expect(main().getByText('Cà phê')).toBeTruthy();
+    const essentials = main()
+      .getByRole('heading', { name: 'Thiết yếu' })
+      .closest<HTMLElement>('[data-bucket-key]')!;
+    expect(within(essentials).getByText('Cà phê')).toBeTruthy();
     expect(
       screen.getByRole('navigation', { name: 'Điều hướng dưới' }),
     ).toBeTruthy();
@@ -403,95 +398,14 @@ describe('the plan of S04', () => {
   });
 });
 
-describe('the settings of the period', () => {
-  it('saves the plan income as the only change, and closes (AC-1)', async () => {
-    const { writes } = page();
-    const actions = user();
-    const form = await setting(actions, /^Thu nhập của kỳ/, 'Thu nhập của kỳ');
-    const amount = within(form).getByRole('textbox', { name: 'Số tiền' });
-    const save = within(form).getByRole('button', { name: 'Lưu thu nhập' });
-    // The figure it opened with is not a change.
-    expect((save as HTMLButtonElement).disabled).toBe(true);
-    await actions.clear(amount);
-    await actions.type(amount, '35000000');
-    await actions.click(save);
-    await noDialog();
-    expect(writes).toEqual([
-      { method: 'PATCH', path: '', body: { income: '35000000' } },
-    ]);
-  });
-
-  it('keeps a refused income inside its setting (AC-2)', async () => {
-    page({
-      reply: () => json({ code: 'CONFLICT', message: 'Close the period' }, 409),
-    });
-    const actions = user();
-    const form = await setting(actions, /^Thu nhập của kỳ/, 'Thu nhập của kỳ');
-    const amount = within(form).getByRole('textbox', { name: 'Số tiền' });
-    await actions.clear(amount);
-    await actions.type(amount, '35000000');
-    await actions.click(
-      within(form).getByRole('button', { name: 'Lưu thu nhập' }),
-    );
-    expect(await within(form).findByRole('alert')).toBeTruthy();
-    expect(screen.getByRole('dialog', { name: 'Thu nhập của kỳ' })).toBe(form);
-    // The page says nothing of it behind the layer.
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
-  });
-
-  it('saves the start day, closes, and shows it at once (AC-4)', async () => {
-    const { writes } = page({
-      reply: () =>
-        json({ ...ENVELOPES, plan: { ...ENVELOPES.plan, startDay: 5 } }),
-    });
-    const actions = user();
-    const form = await setting(
-      actions,
-      'Ngày bắt đầu kỳ · ngày 1',
-      'Ngày bắt đầu kỳ',
-    );
-    expect(
-      within(form).getAllByText(/Ngày mới áp dụng ngay cho kỳ đang mở/),
-    ).toHaveLength(1);
-    const day = within(form).getByLabelText('Ngày');
-    await actions.clear(day);
-    await actions.type(day, '5');
-    await actions.click(within(form).getByRole('button', { name: 'Lưu ngày' }));
-    await noDialog();
-    expect(writes).toEqual([
-      { method: 'POST', path: '/start-day', body: { startDay: 5 } },
-    ]);
-    expect(
-      await screen.findByRole('button', { name: 'Ngày bắt đầu kỳ · ngày 5' }),
-    ).toBeTruthy();
-  });
-
-  it('sends no empty, out-of-range, or unchanged start day', async () => {
-    const { writes } = page();
-    const actions = user();
-    const form = await setting(actions, /^Ngày bắt đầu kỳ/, 'Ngày bắt đầu kỳ');
-    const day = within(form).getByLabelText('Ngày');
-    const save = within(form).getByRole('button', { name: 'Lưu ngày' });
-    // The day that the plan already uses.
-    expect(save).toHaveProperty('disabled', true);
-
-    for (const value of ['', '0', '29', '1.5']) {
-      await actions.clear(day);
-      if (value) await actions.type(day, value);
-      expect(save).toHaveProperty('disabled', true);
-    }
-    await actions.type(day, '{Enter}');
-    expect(writes).toEqual([]);
-  });
-
+describe('the settings of the plan', () => {
   it('keeps a failure inside the setting that made it (AC-4)', async () => {
     page({ reply: () => json({ code: 'INTERNAL', message: 'x' }, 500) });
     const actions = user();
-    const form = await setting(actions, /^Ngày bắt đầu kỳ/, 'Ngày bắt đầu kỳ');
-    const day = within(form).getByLabelText('Ngày');
-    await actions.clear(day);
-    await actions.type(day, '5');
-    await actions.click(within(form).getByRole('button', { name: 'Lưu ngày' }));
+    const form = await setting(actions, 'Tỉ lệ 6 lọ', 'Tỉ lệ 6 lọ');
+    await actions.click(
+      within(form).getByRole('button', { name: 'Lưu tỉ lệ' }),
+    );
     expect(await within(form).findByRole('alert')).toBeTruthy();
     // The page says nothing of it behind the layer.
     expect(screen.getAllByRole('alert')).toHaveLength(1);
@@ -500,34 +414,19 @@ describe('the settings of the period', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('writes a category as it is mapped (AC-4)', async () => {
-    const { writes } = page();
-    const actions = user();
-    const form = await setting(actions, 'Ánh xạ danh mục', 'Ánh xạ danh mục');
-    await pick(actions, form, CATEGORIES[0]!.name, '— Cà phê');
-    await waitFor(() => expect(writes).toHaveLength(1));
-    expect(writes[0]).toEqual({
-      method: 'PUT',
-      path: `/mapping/${CATEGORIES[0]!.id}`,
-      body: { bucketId: id(607) },
-    });
-    // It has no save of its own, so it stays open for the next one.
-    expect(screen.getByRole('dialog', { name: 'Ánh xạ danh mục' })).toBe(form);
-  });
-
   it('says that the categories failed, and reads them again (AC-6)', async () => {
     const state = open();
     state.down.categories = true;
     state.start();
-    const actions = user();
-    const form = await setting(actions, 'Ánh xạ danh mục', 'Ánh xạ danh mục');
-    expect((await within(form).findByRole('alert')).textContent).toBe(
+    await loaded();
+    const card = within(screen.getByRole('region', { name: 'Xếp danh mục' }));
+    expect((await card.findByRole('alert')).textContent).toBe(
       'Không tải được danh mục.',
     );
     state.down.categories = false;
-    await actions.click(within(form).getByRole('button', { name: 'Thử lại' }));
+    await user().click(card.getByRole('button', { name: 'Thử lại' }));
     expect(
-      await within(form).findByRole('button', {
+      await card.findByRole('button', {
         name: new RegExp(`^${CATEGORIES[0]!.name}`),
       }),
     ).toBeTruthy();
@@ -583,49 +482,17 @@ describe('the settings of the period', () => {
     expect(writes[0]!.body.shares).toHaveLength(6);
   });
 
-  it('closes an ended period, and says so on the page (AC-4)', async () => {
-    const { writes } = page();
-    const actions = user();
-    const form = await setting(
-      actions,
-      'Chốt kỳ đã kết thúc',
-      'Chốt kỳ đã kết thúc',
-    );
-    await actions.click(
-      within(form).getByRole('button', { name: /^Ngày trong kỳ/ }),
-    );
-    await actions.click(
-      await screen.findByRole('button', { name: /(^|\D)10\/11\/2026/ }),
-    );
-    await actions.click(within(form).getByRole('button', { name: 'Chốt kỳ' }));
-    await noDialog();
-    expect(writes).toEqual([
-      { method: 'POST', path: '/close', body: { periodStart: '2026-11-10' } },
-    ]);
-    expect(
-      main().getByText('Đã chốt kỳ. Kế hoạch đang mở vẫn là kỳ hiện tại.'),
-    ).toBeTruthy();
-  });
-
   it('says what a setting does in the sheet of a phone (AC-4)', async () => {
     setWidth(390);
     page();
-    const actions = user();
-    const form = await setting(
-      actions,
-      'Chốt kỳ đã kết thúc',
-      'Chốt kỳ đã kết thúc',
-    );
-    expect(
-      within(form).getByText(/Chốt kỳ sẽ giữ nguyên kế hoạch/),
-    ).toBeTruthy();
+    const form = await setting(user(), 'Thêm hạn mức', 'Thêm hạn mức');
+    expect(within(form).getByText(/Một phong bì mới/)).toBeTruthy();
   });
 });
 
 describe('the setup of S08', () => {
-  it('sends the method, the income, and the start day (AC-5)', async () => {
-    const { writes } = page({ view: NO_PLAN });
-    const actions = user();
+  it('names the screen, and has no switch of a plan (AC-5)', async () => {
+    page({ view: NO_PLAN });
     expect(
       await screen.findByRole('heading', {
         level: 1,
@@ -633,36 +500,9 @@ describe('the setup of S08', () => {
       }),
     ).toBeTruthy();
     expect(main().getByText('Khuyên dùng')).toBeTruthy();
-    expect(main().queryByRole('group', { name: 'Phương pháp' })).toBeNull();
-    const start = main().getByRole('button', {
-      name: 'Bắt đầu với 6 chiếc lọ',
-    });
-    expect((start as HTMLButtonElement).disabled).toBe(true);
-
-    await actions.type(
-      main().getByRole('textbox', { name: 'Số tiền' }),
-      '32000000',
-    );
-    expect(
-      main().getByRole('heading', {
-        name: 'Xem trước · 6 chiếc lọ với 32.000.000 ₫',
-      }),
-    ).toBeTruthy();
-
-    const day = main().getByLabelText('Ngày bắt đầu kỳ');
-    await actions.clear(day);
-    await actions.type(day, '29');
-    expect(main().getByRole('alert').textContent).toContain('từ 1 đến 28');
-    expect((start as HTMLButtonElement).disabled).toBe(true);
-    await actions.clear(day);
-    await actions.type(day, '5');
-    await actions.click(start);
-    await waitFor(() => expect(writes).toHaveLength(1));
-    expect(writes[0]).toEqual({
-      method: 'POST',
-      path: '',
-      body: { method: 'jars', income: '32000000', startDay: 5 },
-    });
+    for (const name of ['Phương pháp', 'Chọn tháng']) {
+      expect(main().queryByRole('group', { name })).toBeNull();
+    }
   });
 
   it('puts the start action under the screen on a phone (AC-5)', async () => {

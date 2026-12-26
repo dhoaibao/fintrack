@@ -15,7 +15,6 @@ import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../../src/app.module.js';
 import { createApp } from '../../src/bootstrap.js';
-import { budgetStartDays } from '../../src/budget/budget.schema.js';
 import { DB } from '../../src/database/tokens.js';
 import type { Db } from '../../src/database/types.js';
 import { debts } from '../../src/debt/debt.schema.js';
@@ -200,7 +199,8 @@ describe('the overview insights', () => {
 
     const inWindow = await m.createRule({
       amount: '260000',
-      rrule: 'FREQ=MONTHLY;BYMONTHDAY=' + Number(addDays(TODAY, 3).slice(8)),
+      // Daily, as a monthly rule takes no day after the 28th.
+      rrule: 'FREQ=DAILY',
       startsOn: addDays(TODAY, 3),
       title: 'Netflix',
     });
@@ -241,14 +241,15 @@ describe('the overview insights', () => {
     const m = await member('Chi');
     expect((await m.insights()).suggestions).toEqual([]);
 
-    const previous = budgetPeriod(addDays(budgetPeriod(TODAY, 1).start, -1), 1);
+    const previous = budgetPeriod(addMonths(MONTH, -1));
     await m.startedOn(previous.start);
     await m.entry('expense', '900000', 'Cà phê', previous.start);
+    await m.entry('income', '2000000', 'Lương');
     const planned = budgetViewSchema.parse(
       (
         await m.agent
           .post(`${m.base}/budget`)
-          .send({ method: 'jars', income: '2000000', startDay: 1 })
+          .send({ method: 'jars' })
           .expect(201)
       ).body,
     );
@@ -630,64 +631,41 @@ describe('the overview insights', () => {
     );
   });
 
-  it('gives what each budget period had left, and last month of income', async () => {
+  it('gives what each month of the budget had left, and last month of income', async () => {
     const m = await member('Oanh');
-    const last = addMonths(MONTH, -1);
-    await m.startedOn(`${addMonths(MONTH, -4)}-01`);
-    // Opened the current period at least five days ago, so that the one before
-    // it is past its day of grace.
-    const startDay = Math.min(Number(addDays(TODAY, -5).slice(8)), 28);
-    await m.agent
-      .post(`${m.base}/budget`)
-      .send({ method: 'jars', income: '10000000', startDay })
-      .expect(201);
-    const open = budgetPeriod(TODAY, startDay);
-    const second = budgetPeriod(addDays(open.start, -1), startDay);
-    const first = budgetPeriod(addDays(second.start, -1), startDay);
-    await db
-      .update(budgetStartDays)
-      .set({ effectiveFrom: first.start })
-      .where(eq(budgetStartDays.workspaceId, m.workspaceId));
-    await m.entry('expense', '1000000', 'Ăn uống', first.start);
-    await m.agent
-      .post(`${m.base}/budget/close`)
-      .send({ periodStart: first.start })
-      .expect(200);
-    // After the close, so the snapshot does not hold it.
-    await m.entry('expense', '500000', 'Ăn uống', first.start);
-    await m.entry('expense', '4000000', 'Ăn uống', second.start);
-    await m.entry('expense', '12000000', 'Hóa đơn', TODAY);
+    const [first, last] = [addMonths(MONTH, -2), addMonths(MONTH, -1)];
+    await m.startedOn(`${first}-01`);
+    await m.agent.post(`${m.base}/budget`).send({ method: 'jars' }).expect(201);
+    await m.entry('income', '10000000', 'Lương', `${first}-01`);
+    await m.entry('expense', '1500000', 'Ăn uống', `${first}-01`);
     await m.entry('income', '1200000', 'Lương', `${last}-01`);
+    await m.entry('expense', '400000', 'Ăn uống', `${last}-01`);
     await m.entry('income', '2000000', 'Lương', TODAY);
+    await m.entry('expense', '12000000', 'Hóa đơn', TODAY);
     const after = addDays(previousSpan(TODAY).end, 1);
-    if (monthOf(after) === last) {
-      await m.entry('income', '9000000', 'Lương', after);
-    }
+    const later = monthOf(after) === last;
+    if (later) await m.entry('income', '9000000', 'Lương', after);
 
     const { trends, income } = await m.insights();
 
-    const viewOf = async (periodStart: string) =>
-      budgetViewSchema.parse(
+    expect(trends.budget).toEqual([
+      { start: `${first}-01`, left: 8_500_000n },
+      { start: `${last}-01`, left: later ? 9_800_000n : 800_000n },
+      // More was spent than came in, which leaves nothing.
+      { start: `${MONTH}-01`, left: 0n },
+    ]);
+    for (const point of trends.budget) {
+      const view = budgetViewSchema.parse(
         (
           await m.agent
             .get(`${m.base}/budget`)
-            .query({ periodStart })
+            .query({ month: monthOf(point.start) })
             .expect(200)
         ).body,
       );
-    expect(trends.budget.map((point) => point.start)).toEqual([
-      first.start,
-      second.start,
-      open.start,
-    ]);
-    expect(trends.budget[0]!.left).toBe(9_000_000n);
-    for (const point of trends.budget) {
-      const view = await viewOf(point.start);
-      const left = view.plan!.income - view.spentTotal;
+      const left = view.income.total - view.spentTotal;
       expect(point.left).toBe(left > 0n ? left : 0n);
     }
-    // More was spent than came in, which leaves nothing.
-    expect(trends.budget.at(-1)!.left).toBe(0n);
     expect(income.previousTotal).toBe(1_200_000n);
     expect((await (await member('Phú')).insights()).trends).toEqual({
       debt: [{ month: MONTH, owed: 0n }],

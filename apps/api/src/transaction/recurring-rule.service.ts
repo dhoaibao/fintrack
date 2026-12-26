@@ -14,7 +14,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, eq, isNotNull, isNull, lte, min, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 import { AppError } from '../common/errors/app-error.js';
 import { DB } from '../database/tokens.js';
 import type { Db, Tx } from '../database/types.js';
@@ -406,23 +406,6 @@ export class RecurringRuleService {
       .from(recurringRules)
       .where(and(isRunning(), lte(recurringRules.nextRunOn, LATEST_LOCAL_DAY)));
     return rows.map((row) => row.workspaceId);
-  }
-
-  /**
-   * The earliest date that a running rule still owes, or null. A paused rule
-   * owes nothing, because resuming it skips the dates that passed.
-   */
-  async earliestOwedDate(workspaceId: string, tx: Tx): Promise<string | null> {
-    const [row] = await tx
-      .select({ date: min(recurringRules.nextRunOn) })
-      .from(recurringRules)
-      .where(
-        and(
-          eq(recurringRules.workspaceId, idSchema.parse(workspaceId)),
-          isRunning(),
-        ),
-      );
-    return row?.date ?? null;
   }
 
   /**

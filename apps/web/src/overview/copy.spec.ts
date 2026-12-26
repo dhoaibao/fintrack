@@ -92,7 +92,7 @@ describe('the words of S01', () => {
       caption: 'còn lại để tiêu',
       urgent: false,
     });
-    expect(state(1_000n, 851n).caption).toBe('sắp hết · ngày cuối kỳ');
+    expect(state(1_000n, 851n).caption).toBe('sắp hết · ngày cuối tháng');
     expect(state(100n, 100n)).toMatchObject({ amount: 0n, urgent: true });
     expect(state(100n, 130n)).toMatchObject({
       percent: 130n,

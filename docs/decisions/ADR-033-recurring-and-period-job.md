@@ -1,6 +1,6 @@
 # ADR-033: Recurring transactions and the period close job
 
-- Status: Accepted
+- Status: Accepted; [ADR-105](ADR-105-budget-calendar-month.md) removes the period close job.
 - Date: 2026-11-30
 - Supersedes: parts of earlier ADRs. In [ADR-032](ADR-032-budget-slice-1.md), that only a person closes a period: a job now closes it too. In [ADR-013](ADR-013-workspace-isolation-rls.md), that the worker runs no business queries. In [ADR-002](ADR-002-money-and-tenancy.md), that every query is scoped by workspace, for the one query under [Workspace scoping](#workspace-scoping) only. The rest of all three stands.
 

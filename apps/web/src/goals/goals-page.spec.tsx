@@ -426,7 +426,7 @@ describe('S05 without its figures', () => {
     ).toBeTruthy();
     // Without an average there is no figure to claim.
     expect(mainText()).toContain(
-      'Cần ít nhất một kỳ chi tiêu trọn vẹn để tính số tháng.',
+      'Cần ít nhất một tháng chi tiêu trọn vẹn để tính số tháng.',
     );
     await user().click(
       main().getByRole('button', { name: 'Tạo mục tiêu khác' }),
@@ -464,7 +464,7 @@ describe('S05 without its figures', () => {
 
     expect(
       main().getByText(
-        'Cần ít nhất một kỳ chi tiêu trọn vẹn để tính số tháng.',
+        'Cần ít nhất một tháng chi tiêu trọn vẹn để tính số tháng.',
       ),
     ).toBeTruthy();
     // The bar stays, empty, and claims no number of months.

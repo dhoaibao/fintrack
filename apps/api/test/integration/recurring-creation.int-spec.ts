@@ -1,5 +1,7 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
 import {
-  budgetPeriod,
   recurringRuleListSchema,
   transactionListSchema,
   type RecurringRule,
@@ -11,10 +13,6 @@ import { AppModule } from '../../src/app.module.js';
 import { users } from '../../src/auth/auth.schema.js';
 import { createApp } from '../../src/bootstrap.js';
 import { BudgetWriteService } from '../../src/budget/budget-write.service.js';
-import {
-  budgetPeriodSnapshots,
-  budgetStartDays,
-} from '../../src/budget/budget.schema.js';
 import { categories } from '../../src/category/category.schema.js';
 import { DB } from '../../src/database/tokens.js';
 import type { Db } from '../../src/database/types.js';
@@ -30,8 +28,11 @@ import { transactions } from '../../src/transaction/transaction.schema.js';
 import { TransactionService } from '../../src/transaction/transaction.service.js';
 import { PlanningRunService } from '../../src/worker/planning-run.service.js';
 import type { QueueService } from '../../src/worker/queue.service.js';
+import { workspaces } from '../../src/workspace/workspace.schema.js';
 import { createIpAllocator } from './support/auth-session.js';
 import { addDays, localToday, recurringMember } from './support/recurring.js';
+
+const apiRoot = fileURLToPath(new URL('../../', import.meta.url));
 
 describe('recurring creation job', () => {
   let app: INestApplication;
@@ -294,87 +295,44 @@ describe('recurring creation job', () => {
     },
   );
 
-  /**
-   * A plan with one period that is past its grace. The start day opened the
-   * current period at least five days ago, whatever day the test runs.
-   */
-  async function planWithEndedPeriod(m: Member) {
-    const startDay = Math.min(Number(addDays(localToday(), -5).slice(8)), 28);
-    await m.agent
-      .post(`${m.base}/budget`)
-      .send({ method: 'jars', income: '10000000', startDay })
-      .expect(201);
-    const open = budgetPeriod(localToday(), startDay);
-    const ended = budgetPeriod(addDays(open.start, -1), startDay);
-    await db
-      .update(budgetStartDays)
-      .set({ effectiveFrom: ended.start })
-      .where(eq(budgetStartDays.workspaceId, m.workspaceId));
-    return ended;
-  }
+  const plan = (m: Member) =>
+    m.agent.post(`${m.base}/budget`).send({ method: 'jars' }).expect(201);
 
-  const snapshotsOf = (workspaceId: string) =>
-    db
-      .select()
-      .from(budgetPeriodSnapshots)
-      .where(eq(budgetPeriodSnapshots.workspaceId, workspaceId));
-
-  it('leaves a period open while a rule still owes a date in it (AC-6)', async () => {
-    const m = await member('Minh');
-    const period = await planWithEndedPeriod(m);
-    // Owed: the last two days of the period.
-    await ruleOwingSince(m, addDays(period.end, -1), {
-      rrule: 'FREQ=DAILY',
-    });
-
-    expect(await budget.closeDuePeriods(m.workspaceId)).toBe(0);
-    // One of the two is created, and the other is still owed.
-    await rules.createDue(m.workspaceId, 1);
-    expect(await budget.closeDuePeriods(m.workspaceId)).toBe(0);
-    await rules.createDue(m.workspaceId, 1);
-
-    expect(await budget.closeDuePeriods(m.workspaceId)).toBe(1);
-    const [snapshot] = await snapshotsOf(m.workspaceId);
-    expect(snapshot!.snapshot.spentTotal).toBe('90000');
-  });
-
-  it('creates before it closes within one planning run (AC-6)', async () => {
+  it('creates before it notifies within one planning run (ADR-038)', async () => {
     const m = await member('Nga');
-    const period = await planWithEndedPeriod(m);
-    await ruleOwingSince(m, addDays(period.end, -2));
+    await plan(m);
+    await m.agent
+      .post(`${m.base}/transactions`)
+      .send({
+        kind: 'income',
+        amount: '100000',
+        walletId: m.walletId,
+        categoryId: m.salaryId,
+        occurredAt: new Date().toISOString(),
+      })
+      .expect(201);
+    // Of the 55.000 of "Thiết yếu", so the one it creates passes 85%.
+    await ruleOwingSince(m, localToday(), { amount: '50000' });
 
     await planningRun.run();
 
-    const [snapshot] = await snapshotsOf(m.workspaceId);
-    expect(snapshot!.snapshot.spentTotal).toBe('135000');
+    const listed = await m.agent.get(`${m.base}/notifications`).expect(200);
+    expect(listed.body.notifications).toEqual([
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          type: 'jar_alert',
+          spent: '50000',
+          limit: '55000',
+        }),
+      }),
+    ]);
   });
 
-  it('does not wait for a paused rule, nor hold a close by hand (AC-6)', async () => {
-    const paused = await member('Oanh');
-    const pausedPeriod = await planWithEndedPeriod(paused);
-    const rule = await ruleOwingSince(paused, pausedPeriod.end);
-    await paused.agent.post(`${paused.rules}/${rule.id}/pause`).expect(200);
-    expect(await budget.closeDuePeriods(paused.workspaceId)).toBe(1);
-
-    const byHand = await member('Phúc');
-    const period = await planWithEndedPeriod(byHand);
-    await ruleOwingSince(byHand, period.end);
-    await byHand.agent
-      .post(`${byHand.base}/budget/close`)
-      .send({ periodStart: period.start })
-      .expect(200);
-    const frozen = await snapshotsOf(byHand.workspaceId);
-
-    // A date created afterwards is a late entry.
-    await rules.createDue(byHand.workspaceId);
-    expect(await snapshotsOf(byHand.workspaceId)).toEqual(frozen);
-  });
-
-  it('goes on past a rule that fails, and keeps its period open', async () => {
+  it('goes on past a rule that fails, and catches up in the next run', async () => {
     const m = await member('Quân');
-    const period = await planWithEndedPeriod(m);
-    const failing = await ruleOwingSince(m, period.end, { title: 'Hỏng' });
-    const healthy = await ruleOwingSince(m, addDays(localToday(), -1));
+    const since = addDays(localToday(), -1);
+    const failing = await ruleOwingSince(m, since, { title: 'Hỏng' });
+    const healthy = await ruleOwingSince(m, since);
     const transactionService = app.get(TransactionService);
     const create = transactionService.createRecurring.bind(transactionService);
     const spy = vi
@@ -408,14 +366,92 @@ describe('recurring creation job', () => {
       (await rowsOf(m.workspaceId)).map((row) => row.recurringRuleId),
     ).toEqual([healthy.id, healthy.id]);
     expect(await ruleRow(failing.id)).toMatchObject({
-      nextRunOn: period.end,
+      nextRunOn: since,
       pausedAt: null,
     });
-    expect(await snapshotsOf(m.workspaceId)).toEqual([]);
 
-    // The next run catches up and then closes.
     await planningRun.run();
-    expect(await snapshotsOf(m.workspaceId)).toHaveLength(1);
+    expect(await rowsOf(m.workspaceId)).toHaveLength(4);
+  });
+
+  it('goes on past a workspace that fails, and reports the run as failed', async () => {
+    const pair = [await member('Yến'), await member('Đạt')].sort((a, b) =>
+      a.workspaceId.localeCompare(b.workspaceId),
+    );
+    for (const m of pair) {
+      await plan(m);
+      await ruleOwingSince(m, localToday());
+    }
+    // The run takes workspaces in id order: the broken one comes first.
+    const [broken, healthy] = pair as [Member, Member];
+    const logged = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => {});
+    const setTimezone = (timezone: string) =>
+      db
+        .update(workspaces)
+        .set({ timezone })
+        .where(eq(workspaces.id, broken.workspaceId));
+
+    await setTimezone('Not/AZone');
+    try {
+      await expect(planningRun.run()).rejects.toThrow(
+        'The planning run failed for 1 workspace(s)',
+      );
+
+      expect(await rowsOf(healthy.workspaceId)).toHaveLength(1);
+      expect(await rowsOf(broken.workspaceId)).toEqual([]);
+      const lines = logged.mock.calls.map((call) => String(call[0]));
+      // The broken calendar stops the creation, and the notification check too.
+      expect(lines).toEqual([
+        expect.stringContaining('recurring creation failed'),
+        expect.stringContaining('notification check failed'),
+      ]);
+      for (const line of lines) {
+        expect(line).toContain(broken.workspaceId);
+        // The database's message quotes the value; the log leaves it out.
+        expect(line).not.toContain('Not/AZone');
+      }
+    } finally {
+      await setTimezone('Asia/Ho_Chi_Minh');
+      logged.mockRestore();
+    }
+  });
+
+  it('creates what is due when the built worker starts (AC-7)', async () => {
+    const m = await member('Hương');
+    await ruleOwingSince(m, localToday());
+    // The worker gets the database and nothing else: no sign-in, email or AI.
+    const child = spawn(process.execPath, ['dist/worker.js'], {
+      cwd: apiRoot,
+      env: {
+        PATH: process.env.PATH,
+        DATABASE_URL: process.env.DATABASE_URL,
+      },
+    });
+    let output = '';
+    const collect = (chunk: Buffer) => {
+      output += chunk.toString();
+    };
+    child.stdout.on('data', collect);
+    child.stderr.on('data', collect);
+    const exited = once(child, 'exit');
+
+    try {
+      await expect
+        .poll(async () => (await rowsOf(m.workspaceId)).length, {
+          timeout: 20_000,
+        })
+        .toBe(1);
+      await expect
+        .poll(() => output)
+        .toContain('planning run scheduled every hour');
+      child.kill('SIGINT');
+      await exited;
+      expect(output).toContain('pg-boss stopped');
+    } finally {
+      child.kill('SIGKILL');
+    }
   });
 
   // What a rule made from a transaction asks for (ADR-064).

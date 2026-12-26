@@ -1,43 +1,33 @@
 import {
-  budgetPeriod,
+  SYSTEM_NAMES,
+  addMonths,
   budgetViewSchema,
+  monthOf,
   type BudgetMethod,
-  type BudgetPeriod,
   type WalletType,
 } from '@fintrack/shared';
 import type { INestApplication } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../../src/app.module.js';
 import { createApp } from '../../src/bootstrap.js';
-import { BudgetWriteService } from '../../src/budget/budget-write.service.js';
 import { BudgetService } from '../../src/budget/budget.service.js';
-import {
-  budgetPeriodSnapshots,
-  budgetStartDays,
-} from '../../src/budget/budget.schema.js';
-import type { BudgetSnapshot } from '../../src/budget/budget.snapshot.js';
 import { DB } from '../../src/database/tokens.js';
 import type { Db } from '../../src/database/types.js';
+import { transactions } from '../../src/transaction/transaction.schema.js';
 import { createIpAllocator, signUpAndSignIn } from './support/auth-session.js';
 import { addDays, localToday } from './support/recurring.js';
 
-/** A start day that opened the current period at least five days ago. */
-function startDayLongOpen(): number {
-  return Math.min(Number(addDays(localToday(), -5).slice(8)), 28);
-}
+const LAST_MONTH = addMonths(monthOf(localToday()), -1);
 
 describe('what the savings jar counts (ADR-095)', () => {
   let app: INestApplication;
   let db: Db;
-  let job: BudgetWriteService;
   const uniqueIp = createIpAllocator('198.18.29', 10);
 
   beforeAll(async () => {
     app = await createApp(AppModule, { logger: false });
     await app.init();
     db = app.get<Db>(DB);
-    job = app.get(BudgetWriteService);
   });
 
   afterAll(async () => {
@@ -47,9 +37,8 @@ describe('what the savings jar counts (ADR-095)', () => {
   /** An owner with a plan, a cash wallet, a bank wallet, and a savings one. */
   async function planned(
     name: string,
-    options: { method?: BudgetMethod; ended?: number } = {},
+    method: BudgetMethod = 'fifty_thirty_twenty',
   ) {
-    const { method = 'fifty_thirty_twenty', ended = 0 } = options;
     const { agent } = await signUpAndSignIn({
       app,
       db,
@@ -77,22 +66,7 @@ describe('what the savings jar counts (ADR-095)', () => {
     const bank = await wallet('bank', 'Ngân hàng');
     const savings = await wallet('savings', 'Để dành');
 
-    const startDay = startDayLongOpen();
-    await agent
-      .post(budget)
-      .send({ method, income: '10000000', startDay })
-      .expect(201);
-    const open = budgetPeriod(localToday(), startDay);
-    let last: BudgetPeriod = open;
-    for (let index = 0; index < ended; index += 1) {
-      last = budgetPeriod(addDays(last.start, -1), startDay);
-    }
-    if (ended > 0) {
-      await db
-        .update(budgetStartDays)
-        .set({ effectiveFrom: last.start })
-        .where(eq(budgetStartDays.workspaceId, workspaceId));
-    }
+    await agent.post(budget).send({ method }).expect(201);
 
     const move = async (
       walletId: string,
@@ -111,18 +85,18 @@ describe('what the savings jar counts (ADR-095)', () => {
         })
         .expect(201);
     };
-    const view = async (periodStart?: string) =>
+    const view = async (month?: string) =>
       budgetViewSchema.parse(
         (
           await agent
             .get(budget)
-            .query(periodStart ? { periodStart } : {})
+            .query(month ? { month } : {})
             .expect(200)
         ).body,
       );
     /** What was set aside, and what each jar holds. */
-    const counted = async (periodStart?: string) => {
-      const read = await view(periodStart);
+    const counted = async (month?: string) => {
+      const read = await view(month);
       return {
         setAside: read.setAside,
         spentTotal: read.spentTotal,
@@ -141,8 +115,6 @@ describe('what the savings jar counts (ADR-095)', () => {
       bank,
       savings,
       wallet,
-      open,
-      last,
       move,
       view,
       counted,
@@ -151,7 +123,7 @@ describe('what the savings jar counts (ADR-095)', () => {
 
   it('counts a transfer into savings in the savings jar, not as spending (AC-1)', async () => {
     for (const method of ['fifty_thirty_twenty', 'jars'] as const) {
-      const m = await planned('An', { method });
+      const m = await planned('An', method);
       const before = await m.counted();
       expect(before.setAside).toBe(0n);
 
@@ -251,99 +223,70 @@ describe('what the savings jar counts (ADR-095)', () => {
   });
 
   it('leaves the freedom jar and the other methods as they were (AC-5)', async () => {
-    const jars = await planned('Giang', { method: 'jars' });
+    const jars = await planned('Giang', 'jars');
     await jars.move(jars.bank, jars.savings, '1000000');
     expect((await jars.counted()).jars.freedom).toBe(0n);
 
     for (const method of ['envelopes', 'zero_based'] as const) {
-      const m = await planned('Hà', { method });
+      const m = await planned('Hà', method);
       await m.move(m.bank, m.savings, '1000000');
       expect((await m.counted()).setAside).toBe(0n);
     }
   });
 
-  it('freezes it when the owner or the job closes a period (AC-6)', async () => {
-    for (const byJob of [false, true]) {
-      const m = await planned('Khoa', { ended: 1 });
-      await m.move(m.bank, m.savings, '1000000', m.last.start);
+  it('counts a late transfer of an earlier month in that month', async () => {
+    const m = await planned('Khoa');
+    await m.move(m.bank, m.savings, '1000000', `${LAST_MONTH}-01`);
+    expect((await m.counted(LAST_MONTH)).setAside).toBe(1_000_000n);
 
-      if (byJob) {
-        expect(await job.closeDuePeriods(m.workspaceId)).toBe(1);
-      } else {
-        await m.agent
-          .post(`${m.budget}/close`)
-          .send({ periodStart: m.last.start })
-          .expect(200);
-      }
-      await m.move(m.bank, m.savings, '500000', m.last.start);
-
-      const closed = await m.counted(m.last.start);
-      expect(closed.setAside).toBe(1_000_000n);
-      expect(closed.jars.savings).toBe(1_000_000n);
-    }
+    await m.move(m.bank, m.savings, '500000', `${LAST_MONTH}-28`);
+    const after = await m.counted(LAST_MONTH);
+    expect(after.setAside).toBe(1_500_000n);
+    expect(after.jars.savings).toBe(1_500_000n);
+    expect((await m.counted()).setAside).toBe(0n);
   });
 
-  it('reads a period closed before savings were counted as before (AC-7)', async () => {
-    const m = await planned('Lan', { ended: 1 });
-    await job.closeDuePeriods(m.workspaceId);
-    const [row] = await db
-      .select({ snapshot: budgetPeriodSnapshots.snapshot })
-      .from(budgetPeriodSnapshots)
-      .where(eq(budgetPeriodSnapshots.workspaceId, m.workspaceId));
-    const older = { ...(row!.snapshot as BudgetSnapshot) };
-    delete older.setAside;
-    await db
-      .update(budgetPeriodSnapshots)
-      .set({ snapshot: older })
-      .where(eq(budgetPeriodSnapshots.workspaceId, m.workspaceId));
+  it('takes what was set aside off the trend', async () => {
+    const m = await planned('Nam');
+    const categories = (await m.agent.get(`${m.base}/categories`).expect(200))
+      .body.categories as { id: string; name: string }[];
     await m.agent
-      .patch(`${m.budget}/automation`)
-      .send({ suggestLeftover: true })
-      .expect(200);
-
-    expect((await m.counted(m.last.start)).setAside).toBe(0n);
-    const automation = await m.agent.get(`${m.budget}/automation`).expect(200);
-    expect(automation.body.leftover.amount).toBe('10000000');
-  });
-
-  it('takes what was set aside off the trend and the leftover offer', async () => {
-    const m = await planned('Nam', { ended: 1 });
-    await m.move(m.bank, m.savings, '1000000', m.last.start);
+      .post(`${m.base}/transactions`)
+      .send({
+        kind: 'income',
+        amount: '10000000',
+        walletId: m.bank,
+        categoryId: categories.find((each) => each.name === 'Lương')!.id,
+        occurredAt: `${LAST_MONTH}-01T10:00:00+07:00`,
+      })
+      .expect(201);
+    await m.move(m.bank, m.savings, '1000000', `${LAST_MONTH}-01`);
     await m.move(m.bank, m.savings, '400000');
-    await job.closeDuePeriods(m.workspaceId);
-    await m.agent
-      .patch(`${m.budget}/automation`)
-      .send({ suggestLeftover: true })
-      .expect(200);
-
-    const automation = await m.agent.get(`${m.budget}/automation`).expect(200);
-    expect(automation.body.leftover.amount).toBe('9000000');
 
     const trend = await app.get(BudgetService).recentLeft(m.workspaceId, {
       today: localToday(),
-      since: m.last.start,
+      since: `${LAST_MONTH}-01`,
       count: 2,
     });
+    // This month stands on the income of the last one.
     expect(trend.map((point) => point.left)).toEqual([9_000_000n, 9_600_000n]);
   });
 
-  it('does not count the leftover of an earlier period (AC-8)', async () => {
-    const m = await planned('Minh', { ended: 1 });
-    await job.closeDuePeriods(m.workspaceId);
-    await m.agent
-      .patch(`${m.budget}/automation`)
-      .send({ suggestLeftover: true })
-      .expect(200);
-
-    await m.agent
-      .post(`${m.budget}/leftover`)
-      .send({
-        periodStart: m.last.start,
-        amount: '2000000',
+  it('does not count a leftover that the earlier budget moved (AC-8)', async () => {
+    const m = await planned('Minh');
+    // As it was recorded before ADR-105, in either language.
+    for (const title of Object.values(SYSTEM_NAMES.leftoverTransfer)) {
+      await db.insert(transactions).values({
+        workspaceId: m.workspaceId,
+        kind: 'transfer',
+        amount: 2_000_000n,
         walletId: m.bank,
         toWalletId: m.savings,
-      })
-      .expect(200);
+        occurredAt: new Date(),
+        title,
+        source: 'transfer',
+      });
+    }
     expect((await m.counted()).setAside).toBe(0n);
 
     // One that the user types is theirs, whatever it is called.
@@ -351,7 +294,7 @@ describe('what the savings jar counts (ADR-095)', () => {
       .post(`${m.base}/transactions`)
       .send({
         kind: 'transfer',
-        title: 'Chuyển sang Tiết kiệm',
+        title: SYSTEM_NAMES.leftoverTransfer.vi,
         amount: '300000',
         walletId: m.bank,
         toWalletId: m.savings,

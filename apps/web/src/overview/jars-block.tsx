@@ -1,4 +1,4 @@
-/** The budget of the open period, as S04 counts it, in one card (ADR-048). */
+/** The budget of the month, as S04 counts it, in one card (ADR-048). */
 import type {
   BudgetBucketView,
   BudgetPace,
@@ -35,14 +35,19 @@ function BucketRow({
   bucket,
   pace,
   place,
+  noIncome,
 }: {
   bucket: BudgetBucketView;
   pace: BudgetPace;
   place: number;
+  /** There is nothing to take a share of yet. */
+  noIncome: boolean;
 }) {
+  const copy = useCopy(OVERVIEW_COPY);
   const language = useLanguage();
   const { Icon } = jarLook(bucket, place);
-  const paced = bucket.status !== null;
+  const noLimit = noIncome && bucket.shareBps !== null;
+  const paced = bucket.status !== null && !noLimit;
   const warns = paced && bucket.status !== 'on_pace';
   return (
     <li className="flex flex-col gap-2 border-t border-border py-3 first:border-t-0">
@@ -80,15 +85,17 @@ function BucketRow({
           warns ? 'text-warning' : 'text-text-muted',
         )}
       >
-        {bucket.status === null
-          ? jarState(bucket, pace, language).caption
-          : paceText(
-              bucket.status,
-              bucket.spent,
-              bucket.limit,
-              bucket.expected,
-              language,
-            )}
+        {noLimit
+          ? copy.jarNoLimit
+          : bucket.status === null
+            ? jarState(bucket, pace, language).caption
+            : paceText(
+                bucket.status,
+                bucket.spent,
+                bucket.limit,
+                bucket.expected,
+                language,
+              )}
       </span>
     </li>
   );
@@ -104,7 +111,7 @@ function Summary({ view }: { view: BudgetView }) {
     <div className="mt-3.5 flex flex-col gap-2 rounded-[12px] bg-surface-2 p-3">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-caption font-medium text-text-muted">
-          {copy.spentThisPeriod}
+          {copy.spentThisMonth}
         </span>
         <span className="text-small font-bold whitespace-nowrap text-text tabular-nums">
           {compactMoney(figure.spent < 0n ? 0n : figure.spent, language)}{' '}
@@ -125,6 +132,11 @@ function Summary({ view }: { view: BudgetView }) {
           money(figure.perDay),
         )}
       </span>
+      {view.income.provisionalFrom ? (
+        <span className="text-caption font-medium text-warning">
+          {copy.provisionalIncome(view.income.provisionalFrom)}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -194,6 +206,7 @@ export function JarsBlock({
                 bucket={bucket}
                 pace={view.pace}
                 place={place}
+                noIncome={view.income.total === 0n}
               />
             ))}
           </ul>

@@ -117,7 +117,7 @@ Sizes outside the token scale:
 | Size / line (px) | Where |
 | --- | --- |
 | 13 / 16 | Day and month in a picker |
-| 13 / 19 | Count and short help of the recurring rules on a phone, unit at the end of a field, way over the title, line under the title of a form, amount at the end of a floating list row, month in the stepper, link under a filter section, ₫ of a filter amount, label of a switch or a tab, text of an empty region, text of the pace note, of the leftover offer, and of a budget setting on a phone, labels, lines, and headings of the goal and debt screens, of quick add, and of the provider screen, text of a notification and of its settings, lines and the resend link of the auth screens |
+| 13 / 19 | Count and short help of the recurring rules on a phone, unit at the end of a field, way over the title, line under the title of a form, amount at the end of a floating list row, month in the stepper, link under a filter section, ₫ of a filter amount, label of a switch or a tab, text of an empty region, text of the pace note, of the line and the cards under it, and of a budget setting on a phone, labels, lines, and headings of the goal and debt screens, of quick add, and of the provider screen, text of a notification and of its settings, lines and the resend link of the auth screens |
 | 14 / 18 | Hour and minute in a time column |
 | 14 / 19 | Row of a floating list, menu, or filter |
 | 16 / 23, 700 | Colon between the time columns |
@@ -142,7 +142,7 @@ Sizes outside the token scale:
 | 20 / 26, 700, tracking -0.02em | Balance on a wallet card |
 | 18 / 26, 700 | Figure of a month card on a phone, on S01 and S03; figure of the budget summary, and of a provider figure on a phone (tracking -0.02em) |
 | 24 / 30, 700, tracking -0.025em | Page title of S03 and of the budget on a phone, and of the goals and debts |
-| 30 / 44, 700, tracking -0.03em | Amount of the transaction detail; what is left of the budget period; total of the debts |
+| 30 / 44, 700, tracking -0.03em | Amount of the transaction detail; what is left of the budget month; total of the debts |
 | 20 / 29, 700, tracking -0.02em | Amount spent of a jar, name beside the logo in the auth panel |
 | 14 / 20, 700 | Figure of the budget summary on a phone |
 | 15 / 18, 700 and 11 / 13, 600 | Day and month in the date tile of a payment |
@@ -180,7 +180,7 @@ Money amounts use `AmountText` (`packages/ui`) at 15, 18, 20, 24, 30, 36, 40, 52
 | `radius-sheet` | 24px | Top corners of a bottom sheet; the panel of the auth screens |
 | `radius-band` | 28px | Header band on a phone |
 
-Chips, switches, and progress bars are fully round. Outside the scale: 2px on the color square of a chart tooltip and of a debt tile; 12px on the icon box of a dialog, the user block of the sidebar, the "Nhập AI" row of the command palette, the buttons of the phone band, the panel of the budget card, the leftover offer of the budget, the icon tiles and the auto panel of the goals, the icon tiles and the debt tiles of the debts, the next row of a debt's payment schedule, the head tile, field, and total bar of quick add, the tiles of the provider chain, the icon tiles of the category form, and the quick-add field of an empty month; 20px on the quick add dialog; 3px on the bar of the current sidebar entry, the color square of a wallet, and the parts and color squares of a budget strip; 1px on the mark of an even pace.
+Chips, switches, and progress bars are fully round. Outside the scale: 2px on the color square of a chart tooltip and of a debt tile; 12px on the icon box of a dialog, the user block of the sidebar, the "Nhập AI" row of the command palette, the buttons of the phone band, the panel of the budget card, the icon tiles and the auto panel of the goals, the icon tiles and the debt tiles of the debts, the next row of a debt's payment schedule, the head tile, field, and total bar of quick add, the tiles of the provider chain, the icon tiles of the category form, and the quick-add field of an empty month; 20px on the quick add dialog; 3px on the bar of the current sidebar entry, the color square of a wallet, and the parts and color squares of a budget strip; 1px on the mark of an even pace.
 
 - Spacing steps: 4 (icon and text), 6 (badge), 8 (group of buttons), 12 (inside a row), 16 (between cards), 20 (card padding), 24 (between regions), 32 (page margin), 48 (page end).
 - Elevation: `shadow-card`, `shadow-overlay`, and `shadow-popover`, as the rules above say; `shadow-segment` raises a chosen segment, `shadow-knob` a switch knob, and `shadow-add` the add button of the phone bar. A wallet card casts `0 12px 24px -16px` of its own fill, and in Dark takes a 1px inner stroke of `wallet-glow` instead.
@@ -387,7 +387,7 @@ Rules: [ADR-048](decisions/ADR-048-redesign-overview.md). Each block loads and f
 - Four figure cards, two to a row or four from 1280px: label and a 28px icon box, the figure (`text-amount`) with its trend line, and under them: for "Thu" and "Chi" the comparison "so với T{m}", or the sources and the share of income where nothing compares; for "Ngân sách còn lại" the pace; for "Nợ còn lại" the comparison and the count. "Thu", "Chi", "Ngân sách còn lại", "Nợ còn lại". When the overview cannot be read, "Thu" and "Chi" keep their labels and show its error with "Thử lại", and the other two keep showing from their own reads.
 - Loading placeholders stand in the loaded order at both widths, also while the workspace is read.
 - Main column: "Dòng tiền" over "Thu và chi {n} tháng gần nhất", the cash-flow chart of F06 with "3T", "6T", or "1N", or "Chưa có khoản thu hay chi nào." when the shown months hold neither; "Giao dịch gần đây" with "Xem tất cả", the chips "Tất cả", "Chi", "Thu", "Chuyển ví", column heads, and up to six rows under a gray bar for each day; "Mục tiêu & quỹ", up to three rows with a 30px icon box, a status badge, amounts, and a 6px bar.
-- Side column, 352px from 1280px and under the main one below: one suggestion on `warning-soft`; "Sắp đến hạn" with a date tile for each payment and their total; the budget card (what is spent on a gray panel, a row for each jar with a bar, the even-pace mark, and the pace in words, and the legend of the mark), or the offer of a plan; "Chi theo danh mục" with a 10px bar of parts, a row for each in its category's tint, and, when a category rose since the same days of last month, a `surface-2` remark of `radius-icon` with a 14px `warning` arrow up and "{name} tăng {p}% so với cùng kỳ T{m}" in `text-caption` `text-2`, the name 600 ([ADR-068](decisions/ADR-068-redesign-overview-cash-flow.md#the-remark)).
+- Side column, 352px from 1280px and under the main one below: one suggestion on `warning-soft`; "Sắp đến hạn" with a date tile for each payment and their total; the budget card (what is spent on a gray panel, with "Thu nhập tạm tính theo tháng N" while the income is provisional, a row for each jar with a bar, the even-pace mark, and the pace in words, and the legend of the mark), or the offer of a plan; "Chi theo danh mục" with a 10px bar of parts, a row for each in its category's tint, and, when a category rose since the same days of last month, a `surface-2` remark of `radius-icon` with a 14px `warning` arrow up and "{name} tăng {p}% so với cùng kỳ T{m}" in `text-caption` `text-2`, the name 600 ([ADR-068](decisions/ADR-068-redesign-overview-cash-flow.md#the-remark)).
 
 **Below 768px**
 - The band on `band` with 28px lower corners: the avatar (account menu), greeting over name, 44px search and bell; the total and its change, on `band-good-soft` or `band-fill` (placeholders on `band-fill` while they load); "Nhập AI", "Chuyển ví", "Định kỳ" on 52px tiles.
@@ -452,25 +452,29 @@ Selecting several rows is drawn and not built.
 
 ### S04 Budget
 
-Rules: [ADR-051](decisions/ADR-051-redesign-budget.md), [ADR-032](decisions/ADR-032-budget-slice-1.md), [ADR-040](decisions/ADR-040-budget-automation-rules.md).
+Rules: [ADR-105](decisions/ADR-105-budget-calendar-month.md), [ADR-051](decisions/ADR-051-redesign-budget.md), [ADR-032](decisions/ADR-032-budget-slice-1.md). The budget counts one calendar month and is always live: nothing here opens, closes, or asks for a day.
 
 **From 768px**
-- Header: "Ngân sách" (`text-h1`) over "Kỳ dd/mm – dd/mm · {method}" (and "kỳ đã chốt"); the method switch "6 chiếc lọ", "50/30/20", "Phong bì", "Zero-based" in the look of a segmented control with 28px buttons, one Tab stop each; below 1024px "Thêm giao dịch", whose hold opens quick add. Search and the bell are the side's.
-- Summary card: "Còn lại kỳ này" (30px) with "… ₫/ngày · còn N ngày"; "Thu nhập", "Đã chi", "Đã để dành" for 50/30/20 and the six jars, and "Chưa phân bổ" for zero-based (18px), where what is left is income less spent less set aside ([ADR-095](decisions/ADR-095-savings-jar-counts-transfers.md)); a 22px badge for the plan and "Nhịp N% · ngày N/N"; for ratio methods a 10px strip of parts, 3px apart, over a wrapping line of color square, name, share, and limit.
-- Pace note on `primary-soft` with a faint `primary` stroke, `radius-notice`: a 30px icon box, "Nhịp là gì?", and today's share of the period. A failed write stands under it on `danger-soft`, "Đã chốt kỳ…" on `success-soft`.
-- Jar cards, three in a row from 1024px and two below, padding 18: a 32px tile with the jar's icon, name, a 20px badge ("Trong nhịp", "Nhanh hơn nhịp", "Vượt kế hoạch", "Để dành"); the amount spent (20px) beside "/ limit"; a 6px bar with a 2px pace mark; the pace line and "… ₫/ngày". The tile, bar, and line follow the state. A jar to set aside is `success`, has no mark, and reads "Lọ để dành · đã đủ" or "chưa đủ". The savings jar of 50/30/20 and of the six jars counts what the period moved into savings beside what it spent ([ADR-095](decisions/ADR-095-savings-jar-counts-transfers.md)).
+- Header: "Ngân sách" (`text-h1`) over "Tháng N · {method}"; the month picker of S03 ("Chọn tháng"), up to the current month; the method switch "6 chiếc lọ", "50/30/20", "Phong bì", "Zero-based" in the look of a segmented control with 28px buttons, one Tab stop each; below 1024px "Thêm giao dịch", whose hold opens quick add. Search and the bell are the side's.
+- Summary card: "Còn lại tháng này" (30px) with "… ₫/ngày · còn N ngày"; "Thu nhập", "Đã chi", "Đã để dành" for 50/30/20 and the six jars, and for zero-based "Chưa phân bổ", or "Phân bổ vượt" when the limits pass the income (18px). What is left is income less spent less set aside ([ADR-095](decisions/ADR-095-savings-jar-counts-transfers.md)). "Nhịp N% · ngày N/N"; for ratio methods a 10px strip of parts, 3px apart, over a wrapping line of color square, name, share, and limit.
+- While unassigned categories have spending, a line under the summary on `warning-soft`, `radius-notice`: "N danh mục chưa xếp đã chi {amount}" with a chevron. It is a button that leads to the category card.
+- Pace note on `primary-soft` with a faint `primary` stroke, `radius-notice`: a 30px icon box, "Nhịp là gì?", and today's share of the month. A failed write of the page stands under it on `danger-soft`.
+- Jar cards, three in a row from 1024px and two below, padding 18: a 32px tile with the jar's icon, name, a 20px badge ("Trong nhịp", "Nhanh hơn nhịp", "Vượt kế hoạch", "Để dành"); the amount spent (20px) beside "/ limit"; a 6px bar with a 2px pace mark; the pace line and "… ₫/ngày". The tile, bar, and line follow the state. A jar to set aside is `success`, has no mark, and reads "Lọ để dành · đã đủ" or "chưa đủ". The savings jar of 50/30/20 and of the six jars counts what the month moved into savings beside what it spent ([ADR-095](decisions/ADR-095-savings-jar-counts-transfers.md)). A jar that takes a share of no income is neutral, with the badge "Chưa có hạn mức" and the line "Chưa có thu nhập để chia", and no limit, mark, or state.
 - Envelopes are rows inside their jar: name, "spent / limit", bar, pace line, "Bù từ Khác" when a cover is possible, and "Sửa hạn mức", which opens the field in place. A jar with a hand-set limit has "Sửa hạn mức" under a line.
 - A cover asks in the alert dialog "Bù … ₫ cho … từ …?" with "Huỷ" and "Xác nhận bù".
-- "Chưa phân loại": a card of rows of at least 44px.
-- "Quy tắc tự động" (open period only; rows of at least 60px: payday split, the link to the 85% alert, leftover; the owner's offer on `success-soft` with "Chuyển tiền dư") and "Thiết lập kỳ" (rows of at least 48px with a 30px icon box and a chevron), side by side from 1024px.
-- Each row of "Thiết lập kỳ" and "Chuyển tiền dư" opens a 520px dialog: the plan income, a money field of the income kind that the owner saves as "Lưu thu nhập"; the start day; a dropdown for each expense category, saved as it changes; name, money field, "Thuộc lọ", and the checkbox "Khác"; the six shares with "%"; "Ngày trong kỳ". "Chuyển tiền dư" has the money field with "Tối đa … ₫", "Từ ví", and "Về ví". A setting closes when its write goes through and keeps a failure inside.
+- The income card and the category card, side by side from 1024px.
+- **Income card**, "Thu nhập tháng N": the ticked total (20px), with a 22px `warning-soft` badge "Tạm tính theo tháng N" while the month before stands in; one line of help; then a row of at least 48px for each income, the newest first: the checkbox, title (its category when it has none) over the day, and the amount. The whole row is the target, an unticked one is `text-muted`, and a tick saves at once. A failure is said in the card and the tick goes back. A member sees the boxes off and "Chỉ chủ sở hữu chọn được khoản thu để chia." A month without income says so and offers "Thêm giao dịch".
+- **Category card**, "Xếp danh mục", the only place that assigns an expense category: one line of help; the unassigned ones first in a `warning-soft` panel, `radius-icon`, headed "Chưa xếp" with "N danh mục · đã chi {amount}"; then the others. Each is a select named by its category, two to a row from 768px, that offers "Chưa xếp", each jar, and "— {envelope}"; it saves as it changes, and keeps the focus. A member sees the selects off.
+- "Cài đặt ngân sách": rows of at least 48px with a 30px icon box and a chevron: "Thêm hạn mức", "Tỉ lệ 6 lọ" for the six jars, and the link "Báo khi lọ dùng quá 85%" to the notification settings. The first two open a 520px dialog: name, money field, "Thuộc lọ", and the checkbox "Khác"; the six shares with "%". A setting closes when its write goes through and keeps a failure inside.
+
+**An earlier month.** The summary reads "Còn lại của tháng N" with no figure for a day and no "Nhịp"; in the place of the pace note the same callout says "Tháng đã qua" and that the figures are recomputed with the method, limits, and categories of today. Jars have no mark, no figure for a day, and only "Trong kế hoạch" or "Vượt kế hoạch"; no "Sửa hạn mức", no cover, no "Cài đặt ngân sách"; the method switch is off. Ticks count for that month, categories for every month, and both leave the screen in it.
 
 **Below 768px**
-- The period line over "Ngân sách" (24px), 44px search and bell, no avatar; the plan switch of F07 with "Ngân sách" current; the method switch scrolls sideways.
-- The summary with its three figures in a row; the pace note; every jar card open in one column; "Chưa phân loại"; "Quy tắc tự động"; "Thiết lập kỳ"; the phone bar.
-- Settings and "Chuyển tiền dư" are bottom sheets, with their text over the fields.
+- The month and method over "Ngân sách" (24px), 44px search and bell, no avatar; the plan switch of F07 with "Ngân sách" current; the 44px month picker; the method switch scrolls sideways.
+- The summary with its three figures in a row; the callout; every jar card open in one column; the income card; the category card, one select to a row; "Cài đặt ngân sách"; the phone bar.
+- Settings are bottom sheets, with their text over the fields.
 
-**States.** The header and the switch (off) stand while loading, over placeholders of the summary, the note, and three cards. A failed read replaces them with its words and "Thử lại". The rules, the categories, and the wallets each load and fail by themselves.
+**States.** The header, the month picker, and the switch (off) stand while loading, over placeholders of the summary, the note, and three cards, also when another month is read. A failed read replaces them with its words and "Thử lại". The categories load and fail by themselves in their card.
 
 ### S05 Goals and funds
 
@@ -572,12 +576,12 @@ The AI providers ([ADR-054](decisions/ADR-054-redesign-ai.md)) and the notificat
 
 Each empty screen has one main next step and a short plain explanation. Neutral wording; no celebration of having no data.
 
-**Budget setup** (rules in [ADR-051](decisions/ADR-051-redesign-budget.md) and [ADR-032](decisions/ADR-032-budget-slice-1.md))
+**Budget setup** (rules in [ADR-105](decisions/ADR-105-budget-calendar-month.md) and [ADR-051](decisions/ADR-051-redesign-budget.md)): one screen that types nothing.
 - From 768px: "Thiết lập ngân sách" over "Chọn cách chia thu nhập. Đổi được bất kỳ lúc nào, dữ liệu chi tiêu giữ nguyên.", primary "Bắt đầu với {method}".
-- Income card: "Thu nhập mỗi tháng", where the figure came from, and the money field (340px).
+- The income card of S04 for the current month, full width: its ticks save before there is a plan, and the split below follows them.
 - Method cards, `radius-card`, padding 18, in four columns from 1024px, two from 768px: an 18px radio, name, "Khuyên dùng" on the six jars, description, an 8px strip of parts, "Hợp với: …". The chosen card is `primary-soft` with a 2px `primary` border.
-- "Xem trước · {method} với {income}", a 200px field "ngày bắt đầu kỳ", and tiles with a color mark, name, amount, and share "mỗi tháng", six in a row from 1024px, three from 768px, two below.
-- On a phone the line over the title is "Chọn cách chia thu nhập", the cards stand in one column, and the start button is full width and sticks above the bar.
+- "Xem trước · {method} với {income}" and tiles with a color mark, name, amount, and share "mỗi tháng", six in a row from 1024px, three from 768px, two below.
+- On a phone the line over the title is "Chọn cách chia thu nhập", the cards stand in one column, and the start button is full width and sticks above the bar. The button is on without any income too.
 
 **No transactions** ([ADR-049](decisions/ADR-049-redesign-transactions.md); also on the overview): one card, centered: a 52px `primary-soft` icon box, "Chưa có giao dịch nào", one explanation, primary "Thêm giao dịch", a quick-add field of at most 420 by 48px "Gõ thử: cf 35k momo" with a `primary` stroke and halo, sample chips, and the line "Nhập sao kê ngân hàng" with "Sắp có".
 

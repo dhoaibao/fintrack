@@ -8,11 +8,12 @@ const MOBILE = { width: 390, height: 844 };
 test.use({ hasTouch: true });
 
 /** The day in the workspace timezone, which is how the budget counts days. */
-function localDay(): { today: string; dayOfMonth: number } {
+function localDay(): { today: string; lastDay: boolean } {
   const today = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Ho_Chi_Minh',
   }).format(new Date());
-  return { today, dayOfMonth: Number(today.slice(8, 10)) };
+  const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000);
+  return { today, lastDay: tomorrow.getUTCDate() === 1 };
 }
 
 async function workspaceOf(page: Page) {
@@ -51,30 +52,55 @@ async function activate(
   else await locator.click();
 }
 
-async function spend(
+async function record(
   page: Page,
   workspaceId: string,
-  walletId: string,
-  categoryId: string,
-  amount: string,
-  today: string,
+  data: {
+    kind: 'income' | 'expense';
+    amount: string;
+    walletId: string;
+    categoryId: string;
+    day: string;
+    title?: string;
+  },
 ) {
+  const { day, ...entry } = data;
   const response = await page.request.post(
     `/api/workspaces/${workspaceId}/transactions`,
-    {
-      data: {
-        kind: 'expense',
-        amount,
-        walletId,
-        categoryId,
-        occurredAt: `${today}T10:00:00+07:00`,
-      },
-    },
+    { data: { ...entry, occurredAt: `${day}T10:00:00+07:00` } },
   );
   expect(response.status(), await response.text()).toBe(201);
 }
 
-/** Opens one of the rows of "Thiết lập kỳ" and gives the layer it opens. */
+/** The month before that of `day`, as `YYYY-MM`. */
+const monthBefore = (day: string) =>
+  new Date(Date.parse(`${day.slice(0, 7)}-01T00:00:00Z`) - 86_400_000)
+    .toISOString()
+    .slice(0, 7);
+
+/** "Thu nhập tháng 11", as the card of the month of `month` is named. */
+const incomeCard = (page: Page, month: string) =>
+  page.getByRole('region', {
+    name: `Thu nhập tháng ${Number(month.slice(5, 7))}`,
+    exact: true,
+  });
+
+/** What a phone touches is at least 44px high. */
+async function expectTouchable(
+  targets: import('@playwright/test').Locator,
+  what: string,
+) {
+  const count = await targets.count();
+  expect(count, what).toBeGreaterThan(0);
+  for (let index = 0; index < count; index += 1) {
+    const box = await targets.nth(index).boundingBox();
+    expect(Math.round(box!.height), `${what} ${index}`).toBeGreaterThanOrEqual(
+      44,
+    );
+  }
+}
+
+/** Opens one of the rows of "Cài đặt ngân sách" and gives the layer it opens. */
 async function openSetting(
   page: Page,
   name: string,
@@ -82,7 +108,7 @@ async function openSetting(
 ) {
   await activate(
     page
-      .getByRole('region', { name: 'Thiết lập kỳ' })
+      .getByRole('region', { name: 'Cài đặt ngân sách' })
       .getByRole('button', { name }),
     viewport,
   );
@@ -112,42 +138,6 @@ async function choose(
   );
 }
 
-/**
- * Closes the ended period that `date`, a day of the previous month, stands in.
- * The calendar of a phone holds the day until it is confirmed.
- */
-async function closePeriod(
-  page: Page,
-  date: string,
-  viewport: { width: number },
-) {
-  const form = await openSetting(page, 'Chốt kỳ đã kết thúc', viewport);
-  await activate(
-    form.getByRole('button', { name: /^Ngày trong kỳ/ }),
-    viewport,
-  );
-  const [year, month, day] = date.split('-') as [string, string, string];
-  await activate(
-    page.getByRole('button', { name: `Tháng ${Number(month)}, ${year}` }),
-    viewport,
-  );
-  await activate(
-    page.getByRole('button', { name: `${day}/${month}/${year}` }),
-    viewport,
-  );
-  if (viewport.width < 768) {
-    await activate(
-      page.getByRole('button', { name: `Chọn ${day}/${month}` }),
-      viewport,
-    );
-  }
-  await activate(
-    form.getByRole('button', { name: 'Chốt kỳ', exact: true }),
-    viewport,
-  );
-  return form;
-}
-
 const overflow = (page: Page) =>
   page.evaluate<number>(
     'document.documentElement.scrollWidth - document.documentElement.clientWidth',
@@ -165,100 +155,82 @@ async function freshWorkspace(
 }
 
 /**
- * S08 on a /budget that has no plan: four methods, an income that is always
- * typed by hand or taken from the salary, the split shown before saving, and
- * S04 after saving — at both widths, with and without a salary.
+ * S08 on a /budget that has no plan: the income of the month to tick, the four
+ * methods, and the split, all on one screen, and S04 after saving. At both
+ * widths, with and without an income.
  */
-test('S08 sets the plan up at both widths, with and without a salary', async ({
+test('S08 sets the plan up at both widths, with and without an income', async ({
   page,
   request,
-}) => {
+}, testInfo) => {
+  test.setTimeout(150_000);
+  const wide = { width: 1440, height: 900 };
   const layouts = [
-    {
-      viewport: { width: 1440, height: 900 },
-      salary: false,
-      ip: '198.51.100.51',
-    },
-    {
-      viewport: { width: 1440, height: 900 },
-      salary: true,
-      ip: '198.51.100.52',
-    },
-    { viewport: MOBILE, salary: false, ip: '198.51.100.53' },
-    { viewport: MOBILE, salary: true, ip: '198.51.100.54' },
+    { name: 'desktop', viewport: wide, income: false, ip: '198.51.100.51' },
+    { name: 'desktop', viewport: wide, income: true, ip: '198.51.100.52' },
+    { name: 'mobile', viewport: MOBILE, income: false, ip: '198.51.100.53' },
+    { name: 'mobile', viewport: MOBILE, income: true, ip: '198.51.100.54' },
   ];
+  const { today } = localDay();
 
-  for (const [index, layout] of layouts.entries()) {
-    if (index === 0) {
-      await page.setExtraHTTPHeaders({ 'x-forwarded-for': layout.ip });
-      await signUp(page, request);
-    } else {
-      await freshWorkspace(page, request, layout.ip);
-    }
-    await page.setViewportSize(layout.viewport);
-
-    if (layout.salary) {
-      const workspaceId = await workspaceOf(page);
+  for (const { name, viewport, income, ip } of layouts) {
+    await freshWorkspace(page, request, ip);
+    await page.setViewportSize(viewport);
+    const workspaceId = await workspaceOf(page);
+    if (income) {
       const categories = await categoriesOf(page, workspaceId);
       const walletId = await walletOf(page, workspaceId);
-      const { today } = localDay();
-      const response = await page.request.post(
-        `/api/workspaces/${workspaceId}/transactions`,
-        {
-          data: {
-            kind: 'income',
-            amount: '32000000',
-            walletId,
-            categoryId: categories.get('Lương')!.id,
-            occurredAt: `${today}T09:00:00+07:00`,
-          },
-        },
-      );
-      expect(response.status(), await response.text()).toBe(201);
+      const categoryId = categories.get('Lương')!.id;
+      for (const [title, amount] of [
+        ['Lương e2e', '32000000'],
+        ['Hoàn tiền e2e', '2000000'],
+      ] as const) {
+        await record(page, workspaceId, {
+          kind: 'income',
+          amount,
+          walletId,
+          categoryId,
+          day: today,
+          title,
+        });
+      }
     }
 
     await page.goto('/budget');
-
-    for (const name of ['6 chiếc lọ', '50/30/20', 'Phong bì', 'Zero-based']) {
+    for (const method of ['6 chiếc lọ', '50/30/20', 'Phong bì', 'Zero-based']) {
       await expect(
-        page.getByRole('button', { name: new RegExp(`^${name}`) }),
+        page.getByRole('button', { name: new RegExp(`^${method}`) }),
       ).toBeVisible();
     }
-
-    const income = page.getByLabel('Số tiền');
-    if (!layout.salary) {
-      // No salary transaction, so the income is typed by hand.
-      await expect(
-        page.getByText('Chưa có giao dịch lương nào', { exact: false }),
-      ).toBeVisible();
-      await income.fill('32000000');
+    const card = incomeCard(page, today);
+    const part = (jar: string) =>
+      page.getByRole('main').getByRole('listitem').filter({ hasText: jar });
+    if (income) {
+      // The refund is not split, and the shares follow at once.
+      await expect(part('Thiết yếu')).toContainText('18.700.000');
+      await activate(
+        card.getByRole('checkbox', { name: /Hoàn tiền e2e/ }),
+        viewport,
+      );
+      await expect(part('Thiết yếu')).toContainText('17.600.000');
+      await expect(part('Cho đi')).toContainText('1.600.000');
     } else {
-      // The salary is offered, in the workspace's own day.
-      const { today } = localDay();
+      await expect(card).toContainText('Chưa có khoản thu nào');
       await expect(
-        page.getByText('Lấy từ lương ghi nhận ngày', { exact: false }),
+        card.getByRole('button', { name: 'Thêm giao dịch' }),
       ).toBeVisible();
-      await expect(
-        page.getByText(
-          `${Number(today.slice(8, 10))}/${Number(today.slice(5, 7))}`,
-          { exact: false },
-        ),
-      ).toBeVisible();
-      await expect(income).toHaveValue('32.000.000');
     }
-
-    await page.getByRole('button', { name: /^6 chiếc lọ/ }).click();
-
-    // The split is shown before anything is saved.
-    const part = (name: string) =>
-      page.getByRole('main').getByRole('listitem').filter({ hasText: name });
-    await expect(part('Thiết yếu')).toContainText('17.600.000');
-    await expect(part('Cho đi')).toContainText('1.600.000');
     await expect.poll(() => overflow(page)).toBe(0);
+    await page.screenshot({
+      path: testInfo.outputPath(
+        `${name}-setup-${income ? 'income' : 'empty'}.png`,
+      ),
+      animations: 'disabled',
+      fullPage: true,
+    });
 
     const start = page.getByRole('button', { name: 'Bắt đầu với 6 chiếc lọ' });
-    await expect(start).toBeVisible();
-    if (layout.viewport === MOBILE) {
+    if (viewport === MOBILE) {
       // A full-width action that sits at the bottom of a phone, as drawn.
       const box = await start.boundingBox();
       expect(box).not.toBeNull();
@@ -267,50 +239,54 @@ test('S08 sets the plan up at both widths, with and without a salary', async ({
         Math.round(box!.y + box!.height),
         'action bottom edge',
       ).toBeGreaterThan(MOBILE.height - 120);
+      if (income) await expectTouchable(card.locator('label'), 'income row');
     }
+    await activate(start, viewport);
 
-    await start.click();
-
-    // Saving opens S04: the plan of the open period, with its jars.
-    await expect(page.getByText('Nhịp là gì?', { exact: false })).toBeVisible();
-    await expect(
-      page.getByText('Thiết yếu', { exact: false }).first(),
-    ).toBeVisible();
-
+    // Saving opens S04: the plan of this month, with its jars.
+    await expect(page.getByText('Nhịp là gì?')).toBeVisible();
+    await expect(page.locator('[data-bucket-key]')).toHaveCount(6);
+    await expect(page.locator('[data-bucket-key="essentials"]')).toContainText(
+      income ? '17.600.000' : 'Chưa có hạn mức',
+    );
     await page.reload();
-    await expect(
-      page.getByText('Thiết yếu', { exact: false }).first(),
-    ).toBeVisible();
+    await expect(page.locator('[data-bucket-key]')).toHaveCount(6);
     await expect(start).toHaveCount(0);
+    // The tick of the setup is still off.
+    if (income) {
+      await expect(
+        card.getByRole('checkbox', { name: /Hoàn tiền e2e/ }),
+      ).not.toBeChecked();
+    }
   }
 });
 
 /**
  * S04 with the three states, a jar that has no pace, and the owner's own flow:
- * an envelope and its "Khác" added from the screen, a category mapped to the
+ * an envelope and its "Khác" added from the screen, a category assigned to the
  * envelope, a full cover confirmed, and the method switched.
  */
 test('S04 shows each state in words and covers an envelope the owner set up', async ({
   page,
   request,
 }) => {
-  await page.setExtraHTTPHeaders({ 'x-forwarded-for': '198.51.100.52' });
+  await page.setExtraHTTPHeaders({ 'x-forwarded-for': '198.51.100.55' });
   await signUp(page, request);
   const workspaceId = await workspaceOf(page);
   const categories = await categoriesOf(page, workspaceId);
   const walletId = await walletOf(page, workspaceId);
-  const { today, dayOfMonth } = localDay();
-  // A start day just before today keeps the period young, so a plain spend is
-  // ahead of its pace rather than at it.
-  // Within the days every month has, and as late as today allows.
-  const startDay = Math.min(Math.max(dayOfMonth - 1, 1), 28);
+  const { today, lastDay } = localDay();
+  await record(page, workspaceId, {
+    kind: 'income',
+    amount: '32000000',
+    walletId,
+    categoryId: categories.get('Lương')!.id,
+    day: today,
+  });
 
   await page.goto('/budget');
-  await page.getByLabel('Số tiền').fill('32000000');
-  await page.getByRole('button', { name: /^6 chiếc lọ/ }).click();
-  await page.getByLabel('Ngày bắt đầu kỳ').fill(String(startDay));
   await page.getByRole('button', { name: 'Bắt đầu với 6 chiếc lọ' }).click();
-  await expect(page.getByText('Nhịp là gì?', { exact: false })).toBeVisible();
+  await expect(page.getByText('Nhịp là gì?')).toBeVisible();
 
   // The owner adds an envelope and its "Khác" without leaving S04.
   const desktop = { width: 1280 };
@@ -331,35 +307,37 @@ test('S04 shows each state in words and covers an envelope the owner set up', as
   await addLimit('Ăn uống nhỏ', '1000000', false);
   await addLimit('Khác', '500000', true);
 
-  // A category may be mapped to the envelope, not only to the jar itself.
-  const mapping = await openSetting(page, 'Ánh xạ danh mục', desktop);
+  // A category may be assigned to the envelope, not only to the jar itself.
+  const assign = page.getByRole('region', { name: 'Xếp danh mục' });
   const map = async (category: string, option: string) => {
-    await choose(page, mapping, category, option, desktop);
+    await choose(page, assign, category, option, desktop);
     await expect(
-      mapping.getByRole('button', { name: `${category} ${option}` }),
-    ).toBeEnabled();
+      assign.getByRole('button', { name: `${category} ${option}` }),
+    ).toBeVisible();
   };
   await map('Cà phê', '— Ăn uống nhỏ');
   await map('Khác', '— Khác');
-  // One category stays unclassified, with spending of its own.
-  await map('Mua sắm', 'Chưa phân loại');
-  await page.keyboard.press('Escape');
-  await expect(mapping).toHaveCount(0);
+  // One category stays unassigned, with spending of its own.
+  await map('Mua sắm', 'Chưa xếp');
+  await expect(
+    assign.getByRole('group', { name: 'Chưa xếp' }).getByText('Mua sắm'),
+  ).toBeVisible();
 
   for (const [category, amount] of [
     ['Cà phê', '1200000'],
     ['Khác', '100000'],
     ['Học tập', '10000'],
+    // The whole limit of its jar, so ahead of any day but the last.
+    ['Giải trí', '3200000'],
     ['Mua sắm', '1600000'],
   ] as const) {
-    await spend(
-      page,
-      workspaceId,
-      walletId,
-      categories.get(category)!.id,
+    await record(page, workspaceId, {
+      kind: 'expense',
       amount,
-      today,
-    );
+      walletId,
+      categoryId: categories.get(category)!.id,
+      day: today,
+    });
   }
   await page.reload();
   await expect(page.getByText('Nhịp là gì?', { exact: false })).toBeVisible();
@@ -374,21 +352,29 @@ test('S04 shows each state in words and covers an envelope the owner set up', as
     await expect(
       page.getByText('Trong nhịp').filter({ visible: true }).first(),
     ).toBeVisible();
-    await expect(
-      page
-        .getByText(/Vượt nhịp [\d.]+ ₫/)
-        .filter({ visible: true })
-        .first(),
-    ).toBeVisible();
+    if (!lastDay) {
+      await expect(
+        page
+          .getByText(/Vượt nhịp [\d.]+ ₫/)
+          .filter({ visible: true })
+          .first(),
+      ).toBeVisible();
+    }
     await expect(
       page.getByText('Vượt kế hoạch').filter({ visible: true }).first(),
     ).toBeVisible();
     await expect(
       page.getByText('Lọ để dành').filter({ visible: true }).first(),
     ).toBeVisible();
-    // The unclassified spending stands on its own line, and counts in the total.
-    await expect(page.getByText('Chưa phân loại')).toBeVisible();
-    await expect(page.getByText('1,60 tr').first()).toBeVisible();
+    // Unassigned spending is said under the summary, which leads to its card.
+    await activate(
+      page.getByRole('button', { name: '1 danh mục chưa xếp đã chi 1,60 tr' }),
+      viewport,
+    );
+    await expect(
+      assign.getByRole('heading', { name: 'Xếp danh mục' }),
+    ).toBeFocused();
+    await expect(assign).toBeInViewport();
     await expect(page.getByText('Đã chi', { exact: true })).toBeVisible();
 
     // The savings jar is a jar to set aside: no pace mark on either layout.
@@ -522,142 +508,14 @@ test('S04 shows each state in words and covers an envelope the owner set up', as
 });
 
 /**
- * Closing a period that has ended answers with that period, so the screen asks
- * for the open one again instead of showing history as the current plan.
+ * The two cards of ADR-105 at both widths: what is ticked and assigned here
+ * changes the figures at once, and stays after a reload.
  */
-test('closing a past period leaves the open plan on screen', async ({
-  page,
-  request,
-}) => {
-  await page.setExtraHTTPHeaders({ 'x-forwarded-for': '198.51.100.55' });
-  await signUp(page, request);
-  const workspaceId = await workspaceOf(page);
-  const categories = await categoriesOf(page, workspaceId);
-  const walletId = await walletOf(page, workspaceId);
-  const { today } = localDay();
-  const firstOfThisMonth = `${today.slice(0, 7)}-01`;
-  const previousMonth = new Date(
-    Date.parse(`${firstOfThisMonth}T00:00:00Z`) - 86_400_000,
-  )
-    .toISOString()
-    .slice(0, 7);
-  const inPast = `${previousMonth}-10`;
-
-  await page.goto('/budget');
-  await page.getByLabel('Số tiền').fill('10000000');
-  await page.getByRole('button', { name: /^6 chiếc lọ/ }).click();
-  await page.getByRole('button', { name: 'Bắt đầu với 6 chiếc lọ' }).click();
-  await expect(page.getByText('Nhịp là gì?', { exact: false })).toBeVisible();
-
-  // A transaction of the period that is closed: the image keeps it, and the
-  // open plan does not become the history when that period is written.
-  await spend(
-    page,
-    workspaceId,
-    walletId,
-    categories.get('Ăn uống')!.id,
-    '250000',
-    inPast,
-  );
-
-  const desktop = { width: 1280 };
-  const form = await closePeriod(page, inPast, desktop);
-
-  // The period before this plan has no plan of its own, so it cannot be closed;
-  // the refusal stays in its form, and the open period stays on screen.
-  await expect(form.getByRole('alert')).toBeVisible();
-  await form.getByRole('button', { name: 'Huỷ' }).click();
-  await expect(form).toHaveCount(0);
-  await expect(
-    page.getByRole('button', { name: '6 chiếc lọ' }),
-  ).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText('· kỳ đã chốt')).toHaveCount(0);
-  await expect(page.getByText('Nhịp là gì?', { exact: false })).toBeVisible();
-});
-
-/**
- * Moves the day the workspace's budget started, so the previous month is an
- * ended period that belongs to the plan. The e2e API is the only route to the
- * database this test cannot otherwise reach.
- */
-async function startBudgetOn(
-  request: Parameters<typeof signUp>[1],
-  workspaceId: string,
-  effectiveFrom: string,
-) {
-  const response = await request.get(
-    'http://127.0.0.1:3100/__e2e/budget-start-day',
-    { params: { workspaceId, effectiveFrom } },
-  );
-  expect(response.ok(), await response.text()).toBe(true);
-}
-
-/**
- * Closing an ended period that belongs to the plan succeeds: the screen says
- * so, and the open plan stays on screen as the current period.
- */
-test('closing an ended period of the plan keeps the open plan on screen', async ({
-  page,
-  request,
-}) => {
-  await page.setExtraHTTPHeaders({ 'x-forwarded-for': '198.51.100.56' });
-  await signUp(page, request);
-  const workspaceId = await workspaceOf(page);
-  const categories = await categoriesOf(page, workspaceId);
-  const walletId = await walletOf(page, workspaceId);
-  const { today } = localDay();
-  const firstOfThisMonth = `${today.slice(0, 7)}-01`;
-  const previousMonth = new Date(
-    Date.parse(`${firstOfThisMonth}T00:00:00Z`) - 86_400_000,
-  )
-    .toISOString()
-    .slice(0, 7);
-  const inPast = `${previousMonth}-10`;
-
-  await page.goto('/budget');
-  await page.getByLabel('Số tiền').fill('10000000');
-  await page.getByRole('button', { name: /^6 chiếc lọ/ }).click();
-  await page.getByRole('button', { name: 'Bắt đầu với 6 chiếc lọ' }).click();
-  await expect(page.getByText('Nhịp là gì?', { exact: false })).toBeVisible();
-
-  await spend(
-    page,
-    workspaceId,
-    walletId,
-    categories.get('Ăn uống')!.id,
-    '250000',
-    inPast,
-  );
-  await startBudgetOn(request, workspaceId, `${previousMonth}-01`);
-  await page.reload();
-  await expect(page.getByText('Nhịp là gì?', { exact: false })).toBeVisible();
-
-  const form = await closePeriod(page, inPast, { width: 1280 });
-  await expect(form).toHaveCount(0);
-
-  await expect(
-    page.getByText('Đã chốt kỳ. Kế hoạch đang mở vẫn là kỳ hiện tại.'),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: '6 chiếc lọ' }),
-  ).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText('Nhịp là gì?', { exact: false })).toBeVisible();
-  await expect(page.getByRole('alert')).toHaveCount(0);
-
-  // The refresh reads the open plan again, not the closed period.
-  await page.reload();
-  await expect(page.getByText('Nhịp là gì?', { exact: false })).toBeVisible();
-});
-
-/**
- * The automation block of S04 at both widths (ADR-040): the owner turns both
- * rules on, closes an ended period, moves the leftover it offers, and finds the
- * transfer among the transactions.
- */
-test('the owner moves the leftover of a closed period at both widths', async ({
+test('the income and the categories change the plan at both widths', async ({
   page,
   request,
 }, testInfo) => {
+  test.setTimeout(120_000);
   const layouts = [
     {
       name: 'desktop',
@@ -666,112 +524,189 @@ test('the owner moves the leftover of a closed period at both widths', async ({
     },
     { name: 'mobile', viewport: MOBILE, ip: '198.51.100.162' },
   ];
+  const { today } = localDay();
 
   for (const { name, viewport, ip } of layouts) {
     await freshWorkspace(page, request, ip);
     await page.setViewportSize(viewport);
     const workspaceId = await workspaceOf(page);
-    const base = `/api/workspaces/${workspaceId}`;
     const categories = await categoriesOf(page, workspaceId);
     const walletId = await walletOf(page, workspaceId);
-    const { today } = localDay();
-    const previousMonth = new Date(
-      Date.parse(`${today.slice(0, 7)}-01T00:00:00Z`) - 86_400_000,
-    )
-      .toISOString()
-      .slice(0, 7);
-    const wallets = await page.request.post(`${base}/wallets`, {
-      data: { type: 'bank', name: 'Tiết kiệm', openingBalance: '0' },
-    });
-    expect(wallets.status(), await wallets.text()).toBe(201);
-    const first = (
-      (await (await page.request.get(`${base}/wallets`)).json()) as {
-        wallets: { id: string; name: string }[];
-      }
-    ).wallets.find((wallet) => wallet.id === walletId)!;
-
-    const plan = await page.request.post(`${base}/budget`, {
-      data: { method: 'jars', income: '10000000', startDay: 1 },
-    });
-    expect(plan.status(), await plan.text()).toBe(201);
-    await spend(
-      page,
-      workspaceId,
-      walletId,
-      categories.get('Ăn uống')!.id,
-      '4000000',
-      `${previousMonth}-10`,
+    const of = (category: string) => categories.get(category)!.id;
+    const entry = (
+      kind: 'income' | 'expense',
+      amount: string,
+      category: string,
+      title: string,
+    ) =>
+      record(page, workspaceId, {
+        kind,
+        amount,
+        walletId,
+        categoryId: of(category),
+        day: today,
+        title,
+      });
+    await entry('income', '30000000', 'Lương', 'Lương e2e');
+    await entry('income', '2000000', 'Thu nhập khác', 'Hoàn tiền vé máy bay');
+    await entry('expense', '4000000', 'Ăn uống', 'Đi chợ');
+    await entry('expense', '1600000', 'Mua sắm', 'Áo khoác');
+    const plan = await page.request.post(
+      `/api/workspaces/${workspaceId}/budget`,
+      { data: { method: 'jars' } },
     );
-    await startBudgetOn(request, workspaceId, `${previousMonth}-01`);
+    expect(plan.status(), await plan.text()).toBe(201);
+    const cleared = await page.request.put(
+      `/api/workspaces/${workspaceId}/budget/mapping/${of('Mua sắm')}`,
+      { data: { bucketId: null } },
+    );
+    expect(cleared.status(), await cleared.text()).toBe(200);
 
     await page.goto('/budget');
-    const panel = page.getByRole('region', { name: 'Quy tắc tự động' });
-    await expect(panel).toBeVisible();
-    await expect(
-      panel.getByRole('switch', { name: 'Ngày lương tự chia vào 6 lọ' }),
-    ).toHaveAttribute('aria-checked', 'false');
-    await expect(panel.getByText(/còn dư/)).toHaveCount(0);
-
-    // The ended period is closed by hand, as the job would after its day of grace.
-    await closePeriod(page, `${previousMonth}-10`, viewport);
-    await expect(
-      page.getByText('Đã chốt kỳ. Kế hoạch đang mở vẫn là kỳ hiện tại.'),
-    ).toBeVisible();
-
-    const split = panel.getByRole('switch', {
-      name: 'Ngày lương tự chia vào 6 lọ',
-    });
-    await activate(split, viewport);
-    await expect(split).toHaveAttribute('aria-checked', 'true');
-    const leftover = panel.getByRole('switch', {
-      name: 'Tiền thừa cuối kỳ sang Tiết kiệm',
-    });
-    await activate(leftover, viewport);
-    await expect(leftover).toHaveAttribute('aria-checked', 'true');
-    await expect(panel.getByText(/Kỳ .* còn dư 6,00 tr/)).toBeVisible();
+    const jar = (key: string) => page.locator(`[data-bucket-key="${key}"]`);
+    const income = incomeCard(page, today);
+    const assign = page.getByRole('region', { name: 'Xếp danh mục' });
+    await expect(jar('essentials')).toContainText('17.600.000');
+    await expect(assign.getByRole('group', { name: 'Chưa xếp' })).toContainText(
+      '1,60 tr',
+    );
+    await expect.poll(() => overflow(page)).toBe(0);
     await page.screenshot({
-      path: testInfo.outputPath(`${name}-block.png`),
+      path: testInfo.outputPath(`${name}-plan.png`),
+      animations: 'disabled',
+      fullPage: true,
+    });
+    if (viewport === MOBILE) {
+      await expectTouchable(income.locator('label'), 'income row');
+      await expectTouchable(assign.getByRole('button'), 'category field');
+      await expectTouchable(
+        page
+          .getByRole('region', { name: 'Cài đặt ngân sách' })
+          .locator('li > *'),
+        'setting',
+      );
+    }
+
+    await activate(
+      income.getByRole('checkbox', { name: /Hoàn tiền vé máy bay/ }),
+      viewport,
+    );
+    await expect(jar('essentials')).toContainText('16.500.000');
+    await choose(page, assign, 'Mua sắm', 'Hưởng thụ', viewport);
+    await expect(jar('enjoyment')).toContainText('1.600.000');
+    await expect(
+      page.getByRole('button', { name: /danh mục chưa xếp đã chi/ }),
+    ).toHaveCount(0);
+    // The field moved out of the unassigned, and keeps the focus.
+    await expect(
+      assign.getByRole('button', { name: 'Mua sắm Hưởng thụ' }),
+    ).toBeFocused();
+
+    await page.reload();
+    await expect(jar('essentials')).toContainText('16.500.000');
+    await expect(jar('enjoyment')).toContainText('1.600.000');
+    await expect.poll(() => overflow(page)).toBe(0);
+  }
+});
+
+/**
+ * An earlier month from the picker at both widths: its own figures, without
+ * pace or plan editing, and the current month as it was after coming back.
+ */
+test('an earlier month opens from the picker, and the current one comes back', async ({
+  page,
+  request,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const layouts = [
+    {
+      name: 'desktop',
+      viewport: { width: 1440, height: 900 },
+      ip: '198.51.100.163',
+    },
+    { name: 'mobile', viewport: MOBILE, ip: '198.51.100.164' },
+  ];
+  const { today } = localDay();
+  const past = monthBefore(today);
+  const pastName = `tháng ${Number(past.slice(5))}`;
+
+  for (const { name, viewport, ip } of layouts) {
+    await freshWorkspace(page, request, ip);
+    await page.setViewportSize(viewport);
+    const workspaceId = await workspaceOf(page);
+    const categories = await categoriesOf(page, workspaceId);
+    const walletId = await walletOf(page, workspaceId);
+    for (const [kind, amount, category, day] of [
+      ['income', '30000000', 'Lương', `${past}-05`],
+      ['income', '1000000', 'Thưởng', `${past}-06`],
+      ['expense', '4000000', 'Ăn uống', `${past}-10`],
+      ['expense', '250000', 'Ăn uống', today],
+    ] as const) {
+      await record(page, workspaceId, {
+        kind,
+        amount,
+        walletId,
+        categoryId: categories.get(category)!.id,
+        day,
+      });
+    }
+    const plan = await page.request.post(
+      `/api/workspaces/${workspaceId}/budget`,
+      { data: { method: 'jars' } },
+    );
+    expect(plan.status(), await plan.text()).toBe(201);
+
+    await page.goto('/budget');
+    // This month has no income yet, so the last one stands in.
+    await expect(incomeCard(page, today)).toContainText(
+      `Tạm tính theo ${pastName}`,
+    );
+    const picker = page.getByRole('group', { name: 'Chọn tháng' });
+    await expect(
+      picker.getByRole('button', { name: 'Tháng sau' }),
+    ).toBeDisabled();
+    await activate(
+      picker.getByRole('button', { name: 'Tháng trước' }),
+      viewport,
+    );
+
+    await expect(page.getByText(`Còn lại của ${pastName}`)).toBeVisible();
+    await expect(page.getByText('Tháng đã qua')).toBeVisible();
+    await expect(page.locator('[data-bucket-key="essentials"]')).toContainText(
+      '4.000.000',
+    );
+    await expect(page.getByTestId('pace-tick')).toHaveCount(0);
+    await expect(page.getByText(/₫\/ngày/)).toHaveCount(0);
+    await expect(
+      page.getByRole('region', { name: 'Cài đặt ngân sách' }),
+    ).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '50/30/20' })).toBeDisabled();
+    await expect.poll(() => overflow(page)).toBe(0);
+    await page.screenshot({
+      path: testInfo.outputPath(`${name}-past.png`),
       animations: 'disabled',
       fullPage: true,
     });
 
+    // A tick there keeps the month, and the provisional income follows it.
     await activate(
-      panel.getByRole('button', { name: 'Chuyển tiền dư' }),
+      incomeCard(page, past).getByRole('checkbox', { name: /Thưởng/ }),
       viewport,
     );
-    const sheet = page.getByRole('dialog', { name: 'Chuyển tiền dư' });
-    await sheet.getByRole('textbox', { name: 'Số tiền' }).fill('2000000');
-    // An option shows the wallet's balance after its name.
-    await choose(page, sheet, 'Từ ví', new RegExp(`^${first.name}`), viewport);
-    await choose(page, sheet, 'Về ví', /^Tiết kiệm/, viewport);
-    await page.screenshot({
-      path: testInfo.outputPath(`${name}-sheet.png`),
-      animations: 'disabled',
-    });
-    await activate(
-      sheet.getByRole('button', { name: 'Chuyển', exact: true }),
-      viewport,
+    await expect(page.locator('[data-bucket-key="essentials"]')).toContainText(
+      '16.500.000',
     );
+    await expect(page.getByText(`Còn lại của ${pastName}`)).toBeVisible();
 
-    await expect(sheet).toHaveCount(0);
-    await expect(panel.getByText(/còn dư/)).toHaveCount(0);
-    // It stays gone after a reload: the period was marked as moved.
-    await page.reload();
+    await activate(picker.getByRole('button', { name: 'Tháng sau' }), viewport);
+    await expect(page.getByText('Nhịp là gì?')).toBeVisible();
+    await expect(page.getByTestId('pace-tick')).toHaveCount(4);
     await expect(
-      panel.getByRole('switch', { name: 'Tiền thừa cuối kỳ sang Tiết kiệm' }),
-    ).toHaveAttribute('aria-checked', 'true');
-    await expect(panel.getByText(/còn dư/)).toHaveCount(0);
-
-    await page.goto('/transactions');
-    await expect(page.getByText('Chuyển sang Tiết kiệm')).toBeVisible();
-    await expect(
-      page.locator('xpath=//html'),
-      'horizontal overflow',
+      page.getByRole('region', { name: 'Cài đặt ngân sách' }),
     ).toBeVisible();
-    expect(
-      await page.evaluate(
-        'document.documentElement.scrollWidth - document.documentElement.clientWidth',
-      ),
-    ).toBe(0);
+    await expect(page.getByRole('button', { name: '50/30/20' })).toBeEnabled();
+    await expect(page.locator('[data-bucket-key="essentials"]')).toContainText(
+      '16.500.000',
+    );
   }
 });

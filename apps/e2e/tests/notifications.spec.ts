@@ -76,6 +76,7 @@ async function workspaceOf(page: Page) {
     email: user.email,
     walletId: wallets[0]!.id,
     foodId: categories.find((each) => each.name === 'Ăn uống')!.id,
+    salaryId: categories.find((each) => each.name === 'Lương')!.id,
     post,
     debt,
   };
@@ -111,10 +112,13 @@ test('a member is told, reads it, and switches a type off', async ({
         fullPage: true,
       });
 
-    await workspace.post('/budget', {
-      method: 'jars',
-      income: '32000000',
-      startDay: 1,
+    await workspace.post('/budget', { method: 'jars' });
+    await workspace.post('/transactions', {
+      kind: 'income',
+      amount: '32000000',
+      walletId: workspace.walletId,
+      categoryId: workspace.salaryId,
+      occurredAt: new Date().toISOString(),
     });
     await workspace.post('/transactions', {
       kind: 'expense',

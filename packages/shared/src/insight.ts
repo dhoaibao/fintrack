@@ -16,7 +16,7 @@ import type { CashFlowMonth, OverviewSuggestion } from './schemas/overview.js';
 /** How many months the assets chart can show. */
 export const ASSET_MONTHS = 12;
 
-/** How many months or budget periods a line of a figure card takes. */
+/** How many months a line of a figure card takes. */
 export const TREND_POINTS = 6;
 
 /** The days that "upcoming payments" covers, today included. */
@@ -132,8 +132,8 @@ interface CategorySpending {
 }
 
 /**
- * The category whose spending this period is at least 30% above its average of
- * the past periods, by the most đồng. All in integers: the average is never
+ * The category whose spending this month is at least 30% above its average of
+ * the past months, by the most đồng. All in integers: the average is never
  * rounded before it is compared.
  */
 export function categoryUp(
@@ -194,7 +194,7 @@ export interface SuggestionInput {
   budget: BudgetView;
   /** The deadline goals, as the goal view gives them. */
   goals: readonly Goal[];
-  /** Spending of the open budget period, and of the complete ones before. */
+  /** Spending of the current month, and of the complete ones before. */
   period: CategorySpending;
   past: readonly CategorySpending[];
   categoryName: (categoryId: string) => string | undefined;

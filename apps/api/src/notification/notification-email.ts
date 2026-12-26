@@ -1,6 +1,8 @@
 /** The email of each notification (ADR-038, ADR-070, ADR-081, ADR-090). */
 import {
+  budgetPeriod,
   formatVnd,
+  monthOf,
   type DebtKind,
   type Language,
   type NotificationPayload,
@@ -25,6 +27,12 @@ function dateText(day: string): string {
   return `${dayText(day)}/${year}`;
 }
 
+/** The month of `YYYY-MM-DD` as "12/2026". */
+function monthText(day: string): string {
+  const [year, month] = day.split('-');
+  return `${month}/${year}`;
+}
+
 const money = (amount: bigint) => `${formatVnd(amount)} ₫`;
 
 /** Whole days from one `YYYY-MM-DD` to another. */
@@ -42,11 +50,13 @@ interface NotificationWords {
   jarTitle: (name: string, percent: number) => string;
   jarHeading: (name: string, percent: number) => string;
   jarLabel: string;
-  spentInPeriod: string;
+  spentInMonth: string;
+  spentInDates: string;
   limitCaption: (limit: string) => string;
   limitBadge: (percent: number) => string;
   jar: string;
-  period: string;
+  month: string;
+  dates: string;
   limit: string;
   spent: string;
   over: string;
@@ -89,11 +99,13 @@ const WORDS: Record<Language, NotificationWords> = {
     jarTitle: (name, percent) => `Lọ ${name} đã dùng ${percent}%`,
     jarHeading: (name, percent) => `Lọ ${name} đã dùng ${percent}% hạn mức`,
     jarLabel: 'Cảnh báo ngân sách',
-    spentInPeriod: 'Đã chi trong kỳ',
+    spentInMonth: 'Đã chi trong tháng',
+    spentInDates: 'Đã chi',
     limitCaption: (limit) => `Hạn mức ${limit}`,
     limitBadge: (percent) => `${percent}% hạn mức`,
     jar: 'Lọ',
-    period: 'Kỳ',
+    month: 'Tháng',
+    dates: 'Thời gian',
     limit: 'Hạn mức',
     spent: 'Đã chi',
     over: 'Vượt',
@@ -137,11 +149,13 @@ const WORDS: Record<Language, NotificationWords> = {
     jarHeading: (name, percent) =>
       `${name} jar has used ${percent}% of its limit`,
     jarLabel: 'Budget alert',
-    spentInPeriod: 'Spent in the period',
+    spentInMonth: 'Spent in the month',
+    spentInDates: 'Spent',
     limitCaption: (limit) => `Limit ${limit}`,
     limitBadge: (percent) => `${percent}% of limit`,
     jar: 'Jar',
-    period: 'Period',
+    month: 'Month',
+    dates: 'Dates',
     limit: 'Limit',
     spent: 'Spent',
     over: 'Over',
@@ -213,11 +227,15 @@ function partsOf(
   if (payload.type === 'jar_alert') {
     const { spent, limit, bucketName, percent } = payload;
     const tone = spent >= limit ? 'danger' : 'warning';
+    const { periodStart, periodEnd } = payload;
+    const month = budgetPeriod(monthOf(periodStart));
+    // An alert from before ADR-105 may name a period that is no month.
+    const isMonth = month.start === periodStart && month.end === periodEnd;
     return {
       title: words.jarTitle(bucketName, percent),
       label: words.jarLabel,
       amount: {
-        label: words.spentInPeriod,
+        label: isMonth ? words.spentInMonth : words.spentInDates,
         value: formatVnd(spent),
         caption: words.limitCaption(money(limit)),
         badge: { text: words.limitBadge(percent), tone },
@@ -226,10 +244,12 @@ function partsOf(
       heading: words.jarHeading(bucketName, percent),
       rows: [
         { label: words.jar, value: bucketName },
-        {
-          label: words.period,
-          value: `${dateText(payload.periodStart)} – ${dateText(payload.periodEnd)}`,
-        },
+        isMonth
+          ? { label: words.month, value: monthText(periodStart) }
+          : {
+              label: words.dates,
+              value: `${dateText(periodStart)} – ${dateText(periodEnd)}`,
+            },
         { label: words.limit, value: money(limit) },
         { label: words.spent, value: money(spent) },
       ],

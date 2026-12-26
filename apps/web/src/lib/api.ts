@@ -3,7 +3,6 @@ import {
   aiProvidersSchema,
   aiProviderTestSchema,
   apiErrorSchema,
-  budgetAutomationSchema,
   budgetViewSchema,
   categorySchema,
   confirmPendingItemInputSchema,
@@ -48,16 +47,12 @@ import {
   type AiProviderTest,
   type ApiErrorCode,
   type ApiErrorDetail,
-  type BudgetAutomation,
-  type BudgetAutomationUpdate,
   type BudgetBucketCreate,
   type BudgetBucketUpdate,
   type BudgetCover,
-  type BudgetLeftoverMove,
   type BudgetMethod,
   type BudgetPlanUpdate,
   type BudgetSetup,
-  type BudgetStartDayChange,
   type BudgetView,
   type Category,
   type ConfirmPendingItemInput,
@@ -719,31 +714,26 @@ function budgetPath(workspaceId: string, tail = ''): string {
   return `/api/workspaces/${workspaceId}/budget${tail}`;
 }
 
+const monthQuery = (month: string | null) => (month ? `?month=${month}` : '');
+
+/** The budget of one month, by default the current one. */
 export async function fetchBudget(
   workspaceId: string,
-  options: { periodStart?: string; signal?: AbortSignal } = {},
+  options: { month?: string | null; signal?: AbortSignal } = {},
 ): Promise<BudgetView> {
-  const query = options.periodStart
-    ? `?periodStart=${encodeURIComponent(options.periodStart)}`
-    : '';
-  return requestJson(budgetPath(workspaceId, query), {
-    schema: budgetViewSchema,
-    signal: options.signal,
-  });
+  return requestJson(
+    budgetPath(workspaceId, monthQuery(options.month ?? null)),
+    { schema: budgetViewSchema, signal: options.signal },
+  );
 }
 
 export async function setupBudget(
   workspaceId: string,
   input: BudgetSetup,
 ): Promise<BudgetView> {
-  const body = {
-    method: input.method,
-    income: input.income.toString(),
-    startDay: input.startDay,
-  };
   return requestJson(budgetPath(workspaceId), {
     method: 'POST',
-    body,
+    body: { method: input.method },
     schema: budgetViewSchema,
   });
 }
@@ -754,23 +744,22 @@ export async function updateBudgetPlan(
 ): Promise<BudgetView> {
   return requestJson(budgetPath(workspaceId), {
     method: 'PATCH',
-    body: {
-      ...(input.method !== undefined && { method: input.method }),
-      ...(input.income !== undefined && { income: input.income.toString() }),
-    },
+    body: { method: input.method },
     schema: budgetViewSchema,
   });
 }
 
-export async function changeBudgetStartDay(
+/** Ticks or unticks one income. Answers with the month it was ticked in. */
+export async function setBudgetIncome(
   workspaceId: string,
-  input: BudgetStartDayChange,
+  transactionId: string,
+  included: boolean,
+  month: string | null,
 ): Promise<BudgetView> {
-  return requestJson(budgetPath(workspaceId, '/start-day'), {
-    method: 'POST',
-    body: { startDay: input.startDay },
-    schema: budgetViewSchema,
-  });
+  return requestJson(
+    budgetPath(workspaceId, `/income/${transactionId}${monthQuery(month)}`),
+    { method: 'PUT', body: { included }, schema: budgetViewSchema },
+  );
 }
 
 export async function createBudgetBucket(
@@ -829,16 +818,17 @@ export async function deleteBudgetBucket(
   });
 }
 
+/** Counts for every month. Answers with the month it was assigned in. */
 export async function setBudgetMapping(
   workspaceId: string,
   categoryId: string,
   bucketId: string | null,
+  month: string | null,
 ): Promise<BudgetView> {
-  return requestJson(budgetPath(workspaceId, `/mapping/${categoryId}`), {
-    method: 'PUT',
-    body: { bucketId },
-    schema: budgetViewSchema,
-  });
+  return requestJson(
+    budgetPath(workspaceId, `/mapping/${categoryId}${monthQuery(month)}`),
+    { method: 'PUT', body: { bucketId }, schema: budgetViewSchema },
+  );
 }
 
 export async function coverBudgetBucket(
@@ -856,62 +846,6 @@ export async function coverBudgetBucket(
       expectedBucketLimit: input.expectedBucketLimit.toString(),
       expectedSourceLimit: input.expectedSourceLimit.toString(),
     },
-    schema: budgetViewSchema,
-  });
-}
-
-export async function fetchBudgetAutomation(
-  workspaceId: string,
-  options: { signal?: AbortSignal } = {},
-): Promise<BudgetAutomation> {
-  return requestJson(budgetPath(workspaceId, '/automation'), {
-    schema: budgetAutomationSchema,
-    signal: options.signal,
-  });
-}
-
-/** Sends only the switches that are given, so no other one is put back. */
-export async function updateBudgetAutomation(
-  workspaceId: string,
-  input: BudgetAutomationUpdate,
-): Promise<BudgetAutomation> {
-  return requestJson(budgetPath(workspaceId, '/automation'), {
-    method: 'PATCH',
-    body: {
-      ...(input.splitOnPayday !== undefined && {
-        splitOnPayday: input.splitOnPayday,
-      }),
-      ...(input.suggestLeftover !== undefined && {
-        suggestLeftover: input.suggestLeftover,
-      }),
-    },
-    schema: budgetAutomationSchema,
-  });
-}
-
-export async function moveBudgetLeftover(
-  workspaceId: string,
-  input: BudgetLeftoverMove,
-): Promise<BudgetAutomation> {
-  return requestJson(budgetPath(workspaceId, '/leftover'), {
-    method: 'POST',
-    body: {
-      periodStart: input.periodStart,
-      amount: input.amount.toString(),
-      walletId: input.walletId,
-      toWalletId: input.toWalletId,
-    },
-    schema: budgetAutomationSchema,
-  });
-}
-
-export async function closeBudgetPeriod(
-  workspaceId: string,
-  periodStart: string,
-): Promise<BudgetView> {
-  return requestJson(budgetPath(workspaceId, '/close'), {
-    method: 'POST',
-    body: { periodStart },
     schema: budgetViewSchema,
   });
 }

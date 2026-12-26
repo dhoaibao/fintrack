@@ -29,7 +29,7 @@ export const GOALS_COPY = defineCopy(
     noFund: 'Chưa có quỹ khẩn cấp',
     noFundText:
       'Quỹ khẩn cấp cho biết bạn sống được mấy tháng nếu mất thu nhập.',
-    noBasis: 'Cần ít nhất một kỳ chi tiêu trọn vẹn để tính số tháng.',
+    noBasis: 'Cần ít nhất một tháng chi tiêu trọn vẹn để tính số tháng.',
     noGoals: 'Chưa có mục tiêu nào có hạn.',
     goalsLabel: 'Mục tiêu có hạn',
     totalSaved: 'Tổng đang để dành',
@@ -65,7 +65,7 @@ export const GOALS_COPY = defineCopy(
     noFund: 'No emergency fund yet',
     noFundText:
       'An emergency fund shows how many months you could live without income.',
-    noBasis: 'At least one full period of spending is needed to count months.',
+    noBasis: 'At least one full month of spending is needed to count months.',
     noGoals: 'No goals with a deadline yet.',
     goalsLabel: 'Goals with a deadline',
     totalSaved: 'Total set aside',

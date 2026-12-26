@@ -33,7 +33,8 @@ const base = `/api/workspaces/${WS_ID}`;
 function open(method: BudgetMethod, setAside: bigint) {
   const view: BudgetView = {
     ...BUDGET,
-    plan: { ...BUDGET.plan!, method, income: 20_000_000n },
+    plan: { ...BUDGET.plan!, method },
+    income: { ...BUDGET.income, total: 20_000_000n },
     spentTotal: 5_000_000n,
     setAside,
   };
@@ -58,14 +59,6 @@ function open(method: BudgetMethod, setAside: bigint) {
       if (url === `${base}/wallets`) return json(WALLETS);
       if (url === `${base}/categories`) {
         return json({ categories: CATEGORIES });
-      }
-      if (url === `${base}/budget/automation`) {
-        return json({
-          splitOnPayday: false,
-          suggestLeftover: false,
-          splitPeriodStart: null,
-          leftover: null,
-        });
       }
       if (url.startsWith(`${base}/budget`)) return json(view);
       return json({ code: 'NOT_FOUND', message: 'Not found' }, 404);
@@ -93,17 +86,17 @@ describe('the set-aside figure of S04 (ADR-095)', () => {
     'is shown for %s and comes off what is left',
     async (method) => {
       open(method, 1_000_000n);
-      await screen.findByText('Còn lại kỳ này');
+      await screen.findByText('Còn lại tháng này');
 
       expect(figure('Đã để dành')).toContain('1.000.000');
       expect(figure('Đã chi')).toContain('5.000.000');
-      expect(figure('Còn lại kỳ này')).toContain('14.000.000');
+      expect(figure('Còn lại tháng này')).toContain('14.000.000');
     },
   );
 
   it('is shown at 0 too', async () => {
     open('jars', 0n);
-    await screen.findByText('Còn lại kỳ này');
+    await screen.findByText('Còn lại tháng này');
 
     expect(figure('Đã để dành')).toContain('0');
   });
@@ -112,7 +105,7 @@ describe('the set-aside figure of S04 (ADR-095)', () => {
     'is not shown for %s',
     async (method) => {
       open(method, 0n);
-      await screen.findByText('Còn lại kỳ này');
+      await screen.findByText('Còn lại tháng này');
 
       expect(figure('Đã để dành')).toBeNull();
     },

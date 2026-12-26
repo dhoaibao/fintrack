@@ -48,7 +48,6 @@ test('a new account goes through the getting-started card', async ({
       .getByRole('link', { name: /^Chọn phương pháp ngân sách/ })
       .click();
     await expect(page).toHaveURL(/\/budget$/);
-    await page.getByLabel('Số tiền').fill('32000000');
     await page.getByRole('button', { name: /^6 chiếc lọ/ }).click();
     await page.getByRole('button', { name: 'Bắt đầu với 6 chiếc lọ' }).click();
     await expect(page.getByText('Nhịp là gì?', { exact: false })).toBeVisible();

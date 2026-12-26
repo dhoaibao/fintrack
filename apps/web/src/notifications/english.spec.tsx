@@ -185,9 +185,7 @@ describe.each([1440, 390])('notifications in English at %ipx', (width) => {
     ).toBeTruthy();
     expect(dialog.getByText('Thiết yếu jar is 90% used')).toBeTruthy();
     expect(
-      dialog.getByText(
-        'Spent 15.840.000 ₫ / 17.600.000 ₫ in the period 01/11–30/11.',
-      ),
+      dialog.getByText('Spent 15.840.000 ₫ / 17.600.000 ₫ in November.'),
     ).toBeTruthy();
     expect(dialog.getByText('Today · 08:00')).toBeTruthy();
     expect(

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { budgetLeft } from './budget-figures.js';
 import { BUDGET } from './test-data.js';
 
-describe('what the period has left (ADR-095)', () => {
-  const income = BUDGET.plan!.income;
+describe('what the month has left (ADR-095)', () => {
+  const income = BUDGET.income.total;
   const before = budgetLeft(BUDGET)!;
 
   it('takes what was set aside off what is left and the figure per day', () => {

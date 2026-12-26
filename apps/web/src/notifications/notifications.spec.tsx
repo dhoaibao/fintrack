@@ -246,7 +246,7 @@ describe('the list (AC-2, AC-3)', () => {
       const rows = within(await list()).getAllByRole('listitem');
       expect(rows.map((row) => row.textContent)).toEqual([
         'Thẻ VIB đến hạn 05/12Trả đủ 6.420.000 ₫ để không bị tính lãi.Hôm nay · 08:00Chưa đọc',
-        'Lọ Thiết yếu đã dùng 90%Đã chi 15.840.000 ₫ / 17.600.000 ₫ trong kỳ 01/11–30/11.28/11 · 17:30',
+        'Lọ Thiết yếu đã dùng 90%Đã chi 15.840.000 ₫ / 17.600.000 ₫ trong tháng 11.28/11 · 17:30',
       ]);
       await waitFor(() =>
         expect(server.writes).toEqual([

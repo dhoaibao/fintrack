@@ -1,6 +1,6 @@
 # ADR-036: Goals and funds
 
-- Status: Accepted; [ADR-052](ADR-052-redesign-goals.md) rebuilds the screens.
+- Status: Accepted; [ADR-052](ADR-052-redesign-goals.md) rebuilds the screens, and [ADR-105](ADR-105-budget-calendar-month.md) averages calendar months.
 - Date: 2026-11-30
 - Supersedes: parts of the [architecture spec](../specs/architecture.md#data), in the columns of `goals` and `goal_contributions`.
 

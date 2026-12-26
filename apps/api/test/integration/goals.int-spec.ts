@@ -408,11 +408,8 @@ describe('goals and funds', () => {
     const m = await member('Nam');
     const max = '999999999999999';
     const huge = BigInt(max);
-    const previous = budgetPeriod(
-      addDays(budgetPeriod(localToday(), 1).start, -1),
-      1,
-    );
-    // Two expenses of the cap in one period, paid from a card.
+    const previous = budgetPeriod(addMonths(monthOf(localToday()), -1));
+    // Two expenses of the cap in one month, paid from a card.
     const card = await m.wallet('credit');
     for (let count = 0; count < 2; count += 1) {
       await m.agent
@@ -470,18 +467,14 @@ describe('goals and funds', () => {
     expect(await m.view()).toEqual(view);
   });
 
-  it('averages the last 3 complete periods since the workspace began (AC-6)', async () => {
+  it('averages the last 3 complete months since the workspace began (AC-6)', async () => {
     const m = await member('Minh');
     const fundWallet = await m.wallet('bank', '52000000');
     await m.createGoal({ kind: 'emergency', months: 6, walletId: fundWallet });
-    // The newest complete period first; the start day of a new workspace is 1.
-    const periods: { start: string; end: string }[] = [];
-    let day = budgetPeriod(localToday(), 1).start;
-    for (let index = 0; index < 4; index += 1) {
-      const period = budgetPeriod(addDays(day, -1), 1);
-      periods.push(period);
-      day = period.start;
-    }
+    // The newest complete month first.
+    const periods = [1, 2, 3, 4].map((back) =>
+      budgetPeriod(addMonths(monthOf(localToday()), -back)),
+    );
     const spend = (date: string, amount: string, extra: object = {}) =>
       m.agent
         .post(`${m.base}/transactions`)
@@ -499,7 +492,7 @@ describe('goals and funds', () => {
     await spend(periods[2]!.start, '14500000', {
       split: { totalAmount: '29000000', peopleCount: 2 },
     });
-    // Too old to count once three newer ones do, the current period, and a
+    // Too old to count once three newer ones do, the current month, and a
     // transfer: none of them is part of the average.
     await spend(periods[3]!.start, '99000000');
     await spend(localToday(), '7000000');
@@ -520,7 +513,7 @@ describe('goals and funds', () => {
         .set({ createdAt: new Date(`${date}T00:00:00+07:00`) })
         .where(eq(workspaces.id, m.workspaceId));
 
-    // Created inside the third period back: that one is not complete.
+    // Created inside the third month back: that one is not complete.
     await startedAt(addDays(periods[2]!.start, 1));
     expect((await m.view()).basis.periods.map((each) => each.start)).toEqual([
       periods[0]!.start,

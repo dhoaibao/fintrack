@@ -16,6 +16,7 @@ import { sampleView } from '../debts/test-data.js';
 import { createAppRouter } from '../routes.js';
 import { layoutStorageKey } from './layout-store.js';
 import {
+  BUDGET,
   CASH_ID,
   DEBT_ID,
   EARLIER,
@@ -310,7 +311,7 @@ describe('S01 on a desktop', () => {
     // A jar to set aside has no pace, so no mark.
     expect(within(jars[1]!).queryByTestId('pace-mark')).toBeNull();
     expect(within(jars[0]!).getByTestId('pace-mark')).toBeTruthy();
-    expect(budget.textContent).toContain('Đã chi kỳ này');
+    expect(budget.textContent).toContain('Đã chi tháng này');
     expect(
       within(budget)
         .getByRole('link', { name: 'Xem ngân sách' })
@@ -652,6 +653,26 @@ describe('S01 on a phone', () => {
   });
 });
 
+describe('an income that is an estimate (AC-14)', () => {
+  const budget = (provisionalFrom: string | null) => ({
+    ...BUDGET,
+    plan: { method: 'jars', revision: 1 },
+    income: { total: '32000000', provisionalFrom, transactions: [] },
+  });
+
+  it('is marked in the budget of the month', async () => {
+    open({ budget: budget('2026-10') });
+    const jars = await region(BUDGET_TITLE);
+    expect(jars.textContent).toContain('Thu nhập tạm tính theo tháng 10');
+  });
+
+  it('is not marked once the month has its own', async () => {
+    open({ budget: budget(null) });
+    const jars = await region(BUDGET_TITLE);
+    expect(jars.textContent).not.toContain('tạm tính');
+  });
+});
+
 describe('the layout of S01', () => {
   async function flip(name: string) {
     const actions = user();
@@ -795,11 +816,11 @@ describe('the states of S01', () => {
     await screen.findByText('Thẻ VIB đến hạn 28/11');
     await actions.click(screen.getByRole('button', { name: 'Để sau' }));
     expect(screen.queryByText('Thẻ VIB đến hạn 28/11')).toBeNull();
-    expect(screen.getByText('Cà phê kỳ này nhiều hơn 37%')).toBeTruthy();
+    expect(screen.getByText('Cà phê tháng này nhiều hơn 37%')).toBeTruthy();
     first.unmount();
 
     open();
-    await screen.findByText('Cà phê kỳ này nhiều hơn 37%');
+    await screen.findByText('Cà phê tháng này nhiều hơn 37%');
     expect(screen.queryByText('Thẻ VIB đến hạn 28/11')).toBeNull();
     await actions.click(screen.getByRole('button', { name: 'Để sau' }));
     noRegion('Gợi ý');

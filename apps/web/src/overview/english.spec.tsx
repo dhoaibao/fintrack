@@ -15,12 +15,14 @@ import {
 } from './copy.js';
 import { totalLabel } from './figures.js';
 import {
+  BUDGET,
   FOOD,
   INSIGHTS,
   NOW,
   OTHER,
   overviewFetch,
   phoneMedia,
+  type Answers,
 } from './test-data.js';
 import { categoryColors, categorySegments } from './visuals.js';
 
@@ -55,14 +57,14 @@ vi.mock('../lib/auth-client.js', () => ({
   },
 }));
 
-function open(width: number) {
+function open(width: number, answers: Answers = {}) {
   Object.defineProperty(window, 'innerWidth', {
     value: width,
     writable: true,
     configurable: true,
   });
   if (width < 768) vi.stubGlobal('matchMedia', phoneMedia());
-  vi.stubGlobal('fetch', overviewFetch());
+  vi.stubGlobal('fetch', overviewFetch(answers));
   const router = createAppRouter(
     createMemoryHistory({ initialEntries: ['/'] }),
   );
@@ -103,6 +105,10 @@ describe('the words of S01 in English', () => {
     expect(suggestionWords(INSIGHTS.suggestions[0]!, 'en').text).toBe(
       'Pay the full 6.420.000 ₫ before the due date to avoid interest.',
     );
+    expect(suggestionWords(INSIGHTS.suggestions[1]!, 'en')).toMatchObject({
+      title: 'Cà phê is up 37% this month',
+      text: 'Spent 1.240.000 ₫. Earlier months averaged 900.000 ₫.',
+    });
   });
 });
 
@@ -146,6 +152,25 @@ describe('S01 in English', () => {
     const goals = await screen.findByRole('region', { name: 'Goals & funds' });
     await screen.findByText('6 months covered by 06/2027');
     expect(goals.textContent).toContain('Needs more');
+  });
+
+  it('says month, and marks an income that is an estimate', async () => {
+    open(1440, {
+      budget: {
+        ...BUDGET,
+        plan: { method: 'jars', revision: 1 },
+        income: {
+          total: '32000000',
+          provisionalFrom: '2026-10',
+          transactions: [],
+        },
+      },
+    });
+    const jars = await screen.findByRole('region', {
+      name: 'Budget for November',
+    });
+    expect(jars.textContent).toContain('Spent this month');
+    expect(jars.textContent).toContain('Income estimated from October');
   });
 
   it('draws the phone', async () => {

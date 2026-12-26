@@ -1,29 +1,22 @@
 import {
-  budgetAutomationSchema,
-  budgetAutomationUpdateSchema,
   budgetBucketCreateSchema,
   budgetBucketUpdateSchema,
-  budgetCloseSchema,
   budgetCoverSchema,
-  budgetLeftoverMoveSchema,
+  budgetIncomeUpdateSchema,
   budgetMappingUpdateSchema,
   budgetPlanUpdateSchema,
   budgetSetupSchema,
   budgetSharesSchema,
-  budgetStartDayChangeSchema,
   budgetViewQuerySchema,
   budgetViewSchema,
-  type BudgetAutomationUpdate,
   type BudgetBucketCreate,
   type BudgetBucketUpdate,
-  type BudgetClose,
   type BudgetCover,
-  type BudgetLeftoverMove,
+  type BudgetIncomeUpdate,
   type BudgetMappingUpdate,
   type BudgetPlanUpdate,
   type BudgetSetup,
   type BudgetShares,
-  type BudgetStartDayChange,
   type BudgetViewQuery,
 } from '@fintrack/shared';
 import {
@@ -63,48 +56,10 @@ export class BudgetController {
     @Query({ schema: budgetViewQuerySchema }) query: BudgetViewQuery,
   ) {
     const view = await this.budgetService.getView(workspaceId, {
-      periodStart: query.periodStart,
+      month: query.month,
       language: await this.users.languageOf(session.user.id),
     });
     return z.encode(budgetViewSchema, view);
-  }
-
-  @Get('automation')
-  async automation(@Param('workspaceId') workspaceId: string) {
-    return z.encode(
-      budgetAutomationSchema,
-      await this.budgetService.getAutomation(workspaceId),
-    );
-  }
-
-  @Patch('automation')
-  async updateAutomation(
-    @Session() session: UserSession,
-    @Param('workspaceId') workspaceId: string,
-    @Body({ schema: budgetAutomationUpdateSchema })
-    body: BudgetAutomationUpdate,
-  ) {
-    const automation = await this.budgetWriteService.updateAutomation(
-      workspaceId,
-      session.user.id,
-      body,
-    );
-    return z.encode(budgetAutomationSchema, automation);
-  }
-
-  @Post('leftover')
-  @HttpCode(HttpStatus.OK)
-  async moveLeftover(
-    @Session() session: UserSession,
-    @Param('workspaceId') workspaceId: string,
-    @Body({ schema: budgetLeftoverMoveSchema }) body: BudgetLeftoverMove,
-  ) {
-    const automation = await this.budgetWriteService.moveLeftover(
-      workspaceId,
-      session.user.id,
-      body,
-    );
-    return z.encode(budgetAutomationSchema, automation);
   }
 
   @Post()
@@ -145,21 +100,6 @@ export class BudgetController {
       workspaceId,
       session.user.id,
       body,
-    );
-    return z.encode(budgetViewSchema, view);
-  }
-
-  @Post('start-day')
-  @HttpCode(HttpStatus.OK)
-  async changeStartDay(
-    @Session() session: UserSession,
-    @Param('workspaceId') workspaceId: string,
-    @Body({ schema: budgetStartDayChangeSchema }) body: BudgetStartDayChange,
-  ) {
-    const view = await this.budgetWriteService.changeStartDay(
-      workspaceId,
-      session.user.id,
-      body.startDay,
     );
     return z.encode(budgetViewSchema, view);
   }
@@ -208,11 +148,30 @@ export class BudgetController {
     return z.encode(budgetViewSchema, view);
   }
 
+  @Put('income/:transactionId')
+  async setIncome(
+    @Session() session: UserSession,
+    @Param('workspaceId') workspaceId: string,
+    @Param('transactionId') transactionId: string,
+    @Query({ schema: budgetViewQuerySchema }) query: BudgetViewQuery,
+    @Body({ schema: budgetIncomeUpdateSchema }) body: BudgetIncomeUpdate,
+  ) {
+    const view = await this.budgetWriteService.setIncome(
+      workspaceId,
+      session.user.id,
+      transactionId,
+      body.included,
+      query.month,
+    );
+    return z.encode(budgetViewSchema, view);
+  }
+
   @Put('mapping/:categoryId')
   async setMapping(
     @Session() session: UserSession,
     @Param('workspaceId') workspaceId: string,
     @Param('categoryId') categoryId: string,
+    @Query({ schema: budgetViewQuerySchema }) query: BudgetViewQuery,
     @Body({ schema: budgetMappingUpdateSchema }) body: BudgetMappingUpdate,
   ) {
     const view = await this.budgetWriteService.setMapping(
@@ -220,6 +179,7 @@ export class BudgetController {
       session.user.id,
       categoryId,
       body.bucketId,
+      query.month,
     );
     return z.encode(budgetViewSchema, view);
   }
@@ -235,21 +195,6 @@ export class BudgetController {
       workspaceId,
       session.user.id,
       body,
-    );
-    return z.encode(budgetViewSchema, view);
-  }
-
-  @Post('close')
-  @HttpCode(HttpStatus.OK)
-  async close(
-    @Session() session: UserSession,
-    @Param('workspaceId') workspaceId: string,
-    @Body({ schema: budgetCloseSchema }) body: BudgetClose,
-  ) {
-    const view = await this.budgetWriteService.close(
-      workspaceId,
-      session.user.id,
-      body.periodStart,
     );
     return z.encode(budgetViewSchema, view);
   }

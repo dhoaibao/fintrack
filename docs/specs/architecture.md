@@ -61,7 +61,7 @@ The browser tests start the API through their own entry, never through productio
 | `wallet` | Wallets, bank accounts, credit cards, balances | S01, S03 |
 | `transaction` | Transactions, wallet transfers, split expenses, recurring transactions, statement import | S03 |
 | `category` | Categories, auto-categorization rules | S03, S04 |
-| `budget` | 6 jars, 50/30/20, envelopes, zero-based; budget periods; pace calculation | S04 |
+| `budget` | 6 jars, 50/30/20, envelopes, zero-based; the income and the pace of a calendar month | S04 |
 | `goal` | Goals, emergency fund, auto-contribution | S05 |
 | `debt` | Debts, repayment schedules, Avalanche/Snowball simulation | S06 |
 | `ai` | Provider profiles, fallback chain, parsing, learning from corrections | S02, S07 |
@@ -83,7 +83,8 @@ Modules call each other only through exported services and never access another 
 | `transactions` | kind (expense, income, transfer, adjustment_in, adjustment_out), amount, wallet_id, to_wallet_id, category_id, occurred_at, title, note, source, ai_parse_id, recurring_rule_id, recurring_on (date), deleted_at |
 | `transaction_splits` | transaction_id, total_amount, people_count, my_share |
 | `recurring_rules` | workspace_id, kind, amount, wallet_id, category_id, title, note, rrule, starts_on, next_run_on (date), paused_at, pause_reason, deleted_at, created_by |
-| `budget_plans` | method, period_start, period_end, income |
+| `budget_plans` | method, revision; income, status, and the split and leftover columns are unused ([ADR-105](../decisions/ADR-105-budget-calendar-month.md)) |
+| `budget_income_exclusions` | workspace_id, transaction_id: an income that the owner unticked |
 | `budget_buckets` | plan_id, kind (jar, envelope, group), name, percent_bps, amount, parent_id |
 | `bucket_categories` | bucket_id, category_id |
 | `goals` | workspace_id, kind (emergency, sinking), name, icon, target, deadline (date), months, wallet_id, auto_amount, auto_day, auto_wallet_id, next_contribution_on (date), deleted_at, created_by |
@@ -125,7 +126,7 @@ Modules call each other only through exported services and never access another 
 | --- | --- | --- |
 | 1. Foundation and bookkeeping | [phase-1-foundation.md](phase-1-foundation.md) | Used daily by its author on a local machine; tests and build pass |
 | 2. AI quick add | [phase-2-ai-quick-add.md](phase-2-ai-quick-add.md) | Slices 1–6 and 8 meet their acceptance criteria; no accuracy target ([ADR-030](../decisions/ADR-030-no-ai-evaluation.md)) |
-| 3. Financial planning | [phase-3-financial-planning.md](phase-3-financial-planning.md) | One full budget period closed on real data |
+| 3. Financial planning | [phase-3-financial-planning.md](phase-3-financial-planning.md) | The user accepts it after trying the calendar-month budget |
 | 4. Features for opening to others | [phase-4-public-launch.md](phase-4-public-launch.md), requirements 1–3 | Statement import, PWA, and account and data features pass the checks that need no server |
 | Last: deployment and opening to others | [phase-2-first-deployment.md](phase-2-first-deployment.md) and [phase-4-public-launch.md](phase-4-public-launch.md), requirements 4–5 | Running on the VPS with backups; 5 trial users for 1 month with no data loss |
 

@@ -123,7 +123,10 @@ export const OVERVIEW_COPY = defineCopy(
     columnWallet: 'Ví',
     columnTime: 'Giờ',
     columnAmount: 'Số tiền',
-    spentThisPeriod: 'Đã chi kỳ này',
+    spentThisMonth: 'Đã chi tháng này',
+    provisionalIncome: (month: string) =>
+      `Thu nhập tạm tính theo ${formatMonthChipLabel(month).toLowerCase()}`,
+    jarNoLimit: 'Chưa có hạn mức',
     paceLegend: 'Vạch dọc là nhịp chi đều đến hôm nay',
     customizeIntro:
       'Chọn khối hiện trên Tổng quan. Lựa chọn được lưu trên trình duyệt này.',
@@ -254,7 +257,10 @@ export const OVERVIEW_COPY = defineCopy(
     columnWallet: 'Wallet',
     columnTime: 'Time',
     columnAmount: 'Amount',
-    spentThisPeriod: 'Spent this period',
+    spentThisMonth: 'Spent this month',
+    provisionalIncome: (month) =>
+      `Income estimated from ${formatMonthChipLabel(month, 'en')}`,
+    jarNoLimit: 'No limit yet',
     paceLegend: 'The vertical mark is even spending up to today',
     customizeIntro:
       'Choose the blocks shown on Overview. The choice is saved in this browser.',
@@ -381,7 +387,7 @@ const WORDS = defineCopy(
     over: 'vượt kế hoạch',
     noLimit: 'chưa có hạn mức',
     nearlyUsed: (days: number) => `sắp hết · ${days} ngày`,
-    nearlyUsedLastDay: 'sắp hết · ngày cuối kỳ',
+    nearlyUsedLastDay: 'sắp hết · ngày cuối tháng',
     leftToSpend: 'còn lại để tiêu',
     neededPerMonth: (amount: string) => `Cần ${amount} mỗi tháng`,
     due: (month: string) => `Hạn ${month}`,
@@ -411,9 +417,9 @@ const WORDS = defineCopy(
       `Đã có ${saved} trên ${target}, hạn ${deadline}. Cần góp ${needed} mỗi tháng.`,
     viewGoal: 'Xem mục tiêu',
     categoryUp: (name: string, percent: string) =>
-      `${name} kỳ này nhiều hơn ${percent}%`,
+      `${name} tháng này nhiều hơn ${percent}%`,
     categorySpent: (spent: string, average: string) =>
-      `Đã chi ${spent}. Trung bình các kỳ trước là ${average}.`,
+      `Đã chi ${spent}. Trung bình các tháng trước là ${average}.`,
   },
   {
     morning: 'Good morning',
@@ -456,9 +462,9 @@ const WORDS = defineCopy(
     goalProgress: (saved, target, deadline, needed) =>
       `${saved} of ${target} saved, due ${deadline}. Add ${needed} a month.`,
     viewGoal: 'View goal',
-    categoryUp: (name, percent) => `${name} is up ${percent}% this period`,
+    categoryUp: (name, percent) => `${name} is up ${percent}% this month`,
     categorySpent: (spent, average) =>
-      `Spent ${spent}. Earlier periods averaged ${average}.`,
+      `Spent ${spent}. Earlier months averaged ${average}.`,
   },
 );
 

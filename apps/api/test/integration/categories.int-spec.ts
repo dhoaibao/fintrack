@@ -205,10 +205,7 @@ describe('Custom categories integration', () => {
       (await m.create(INPUT).expect(201)).body,
     );
     const wallets = await m.agent.get(`${m.base}/wallets`).expect(200);
-    await m.agent
-      .post(`${m.base}/budget`)
-      .send({ method: 'jars', income: '10000000', startDay: 1 })
-      .expect(201);
+    await m.agent.post(`${m.base}/budget`).send({ method: 'jars' }).expect(201);
     await m.agent
       .post(`${m.base}/transactions`)
       .send({

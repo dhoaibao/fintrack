@@ -1,8 +1,8 @@
 # Budget by calendar month
 
-- Status: draft
-- Backlog item, written on 2026-12-25 against `6616e22`. Nothing here is built. The user settled the decisions below and asked to keep the plan for later. Before work starts, check the paths against the code and have the user approve the criteria.
-- Changes: the period, closing, automation, and start-day parts of [ADR-032](../decisions/ADR-032-budget-slice-1.md), [ADR-033](../decisions/ADR-033-recurring-and-period-job.md), [ADR-040](../decisions/ADR-040-budget-automation-rules.md), and [ADR-086](../decisions/ADR-086-budget-start-day-applies-now.md), and the leftover and freezing parts of [ADR-095](../decisions/ADR-095-savings-jar-counts-transfers.md). The work records a new ADR for this.
+- Status: implemented
+- Approved by the user on 2026-12-25, with the decisions and the criteria below. [ADR-105](../decisions/ADR-105-budget-calendar-month.md) records the result and what was chosen while building.
+- Changes: the period, closing, automation, and start-day parts of [ADR-032](../decisions/ADR-032-budget-slice-1.md), [ADR-033](../decisions/ADR-033-recurring-and-period-job.md), [ADR-040](../decisions/ADR-040-budget-automation-rules.md), and [ADR-086](../decisions/ADR-086-budget-start-day-applies-now.md), and the leftover and freezing parts of [ADR-095](../decisions/ADR-095-savings-jar-counts-transfers.md).
 
 ## Goal
 

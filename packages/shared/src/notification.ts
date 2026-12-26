@@ -25,12 +25,11 @@ export function usedPercent(spent: bigint, limit: bigint): number {
 }
 
 /**
- * The buckets of an open period that alert: top-level ones with a pace, in an
- * active plan. A jar to set aside has no pace, and a jar's envelopes alert
- * through their jar only.
+ * The buckets of the current month that alert: top-level ones with a pace. A jar
+ * to set aside has no pace, and a jar's envelopes alert through their jar only.
  */
 export function alertingBuckets(view: BudgetView): BudgetBucketView[] {
-  if (view.plan?.status !== 'active' || view.closedAt !== null) return [];
+  if (!view.plan) return [];
   return view.buckets.filter(
     (bucket) =>
       bucket.parentId === null &&
@@ -67,7 +66,7 @@ export function amountDue(
   return minPayment < owed ? minPayment : owed;
 }
 
-/** One alert for each bucket and period. */
+/** One alert for each bucket and month. */
 export function jarAlertKey(bucketId: string, periodStart: string): string {
   return `${bucketId}:${periodStart}`;
 }

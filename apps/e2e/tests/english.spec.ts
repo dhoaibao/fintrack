@@ -245,17 +245,21 @@ test('an English visitor signs up, adds a sentence, and switches language', asyn
 test('every route in English fits 1440 and 390px', async ({
   page,
   request,
-}) => {
+}, testInfo) => {
   test.setTimeout(180_000);
   await page.setExtraHTTPHeaders({ 'x-forwarded-for': '198.51.100.232' });
   await signUpInEnglish(page, request);
 
   // Something on the budget, the goals, and the debts screens.
   const { base, wallets, categories } = await workspaceOf(page);
-  await create(page, `${base}/budget`, {
-    method: 'jars',
-    income: '20000000',
-    startDay: 1,
+  await create(page, `${base}/budget`, { method: 'jars' });
+  await create(page, `${base}/transactions`, {
+    kind: 'income',
+    amount: '20000000',
+    walletId: wallets[0]!.id,
+    categoryId: categories.find((each) => each.name === 'Salary')!.id,
+    occurredAt: new Date().toISOString(),
+    title: 'December salary with the yearly bonus',
   });
   const food = categories.find((each) => each.name === 'Food and drink')!;
   await create(page, `${base}/transactions`, {
@@ -298,6 +302,30 @@ test('every route in English fits 1440 and 390px', async ({
         await fits(page);
       });
     }
+  }
+
+  // The budget of a month, and of the one before it, at both widths.
+  for (const width of [1440, 390]) {
+    await test.step(`the budget in English at ${width}px`, async () => {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await page.goto('/budget');
+      await expect(page.getByRole('region', { name: /income$/ })).toBeVisible();
+      await expect(
+        page.getByRole('region', { name: 'Assign categories' }),
+      ).toBeVisible();
+      await expect(page.getByText('What is pace?')).toBeVisible();
+      await page.screenshot({
+        path: testInfo.outputPath(`budget-${width}.png`),
+        animations: 'disabled',
+        fullPage: true,
+      });
+      await page
+        .getByRole('group', { name: 'Choose month' })
+        .getByRole('button', { name: 'Previous month' })
+        .click();
+      await expect(page.getByText('Past month')).toBeVisible();
+      await fits(page);
+    });
   }
 
   // The page can fit while a line inside it is cut: these two show whole.
