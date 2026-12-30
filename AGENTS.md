@@ -3,17 +3,17 @@
 
 ## Repository Purpose
 
-FinTrack is a web app for Vietnamese users to track spending and plan their personal finances. Its UI is in Vietnamese by default, with English as a second language ([ADR-090](docs/decisions/ADR-090-multi-language.md)). It is multi-user and self-hosted on a VPS with Docker. The repository is a Bun + Turborepo monorepo: the web app, the API with its worker, browser tests, shared packages, and docs. Phases 1 and 2 are implemented. The features of phase 3 (the budget, recurring transactions, goals, debts, notifications, and the full overview) are built. The budget counts a calendar month ([ADR-105](docs/decisions/ADR-105-budget-calendar-month.md)), and the phase waits for the user's own acceptance. A [UI redesign](docs/specs/ui-redesign.md) has rebuilt every screen with one set of tokens and components, in a Light or a Dark theme that each device chooses, and its parts that needed a backend are built ([ADR-061](docs/decisions/ADR-061-redesign-vertical-slices.md)).
+FinTrack is a web app for Vietnamese users to track spending and plan their personal finances. Its UI is in Vietnamese by default, with English as a second language ([ADR-090](docs/decisions/ADR-090-multi-language.md)). It is multi-user and self-hosted on a VPS with Docker. The repository is a Bun + Turborepo monorepo: the web app, the admin app, the API with its worker, browser tests, shared packages, and docs.
 
 ## Project Operating Guide
 
 ### Read before working
 
-- [`docs/DESIGN.md`](docs/DESIGN.md): UI standard: rules for every screen, tokens, the F01–F07 component patterns, and the S01–S09 screens. Token values are in `packages/ui/src/theme.css`.
+- [`docs/DESIGN.md`](docs/DESIGN.md): UI standard: rules for every screen, tokens, the F01–F07 component patterns, and the S01–S11 screens. Token values are in `packages/ui/src/theme.css`.
 - [`docs/specs/architecture.md`](docs/specs/architecture.md): target architecture, modules, data, and roadmap.
-- [`docs/specs/phase-3-financial-planning.md`](docs/specs/phase-3-financial-planning.md): scope, slices, and acceptance criteria of the current phase.
-- [`docs/specs/`](docs/specs/README.md): one spec per feature or program. Find the spec for the area you change and read its `Status` line; most are `implemented` and record the accepted behavior.
-- [`docs/decisions/`](docs/decisions/README.md): the ADRs; the filename names each decision. Search them for the area you change, because many record deviations from a spec. The ones that constrain most changes are [ADR-001](docs/decisions/ADR-001-tech-stack.md) (stack), [ADR-002](docs/decisions/ADR-002-money-and-tenancy.md) (money and workspaces), [ADR-005](docs/decisions/ADR-005-quick-input-and-split-rules.md) (money wire format), [ADR-008](docs/decisions/ADR-008-api-error-contract.md) (API error format), [ADR-012](docs/decisions/ADR-012-workspace-routing.md) (workspace routing), and [ADR-013](docs/decisions/ADR-013-workspace-isolation-rls.md) (workspace isolation, RLS deferred).
+- [`docs/specs/phase-3-financial-planning.md`](docs/specs/phase-3-financial-planning.md): scope, slices, and acceptance criteria of the current phase. Its features are built and wait for the user's own acceptance; [ADR-105](docs/decisions/ADR-105-budget-calendar-month.md) replaces its budget periods with calendar months.
+- [`docs/specs/`](docs/specs/): one spec per feature or program. Find the spec for the area you change and read its `Status` line; most are `implemented` and record the accepted behavior.
+- [`docs/decisions/`](docs/decisions/): the ADRs; the filename names each decision. Search them for the area you change, because many record deviations from a spec. The ones that constrain most changes are [ADR-001](docs/decisions/ADR-001-tech-stack.md) (stack), [ADR-002](docs/decisions/ADR-002-money-and-tenancy.md) (money and workspaces), [ADR-005](docs/decisions/ADR-005-quick-input-and-split-rules.md) (money wire format), [ADR-008](docs/decisions/ADR-008-api-error-contract.md) (API error format), [ADR-012](docs/decisions/ADR-012-workspace-routing.md) (workspace routing), and [ADR-013](docs/decisions/ADR-013-workspace-isolation-rls.md) (workspace isolation, RLS deferred).
 
 ### Architecture and change map
 
@@ -26,6 +26,12 @@ Before wiring Better Auth into the API, read [Better Auth with NestJS](docs/refe
 - The `Status` line in each file under `docs/specs/` states whether that spec is `draft`, `approved`, or `implemented`.
 - The design and the decisions in this repository are their only source; there is no online original ([ADR-041](docs/decisions/ADR-041-repository-only-sources.md)).
 - For UI, `packages/ui/src/theme.css` holds the token values and [`docs/DESIGN.md`](docs/DESIGN.md) everything else ([ADR-042](docs/decisions/ADR-042-design-md-source.md)). See [the source-of-truth rules](docs/DESIGN.md#source-of-truth) before changing either.
+
+### Generated files and companion changes
+
+- After changing an `apps/api/src/<module>/<module>.schema.ts`, generate a migration as in [Change the database schema](docs/runbooks/run-local-dev.md#change-the-database-schema). Do not edit the files in `apps/api/drizzle/` by hand.
+- Email copies the Light token values it uses into `apps/api/src/notification/email-theme.ts`; change it with `theme.css` ([ADR-070](docs/decisions/ADR-070-email-templates.md)). Its test fails when they differ.
+- The app icon sources are in `apps/web/icons`. After changing one, run `bun run --filter @fintrack/e2e icons` (needs Google Chrome) to render the exports into `apps/web/public`.
 
 ### Documentation
 

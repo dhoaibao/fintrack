@@ -119,5 +119,5 @@ A push to `main` publishes the API, web, and admin images to GHCR. The admin app
 - [Documentation index](docs/README.md)
 - [Architecture](docs/specs/architecture.md)
 - [Design standard](docs/DESIGN.md)
-- [Architecture decisions](docs/decisions/README.md)
+- [Architecture decisions](docs/decisions/)
 - [Instructions for coding agents](AGENTS.md)
